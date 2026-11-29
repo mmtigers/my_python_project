@@ -1006,7 +1006,7 @@ _WEEKDAYS = "月火水木金土日"
 
 
 def parse_climate_location(value: str | None) -> str:
-    """`?hm_loc=`の値(`itami`/`itami_bedroom`/`takasago`/`nagaokakyo`。`CLIMATE_SITES`のキー)。それ以外は既定(伊丹)。"""
+    """`?hm_loc=`の値(`itami`/`itami_wic`/`takasago`/`nagaokakyo`。`CLIMATE_SITES`のキー)。それ以外は既定(伊丹)。"""
     return _CLIMATE_KEY_LOCATIONS.get(value or "", CLIMATE_DEFAULT_LOCATION)
 
 
@@ -1068,7 +1068,7 @@ def _climate_class(value: float, metric: str) -> str:
 
 
 def _climate_site_label(location: str) -> str:
-    """拠点を並べる表示の行の見出し。部屋は「伊丹(寝室)」→「伊丹 寝室」(行の見出しの幅に収める)。"""
+    """拠点を並べる表示の行の見出し。部屋は「伊丹(WIC)」→「伊丹 WIC」(行の見出しの幅に収める)。"""
     return location.replace("(", " ").replace(")", "")
 
 

@@ -444,10 +444,10 @@ class TestWeatherFunctionsFailSoftOnSchemaMismatch:
         assert result.iloc[0]["out_min"] == 5.0
 
     def test_load_yearly_temperature_stats_excludes_room_meters(self, isolated_db, monkeypatch):
-        """部屋(room)付きの温湿度計(伊丹の寝室)は拠点の室温の最高・最低に混ぜない。"""
+        """部屋(room)付きの温湿度計(伊丹のWIC)は拠点の室温の最高・最低に混ぜない。"""
         monkeypatch.setattr(config, "MONITOR_DEVICES", [
             {"id": "meter-living", "type": "Meter", "location": "伊丹", "name": "リビング"},
-            {"id": "meter-bedroom", "type": "Meter", "location": "伊丹", "room": "寝室", "name": "寝室"},
+            {"id": "meter-wic", "type": "Meter", "location": "伊丹", "room": "WIC", "name": "WIC"},
         ])
         conn = sqlite3.connect(isolated_db)
         try:
@@ -457,7 +457,7 @@ class TestWeatherFunctionsFailSoftOnSchemaMismatch:
                 [
                     ("meter-living", "リビング", 22.0, 50.0, "2026-03-15T09:00:00+09:00"),
                     ("meter-living", "リビング", 18.0, 50.0, "2026-03-15T21:00:00+09:00"),
-                    ("meter-bedroom", "寝室", 12.0, 60.0, "2026-03-15T05:00:00+09:00"),
+                    ("meter-wic", "WIC", 12.0, 60.0, "2026-03-15T05:00:00+09:00"),
                 ],
             )
             conn.commit()
