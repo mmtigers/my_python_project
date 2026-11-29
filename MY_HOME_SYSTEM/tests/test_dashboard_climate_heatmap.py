@@ -201,7 +201,7 @@ class TestDayCompare:
         assert html.count("10/15 9時台: 記録なし") == 1   # 伊丹はその日の記録が無い
 
     def test_room_site_label_fits_the_row_heading(self):
-        assert dashboard_page_service._climate_site_label("伊丹(寝室)") == "伊丹 寝室"
+        assert dashboard_page_service._climate_site_label("伊丹(WIC)") == "伊丹 WIC"
 
     def test_date_navigation_stays_within_the_range(self):
         html = self._render()   # 今日(10/16): 次の日へは進めない

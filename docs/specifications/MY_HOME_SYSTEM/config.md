@@ -335,7 +335,7 @@ Issue #488で、`family_events.json`（家族の記念日・イベント設定`I
 
 * **役割**: デバイス設定のデータ構造とバリデーションを定義するPydanticモデル。
 * **`ip`（任意項目、`Optional[str]`、既定`None`）**: SwitchBotハブの死活監視（[switchbot_hub_monitor.md](./switchbot_hub_monitor.md)）がpingする先。未設定のデバイスはping監視の対象外。形式はここでは検証しない（不正値で`ValidationError`にすると`devices.json`全体の読み込みが失敗するため、監視スクリプト側で個別に弾く）。
-* **`room`（任意項目、`str | None`、既定`None`）**: **(新機能)** 同じ拠点に温湿度計が複数あるときの部屋名（例: `"寝室"`）。付けると、ダッシュボードの室温カード・ヒートマップでは「拠点名(部屋名)」として拠点とは別に扱われる（[home_status_service.md](./home_status_service.md)の`CLIMATE_SITES`に同じ名前の行が必要で、無ければ表示されない）。年間の室温統計（[analysis_service.md](./analysis_service.md)の`load_yearly_temperature_stats`）からも外れる。`location`は拠点名のまま（ハブ監視など拠点単位の処理は`location`で動く）。Pydanticは未定義の項目を黙って捨てるため、`devices.json`に書いても`model_dump()`に残すにはここでの定義が要る。
+* **`room`（任意項目、`str | None`、既定`None`）**: **(新機能)** 同じ拠点に温湿度計が複数あるときの部屋名（例: `"WIC"`）。付けると、ダッシュボードの室温カード・ヒートマップでは「拠点名(部屋名)」として拠点とは別に扱われる（[home_status_service.md](./home_status_service.md)の`CLIMATE_SITES`に同じ名前の行が必要で、無ければ表示されない）。年間の室温統計（[analysis_service.md](./analysis_service.md)の`load_yearly_temperature_stats`）からも外れる。`location`は拠点名のまま（ハブ監視など拠点単位の処理は`location`で動く）。Pydanticは未定義の項目を黙って捨てるため、`devices.json`に書いても`model_dump()`に残すにはここでの定義が要る。
 * 根拠: [クラス定義] (行番号: 183〜188 / 抜粋: `class DeviceConfig(BaseModel):`)
 
 
