@@ -70,7 +70,10 @@ def manual_restart(request: Request, force: bool = False) -> dict[str, Any]:
         logger.warning(f"POST /api/system/restart from {client}: rejected (force={force}): {reason}")
         raise HTTPException(status_code=409, detail={"message": reason, "can_force": can_force})
     logger.info(f"POST /api/system/restart from {client}: restarting (force={force})")
-    success, msg = system_maintenance_service.restart_home_system()
+    # --no-block で再起動ジョブの登録だけ行い、すぐ応答を返す。待つ版だと、このリクエストが
+    # 終わらないせいで uvicorn の終了処理が進まず、30秒後に SIGKILL されていた(カメラの
+    # 購読解除・子プロセスの停止が走らない。restart_home_system の docstring 参照)。
+    success, msg = system_maintenance_service.restart_home_system(wait=False)
     if not success:
         raise HTTPException(status_code=500, detail=msg)
     return {"status": "success", "message": msg}

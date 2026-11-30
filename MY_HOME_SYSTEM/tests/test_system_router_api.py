@@ -86,7 +86,7 @@ def test_restart_success_returns_200(api_client, monkeypatch, _restart_allowed):
     monkeypatch.setattr(
         system_router.system_maintenance_service,
         "restart_home_system",
-        lambda: (True, "再起動コマンドを送信しました"),
+        lambda **_: (True, "再起動コマンドを送信しました"),
     )
     res = api_client.post("/api/system/restart")
     assert res.status_code == 200
@@ -99,11 +99,26 @@ def test_restart_failure_returns_500_with_message(api_client, monkeypatch, _rest
     monkeypatch.setattr(
         system_router.system_maintenance_service,
         "restart_home_system",
-        lambda: (False, "エラー: [Errno 2] No such file or directory: 'sudo'"),
+        lambda **_: (False, "エラー: [Errno 2] No such file or directory: 'sudo'"),
     )
     res = api_client.post("/api/system/restart")
     assert res.status_code == 500
     assert res.json()["detail"] == "エラー: [Errno 2] No such file or directory: 'sudo'"
+
+
+def test_restart_does_not_wait_for_the_stop_inside_the_request(api_client, monkeypatch, _restart_allowed):
+    """リクエストの中で停止の完了を待つと、uvicorn の終了処理とデッドロックして
+    SIGKILL される(lifespan の終了処理・カメラの購読解除が走らない。2026-11-30 実機)。
+    手動の再起動は wait=False(systemctl --no-block)で呼ぶこと。"""
+    calls = []
+    monkeypatch.setattr(
+        system_router.system_maintenance_service,
+        "restart_home_system",
+        lambda **kw: calls.append(kw) or (True, "再起動コマンドを送信しました"),
+    )
+    res = api_client.post("/api/system/restart")
+    assert res.status_code == 200
+    assert calls == [{"wait": False}]
 
 
 def test_backup_while_running_does_not_start_a_second_one(api_client, monkeypatch):

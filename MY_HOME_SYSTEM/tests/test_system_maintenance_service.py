@@ -59,3 +59,21 @@ def test_missing_sudo_binary_returns_false_with_message(monkeypatch):
     success, msg = system_maintenance_service.restart_home_system()
     assert success is False
     assert "エラー" in msg
+
+
+def test_default_waits_for_the_restart(monkeypatch):
+    """「最新に更新して再起動」の経路(既定)は、再起動の完了まで待つ従来のコマンド。"""
+    commands = []
+    monkeypatch.setattr(system_maintenance_service.subprocess, "run", lambda cmd, **k: commands.append(cmd))
+    assert system_maintenance_service.restart_home_system()[0] is True
+    assert commands == [["sudo", "systemctl", "restart", "home_system"]]
+
+
+def test_no_wait_uses_no_block(monkeypatch):
+    """wait=False は再起動ジョブの登録だけで戻る(HTTP リクエストの中から呼ぶ経路用)。"""
+    commands = []
+    monkeypatch.setattr(system_maintenance_service.subprocess, "run", lambda cmd, **k: commands.append(cmd))
+    success, msg = system_maintenance_service.restart_home_system(wait=False)
+    assert success is True
+    assert msg == "再起動コマンドを送信しました"
+    assert commands == [["sudo", "systemctl", "--no-block", "restart", "home_system"]]
