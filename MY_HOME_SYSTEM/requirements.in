@@ -61,7 +61,7 @@ lxml
 # (requests・beautifulsoup4 は上で宣言済み。DDD も使う)
 # yt-dlp は exact pin にする(Issue #1038): YouTube 等の仕様変更で抽出が壊れやすく、下限指定だと
 # Dependabot が更新PRを起票せず陳腐化に気づけなかった。Dependabot の週次PRで更新する。
-yt-dlp==2026.10.26
+yt-dlp==2026.11.23
 # missav等、CloudflareのボットチャレンジがかかったCDN(surrit.com等)からm3u8を取得する際の
 # ブラウザ偽装(impersonate)に必要(未インストールだと"Impersonate target ... is not available"で失敗する)
 # 下限は実機で動作確認済みの版。付けないと pip-compile が既存の certifi/cffi の pin を優先して
