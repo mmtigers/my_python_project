@@ -20,7 +20,7 @@
 * **(「最新に更新して再起動」の追加で更新)** 同モジュールは、システムページの「最新に更新して再起動」ボタンの処理も担う。実機で`git fetch --prune origin`の後`git merge --ff-only origin/master`(`_fetch_and_fast_forward`)を実行し、現在のブランチの追跡先(upstream)には依存せず、**新しいコミットが入ったときだけ**`restart_home_system`で再起動する。実機が`master`以外(作業用ブランチ・detached HEAD)を向いている場合は、ブランチ名と「追跡先のリモートブランチが削除されている」旨を日本語で先頭に示して失敗させる(自動checkoutはしない)。取り込みに失敗した場合(手元の変更・fast-forwardできない履歴・ネットワーク断・認証失敗・タイムアウト)は**再起動せず**、失敗理由を結果として返す。新しいコミットが無いときも再起動しない(再起動だけしたいときは既存の再起動ボタン)。
 * `git merge`(fast-forward)はpost-merge フック(family-questの再ビルド・クエストマスタ同期)を含み数分かかりうるため、`trigger_deploy_async`がバックグラウンドスレッドで実行して即座に返し、画面は`get_deploy_state`をポーリングする(バックアップと同じ構成)。再起動でこのプロセス自身が入れ替わるため、結果は状態ファイル`DEPLOY_STATE_FILE`(`dashboard_deploy_state.json`)へ保存し、再起動後の新プロセスが「再起動を要求した時刻より後に起動した」ことを根拠に成功へ確定させる。
 * 実行できるのは固定の`git fetch --prune`+`git merge --ff-only origin/master`だけで、ブランチ・コマンド・引数を呼び出し側から受け取らない。認可チェックは`/api/system/*`共通で無いため(CLAUDE.md参照)、実行の都度Discordの`report`チャンネルへ記録を残す。
-* 根拠: [関数定義] (行番号: 251 / 抜粋: "def _run_deploy("), [関数定義] (行番号: 313 / 抜粋: "def trigger_deploy_async("), [関数定義] (行番号: 332 / 抜粋: "def get_deploy_state(")
+* 根拠: [関数定義] (行番号: 262 / 抜粋: "def _run_deploy("), [関数定義] (行番号: 324 / 抜粋: "def trigger_deploy_async("), [関数定義] (行番号: 343 / 抜粋: "def get_deploy_state(")
 
 * **(新機能)** `restart_home_system`は、再起動でこのプロセスが入れ替わる前に、要求した時刻を`RESTART_MARKER_FILE`(`dashboard_restart_marker.json`)へ書く(書けなくても再起動は続ける)。起動履歴のきっかけを「ダッシュボードからの再起動」と残すため、`system_info_service._determine_boot_reason`が起動時に読む。「最新に更新して再起動」の経路は従来の状態ファイル(`DEPLOY_STATE_FILE`)のほうで判定され、そちらが優先される。どちらの状態ファイルも実行時に生成されるため`.gitignore`に入れてある。
 * 根拠: `RESTART_MARKER_FILE: str = os.path.join(config.BASE_DIR, "dashboard_restart_marker.json")` (行番号: 58)
@@ -39,7 +39,7 @@
 | 名称 | 理由 | 根拠 |
 | --- | --- | --- |
 | `setup_logging`関数 | ロガーの具体的な設定(出力先、ログレベル、フォーマット)が本ファイルからは不明。 | 根拠: [関数呼び出し] (行番号: 13 / 抜粋: 'logger = setup_logging("system_maintenance")') |
-| `sudo systemctl restart home_system`コマンド自体の実行結果 | 実機のsystemd設定・sudoers設定に依存し、本ファイルからは不明。 | 根拠: [外部コマンド実行] (行番号: 22〜26 / 抜粋: 'subprocess.run(\n            ["sudo", "systemctl", "restart", "home_system"],') |
+| `sudo systemctl restart home_system`コマンド自体の実行結果 | 実機のsystemd設定・sudoers設定に依存し、本ファイルからは不明。 | 根拠: [外部コマンド実行] (行番号: 22〜26 / 抜粋: 'subprocess.run(\n            ["sudo", "systemctl", *no_block, "restart", "home_system"],') |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
@@ -79,19 +79,19 @@
 
 ### `restart_home_system`
 
-* **役割**: `home_system`(systemdサービス)を`sudo systemctl restart home_system`で再起動する。
-* 根拠: [関数定義] (行番号: 159〜179 / 抜粋: "def restart_home_system() -> tuple[bool, str]:")、[外部コマンド実行] (行番号: 22〜26 / 抜粋: 'subprocess.run(\n            ["sudo", "systemctl", "restart", "home_system"],\n            check=True,\n            timeout=RESTART_TIMEOUT_SEC,\n        )')
+* **役割**: `home_system`(systemdサービス)を`sudo systemctl restart home_system`で再起動する。**(2026-11-30 実機の不具合で更新)** `wait=False` のときは `sudo systemctl --no-block restart home_system`(再起動ジョブを登録した時点で戻る)にする。HTTP リクエストの処理中に呼ぶ `POST /api/system/restart` はこちらを使う。待つ版をリクエストの中で呼ぶと、systemd の SIGTERM を受けた uvicorn が処理中のリクエスト(停止の完了を待つ systemctl)の終了を待ち続けてデッドロックし、`TimeoutStopSec`(30秒)後に SIGKILL されていた(lifespan の終了処理・カメラの購読解除(#1161)・子プロセスの停止が走らない)。「最新に更新して再起動」は別スレッドから既定(待つ版)で呼ぶ。
+* 根拠: [関数定義] (行番号: 159〜193 / 抜粋: "def restart_home_system(wait: bool = True) -> tuple[bool, str]:")、[外部コマンド実行] (行番号: 22〜26 / 抜粋: 'subprocess.run(\n            ["sudo", "systemctl", *no_block, "restart", "home_system"],\n            check=True,\n            timeout=RESTART_TIMEOUT_SEC,\n        )')
 
 
-* **引数/リクエスト**: なし
-* 根拠: [関数定義] (行番号: 159 / 抜粋: "def restart_home_system() -> tuple[bool, str]:")
+* **引数/リクエスト**: `wait: bool = True`(`False` で `--no-block` を付ける)
+* 根拠: [関数定義] (行番号: 159 / 抜粋: "def restart_home_system(wait: bool = True) -> tuple[bool, str]:")
 
 
 * **戻り値/レスポンス**: `tuple[bool, str]`(成功したかどうかのフラグと、画面に出すメッセージ)。成功時は`(True, "再起動コマンドを送信しました")`。
 * 根拠: [戻り値] (行番号: 27 / 抜粋: 'return True, "再起動コマンドを送信しました"')
 
 
-* **副作用**: `sudo systemctl restart home_system`の実行(外部プロセス起動)。失敗時はERRORログを出力する。
+* **副作用**: `sudo systemctl restart home_system`(`wait=False` なら `--no-block` 付き)の実行(外部プロセス起動)。失敗時はERRORログを出力する。
 * 根拠: [外部コマンド実行] (行番号: 22〜26)、[エラーログ] (行番号: 29, 35 / 抜粋: 'logger.error(f"サービス再起動が {RESTART_TIMEOUT_SEC} 秒以内に完了しませんでした")', 'logger.error(f"サービス再起動に失敗しました: {e}")')
 
 

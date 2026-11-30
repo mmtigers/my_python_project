@@ -156,14 +156,25 @@ def get_restart_block_reason(force: bool = False) -> str | None:
     return None
 
 
-def restart_home_system() -> tuple[bool, str]:
-    """`home_system` サービスを再起動する。戻り値は (成功したか, メッセージ)。"""
+def restart_home_system(wait: bool = True) -> tuple[bool, str]:
+    """`home_system` サービスを再起動する。戻り値は (成功したか, メッセージ)。
+
+    `wait=False` は `systemctl restart --no-block`(再起動ジョブを登録した時点で戻る)。
+    HTTP リクエストの処理中に呼ぶ `POST /api/system/restart` はこちらを使う。待つ版を
+    リクエストの中で呼ぶと、systemd の SIGTERM を受けた uvicorn が「処理中のリクエスト
+    (= 停止の完了を待っている systemctl)」の終了を待ち続けてデッドロックし、
+    TimeoutStopSec(30秒)後に SIGKILL で落とされていた。lifespan の終了処理が走らず、
+    カメラの購読解除(#1161)も子プロセスの停止もされない(2026-11-30 実機)。
+    「最新に更新して再起動」はリクエストではなく別スレッドから呼び、戻ってきたら異常と
+    判定する作りのため、既定の待つ版のまま使う。
+    """
     # 再起動でこのプロセスは入れ替わる。起動履歴に「ダッシュボードからの再起動」と残せるよう、
     # 要求した時刻を先に書いておく(書けなくても再起動自体は続行する)。
     state_file.write_json_atomic(RESTART_MARKER_FILE, {"requested_at": time.time()})
+    no_block = [] if wait else ["--no-block"]
     try:
         subprocess.run(
-            ["sudo", "systemctl", "restart", "home_system"],
+            ["sudo", "systemctl", *no_block, "restart", "home_system"],
             check=True,
             timeout=RESTART_TIMEOUT_SEC,
         )
