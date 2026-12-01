@@ -93,6 +93,8 @@ except (PermissionError, OSError) as e:
     os.makedirs(ASSETS_DIR, exist_ok=True)
 
 BINDING_NAME: str = '{http://www.onvif.org/ver10/events/wsdl}PullPointSubscriptionBinding'
+# Unsubscribe / Renew は購読の管理用のバインディングにある(PullPoint 側には無い)
+SUBSCRIPTION_MANAGER_BINDING_NAME: str = '{http://www.onvif.org/ver10/events/wsdl}SubscriptionManagerBinding'
 PRIORITY_MAP: Dict[str, int] = {"intrusion": 100, "person": 80, "vehicle": 50, "motion": 10}
 SESSION_LIFETIME: int = 3600
 # 10分の購読期限が切れる前に自発的に張り直す間隔(秒)。
@@ -740,6 +742,7 @@ class _CameraSession:
         self.mycam: Any = None
         self.events_service: Any = None
         self.pullpoint: Any = None
+        self.subscription: Any = None  # Unsubscribe を送る先(SubscriptionManager)
 
     def release(self, cam_name: str) -> None:
         """
@@ -748,17 +751,23 @@ class _CameraSession:
         #1162: 冪等。障害時は待機(sleep)の前に解放し、`finally` でもう一度呼ばれる。
         解放したものは None に戻すので、2回目は何もしない(Unsubscribe を二重に送らない)。
         """
-        if not (self.pullpoint or self.events_service or self.mycam):
+        if not (self.subscription or self.pullpoint or self.events_service or self.mycam):
             return
         logger.debug(f"🧹 [{cam_name}] Starting resource cleanup...")
-        if self.pullpoint:
-            _discard_pullpoint(self.pullpoint)
+        # 購読の管理サービスがあればそこへ、作る前に失敗した場合は手元の生の戻り値へ解除を送る
+        target = self.subscription or self.pullpoint
+        if target:
+            _discard_pullpoint(target)
             try:
-                self.pullpoint.Unsubscribe()
+                target.Unsubscribe()
                 logger.debug(f"🗑️ [{cam_name}] Unsubscribed from PullPoint successfully.")
             except Exception as e:
-                logger.debug(f"⚠️ [{cam_name}] PullPoint Unsubscribe skipped or failed: {e}")
+                # debug だと、解除が一度も成功していないことに気付けなかったので INFO にする
+                logger.info(f"⚠️ [{cam_name}] PullPoint Unsubscribe skipped or failed: {e}")
 
+        if self.subscription:
+            force_close_session(self.subscription)
+        if self.pullpoint:
             force_close_session(self.pullpoint)
 
         if self.events_service:
@@ -769,6 +778,7 @@ class _CameraSession:
             force_close_session(self.mycam)
             logger.debug(f"🔌 [{cam_name}] Camera devicemgmt session closed.")
 
+        self.subscription = None
         self.pullpoint = None
         self.events_service = None
         self.mycam = None
@@ -832,6 +842,22 @@ def _connect_and_subscribe(
         plp_address: str = session.pullpoint.SubscriptionReference.Address
 
     events_wsdl: str = os.path.join(wsdl_path, 'events.wsdl')
+
+    # PullPointSubscriptionBinding には PullMessages しか無く、Unsubscribe を呼べない。
+    # 解除は同じアドレスの SubscriptionManagerBinding へ送る。
+    subscription: Any = ONVIFService(
+        xaddr=plp_address,
+        user=cam_conf['user'],
+        passwd=cam_conf['pass'],
+        url=events_wsdl,
+        encrypt=True,
+        binding_name=SUBSCRIPTION_MANAGER_BINDING_NAME
+    )
+    subscription.zeep_client.transport.session.auth = HTTPDigestAuth(cam_conf['user'], cam_conf['pass'])
+    subscription.zeep_client.transport.operation_timeout = ONVIF_OPERATION_TIMEOUT_SEC
+    session.subscription = subscription
+    _add_pullpoint(subscription, cam_name)
+
     pullpoint: Any = ONVIFService(
         xaddr=plp_address,
         user=cam_conf['user'],
@@ -844,7 +870,6 @@ def _connect_and_subscribe(
     pullpoint.zeep_client.transport.session.auth = HTTPDigestAuth(cam_conf['user'], cam_conf['pass'])
     pullpoint.zeep_client.transport.operation_timeout = ONVIF_OPERATION_TIMEOUT_SEC
 
-    _add_pullpoint(pullpoint, cam_name)
     session.pullpoint = pullpoint
 
     if is_first_connect:
@@ -1139,8 +1164,8 @@ def _suspend_after_fatal_error(
     _report_persistent_error(cam_name, backoff, err_msg, full_err_msg)
 
     # #1162 で解放は呼び出し元が先に行うようになったが、単体で呼ばれた場合の保険として残す
-    if session.pullpoint:
-        _discard_pullpoint(session.pullpoint)
+    if session.subscription:
+        _discard_pullpoint(session.subscription)
 
     # ホストが生きている場合のみ緊急診断を実行
     if is_host_reachable(ip_address):
