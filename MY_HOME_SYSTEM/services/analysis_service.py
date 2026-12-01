@@ -124,7 +124,9 @@ def apply_friendly_names(df: pd.DataFrame) -> pd.DataFrame:
             logger.warning(f"Friendly name mapping update failed: {e}")
 
     # 4. マッピングの適用
-    df["friendly_name"] = df["device_id"].map(id_map)
+    # map()は1件も一致しないと全NaNのfloat64を返し、pandas 3.1以降はそこへ文字列を
+    # fillnaすると非推奨警告(pandas 4でエラー)になるため、objectにそろえてから埋める
+    df["friendly_name"] = df["device_id"].map(id_map).astype(object)
     
     # マッピングで見つからなかった場合は device_name -> device_id の順でフォールバック
     if "device_name" in df.columns:
@@ -132,7 +134,7 @@ def apply_friendly_names(df: pd.DataFrame) -> pd.DataFrame:
     df["friendly_name"] = df["friendly_name"].fillna(df["device_id"])
 
     # 5. ロケーションの適用
-    df["location"] = df["device_id"].map(loc_map).fillna("その他")
+    df["location"] = df["device_id"].map(loc_map).astype(object).fillna("その他")
 
     # 6. 名称の微調整
     df["friendly_name"] = df["friendly_name"].replace(FRIENDLY_NAME_FIXES)
