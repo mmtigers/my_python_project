@@ -633,10 +633,20 @@ class SystemHealthChecker:
     def verify_nas_mount() -> bool:
         if not CONFIG.REQUIRE_NAS_MOUNT:
             return True
-        if not CONFIG.NAS_MOUNT_POINT.exists() or not CONFIG.nas_marker_path.exists():
+        detail = ""
+        try:
+            mounted = CONFIG.NAS_MOUNT_POINT.exists() and CONFIG.nas_marker_path.exists()
+        except OSError as e:
+            # 2026-12-01 の NAS 障害: 無応答の CIFS では Path.exists() が False ではなく
+            # OSError(EBUSY/EHOSTDOWN 等)を送出し、通知も無いまま異常終了していた。
+            # 未マウントと同じく今回の実行を見送る。
+            logger.warning(f"⚠️ NASの確認に失敗しました: {e}")
+            mounted = False
+            detail = f" ({e.strerror})"
+        if not mounted:
             # チャンネル再設計(2026-09): 当日の実行を見送るだけで自動復旧を待てるため
             # #operationsへ(#alertsは即時対応が要る障害専用)。
-            DiscordNotifier.send("⛔ CRITICAL: NASマウントエラー", channel="report")
+            DiscordNotifier.send(f"⛔ CRITICAL: NASマウントエラー{detail}", channel="report")
             return False
         return True
     
