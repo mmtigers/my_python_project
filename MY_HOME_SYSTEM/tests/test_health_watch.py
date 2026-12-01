@@ -820,6 +820,22 @@ class TestCheckRecordingStalled:
         assert "庭(garden)" in result and "09/19 18:00" in result and "180分前" in result
         assert "玄関" not in result
 
+    def test_unreadable_nas_is_not_reported_as_stalled(self, tmp_path, monkeypatch):
+        """Issue #1194: NAS が応答せず一覧が読めないのを「録画ファイルがありません」にしない。"""
+        self._setup(tmp_path, monkeypatch, [
+            {"name": "玄関", "nas_folder": "entrance"},
+            {"name": "庭", "nas_folder": "garden"},
+        ])
+
+        def _raise(path):
+            raise OSError(112, "Host is down")
+
+        monkeypatch.setattr(health_watch.recording_status_service.os, "listdir", _raise)
+        result = health_watch.check_recording_stalled()
+        assert result is not None
+        assert "確認できません" in result and "玄関(entrance)、庭(garden)" in result
+        assert "止まっている可能性" not in result and "ありません" not in result
+
     def test_reports_camera_without_any_recent_file(self, tmp_path, monkeypatch):
         from freezegun import freeze_time
         self._setup(tmp_path, monkeypatch, [{"name": "駐車場", "nas_folder": "parking"}])

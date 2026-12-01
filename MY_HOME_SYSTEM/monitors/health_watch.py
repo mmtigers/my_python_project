@@ -469,18 +469,28 @@ def check_recording_stalled() -> str | None:
     再試行ループや、応答の無いまま固まった状態は、systemd からは区別できず
     これまで誰にも通知されなかった(2026-08〜09 に parking で計12日ほど発生)。
     NAS 未マウント時はチェック7が報告するためここでは判定しない。
+
+    Issue #1194: マウント済みでも NAS が応答せずフォルダの一覧が読めないカメラは、
+    「録画が止まっている」ではなく「状態を確認できない」として分けて報告する。
     """
     if not os.path.ismount(config.NAS_MOUNT_POINT):
         return None
     now = get_now_jst()
     stalled: list[str] = []
+    unreadable: list[str] = []
     for cam in config.CAMERAS:
         if not cam.get("enabled", True):
             continue
         folder_name = cam.get("nas_folder") or cam["name"]
-        times = _recording_times(os.path.join(config.NVR_RECORD_DIR, folder_name), now)
-        latest = times[0] if times else None
         label = f"{cam['name']}({folder_name})"
+        try:
+            times = _recording_times(os.path.join(config.NVR_RECORD_DIR, folder_name), now)
+        except OSError as e:
+            # エラーの文面は毎回変わりうる(再通知の抑制が効かなくなる)ので、通知には載せずログに残す
+            logger.warning(f"録画フォルダを読めません ({folder_name}): {e}")
+            unreadable.append(label)
+            continue
+        latest = times[0] if times else None
         recent = sum(1 for t in times if (now - t).total_seconds() <= RECORDING_FLAP_WINDOW_SEC)
         if recent >= RECORDING_FLAP_MIN_SEGMENTS:
             stalled.append(
@@ -493,9 +503,15 @@ def check_recording_stalled() -> str | None:
         elif (now - latest).total_seconds() > RECORDING_STALE_SEC:
             minutes = int((now - latest).total_seconds() // 60)
             stalled.append(f"{label}: 最新の録画が {latest.strftime('%m/%d %H:%M')} 開始({minutes}分前)")
+    messages: list[str] = []
+    if unreadable:
+        messages.append(
+            "NAS の録画フォルダを読めないため、録画の状態を確認できません"
+            "(NAS が応答していない可能性): " + "、".join(unreadable)
+        )
     if stalled:
-        return "常時録画が止まっている可能性があります:\n" + "\n".join(stalled)
-    return None
+        messages.append("常時録画が止まっている可能性があります:\n" + "\n".join(stalled))
+    return "\n".join(messages) or None
 
 
 def _recording_unit_diagnosis(folder_name: str) -> str:

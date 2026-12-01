@@ -66,6 +66,17 @@ class TestCameraRecordingGaps:
         result = rs.camera_recording_gaps(_t("20261125_000000"), _t("20261125_010000"))
         assert result[0]["count"] == 1 and result[0]["total_sec"] == 300
 
+    def test_none_when_folder_listing_fails(self, tmp_path, monkeypatch):
+        """Issue #1194: 一覧が読めないときは「欠けなし」「録画なし」にせず判定しない。"""
+        self._setup(tmp_path, monkeypatch, [])
+
+        def _raise(path):
+            raise BlockingIOError(11, "Resource temporarily unavailable")
+
+        monkeypatch.setattr(rs.os, "listdir", _raise)
+        assert rs.camera_recording_gaps(_t("20261125_000000"), _t("20261125_010000")) is None
+        assert rs.camera_recording_states(_t("20261125_010000")) is None
+
     def test_none_when_nas_not_mounted(self, tmp_path, monkeypatch):
         self._setup(tmp_path, monkeypatch, [])
         monkeypatch.setattr(rs.os.path, "ismount", lambda p: False)
