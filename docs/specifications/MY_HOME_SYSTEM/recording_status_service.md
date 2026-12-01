@@ -24,13 +24,12 @@
 
 | 名称 | 種類 | 用途 | 根拠 |
 | --- | --- | --- | --- |
-| `datetime` | 標準 | 時刻の計算・ファイル名の解析 | 根拠: [インポート宣言] (行番号: 15 / 抜粋: "import datetime") |
-| `glob` | 標準 | 録画ファイルの列挙 | 根拠: [インポート宣言] (行番号: 16 / 抜粋: "import glob") |
-| `os` | 標準 | パスの結合・マウント判定 | 根拠: [インポート宣言] (行番号: 17 / 抜粋: "import os") |
-| `typing.Any` | 標準 | 型ヒント | 根拠: [インポート宣言] (行番号: 18 / 抜粋: "from typing import Any") |
-| `zoneinfo.ZoneInfo` | 標準 | JST のタイムゾーン | 根拠: [インポート宣言] (行番号: 19 / 抜粋: "from zoneinfo import ZoneInfo") |
-| `config` | 外部 | NASのマウント先・録画ディレクトリ・カメラ定義 | 根拠: [インポート宣言] (行番号: 21 / 抜粋: "import config") |
-| `core.utils.get_now_jst` | 外部 | 現在時刻(JST) | 根拠: [インポート宣言] (行番号: 22 / 抜粋: "from core.utils import get_now_jst") |
+| `datetime` | 標準 | 時刻の計算・ファイル名の解析 | 根拠: [インポート宣言] (行番号: 19 / 抜粋: "import datetime") |
+| `os` | 標準 | パスの結合・マウント判定 | 根拠: [インポート宣言] (行番号: 20 / 抜粋: "import os") |
+| `typing.Any` | 標準 | 型ヒント | 根拠: [インポート宣言] (行番号: 21 / 抜粋: "from typing import Any") |
+| `zoneinfo.ZoneInfo` | 標準 | JST のタイムゾーン | 根拠: [インポート宣言] (行番号: 22 / 抜粋: "from zoneinfo import ZoneInfo") |
+| `config` | 外部 | NASのマウント先・録画ディレクトリ・カメラ定義 | 根拠: [インポート宣言] (行番号: 24 / 抜粋: "import config") |
+| `core.utils.get_now_jst` | 外部 | 現在時刻(JST) | 根拠: [インポート宣言] (行番号: 26 / 抜粋: "from core.utils import get_now_jst") |
 
 ### ブラックボックスとなる外部要素
 
@@ -44,57 +43,57 @@
 ### `JST` / `RECORDING_STALE_SEC` (モジュールレベル定数)
 
 * **役割**: `JST` は `ZoneInfo("Asia/Tokyo")`。`RECORDING_STALE_SEC` は 30分(1800秒)で、最新の録画セグメントの開始時刻がこれより古ければ「止まっている」とみなす。
-* 根拠: [定数定義] (行番号: 24 / 抜粋: 'JST = ZoneInfo("Asia/Tokyo")')、[定数定義] (行番号: 28 / 抜粋: "RECORDING_STALE_SEC: int = 30 * 60")
+* 根拠: [定数定義] (行番号: 24 / 抜粋: 'JST = ZoneInfo("Asia/Tokyo")')、[定数定義] (行番号: 33 / 抜粋: "RECORDING_STALE_SEC: int = 30 * 60")
 
 
 ### `recording_times`
 
 * **役割**: 録画フォルダの当日・前日のセグメント開始時刻(ファイル名の先頭15文字 `YYYYMMDD_HHMMSS` を JST として解釈)を新しい順に返す。当日と前日に絞るのは、NAS越しに保持期間分を毎回列挙しないため。
-* 根拠: [関数定義] (行番号: 31 / 抜粋: "def recording_times(folder: str, now: datetime.datetime) -> list[datetime.datetime]:")
+* 根拠: [関数定義] (行番号: 48 / 抜粋: "def recording_times(folder: str, now: datetime.datetime) -> list[datetime.datetime]:")
 
 
 * **引数/リクエスト**: `folder: str`(カメラの録画フォルダ)、`now: datetime.datetime`(当日・前日の基準)
-* 根拠: [関数定義] (行番号: 31 / 抜粋: "def recording_times(folder: str, now: datetime.datetime) -> list[datetime.datetime]:")
+* 根拠: [関数定義] (行番号: 48 / 抜粋: "def recording_times(folder: str, now: datetime.datetime) -> list[datetime.datetime]:")
 
 
 * **戻り値/レスポンス**: `list[datetime.datetime]`(JST の aware。新しい順)
-* 根拠: [戻り値] (行番号: 47 / 抜粋: "return times")
+* 根拠: [戻り値] (行番号: 62 / 抜粋: "return times")
 
 
 * **副作用**: ファイルシステムの列挙(読み取りのみ)
-* 根拠: [関数呼び出し] (行番号: 40 / 抜粋: "names.extend(os.path.basename(p) for p in glob.glob(pattern))")
+* 根拠: [関数呼び出し] (参照: recording_times / 抜粋: "names = _recording_names(folder, days)")
 
 
-* **エラーハンドリング**: ファイル名を日時として読めないものは `ValueError` を捕捉して読み飛ばす。
+* **エラーハンドリング**: ファイル名を日時として読めないものは `ValueError` を捕捉して読み飛ばす。**（Issue #1194）** フォルダの一覧は内部の `_recording_names`(`os.listdir`)で読む。フォルダが無ければ空、それ以外の `OSError`(NAS が応答しない等)は呼び出し側へ送出する(以前の `glob` は列挙の失敗を空の結果にしていたため、「録画が無い」と区別できなかった)。
 * 根拠: [例外処理] (参照: recording_times / 抜粋: "except ValueError:")
 
 
 ### `camera_recording_states`
 
 * **役割**: 有効なカメラごとの録画の状態を返す。`state` は `ok`(最新の録画の開始が `RECORDING_STALE_SEC` 以内)/`stalled`(それより古い)/`missing`(今日・昨日の録画ファイルが無い)。録画フォルダ名は `cam["nas_folder"]`、無ければ `cam["name"]`。
-* 根拠: [関数定義] (行番号: 50 / 抜粋: "def camera_recording_states(now: datetime.datetime | None = None) -> list[dict[str, Any]] | None:")
+* 根拠: [関数定義] (行番号: 65 / 抜粋: "def camera_recording_states(now: datetime.datetime | None = None) -> list[dict[str, Any]] | None:")
 
 
 * **引数/リクエスト**: `now: datetime.datetime | None = None`(省略時は `get_now_jst()`)
-* 根拠: [条件式] (行番号: 59 / 抜粋: "now = now or get_now_jst()")
+* 根拠: [条件式] (行番号: 75 / 抜粋: "now = now or get_now_jst()")
 
 
 * **戻り値/レスポンス**: `list[dict[str, Any]] | None`。各要素は `{"id", "name", "state", "latest"}`。NAS が未マウント、または有効なカメラが1台も無いときは `None`(判定できない)。
-* 根拠: [条件分岐] (行番号: 57 / 抜粋: "if not os.path.ismount(config.NAS_MOUNT_POINT):")、[戻り値] (行番号: 74 / 抜粋: "return states or None")
+* 根拠: [条件分岐] (行番号: 57 / 抜粋: "if not os.path.ismount(config.NAS_MOUNT_POINT):")、[戻り値] (行番号: 94 / 抜粋: "return states or None")
 
 
 * **副作用**: ファイルシステムの列挙(読み取りのみ)
-* 根拠: [関数呼び出し] (行番号: 65 / 抜粋: "times = recording_times(os.path.join(config.NVR_RECORD_DIR, folder_name), now)")
+* 根拠: [関数呼び出し] (行番号: 82 / 抜粋: "times = recording_times(os.path.join(config.NVR_RECORD_DIR, folder_name), now)")
 
 
-* **エラーハンドリング**: なし(例外は呼び出し側へ伝播する。ダッシュボード側は `home_status_service.cached_with_timeout` が捕捉して `None` にする)
+* **エラーハンドリング**: **（Issue #1194 で変更）** いずれかのカメラのフォルダの一覧が `OSError` で読めないときは、警告を出して全体を `None`(判定できない)にする。それ以外の例外は呼び出し側へ伝播する(ダッシュボード側は `home_status_service.cached_with_timeout` が捕捉して `None` にする)
 
 ### `recording_times_between` / `find_recording_gaps` / `camera_recording_gaps`（Issue #1169 で追加）
 
 * **役割**: 常時録画の短時間の欠け(数分)を「後から確かめられる記録」にする。以前は health_watch のチェック10(30分の停止・120分で16本以上の細切れ)にしか判定が無く、2026-11-25 の駐車場カメラの通信断(約2.5分・約1分。#1150)のような欠けはどこにも記録されず、NAS のファイル名か `journalctl -u nvr-parking` を手で読むしかなかった。都度の通知はノイズになるので行わず、週次レポート(`weekly_analyze_report.format_system_section`)がカメラごとの件数・合計時間を1行で出す。
-* `recording_times_between(folder, start, end)`: 期間の日数ぶん(+前日)だけ日付ごとに glob し、start〜end のセグメント開始時刻を古い順に返す。期間の先頭の欠けを数えるため、start より前の最後の1本も含める。
+* `recording_times_between(folder, start, end)`: 期間の日数ぶん(+前日)のファイル名を `_recording_names` で読み、start〜end のセグメント開始時刻を古い順に返す。期間の先頭の欠けを数えるため、start より前の最後の1本も含める。
 * `find_recording_gaps(times)`: 隣り合う開始時刻の間隔が `SEGMENT_SEC`(600) + `GAP_TOLERANCE_SEC`(60) を超えた箇所を、(前のセグメントの開始 + 600秒, 間隔 − 600秒)として返す。ffmpeg の再起動(`RestartSec=10s`、失敗が続く間は最大5分まで延びる。Issue #1171)で生じる短いセグメントは間隔が縮むだけなので欠けにならない。ファイルの長さは読まないため、直前のセグメントが途中で終わっていた場合は実際より短く出る(値は下限の目安)。
-* `camera_recording_gaps(start, end)`: 有効なカメラごとの `{"name", "count", "total_sec"}`。NAS 未マウントなら `None`。
+* `camera_recording_gaps(start, end)`: 有効なカメラごとの `{"name", "count", "total_sec"}`。NAS 未マウント・フォルダの一覧が読めない(Issue #1194)ときは `None`。
 * 根拠: `def find_recording_gaps(times: list[datetime.datetime]) -> list[tuple[datetime.datetime, int]]:` (参照: find_recording_gaps)、`def camera_recording_gaps(` (参照: camera_recording_gaps)
 
 ## 5. 処理フロー図

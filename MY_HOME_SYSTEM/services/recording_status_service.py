@@ -9,35 +9,50 @@ health_watch とダッシュボード(`home_status_service`)の両方が同じ�
 
 NAS が未マウントのときは判定しない(None)。未マウント自体は health_watch の別チェックと
 ダッシュボードのNASカードが知らせる。
+
+マウント済みでも NAS が応答しないことがある(CIFS の soft mount。Issue #1194)。その場合は
+フォルダの一覧が `OSError` になるので、「録画が無い」と区別する(`glob` は列挙の失敗を
+空の結果にしてしまうため使わない)。
 """
 from __future__ import annotations
 
 import datetime
-import glob
 import os
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import config
+from core.logger import setup_logging
 from core.utils import get_now_jst
 
 JST = ZoneInfo("Asia/Tokyo")
+logger = setup_logging("recording_status_service")
 
 # 最新の録画セグメントの開始がこれより古ければ「止まっている」とみなす(秒)。
 # セグメントは10分ごとなので、正常なら最新の開始時刻は常に10分以内。余裕を見て30分。
 RECORDING_STALE_SEC: int = 30 * 60
 
 
+def _recording_names(folder: str, date_prefixes: set[str]) -> list[str]:
+    """録画フォルダの、指定した日付(`YYYYMMDD`)の mp4 のファイル名を返す。
+
+    フォルダが無ければ空。それ以外の `OSError`(NAS が応答しない等)は呼び出し側へ送出する。
+    """
+    try:
+        names = os.listdir(folder)
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    return [n for n in names if n.endswith(".mp4") and n[:8] in date_prefixes and n[8:9] == "_"]
+
+
 def recording_times(folder: str, now: datetime.datetime) -> list[datetime.datetime]:
     """録画フォルダの当日・前日のセグメント開始時刻(ファイル名から、JST)を新しい順に返す。
 
-    CIFS 越しに保持期間(30日)分を毎回列挙しないよう、当日と前日(日付の変わり目用)に絞る。
+    当日と前日(日付の変わり目用)に絞る。一覧を読めないときは `OSError`。
     ファイル名は ffmpeg の -strftime によるローカル時刻(実機のTZはAsia/Tokyo)。
     """
-    names: list[str] = []
-    for day in (now, now - datetime.timedelta(days=1)):
-        pattern = os.path.join(folder, f"{day.strftime('%Y%m%d')}_*.mp4")
-        names.extend(os.path.basename(p) for p in glob.glob(pattern))
+    days = {day.strftime("%Y%m%d") for day in (now, now - datetime.timedelta(days=1))}
+    names = _recording_names(folder, days)
     times: list[datetime.datetime] = []
     for name in sorted(names, reverse=True):
         try:
@@ -48,7 +63,8 @@ def recording_times(folder: str, now: datetime.datetime) -> list[datetime.dateti
 
 
 def camera_recording_states(now: datetime.datetime | None = None) -> list[dict[str, Any]] | None:
-    """有効なカメラごとの録画の状態を返す。NAS未マウント・有効なカメラ無しのときは None(判定できない)。
+    """有効なカメラごとの録画の状態を返す。NAS未マウント・NASの一覧が読めない・有効なカメラ無しの
+    ときは None(判定できない)。
 
     各要素は `{"id", "name", "state", "latest"}`。`state` は
     `ok`(最新の録画が `RECORDING_STALE_SEC` 以内)/`stalled`(それより古い)/
@@ -62,7 +78,11 @@ def camera_recording_states(now: datetime.datetime | None = None) -> list[dict[s
         if not cam.get("enabled", True):
             continue
         folder_name = cam.get("nas_folder") or cam["name"]
-        times = recording_times(os.path.join(config.NVR_RECORD_DIR, folder_name), now)
+        try:
+            times = recording_times(os.path.join(config.NVR_RECORD_DIR, folder_name), now)
+        except OSError as e:
+            logger.warning(f"録画フォルダを読めないので録画の状態は判定しません({folder_name}): {e}")
+            return None
         latest = times[0] if times else None
         if latest is None:
             state = "missing"
@@ -89,15 +109,15 @@ def recording_times_between(
 ) -> list[datetime.datetime]:
     """録画フォルダの、start〜end のセグメント開始時刻を古い順に返す。
 
-    start より前の最後の1本も含める(期間の先頭の欠けを数えるため)。日付ごとに glob するので、
-    読むのは期間の日数ぶん(+前日)のファイル名だけ。
+    start より前の最後の1本も含める(期間の先頭の欠けを数えるため)。対象は期間の日数ぶん
+    (+前日)のファイル。一覧を読めないときは `OSError`。
     """
-    names: list[str] = []
+    days: set[str] = set()
     day = (start - datetime.timedelta(days=1)).date()
     while day <= end.date():
-        pattern = os.path.join(folder, f"{day.strftime('%Y%m%d')}_*.mp4")
-        names.extend(os.path.basename(p) for p in glob.glob(pattern))
+        days.add(day.strftime("%Y%m%d"))
         day += datetime.timedelta(days=1)
+    names = _recording_names(folder, days)
     times: list[datetime.datetime] = []
     for name in sorted(set(names)):
         try:
@@ -122,7 +142,8 @@ def find_recording_gaps(times: list[datetime.datetime]) -> list[tuple[datetime.d
 def camera_recording_gaps(
     start: datetime.datetime, end: datetime.datetime
 ) -> list[dict[str, Any]] | None:
-    """有効なカメラごとの、start〜end の録画の欠けの件数と合計秒数。NAS未マウントなら None。
+    """有効なカメラごとの、start〜end の録画の欠けの件数と合計秒数。NAS未マウント・一覧が
+    読めないときは None。
 
     各要素は `{"name", "count", "total_sec"}`。週次レポートが「後から欠けの有無を確かめる記録」
     として使う(数分の欠けは都度通知するとノイズになるので通知しない。Issue #1169)。
@@ -134,8 +155,11 @@ def camera_recording_gaps(
         if not cam.get("enabled", True):
             continue
         folder_name = cam.get("nas_folder") or cam["name"]
-        gaps = find_recording_gaps(
-            recording_times_between(os.path.join(config.NVR_RECORD_DIR, folder_name), start, end)
-        )
+        try:
+            times = recording_times_between(os.path.join(config.NVR_RECORD_DIR, folder_name), start, end)
+        except OSError as e:
+            logger.warning(f"録画フォルダを読めないので録画の欠けは集計しません({folder_name}): {e}")
+            return None
+        gaps = find_recording_gaps(times)
         results.append({"name": cam["name"], "count": len(gaps), "total_sec": sum(s for _, s in gaps)})
     return results or None
