@@ -11,6 +11,7 @@ Issue #1161: 終了時(`cleanup_handler`)の購読解除が、親の kill 猶予
 
 `os._exit` は実際には呼ばず、例外で置き換えて「終了しようとした」ことを観測する。
 """
+import glob
 import logging
 import os
 import sys
@@ -155,3 +156,25 @@ def test_discard_forgets_the_camera_name():
     camera_monitor._discard_pullpoint(pp)  # 二重に呼んでも例外にならない
     assert camera_monitor.active_pullpoints == []
     assert camera_monitor._pullpoint_names == {}
+
+
+def test_解除に使うバインディングは実際のWSDLでUnsubscribeを持つ():
+    """PullPointSubscriptionBinding には Unsubscribe が無く、解除が一度も送られていなかった。
+
+    ONVIFService は WSDL から操作を組み立てるので、実物の WSDL で確かめる(通信はしない)。
+    """
+    from onvif import ONVIFService
+
+    # onvif_zeep は環境により WSDL を別の python バージョンの site-packages に置くので、そこも探す
+    wsdl_dir = camera_monitor.find_wsdl_path() or next(
+        (os.path.dirname(p) for p in glob.glob(os.path.join(sys.prefix, "lib", "*", "site-packages", "wsdl", "events.wsdl"))),
+        None,
+    )
+    if not wsdl_dir:
+        pytest.skip("ONVIF の WSDL が無い")
+    service = ONVIFService(
+        xaddr="http://127.0.0.1:9/subscription", user="u", passwd="p",
+        url=os.path.join(wsdl_dir, "events.wsdl"), encrypt=True,
+        binding_name=camera_monitor.SUBSCRIPTION_MANAGER_BINDING_NAME,
+    )
+    assert hasattr(service, "Unsubscribe")
