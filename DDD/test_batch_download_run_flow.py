@@ -7,6 +7,8 @@ batch_download_discord.py の「実行全体の流れ」のテスト。
 触れないよう、設定は tmp_path に差し替え、通知は記録するだけにする。
 """
 import dataclasses
+import errno
+import os
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -78,6 +80,19 @@ class TestNasMountCheck:
 
         config.nas_marker_path.write_text("", encoding="utf-8")
         assert module.SystemHealthChecker.verify_nas_mount() is True
+
+    @pytest.mark.parametrize("code", [errno.EBUSY, errno.EHOSTDOWN, errno.EAGAIN])
+    def test_unresponsive_nas_is_skipped_instead_of_crashing(self, configure, sent, monkeypatch, code):
+        """2026-12-01 の NAS 障害: stat が OSError を送出しても、通知して見送る。"""
+        config = configure(REQUIRE_NAS_MOUNT=True)
+
+        def _raise(self, *args, **kwargs):
+            raise OSError(code, os.strerror(code), str(self))
+
+        monkeypatch.setattr(type(config.NAS_MOUNT_POINT), "exists", _raise)
+
+        assert module.SystemHealthChecker.verify_nas_mount() is False
+        assert len(sent) == 1 and os.strerror(code) in sent[0]
 
 
 class TestCooldown:

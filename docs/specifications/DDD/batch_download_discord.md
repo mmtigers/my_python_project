@@ -517,25 +517,25 @@
 
 
 * **副作用**: `REQUIRE_NAS_MOUNT`有効時、未マウント検知時のDiscord通知(`channel="report"`。2026-09チャンネル再設計で`is_error=True`から変更)。
-* 根拠: [通知送信] (参照: SystemHealthChecker.verify_nas_mount / 抜粋: "DiscordNotifier.send("⛔ CRITICAL: NASマウントエラー", channel="report")")
+* 根拠: [通知送信] (参照: SystemHealthChecker.verify_nas_mount / 抜粋: "DiscordNotifier.send(f"⛔ CRITICAL: NASマウントエラー{detail}", channel="report")")
 
 
-* **エラーハンドリング**: なし（例外は捕捉されず呼び出し元に伝播しうる）
+* **エラーハンドリング**: 存在確認が`OSError`(無応答のCIFSでの`EBUSY`/`EHOSTDOWN`/`EAGAIN`等)を送出した場合はWARNINGを記録し、未マウントと同じくDiscordへ通知(本文にエラー内容を付加)して`False`を返す(2026-12-01のNAS障害で追加)。
 
 
 ### `SystemHealthChecker.check_dependencies`
 
 * **役割**: `ffmpeg` コマンドの存在を確認して見つからない場合は警告ログを出力し、続けて`check_yt_dlp_freshness`を呼び出す静的メソッド。
-* 根拠: [SystemHealthChecker.check_dependencies] (行番号: 644〜647 / 抜粋: "def check_dependencies() -> None:")
+* 根拠: [SystemHealthChecker.check_dependencies] (行番号: 654〜657 / 抜粋: "def check_dependencies() -> None:")
 
 
 * **引数/リクエスト**: なし
 * **戻り値/レスポンス**: `None`
-* 根拠: [戻り値ヒント] (行番号: 644 / 抜粋: "def check_dependencies() -> None:")
+* 根拠: [戻り値ヒント] (行番号: 654 / 抜粋: "def check_dependencies() -> None:")
 
 
 * **副作用**: `logger.warning` によるログ出力、`check_yt_dlp_freshness`の呼び出し。
-* 根拠: [ログ出力と呼び出し] (行番号: 646〜647 / 抜粋: "logger.warning("⚠️ ffmpeg not found.")\n        SystemHealthChecker.check_yt_dlp_freshness()")
+* 根拠: [ログ出力と呼び出し] (行番号: 656〜657 / 抜粋: "logger.warning("⚠️ ffmpeg not found.")\n        SystemHealthChecker.check_yt_dlp_freshness()")
 
 
 * **エラーハンドリング**: なし（`ffmpeg`未検出時も処理を継続する＝警告のみ）
@@ -544,12 +544,12 @@
 ### `SystemHealthChecker.check_yt_dlp_freshness`
 
 * **役割**: `yt_dlp`のバージョン文字列（`YYYY.MM.DD`形式）を解析し、`YTDLP_STALENESS_WARN_DAYS`（既定45日）を超えて更新されていなければ警告ログを出力する静的メソッド。バージョン文字列が想定形式でない場合は静かにスキップする。
-* 根拠: [メソッド定義とDocstring] (行番号: 650〜669 / 抜粋: "def check_yt_dlp_freshness() -> None:\n        """yt-dlpのバージョン（YYYY.MM.DD形式）が古すぎないか警告する。")
+* 根拠: [メソッド定義とDocstring] (行番号: 660〜679 / 抜粋: "def check_yt_dlp_freshness() -> None:\n        """yt-dlpのバージョン（YYYY.MM.DD形式）が古すぎないか警告する。")
 
 
 * **引数/リクエスト**: なし
 * **戻り値/レスポンス**: `None`
-* 根拠: [戻り値ヒント] (行番号: 650 / 抜粋: "def check_yt_dlp_freshness() -> None:")
+* 根拠: [戻り値ヒント] (行番号: 660 / 抜粋: "def check_yt_dlp_freshness() -> None:")
 
 
 * **副作用**: バージョンが古い場合の警告ログ出力。
@@ -563,19 +563,19 @@
 ### `DownloadStrategy` (抽象基底クラス)
 
 * **役割**: `UniversalYtDlpStrategy` と `ScrapingStrategy` に共通する保存先ディレクトリ決定・重複スキップ判定ロジックを提供する抽象基底クラス。`download`メソッドはサブクラスでの実装を強制する。
-* 根拠: [DownloadStrategyクラス] (行番号: 674〜697 / 抜粋: "class DownloadStrategy(ABC):")
+* 根拠: [DownloadStrategyクラス] (行番号: 684〜707 / 抜粋: "class DownloadStrategy(ABC):")
 
 
 * **引数/リクエスト**: `__init__(self, save_base_dir: Path, session: requests.Session)`
-* 根拠: [__init__定義] (行番号: 675〜677 / 抜粋: "def __init__(self, save_base_dir: Path, session: requests.Session):")
+* 根拠: [__init__定義] (行番号: 685〜687 / 抜粋: "def __init__(self, save_base_dir: Path, session: requests.Session):")
 
 
 * **戻り値/レスポンス**: `download`は`bool`を返す抽象メソッド（`@abstractmethod`）。`_determine_save_dir`は`Optional[Path]`、`_should_skip`は`bool`を返す。
-* 根拠: [各メソッドの戻り値ヒント] (行番号: 680, 683, 693 / 抜粋: "def download(self, task: DownloadTask) -> bool:", "def _determine_save_dir(self, source_name: str, category: str = \"others\") -> Optional[Path]:", "def _should_skip(self, filepath: Path) -> bool:")
+* 根拠: [各メソッドの戻り値ヒント] (行番号: 690, 693, 703 / 抜粋: "def download(self, task: DownloadTask) -> bool:", "def _determine_save_dir(self, source_name: str, category: str = \"others\") -> Optional[Path]:", "def _should_skip(self, filepath: Path) -> bool:")
 
 
 * **副作用**: `_determine_save_dir` は `FileSystemManager.ensure_dir`/`check_disk_space` を呼び出し、ディレクトリ作成や通知等の副作用を間接的に引き起こす。
-* 根拠: [_determine_save_dir内] (行番号: 689 / 抜粋: "if not FileSystemManager.ensure_dir(target_dir): return None")
+* 根拠: [_determine_save_dir内] (行番号: 699 / 抜粋: "if not FileSystemManager.ensure_dir(target_dir): return None")
 
 
 * **エラーハンドリング**: `_determine_save_dir`はディレクトリ作成/容量チェックに失敗した場合`None`を返す。
@@ -585,11 +585,11 @@
 ### `UniversalYtDlpStrategy.download`
 
 * **役割**: `yt_dlp`を用いて汎用サイト（YouTube含む全対応サイト）から動画をダウンロードする。YouTubeドメインかどうかで保存カテゴリ（`youtube`/`others`）を振り分け、既存ファイルがあればスキップする。Cookieファイル設定時は`cookiefile`オプションを付与し、`yt-dlp`自身のリクエスト間隔にもスリープを設定する。`ydl_opts`には`noplaylist: True`が設定されており、リストの1行がプレイリスト/チャンネルURLだった場合に1タスクの中で無制限にダウンロードして`MAX_TASKS_PER_RUN`による1回あたりの上限が迂回されることを防いでいる。また`trim_file_name`（yt-dlp自身が持つ、拡張子を除いたファイル名を指定文字数に切り詰めるオプション）でファイル名長を制限しているが、これは`no_ext[:trim_file_name]`という単純な文字数ベースのスライスであり、UTF-8で1文字複数バイトになる文字（日本語等）に対してバイト数を保証しない。**（Issue #175で修正）** 以前の`150`文字は、日本語（UTF-8で3バイト/文字）のタイトルでは約85文字を超えるとext4等の255バイト制限を超過しうる不十分な値だったため、拡張子分の余白を見込んで日本語でも255バイトに収まる`80`文字に変更された。**（D-L1で修正）** 保存先ディレクトリ(`target_dir`。リストファイル名由来の`source_name`を含みうる)は、以前`outtmpl`文字列へf-stringで直接埋め込んでいたため、`source_name`に`'%'`が含まれる場合にyt-dlpのテンプレート展開(`%(...)s`)と衝突しテンプレートエラーになりうった。`'paths': {'home': str(target_dir)}`でディレクトリを分離し、`outtmpl`はファイル名部分のみのテンプレート(`'%(title)s.%(ext)s'`)にした。**（D-L2で修正）** 以前は`extract_info(download=False)`でメタデータを取得した後、改めて`ydl.download([task.url])`を呼んでおり、メタデータ取得のネットワークリクエストが2回発生し、ボット検知対策として抑えているはずのアクセス回数を自ら増やしていた。既に取得済みの`info`を`ydl.process_ie_result(info, download=True)`へ渡すことで、再抽出せずに1回のリクエストでダウンロードを完了させる。**（Issue #566で修正）** `noplaylist: True`は、動画とプレイリストの両方を指すURL（`watch?v=X&list=Y`形式）において動画側だけを選択させる効果しか持たず、動画IDを含まない純粋なプレイリスト/チャンネルURLには一切効果がない（yt-dlp内部の`InfoExtractor._yes_playlist`が、video_id不在時は`noplaylist`を参照せず常にプレイリスト全体を返す実装であるため）。そのため`extract_info(download=False)`で取得した`info`の`_type`が`'playlist'`または`'multi_video'`である場合、`noplaylist`だけでは防げないこのケースを明示的に検知し、`filename`の算出やダウンロード実行には進まず警告ログを出力したうえで`False`を返す（`list/*.txt`に紛れ込んだプレイリスト/チャンネルURLが1タスクの中で無制限にダウンロードされ、`MAX_TASKS_PER_RUN`によるガバナンスやボット検知回避のペーシングが丸ごと迂回されるのを防ぐ）。
-* 根拠: [UniversalYtDlpStrategy.downloadとnoplaylistのコメント] (行番号: 701, 722〜726 / 抜粋: "def download(self, task: DownloadTask) -> bool:", "# M-7-3: リスト1行がプレイリストURL(またはチャンネルURL)だった場合、\n            # noplaylistが無いとyt-dlpがその1タスクの中で全件を無制限にダウンロード\n            # してしまい、MAX_TASKS_PER_RUNによる1回あたりの上限governanceが\n            # まるごと迂回されてしまう。単一動画のみを対象にする。\n            'noplaylist': True,")、trim_file_nameの修正 (参照: UniversalYtDlpStrategy.download / 抜粋: "#175: yt-dlpのtrim_file_nameは文字数ベース(no_ext[:trim_file_name]の\n            # 単純なスライス)であり、バイト数を保証しない。")、[D-L1: paths/outtmplのコメント] (行番号: 712〜719 / 抜粋: "# D-L1: 保存先ディレクトリ(target_dir、リストファイル名由来のsource_name\n            # を含みうる)をouttmpl文字列へf-stringで直接埋め込むと" / "'paths': {'home': str(target_dir)},\n            'outtmpl': '%(title)s.%(ext)s',")、[D-L2: process_ie_resultのコメント] (参照: UniversalYtDlpStrategy.download / 抜粋: "# D-L2: 以前はここで改めてydl.download([task.url])を呼んでおり、\n                # 直前のextract_info(download=False)と合わせてメタデータ取得の\n                # ネットワークリクエストが2回発生していた" / "ydl.process_ie_result(info, download=True)")、[Issue #566: '_type'チェックとコメント] (参照: UniversalYtDlpStrategy.download / 抜粋: "# #566: yt-dlpの'noplaylist'は「動画とプレイリストの両方を指すURL\n                # (watch?v=X&list=Y)で動画側だけを選ぶ」オプションであり、動画IDを\n                # 含まない純粋なプレイリスト/チャンネルURLには効果がない\n                # (yt-dlp内部のInfoExtractor._yes_playlistがvideo_id不在時は\n                # noplaylistを一切参照せず常にプレイリスト全体を返す実装のため)。" / "if info.get('_type') in ('playlist', 'multi_video'):\n                    logger.warning(\n                        f"⚠️ プレイリスト/チャンネルURLは対象外です(1動画のみ処理可能): {task.url}"\n                    )\n                    return False")
+* 根拠: [UniversalYtDlpStrategy.downloadとnoplaylistのコメント] (行番号: 711, 732〜736 / 抜粋: "def download(self, task: DownloadTask) -> bool:", "# M-7-3: リスト1行がプレイリストURL(またはチャンネルURL)だった場合、\n            # noplaylistが無いとyt-dlpがその1タスクの中で全件を無制限にダウンロード\n            # してしまい、MAX_TASKS_PER_RUNによる1回あたりの上限governanceが\n            # まるごと迂回されてしまう。単一動画のみを対象にする。\n            'noplaylist': True,")、trim_file_nameの修正 (参照: UniversalYtDlpStrategy.download / 抜粋: "#175: yt-dlpのtrim_file_nameは文字数ベース(no_ext[:trim_file_name]の\n            # 単純なスライス)であり、バイト数を保証しない。")、[D-L1: paths/outtmplのコメント] (行番号: 722〜729 / 抜粋: "# D-L1: 保存先ディレクトリ(target_dir、リストファイル名由来のsource_name\n            # を含みうる)をouttmpl文字列へf-stringで直接埋め込むと" / "'paths': {'home': str(target_dir)},\n            'outtmpl': '%(title)s.%(ext)s',")、[D-L2: process_ie_resultのコメント] (参照: UniversalYtDlpStrategy.download / 抜粋: "# D-L2: 以前はここで改めてydl.download([task.url])を呼んでおり、\n                # 直前のextract_info(download=False)と合わせてメタデータ取得の\n                # ネットワークリクエストが2回発生していた" / "ydl.process_ie_result(info, download=True)")、[Issue #566: '_type'チェックとコメント] (参照: UniversalYtDlpStrategy.download / 抜粋: "# #566: yt-dlpの'noplaylist'は「動画とプレイリストの両方を指すURL\n                # (watch?v=X&list=Y)で動画側だけを選ぶ」オプションであり、動画IDを\n                # 含まない純粋なプレイリスト/チャンネルURLには効果がない\n                # (yt-dlp内部のInfoExtractor._yes_playlistがvideo_id不在時は\n                # noplaylistを一切参照せず常にプレイリスト全体を返す実装のため)。" / "if info.get('_type') in ('playlist', 'multi_video'):\n                    logger.warning(\n                        f"⚠️ プレイリスト/チャンネルURLは対象外です(1動画のみ処理可能): {task.url}"\n                    )\n                    return False")
 
 
 * **引数/リクエスト**: `task: DownloadTask`
-* 根拠: [引数定義] (行番号: 701 / 抜粋: "def download(self, task: DownloadTask) -> bool:")
+* 根拠: [引数定義] (行番号: 711 / 抜粋: "def download(self, task: DownloadTask) -> bool:")
 
 
 * **戻り値/レスポンス**: `bool`（成功・スキップ時`True`、失敗時`False`。**Issue #566で追加**: `info`の`_type`がプレイリスト/チャンネル相当と判定された場合も`False`）
@@ -607,11 +607,11 @@
 ### `ScrapingStrategy.download`
 
 * **役割**: `missav`サイト専用のダウンロード処理。対象ページのHTMLを取得し、JS難読化されたm3u8 URLを抽出したうえで`yt_dlp`経由でダウンロードする。ファイル名はURLパス末尾（取得できなければタイムスタンプ由来のフォールバックID）をサニタイズして生成する。`_should_skip`による重複スキップ判定の前に、必ず`_cleanup_stale_ytdlp_artifacts`を呼び出し、過去の中断で`final_path`と同名で残った中間生成物（`.part`/`.part-FragN.part`/`.ytdl`/旧版の`.fragments.tmp`ディレクトリ等）を一掃する。
-* 根拠: [ScrapingStrategy.downloadとクリーンアップ呼び出し] (行番号: 788〜814, 810 / 抜粋: "def download(self, task: DownloadTask) -> bool:", "self._cleanup_stale_ytdlp_artifacts(final_path)\n\n        if self._should_skip(final_path): return True")
+* 根拠: [ScrapingStrategy.downloadとクリーンアップ呼び出し] (行番号: 798〜824, 820 / 抜粋: "def download(self, task: DownloadTask) -> bool:", "self._cleanup_stale_ytdlp_artifacts(final_path)\n\n        if self._should_skip(final_path): return True")
 
 
 * **引数/リクエスト**: `task: DownloadTask`
-* 根拠: [引数定義] (行番号: 788 / 抜粋: "def download(self, task: DownloadTask) -> bool:")
+* 根拠: [引数定義] (行番号: 798 / 抜粋: "def download(self, task: DownloadTask) -> bool:")
 
 
 * **戻り値/レスポンス**: `bool`（成功・スキップ時`True`、失敗時`False`）
@@ -619,7 +619,7 @@
 
 
 * **副作用**: HTML取得のHTTPリクエスト、`_cleanup_stale_ytdlp_artifacts`による残留中間ファイルの削除、URLから生成したファイル名でのファイル保存、`_download_with_ytdlp`経由のyt-dlp実行。
-* 根拠: [ダウンロード委譲] (行番号: 814 / 抜粋: "return self._download_with_ytdlp(m3u8_url, final_path, task.url, target_dir)")
+* 根拠: [ダウンロード委譲] (行番号: 824 / 抜粋: "return self._download_with_ytdlp(m3u8_url, final_path, task.url, target_dir)")
 
 
 * **エラーハンドリング**: HTML取得失敗時や m3u8 URL抽出失敗時は警告ログを出力して`False`を返す（例外送出なし）。`_fetch_html`が`BotDetectionError`を送出した場合はそのまま呼び出し元に伝播する。
@@ -629,38 +629,38 @@
 ### `ScrapingStrategy._cleanup_stale_ytdlp_artifacts`
 
 * **役割**: `final_path`と同じディレクトリ内で、`final_path.name`から始まる中間生成物（NAS上に残った古い`.part`/`.part-FragN.part`/`.ytdl`ファイルや、旧版実装が使っていた`.fragments.tmp`ディレクトリ等）を削除する静的メソッド。Docstringによれば、以前の実装は結合(merge)処理をNAS上の`final_path`へ直接`outtmpl`させていたため、処理が中断すると数百〜数千個のフラグメント断片がNAS上に残留し続けていた（実機で確認）。`_download_with_ytdlp`の修正（後述）により今後この種の残骸は発生しなくなるが、修正前に残った既存の残骸や、本メソッド自身が発見できなかった残骸を安全側で一掃する目的で、`ScrapingStrategy.download`から`_should_skip`判定より前に必ず呼び出される。
-* 根拠: [_cleanup_stale_ytdlp_artifactsとDocstring] (行番号: 817〜841 / 抜粋: "def _cleanup_stale_ytdlp_artifacts(final_path: Path) -> None:\n        """final_pathと同名で始まる中間生成物（NAS上に残った古い`.part`/\n        `.part-FragN.part`/`.ytdl`/旧版の`.fragments.tmp`ディレクトリ等）を削除する。", "以前の実装は結合(merge)処理をNAS上のfinal_pathへ直接outtmplさせていたため、\n        処理が中断すると数百〜数千個のフラグメント断片がNAS上に残留し続けていた\n        （実機で確認）。")
+* 根拠: [_cleanup_stale_ytdlp_artifactsとDocstring] (行番号: 827〜851 / 抜粋: "def _cleanup_stale_ytdlp_artifacts(final_path: Path) -> None:\n        """final_pathと同名で始まる中間生成物（NAS上に残った古い`.part`/\n        `.part-FragN.part`/`.ytdl`/旧版の`.fragments.tmp`ディレクトリ等）を削除する。", "以前の実装は結合(merge)処理をNAS上のfinal_pathへ直接outtmplさせていたため、\n        処理が中断すると数百〜数千個のフラグメント断片がNAS上に残留し続けていた\n        （実機で確認）。")
 
 
 * **引数/リクエスト**: `final_path: Path`
-* 根拠: [引数定義] (行番号: 817〜841 / 抜粋: "def _cleanup_stale_ytdlp_artifacts(final_path: Path) -> None:")
+* 根拠: [引数定義] (行番号: 827〜851 / 抜粋: "def _cleanup_stale_ytdlp_artifacts(final_path: Path) -> None:")
 
 
 * **戻り値/レスポンス**: `None`
-* 根拠: [戻り値ヒント] (行番号: 817 / 抜粋: "def _cleanup_stale_ytdlp_artifacts(final_path: Path) -> None:")
+* 根拠: [戻り値ヒント] (行番号: 827 / 抜粋: "def _cleanup_stale_ytdlp_artifacts(final_path: Path) -> None:")
 
 
 * **副作用**: `final_path.parent`内の走査(`iterdir`)、`final_path.name`で始まり`final_path`自身とは異なる各エントリの削除（ディレクトリは`shutil.rmtree(ignore_errors=True)`、ファイルは`unlink`）。
-* 根拠: [走査と削除処理] (行番号: 830〜837 / 抜粋: "for stale in final_path.parent.iterdir():\n                if stale == final_path or not stale.name.startswith(final_path.name):\n                    continue\n                try:\n                    if stale.is_dir():\n                        shutil.rmtree(stale, ignore_errors=True)\n                    else:\n                        stale.unlink()")
+* 根拠: [走査と削除処理] (行番号: 840〜847 / 抜粋: "for stale in final_path.parent.iterdir():\n                if stale == final_path or not stale.name.startswith(final_path.name):\n                    continue\n                try:\n                    if stale.is_dir():\n                        shutil.rmtree(stale, ignore_errors=True)\n                    else:\n                        stale.unlink()")
 
 
 * **エラーハンドリング**: `final_path.parent`が存在しない場合は何もせず`return`する。個別エントリの削除失敗(`OSError`)、および走査自体の失敗(`OSError`)はいずれも警告ログを出力するのみで、例外は再送出されず処理は継続する。
-* 根拠: [ガード節とtry-exceptブロック] (行番号: 828〜829, 840〜841 / 抜粋: "if not final_path.parent.exists():\n                return", "except OSError as e:\n            logger.warning(f"⚠️ 残留中間ファイルのスキャンに失敗しました ({final_path.parent}): {e}")")
+* 根拠: [ガード節とtry-exceptブロック] (行番号: 838〜839, 840〜841 / 抜粋: "if not final_path.parent.exists():\n                return", "except OSError as e:\n            logger.warning(f"⚠️ 残留中間ファイルのスキャンに失敗しました ({final_path.parent}): {e}")")
 
 
 ### `ScrapingStrategy._fetch_html`
 
 * **役割**: 対象URLの `Referer` ヘッダーを自身に設定したうえでHTMLを取得する。HTTPステータスがボット検知/レート制限系（403/429/503）の場合や、応答本文がCloudflare等のチャレンジページパターンに一致する場合は`BotDetectionError`を送出する。
-* 根拠: [_fetch_html] (行番号: 843〜862 / 抜粋: "def _fetch_html(self, url: str) -> Optional[str]:")
+* 根拠: [_fetch_html] (行番号: 853〜872 / 抜粋: "def _fetch_html(self, url: str) -> Optional[str]:")
 
 
 * **引数/リクエスト**: `url: str`
 * **戻り値/レスポンス**: `Optional[str]`（取得成功時はHTML文字列、失敗時`None`）
-* 根拠: [戻り値ヒント] (行番号: 843 / 抜粋: "def _fetch_html(self, url: str) -> Optional[str]:")
+* 根拠: [戻り値ヒント] (行番号: 853 / 抜粋: "def _fetch_html(self, url: str) -> Optional[str]:")
 
 
 * **副作用**: 対象URLへのHTTP GETリクエスト。
-* 根拠: [HTTPリクエスト] (行番号: 846 / 抜粋: "res = self.session.get(url, timeout=CONFIG.REQUEST_TIMEOUT)")
+* 根拠: [HTTPリクエスト] (行番号: 856 / 抜粋: "res = self.session.get(url, timeout=CONFIG.REQUEST_TIMEOUT)")
 
 
 * **エラーハンドリング**: ボット検知ステータスコード/ブロックページ検知時は`BotDetectionError`を送出してそのまま再送出。それ以外の例外はエラーログを出力し、ボット検知マーカーに一致すれば`BotDetectionError`へ変換して送出、一致しなければ`None`を返す。
@@ -688,12 +688,12 @@
 ### `ScrapingStrategy._extract_m3u8_url`（D-L5で変更）
 
 * **役割**: missavページに埋め込まれたJS難読化コード（p,a,c,k,e,d形式のパッカー）を正規表現と`_packer_base_n_digits`による索引復元で解除し、m3u8動画URLを抽出する。複数の変数名候補（`source1280`等）を順に試行し、いずれも失敗した場合は`.m3u8`パターンへのフォールバック抽出を行う。**（D-L5で修正）** 正規表現の第2捕捉group（JS側の`a`＝パッカーの基数）を`radix`として取得し、`_packer_base_n_digits(i, radix)`で各索引を復元するようになった。以前は実際のradixを無視してbase36固定で復元していたため、radixが36以外のページでは索引文字列を取り違え、対応する単語（URL断片等）へ正しく置換できずm3u8抽出に失敗しうった。
-* 根拠: [_extract_m3u8_urlとradix取得のコメント] (行番号: 864〜897, 870 / 抜粋: "def _extract_m3u8_url(self, html: str) -> Optional[str]:", "# D-L5: group(2)がpacker本来のradix('a')。以前はこれを無視してbase36固定\n        # (chars 36種のmod 36)で単語を復元していたため、radixが36以外(典型的には\n        # 62)のページでは誤った単語に置換され、m3u8抽出そのものに失敗しうった。\n        radix = int(match.group(2))")
+* 根拠: [_extract_m3u8_urlとradix取得のコメント] (行番号: 874〜907, 880 / 抜粋: "def _extract_m3u8_url(self, html: str) -> Optional[str]:", "# D-L5: group(2)がpacker本来のradix('a')。以前はこれを無視してbase36固定\n        # (chars 36種のmod 36)で単語を復元していたため、radixが36以外(典型的には\n        # 62)のページでは誤った単語に置換され、m3u8抽出そのものに失敗しうった。\n        radix = int(match.group(2))")
 
 
 * **引数/リクエスト**: `html: str`
 * **戻り値/レスポンス**: `Optional[str]`（抽出できたm3u8 URL、失敗時`None`）
-* 根拠: [戻り値ヒント と末尾return] (行番号: 864, 897 / 抜粋: "def _extract_m3u8_url(self, html: str) -> Optional[str]:", "return None")
+* 根拠: [戻り値ヒント と末尾return] (行番号: 874, 897 / 抜粋: "def _extract_m3u8_url(self, html: str) -> Optional[str]:", "return None")
 
 
 * **副作用**: なし（純粋な文字列解析処理。索引復元は`_packer_base_n_digits`に委譲）
@@ -701,21 +701,21 @@
 
 
 * **エラーハンドリング**: 難読化コードのマッチ失敗時は即座に`None`を返す（例外処理なし）。
-* 根拠: [ガード節] (行番号: 867 / 抜粋: "if not match: return None")
+* 根拠: [ガード節] (行番号: 877 / 抜粋: "if not match: return None")
 
 
 ### `ScrapingStrategy._fetch_m3u8_manifest`
 
 * **役割**: m3u8マニフェスト本体を、`curl_cffi`によるブラウザ偽装(`impersonate="chrome"`)付きで直接取得する。missavのm3u8はCloudflareのボットチャレンジがかかったCDN（surrit.com等）で配信されていることが多く、`yt-dlp`のgenericエクストラクタに`extractor_args`で`impersonate`を指定しても効くのは最初のURL判定用リクエストのみで、その後内部的に発生するm3u8再取得リクエストには引き継がれない（yt-dlp側の制限。実機検証で403の再現を確認済み）ため、マニフェスト自体を本メソッドで直接取得し、結果をローカルファイル経由で`yt-dlp`に渡す（`_download_with_ytdlp`参照）。
-* 根拠: [_fetch_m3u8_manifestとDocstring] (行番号: 918〜955 / 抜粋: "def _fetch_m3u8_manifest(self, m3u8_url: str, page_url: str) -> Optional[str]:\n        """m3u8マニフェスト本体を、ブラウザ偽装(impersonate)付きで直接取得する。")
+* 根拠: [_fetch_m3u8_manifestとDocstring] (行番号: 928〜965 / 抜粋: "def _fetch_m3u8_manifest(self, m3u8_url: str, page_url: str) -> Optional[str]:\n        """m3u8マニフェスト本体を、ブラウザ偽装(impersonate)付きで直接取得する。")
 
 
 * **引数/リクエスト**: `m3u8_url: str`, `page_url: str`（Refererヘッダー設定用）
-* 根拠: [引数定義] (行番号: 918 / 抜粋: "def _fetch_m3u8_manifest(self, m3u8_url: str, page_url: str) -> Optional[str]:")
+* 根拠: [引数定義] (行番号: 928 / 抜粋: "def _fetch_m3u8_manifest(self, m3u8_url: str, page_url: str) -> Optional[str]:")
 
 
 * **戻り値/レスポンス**: `Optional[str]`（マニフェスト本文、取得失敗時`None`）
-* 根拠: [戻り値ヒント] (行番号: 918 / 抜粋: "def _fetch_m3u8_manifest(self, m3u8_url: str, page_url: str) -> Optional[str]:")
+* 根拠: [戻り値ヒント] (行番号: 928 / 抜粋: "def _fetch_m3u8_manifest(self, m3u8_url: str, page_url: str) -> Optional[str]:")
 
 
 * **副作用**: `curl_cffi.requests`の遅延インポート、対象m3u8 URLへのHTTP GETリクエスト（`impersonate="chrome"`によるブラウザ偽装付き）。
@@ -733,11 +733,11 @@
 
 
 * **引数/リクエスト**: `manifest_text: str`（元のマニフェスト本文）, `base_url: str`（相対URI解決の基準となるURL）
-* 根拠: [引数定義] (行番号: 958 / 抜粋: "def _localize_m3u8_manifest(manifest_text: str, base_url: str) -> str:")
+* 根拠: [引数定義] (行番号: 968 / 抜粋: "def _localize_m3u8_manifest(manifest_text: str, base_url: str) -> str:")
 
 
 * **戻り値/レスポンス**: `str`（絶対URL化済みのマニフェスト本文）
-* 根拠: [戻り値ヒントと末尾return] (行番号: 958, 977 / 抜粋: "def _localize_m3u8_manifest(manifest_text: str, base_url: str) -> str:", "return "\\n".join(lines)")
+* 根拠: [戻り値ヒントと末尾return] (行番号: 968, 987 / 抜粋: "def _localize_m3u8_manifest(manifest_text: str, base_url: str) -> str:", "return "\\n".join(lines)")
 
 
 * **副作用**: なし（純粋な文字列変換処理）
@@ -750,11 +750,11 @@
 ### `ScrapingStrategy._fetch_segment_once`（Issue #397で追加）
 
 * **役割**: 1個のHLSセグメントを`curl_cffi`によるブラウザ偽装(`impersonate="chrome"`)付きで**1回だけ**取得するインスタンスメソッド（旧`_download_segment`の本体をそのまま切り出したもの。リトライは行わず`_download_segment`側で行う）。`yt-dlp`自身の"requests"ネットワークハンドラは独自のSSLContextを使うためTLS指紋(JA3)がブラウザ/素のrequestsとは異なり、WAFに403でブロックされ続けることを実機検証で確認したため、セグメント取得も本メソッド経由で行う（詳細な検証根拠は`_download_segments_and_localize_manifest`のDocstring参照）。
-* 根拠: [_fetch_segment_once] (行番号: 981〜997 / 抜粋: "def _fetch_segment_once(self, url: str, page_url: str) -> bytes:\n        \"\"\"1個のHLSセグメントをcurl_cffi(ブラウザ偽装)で1回だけ取得する。\n\n        リトライは行わない(_download_segment側で行う)。")
+* 根拠: [_fetch_segment_once] (行番号: 991〜1007 / 抜粋: "def _fetch_segment_once(self, url: str, page_url: str) -> bytes:\n        \"\"\"1個のHLSセグメントをcurl_cffi(ブラウザ偽装)で1回だけ取得する。\n\n        リトライは行わない(_download_segment側で行う)。")
 
 
 * **引数/リクエスト**: `url: str`（セグメントの絶対URL）, `page_url: str`（Refererヘッダー設定用）
-* 根拠: [引数定義] (行番号: 981 / 抜粋: "def _fetch_segment_once(self, url: str, page_url: str) -> bytes:")
+* 根拠: [引数定義] (行番号: 991 / 抜粋: "def _fetch_segment_once(self, url: str, page_url: str) -> bytes:")
 
 
 * **戻り値/レスポンス**: `bytes`（セグメントのバイナリ本体）
@@ -772,11 +772,11 @@
 ### `ScrapingStrategy._download_segment`（Issue #397で変更）
 
 * **役割**: 1個のHLSセグメントを、`_fetch_segment_once`を指数バックオフ付きで最大`CONFIG.SEGMENT_DOWNLOAD_MAX_ATTEMPTS`（3）回試行して取得するインスタンスメソッド。**（Issue #397で修正）** 以前は`curl_cffi`を1回呼ぶだけで、数千セグメント中1つの一時的なタイムアウト（低速回線では`REQUEST_TIMEOUT`のコメントどおり起こりうる）で例外→`_download_with_ytdlp`の`finally`による`tmp_dir`全削除→連続失敗カウント加算、3回で実行中断、という形で数GBのダウンロードが丸ごと破棄されていた。再開機構も無いため、リトライを本メソッドに追加した。
-* 根拠: [_download_segmentとDocstring] (行番号: 999〜1027 / 抜粋: "def _download_segment(self, url: str, page_url: str) -> bytes:\n        \"\"\"1個のHLSセグメントを、指数バックオフ付きリトライで取得する。\n\n        #397: 以前はcurl_cffiを1回呼ぶだけで、数千セグメント中1つの一時的な\n        タイムアウト(低速回線ではREQUEST_TIMEOUTのコメントどおり起こりうる)で\n        例外→finallyのrmtreeで全フラグメント削除→連続失敗カウント加算、\n        3回で実行中断、という形で数GBのダウンロードが丸ごと破棄されていた。")
+* 根拠: [_download_segmentとDocstring] (行番号: 1009〜1037 / 抜粋: "def _download_segment(self, url: str, page_url: str) -> bytes:\n        \"\"\"1個のHLSセグメントを、指数バックオフ付きリトライで取得する。\n\n        #397: 以前はcurl_cffiを1回呼ぶだけで、数千セグメント中1つの一時的な\n        タイムアウト(低速回線ではREQUEST_TIMEOUTのコメントどおり起こりうる)で\n        例外→finallyのrmtreeで全フラグメント削除→連続失敗カウント加算、\n        3回で実行中断、という形で数GBのダウンロードが丸ごと破棄されていた。")
 
 
 * **引数/リクエスト**: `url: str`（セグメントの絶対URL）, `page_url: str`（Refererヘッダー設定用）
-* 根拠: [引数定義] (行番号: 999 / 抜粋: "def _download_segment(self, url: str, page_url: str) -> bytes:")
+* 根拠: [引数定義] (行番号: 1009 / 抜粋: "def _download_segment(self, url: str, page_url: str) -> bytes:")
 
 
 * **戻り値/レスポンス**: `bytes`（セグメントのバイナリ本体。いずれかの試行で`_fetch_segment_once`が成功した時点の内容）
@@ -794,11 +794,11 @@
 ### `ScrapingStrategy._download_segments_and_localize_manifest`
 
 * **役割**: 絶対URL化済みのm3u8マニフェスト内の各セグメント（および`#EXT-X-KEY`等の`URI`属性）を、`ThreadPoolExecutor`（`_FRAGMENT_DOWNLOAD_WORKERS`=5並列）で`_download_segment`により並行ダウンロードし、ローカルファイルの絶対`file://` URIに差し替えたマニフェストを返すインスタンスメソッド。`yt-dlp`自身にセグメント取得をさせるとTLS指紋の違いによりWAFに403でブロックされ続けることを実機の生トラフィック検証(`debug_printtraffic`)で確認したため、セグメント取得自体も`curl_cffi`経由で行い、`yt-dlp`/`ffmpeg`には取得済みのローカルファイルのみを渡す。**Issue #104の修正**により、いずれかのセグメントで例外（`BotDetectionError`含む）が発生した場合は、まだ実行が始まっていない残りのキュー済みセグメント取得を明示的にキャンセルしてから例外を再送出するようになった。
-* 根拠: [_download_segments_and_localize_manifestとDocstring] (行番号: 1029〜1101 / 抜粋: "def _download_segments_and_localize_manifest(\n        self, localized_manifest: str, page_url: str, tmp_dir: Path\n    ) -> str:")
+* 根拠: [_download_segments_and_localize_manifestとDocstring] (行番号: 1039〜1111 / 抜粋: "def _download_segments_and_localize_manifest(\n        self, localized_manifest: str, page_url: str, tmp_dir: Path\n    ) -> str:")
 
 
 * **引数/リクエスト**: `localized_manifest: str`（絶対URL化済みマニフェスト）, `page_url: str`（Refererヘッダー設定用）, `tmp_dir: Path`（セグメント保存先の一時ディレクトリ）
-* 根拠: [引数定義] (行番号: 1029〜1101 / 抜粋: "def _download_segments_and_localize_manifest(\n        self, localized_manifest: str, page_url: str, tmp_dir: Path\n    ) -> str:")
+* 根拠: [引数定義] (行番号: 1039〜1111 / 抜粋: "def _download_segments_and_localize_manifest(\n        self, localized_manifest: str, page_url: str, tmp_dir: Path\n    ) -> str:")
 
 
 * **戻り値/レスポンス**: `str`（セグメントURIをローカル`file://`パスへ差し替え済みのマニフェスト本文）
@@ -806,18 +806,18 @@
 
 
 * **副作用**: マニフェスト内の各セグメントURLを`_download_segment`で並行ダウンロードし`tmp_dir`配下へファイル書き込み（`ThreadPoolExecutor`, 最大5ワーカー）。いずれかのセグメントで例外が発生した場合（**（2026-09-06 品質監査で修正）** `as_completed`ループ中に`KeyboardInterrupt`等の`BaseException`が届いた場合も含む）は、`executor.shutdown(wait=True, cancel_futures=True)`により、まだ実行が始まっていないキュー済みのセグメント取得（＝HTTP GETリクエスト自体）をキャンセルする（Issue #104の修正、後述のエラーハンドリング参照）。
-* 根拠: [並行ダウンロードとファイル書き込み] (行番号: 1058〜1068 / 抜粋: "def _fetch_one(idx: int, url: str) -> Tuple[int, str]:\n            suffix = Path(url.split('?')[0]).suffix or '.bin'\n            local_name = f"seg_{idx:06d}{suffix}"\n            local_path = tmp_dir / local_name\n            content = self._download_segment(url, page_url)\n            local_path.write_bytes(content)")
+* 根拠: [並行ダウンロードとファイル書き込み] (行番号: 1068〜1078 / 抜粋: "def _fetch_one(idx: int, url: str) -> Tuple[int, str]:\n            suffix = Path(url.split('?')[0]).suffix or '.bin'\n            local_name = f"seg_{idx:06d}{suffix}"\n            local_path = tmp_dir / local_name\n            content = self._download_segment(url, page_url)\n            local_path.write_bytes(content)")
 
 
 * **エラーハンドリング**: 個別セグメントのダウンロード失敗（`_download_segment`が送出する例外、`BotDetectionError`含む）は`future.result()`の呼び出し元でそのまま伝播する。**Issue #104の修正（`with ThreadPoolExecutor(...) as executor:`ブロック終了時の暗黙のshutdownがキュー済み残り全件の完走を待ってしまい、モジュールDocstring/仕様書が謳う「即時セッション中断」が事実上機能していなかった不具合の修正）**により、`as_completed`ループを`try`/`except`で囲み、例外捕捉時に`executor.shutdown(wait=True, cancel_futures=True)`を明示的に呼んで未着手のキュー済みセグメントをキャンセルしたうえで、同じ例外を`raise`により再送出する（実行中だった最大`_FRAGMENT_DOWNLOAD_WORKERS`件分の完了は待つ）。**（2026-09-06 品質監査で修正）** 捕捉するのは`Exception`ではなく`BaseException`である。2回目の停止シグナルで`BatchDownloader._signal_handler`（ソースコメント上は`_handle_signal`と表記されているが、本ファイルに存在するメソッド名は`_signal_handler`）が送出する`KeyboardInterrupt`は`Exception`の派生ではないため、以前の`except Exception:`ではここを素通りして`with`ブロック終了時の暗黙の`shutdown(wait=True)`（`cancel_futures`なし）に落ち、「即時強制中断」のはずが数千件のキュー済みセグメントを完走するまで止まらなかった、というのがソースコメントに記載された変更理由である。
-* 根拠: [コメント] (行番号: 1075 / 抜粋: "idx, local_uri = future.result()  # 例外はそのまま呼び出し元へ伝播させる")
+* 根拠: [コメント] (行番号: 1085 / 抜粋: "idx, local_uri = future.result()  # 例外はそのまま呼び出し元へ伝播させる")
 * 根拠: [Issue #104修正のtry/except] (行番号: 984〜1003 / 抜粋: "try:\n                for future in as_completed(futures):\n                    idx, local_uri = future.result()  # 例外はそのまま呼び出し元へ伝播させる\n                    resolved[idx] = local_uri\n            except BaseException:", "# Exception ではなく BaseException を捕捉する: 2回目の停止シグナルで\n                # _handle_signal が送出する KeyboardInterrupt は Exception の派生ではなく、\n                # 以前はここを素通りして with ブロック終了時の shutdown(wait=True)\n                # (cancel_futures なし)に落ち、「即時強制中断」のはずが数千件の\n                # キュー済みセグメントを完走するまで止まらなかった。", "executor.shutdown(wait=True, cancel_futures=True)\n                raise")
 
 
 ### `ScrapingStrategy._prepare_fragment_tmp_dir` / `_merge_fragments_and_transfer_to_nas`（品質で追加）
 
 * **役割**: いずれも`_download_with_ytdlp`（以前は約135行の単一メソッドだった）から分離された静的/インスタンスメソッド。`_prepare_fragment_tmp_dir`は**ローカルディスク**上のセグメント取得用一時ディレクトリ(`tmp_dir`)の準備（既存ディレクトリの削除→再作成→`FileSystemManager.check_disk_space`による空き容量確認）を担う。`_merge_fragments_and_transfer_to_nas`は、セグメント取得(`_download_segments_and_localize_manifest`)→結合前の空き容量再チェック→`yt_dlp`によるローカルディスク上での結合→NAS上の一時ファイルへの`shutil.copy2`転送→ファイルサイズ検証→アトミックな`replace`、という一連の処理を担う。両メソッドとも副作用の内容自体は分離前の`_download_with_ytdlp`と完全に同一であり、`_merge_fragments_and_transfer_to_nas`が送出する例外は呼び出し元`_download_with_ytdlp`の`try/except`がそのまま捕捉する。
-* 根拠: [各メソッド定義とDocstring] (行番号: 1104〜1132, 1134〜1238 / 抜粋: "def _prepare_fragment_tmp_dir(tmp_dir: Path) -> bool:", "def _merge_fragments_and_transfer_to_nas(")
+* 根拠: [各メソッド定義とDocstring] (行番号: 1114〜1142, 1144〜1248 / 抜粋: "def _prepare_fragment_tmp_dir(tmp_dir: Path) -> bool:", "def _merge_fragments_and_transfer_to_nas(")
 
 
 * **引数/リクエスト**: `_prepare_fragment_tmp_dir(tmp_dir: Path)`。`_merge_fragments_and_transfer_to_nas(self, localized_manifest: str, page_url: str, tmp_dir: Path, local_merged_path: Path, nas_tmp_path: Path, final_path: Path)`
@@ -839,7 +839,7 @@
 ### `ScrapingStrategy._download_with_ytdlp`（品質でヘルパーメソッドへ分割）
 
 * **（Issue #538 で修正）** マニフェスト取得後、新設の静的メソッド `_select_variant_from_master(manifest_text, manifest_url)` で `#EXT-X-STREAM-INF` を含むマスタープレイリストかを判定し、該当すれば `BANDWIDTH` 最大の variant を `urljoin` した URL で `_fetch_m3u8_manifest` を取り直してからローカル化する(1段のみ)。以前は `_extract_m3u8_url` が `source`(マスター)にフォールバックした際、variant の `.m3u8` を「セグメント」として取得して `file://` 基準の相対 URI 解決に失敗し、merge 失敗・tmp 削除・失敗カウントになっていた。
-* 根拠: (行番号: 900〜916, 1254 / 抜粋: "def _select_variant_from_master(manifest_text: str, manifest_url: str) -> Optional[str]:", "variant_url = self._select_variant_from_master(manifest_text, m3u8_url)")
+* 根拠: (行番号: 910〜926, 1264 / 抜粋: "def _select_variant_from_master(manifest_text: str, manifest_url: str) -> Optional[str]:", "variant_url = self._select_variant_from_master(manifest_text, m3u8_url)")
 
 * **役割**: 抽出したm3u8 URLについて、`_fetch_m3u8_manifest`でマニフェスト本文を取得→`_localize_m3u8_manifest`で相対URIを絶対URL化したうえで、`_prepare_fragment_tmp_dir`（品質で追加）による一時ディレクトリ準備、`_merge_fragments_and_transfer_to_nas`（品質で追加）による**ローカルディスク完結の結合＋NASへの2段階転送**（PR #72でNAS上に直接結合する旧実装から変更）を呼び出し、成功時のDiscord通知・失敗時の後始末（`final_path`/`nas_tmp_path`の削除、`BotDetectionError`判定）を行う。**（品質で変更）** 以前はこれら一時ディレクトリ準備・結合・NAS転送の処理がすべて本メソッド内にベタ書きされていたため、`_prepare_fragment_tmp_dir`と`_merge_fragments_and_transfer_to_nas`（いずれも品質で追加）へ分離した。分離後も各処理の内容・エラーハンドリング・`finally`節での`tmp_dir`削除は分離前と完全に同一である。
   1. セグメント本体・差し替え済みマニフェスト(`playlist.m3u8`)は`CONFIG.LOCAL_TMP_DIR / (final_path.name + ".fragments.tmp")`という**ローカルディスク**上の一時ディレクトリ(`tmp_dir`)へ書き込む（NAS上の`save_dir`ではない）。`_prepare_fragment_tmp_dir`が、開始前に同名`tmp_dir`が残っていれば削除してから作り直し、書き込み前に`FileSystemManager.check_disk_space`で`CONFIG.LOCAL_TMP_MIN_FREE_SPACE_GB`以上の空きを確認する。
@@ -847,11 +847,11 @@
   3. `yt_dlp`の`outtmpl`は`final_path`（NAS上）ではなく`local_merged_path`（`tmp_dir`内、ローカルディスク上）を指す。ソースコメントによれば、HLSの`hlsnative`ダウンローダーはローカル`file://`入力であっても出力先(`outtmpl`)に対し「フラグメント毎に`<name>.part-FragN.part`を書き込んでから結合」という動作をするため、これをNAS上で行うと結局NAS上に数百〜数千個の小ファイルが書き込まれ、セグメント取得側で対処したのと同じNASマウント遅延由来の問題（書き込み直後の読み込みでの"fragment not found"、長時間のハング）が結合段階で再発していた（実機のNAS上に大量の`*.part-FragN.part`/`*.ytdl`が残留する形で確認済み）。
   4. 結合完了後、完成した1ファイルのみをNASへ転送する。ローカルディスク→NAS(CIFS)という異種ファイルシステム間のコピーは原子的にできないため、まず`shutil.copy2`で`nas_tmp_path`（`final_path.with_name(final_path.name + ".nastmp")`、NAS上の一時名）へコピーし、`local_merged_path.stat().st_size`と`nas_tmp_path.stat().st_size`を比較する**ファイルサイズ検証**を行う。ソースコメントによれば、NAS(CIFS)は接続が不安定な場合があり、実機のdmesgで`"sends on sock ... stuck for 15 seconds"`や`"No writable handle in writepages"`が確認されており、この場合`shutil.copy2`自体は例外を送出せず「見かけ上成功」してしまい、末尾のmoov atomが丸ごと欠落した再生不能なmp4が生成される実害が確認されている。サイズが一致しない場合は不完全な`nas_tmp_path`を削除して`OSError`を送出する。
   5. サイズ検証に成功した場合のみ、同一ファイルシステム内(NAS上)でのアトミックな`nas_tmp_path.replace(final_path)`を行い、その後Discord成功通知を送信する。
-* 根拠: [_download_with_ytdlpとヘルパー呼び出し] (行番号: 1240〜1304, 1133〜1140 / 抜粋: "def _download_with_ytdlp(self, m3u8_url: str, final_path: Path, page_url: str, save_dir: Path) -> bool:", "tmp_dir = CONFIG.LOCAL_TMP_DIR / (final_path.name + ".fragments.tmp")\n        if not self._prepare_fragment_tmp_dir(tmp_dir):\n            return False", "if not self._merge_fragments_and_transfer_to_nas(\n                localized_manifest, page_url, tmp_dir, local_merged_path, nas_tmp_path, final_path\n            ):\n                return False")
+* 根拠: [_download_with_ytdlpとヘルパー呼び出し] (行番号: 1250〜1314, 1133〜1140 / 抜粋: "def _download_with_ytdlp(self, m3u8_url: str, final_path: Path, page_url: str, save_dir: Path) -> bool:", "tmp_dir = CONFIG.LOCAL_TMP_DIR / (final_path.name + ".fragments.tmp")\n        if not self._prepare_fragment_tmp_dir(tmp_dir):\n            return False", "if not self._merge_fragments_and_transfer_to_nas(\n                localized_manifest, page_url, tmp_dir, local_merged_path, nas_tmp_path, final_path\n            ):\n                return False")
 
 
 * **引数/リクエスト**: `m3u8_url: str`, `final_path: Path`（NAS上の最終保存先）, `page_url: str`, `save_dir: Path`
-* 根拠: [引数定義] (行番号: 1240 / 抜粋: "def _download_with_ytdlp(self, m3u8_url: str, final_path: Path, page_url: str, save_dir: Path) -> bool:")
+* 根拠: [引数定義] (行番号: 1250 / 抜粋: "def _download_with_ytdlp(self, m3u8_url: str, final_path: Path, page_url: str, save_dir: Path) -> bool:")
 
 
 * **戻り値/レスポンス**: `bool`（NAS転送・サイズ検証まで成功時`True`。マニフェスト取得失敗・一時ディレクトリ作成失敗・ローカルディスク空き容量不足（初回/結合前の再チェックいずれか）・ダウンロード失敗時は`False`）
@@ -869,7 +869,7 @@
 ### `BatchDownloader.__init__`（D-L3で変更）
 
 * **役割**: HTTPセッションの生成、シグナルハンドラ(`SIGINT`/`SIGTERM`)の登録、ダウンロード履歴の読み込みを行うコンストラクタ。**（D-L3で追加）** `self._interrupt_count`（受信シグナル回数のカウンタ）を`0`で初期化する。`_shutdown_requested`フラグへの変換だけでは、進行中のタスク（yt-dlpによる数GB規模のダウンロード等）がメインループの次回チェック（タスク境界）まで止まらないため、`_signal_handler`が2回目以降のシグナルを検知して即座に強制中断できるようにするためのカウンタ。
-* 根拠: [__init__とD-L3コメント] (行番号: 1310〜1320, 1313 / 抜粋: "def __init__(self):", "# D-L3: シグナルを_shutdown_requestedへフラグ化するだけでは、進行中の\n        # タスク(yt-dlpによる数GB規模のダウンロード等)はメインループの次回\n        # チェック(タスク境界)まで止まらない。2回目以降のシグナルでは即座に\n        # KeyboardInterruptを送出し、実行中の処理を強制的に中断できるようにする。\n        self._interrupt_count = 0")
+* 根拠: [__init__とD-L3コメント] (行番号: 1320〜1330, 1323 / 抜粋: "def __init__(self):", "# D-L3: シグナルを_shutdown_requestedへフラグ化するだけでは、進行中の\n        # タスク(yt-dlpによる数GB規模のダウンロード等)はメインループの次回\n        # チェック(タスク境界)まで止まらない。2回目以降のシグナルでは即座に\n        # KeyboardInterruptを送出し、実行中の処理を強制的に中断できるようにする。\n        self._interrupt_count = 0")
 
 
 * **引数/リクエスト**: なし（`self`のみ）
@@ -884,12 +884,12 @@
 ### `BatchDownloader._signal_handler`（D-L3で変更）
 
 * **役割**: `SIGINT`/`SIGTERM`受信時に、1回目は停止フラグ(`_shutdown_requested`)を立ててメインループを安全に終了させ、**（D-L3で追加）** 2回目以降は`self._interrupt_count`が2以上になったことを検知して即座に`KeyboardInterrupt`を送出し、実行中の処理（進行中のダウンロード等）を強制中断するハンドラ。以前は`_shutdown_requested`フラグを立てるだけで、進行中のタスクを止める手段が無く、数GB規模のダウンロード中にシグナルを送っても現在のタスクが完了するまで実質的に終了しなかった。
-* 根拠: [_signal_handlerとD-L3コメント] (行番号: 1322〜1332 / 抜粋: "def _signal_handler(self, signum: int, frame: Any) -> None:\n        self._interrupt_count += 1\n        if self._interrupt_count == 1:" / "# D-L3: 1回目のシグナル後もタスクが終わらない(数GB規模のダウンロード中\n        # 等)場合、2回目のシグナルで即座に強制中断する。ロック解放は\n        # run()のtry/finallyが担保する。\n        raise KeyboardInterrupt(\"second interrupt signal received; forcing immediate shutdown\")")
+* 根拠: [_signal_handlerとD-L3コメント] (行番号: 1332〜1342 / 抜粋: "def _signal_handler(self, signum: int, frame: Any) -> None:\n        self._interrupt_count += 1\n        if self._interrupt_count == 1:" / "# D-L3: 1回目のシグナル後もタスクが終わらない(数GB規模のダウンロード中\n        # 等)場合、2回目のシグナルで即座に強制中断する。ロック解放は\n        # run()のtry/finallyが担保する。\n        raise KeyboardInterrupt(\"second interrupt signal received; forcing immediate shutdown\")")
 
 
 * **引数/リクエスト**: `signum: int`, `frame: Any`
 * **戻り値/レスポンス**: `None`（1回目）。**（D-L3で追加）** 2回目以降は`KeyboardInterrupt`を送出するため呼び出し元へは制御が戻らない。
-* 根拠: [引数と戻り値ヒント] (行番号: 1322 / 抜粋: "def _signal_handler(self, signum: int, frame: Any) -> None:")
+* 根拠: [引数と戻り値ヒント] (行番号: 1332 / 抜粋: "def _signal_handler(self, signum: int, frame: Any) -> None:")
 
 
 * **副作用**: `self._interrupt_count`のインクリメント、1回目は`self._shutdown_requested`を`True`に変更しログ出力、2回目以降はCRITICALログ出力後に`KeyboardInterrupt`を送出（ロックファイルの解放は`run`の`try/finally`が担保する）。
@@ -902,12 +902,12 @@
 ### `BatchDownloader._get_strategy`
 
 * **役割**: URLの内容(`missav` を含むか)に応じて使用するダウンロード戦略インスタンスを決定する。**(Issue #535)** 以前あった「YouTube で機能フラグが無効なら `None` を返す」分岐は、`_prepare_tasks` が `ENABLE_YOUTUBE_DL=False` のとき YouTube タスクを先に除外するため到達不能なデッドコードであり、削除して戻り値を非 `Optional` にした(呼び出し側の `None` チェックも削除済み)。
-* 根拠: [_get_strategy] (行番号: 1334〜1343 / 抜粋: "def _get_strategy(self, url: str) -> DownloadStrategy:")
+* 根拠: [_get_strategy] (行番号: 1344〜1353 / 抜粋: "def _get_strategy(self, url: str) -> DownloadStrategy:")
 
 
 * **引数/リクエスト**: `url: str`
 * **戻り値/レスポンス**: `DownloadStrategy`（`ScrapingStrategy` または `UniversalYtDlpStrategy`。`None` は返さない）
-* 根拠: [戻り値ヒント] (行番号: 1334 / 抜粋: "def _get_strategy(self, url: str) -> DownloadStrategy:")
+* 根拠: [戻り値ヒント] (行番号: 1344 / 抜粋: "def _get_strategy(self, url: str) -> DownloadStrategy:")
 
 
 * **副作用**: なし(**Issue #535** で「YouTube 機能が無効なURLのログ出力」も分岐ごと削除された。YouTube タスクの除外とログは `_prepare_tasks` 側で行う)。
@@ -920,12 +920,12 @@
 ### `BatchDownloader._collect_tasks`
 
 * **役割**: `list.txt`と`list/*.txt`の全ファイルからURLを読み込み、コメント行(`#`始まり)・空行・履歴済みURL・重複URLを除外したうえでソース名ごとにグループ化し、`_round_robin_flatten`でラウンドロビン順に平坦化した`DownloadTask`一覧を生成する。**（Issue #184で修正）** 以前は`list/*.txt`側の読み込みのみ`try/except`で保護されており、`list.txt`側にはこの保護が無かった。`list.txt`が非UTF-8バイト等で読み込み失敗すると未処理例外が`_collect_tasks`全体を中断させ、本来は独立して処理されるはずの`list/*.txt`側のタスクまで巻き添えで処理されなくなっていた。`list.txt`の読み込みも`list/*.txt`側と同じ`try/except`パターンで保護し、失敗時はエラーログを出力したうえで`list/*.txt`側の処理を継続するよう修正した。
-* 根拠: [_collect_tasks] (行番号: 1345〜1393 / 抜粋: "def _collect_tasks(self) -> List[DownloadTask]:")
+* 根拠: [_collect_tasks] (行番号: 1355〜1403 / 抜粋: "def _collect_tasks(self) -> List[DownloadTask]:")
 
 
 * **引数/リクエスト**: なし
 * **戻り値/レスポンス**: `List[DownloadTask]`
-* 根拠: [戻り値ヒント] (行番号: 1345 / 抜粋: "def _collect_tasks(self) -> List[DownloadTask]:")
+* 根拠: [戻り値ヒント] (行番号: 1355 / 抜粋: "def _collect_tasks(self) -> List[DownloadTask]:")
 
 
 * **副作用**: `list.txt`および`list/`配下の`*.txt`ファイルの読み込み。
@@ -943,7 +943,7 @@
 
 
 * **引数/リクエスト**: `skipped_tasks: List[DownloadTask]`
-* 根拠: [引数定義] (行番号: 1395 / 抜粋: "def _purge_skipped_tasks(self, skipped_tasks: List[DownloadTask]) -> None:")
+* 根拠: [引数定義] (行番号: 1405 / 抜粋: "def _purge_skipped_tasks(self, skipped_tasks: List[DownloadTask]) -> None:")
 
 
 * **戻り値/レスポンス**: `None`
@@ -961,11 +961,11 @@
 ### `BatchDownloader._sleep_between_tasks`
 
 * **役割**: 次のタスクまで待機する。固定間隔だと機械的なアクセスパターンとして検知されやすいため、URLの種類（YouTube/missav/その他）に応じたランダムなジッター範囲から待機時間を決定する。
-* 根拠: [メソッド定義とDocstring] (行番号: 1459〜1474 / 抜粋: "def _sleep_between_tasks(self, url: str) -> None:\n        """次のタスクまで待機する。")
+* 根拠: [メソッド定義とDocstring] (行番号: 1469〜1484 / 抜粋: "def _sleep_between_tasks(self, url: str) -> None:\n        """次のタスクまで待機する。")
 
 
 * **引数/リクエスト**: `url: str`
-* 根拠: [引数定義とDocstring] (行番号: 1459 / 抜粋: "def _sleep_between_tasks(self, url: str) -> None:")
+* 根拠: [引数定義とDocstring] (行番号: 1469 / 抜粋: "def _sleep_between_tasks(self, url: str) -> None:")
 
 
 * **戻り値/レスポンス**: `None`
@@ -982,12 +982,12 @@
 ### `BatchDownloader.run`（D-L4で変更）
 
 * **役割**: ロックファイル(`fcntl.flock`)による多重起動防止を行ったうえで`_run_locked`を呼び出す、実行のエントリーポイント。ロック取得に失敗した場合は即座に終了する。
-* 根拠: [run] (行番号: 1476〜1497 / 抜粋: "def run(self) -> None:")
+* 根拠: [run] (行番号: 1486〜1507 / 抜粋: "def run(self) -> None:")
 
 
 * **引数/リクエスト**: なし
 * **戻り値/レスポンス**: `None`
-* 根拠: [戻り値ヒント] (行番号: 1476 / 抜粋: "def run(self) -> None:")
+* 根拠: [戻り値ヒント] (行番号: 1486 / 抜粋: "def run(self) -> None:")
 
 
 * **副作用**: ロックファイルのオープン・排他ロック取得・解放、`_run_locked`の呼び出し。
@@ -1001,7 +1001,7 @@
 ### `BatchDownloader._preflight_checks` / `_prepare_tasks` / `_process_tasks`（品質で追加）
 
 * **役割**: いずれも`_run_locked`（以前は約120行の単一メソッドだった）から分離されたインスタンスメソッド。`_preflight_checks`は、ロック取得後最初に行うべき前提条件チェック（**Issue #398**の`FileSystemManager.sweep_stale_fragment_dirs()`による残留一時ディレクトリの掃除、依存関係チェック、クールダウン確認、時間帯確認、NASマウント確認）をまとめ、いずれかで中断すべき場合は`False`を返す。`_prepare_tasks`は、`_collect_tasks`によるタスク収集、YouTube機能無効時のフィルタリング＆パージ（`_purge_skipped_tasks`）、`MAX_TASKS_PER_RUN`による1回あたりのタスク数上限適用を行い、今回実行対象のタスクリストを返す（実行対象が無ければ空リスト）。`_process_tasks`は、収集済みタスクを順次`DownloadStrategy.download`で処理するメインループ（ボット検知時の即時中断、連続失敗閾値到達時の中断、タスク間の`_sleep_between_tasks`を含む）を担う。3メソッドとも分離前の`_run_locked`と処理内容・ログ出力・エラーハンドリングは完全に同一である。
-* 根拠: [各メソッド定義とDocstring] (行番号: 1499〜1532, 1534〜1577, 1579〜1631 / 抜粋: "def _preflight_checks(self) -> bool:", "def _prepare_tasks(self) -> List[DownloadTask]:", "def _process_tasks(self, tasks: List[DownloadTask]) -> None:")
+* 根拠: [各メソッド定義とDocstring] (行番号: 1509〜1542, 1544〜1587, 1589〜1641 / 抜粋: "def _preflight_checks(self) -> bool:", "def _prepare_tasks(self) -> List[DownloadTask]:", "def _process_tasks(self, tasks: List[DownloadTask]) -> None:")
 
 
 * **引数/リクエスト**: `_preflight_checks(self)`、`_prepare_tasks(self)`、`_process_tasks(self, tasks: List[DownloadTask])`
@@ -1023,12 +1023,12 @@
 ### `BatchDownloader._run_locked`（品質でヘルパーメソッドへ分割）
 
 * **役割**: ロック取得後のメイン処理本体。**（品質で変更）** 以前は前提条件チェック・タスク収集/フィルタリング・メインループが全て本メソッド内にベタ書きされていたため、`_preflight_checks`・`_prepare_tasks`・`_process_tasks`（いずれも品質で追加）へ分離した。本メソッドは、`_preflight_checks`が`False`を返せば即`return`、`_prepare_tasks`が空リストを返せば即`return`、それ以外は起動バナーのログを出力したうえで`_process_tasks`へ委譲する、という3ステップのみで構成される。分離後も各処理の内容・ログ出力・エラーハンドリングは分離前と完全に同一である。
-* 根拠: [_run_locked全体] (行番号: 1633〜1647 / 抜粋: "def _run_locked(self) -> None:\n        if not self._preflight_checks():\n            return\n\n        tasks = self._prepare_tasks()\n        if not tasks:\n            return" / "self._process_tasks(tasks)")
+* 根拠: [_run_locked全体] (行番号: 1643〜1657 / 抜粋: "def _run_locked(self) -> None:\n        if not self._preflight_checks():\n            return\n\n        tasks = self._prepare_tasks()\n        if not tasks:\n            return" / "self._process_tasks(tasks)")
 
 
 * **引数/リクエスト**: なし
 * **戻り値/レスポンス**: `None`
-* 根拠: [戻り値ヒント] (行番号: 1633 / 抜粋: "def _run_locked(self) -> None:")
+* 根拠: [戻り値ヒント] (行番号: 1643 / 抜粋: "def _run_locked(self) -> None:")
 
 
 * **副作用**: `_preflight_checks`/`_prepare_tasks`/`_process_tasks`（いずれも品質で追加）への委譲による間接的な副作用と、起動バナーのログ出力。
@@ -1180,7 +1180,7 @@ flowchart TD
 * **多重起動防止**: `fcntl.flock` によるロックファイル制御が導入されており、cron等での実行が重複した場合に `list.txt` / `list/*.txt` への同時読み書き競合を防いでいる（`run`メソッド）。**（D-L4で修正）** ロック競合時の終了は`sys.exit(1)`から`return`（終了コード`0`）へ変更された。多重起動スキップは想定内の正常系であり、以前は`run_task.sh`側がこれをERRORとして誤記録していた。
 * **（D-L3で追加）2回目のシグナルで強制中断**: `_signal_handler`は1回目のシグナルで`_shutdown_requested`フラグを立てるだけ（現在のタスク完了後にメインループが`break`する）だが、進行中のタスク（yt-dlpによる数GB規模のダウンロード等）はこれだけでは止まらない。`self._interrupt_count`が2以上（＝2回目以降のシグナル）になった時点で即座に`KeyboardInterrupt`を送出し、実行中の処理を強制的に中断できるようにした。ただしこれはPythonのシグナル配信の仕組み（メインスレッドで次のバイトコード境界、またはブロッキングI/Oの再試行時に例外が届く）に依存するベストエフォートであり、`ThreadPoolExecutor`のワーカースレッド内で実行中の処理（`ScrapingStrategy._download_segments_and_localize_manifest`のセグメント取得等）を即座に止める保証はない（ロックファイルの解放自体は`run`の`try/finally`が確実に行う）。**（2026-09-06 品質監査で修正）** ただし`_download_segments_and_localize_manifest`の`as_completed`ループ（メインスレッド）に`KeyboardInterrupt`が届いた場合については、同ループを囲む`except BaseException:`が捕捉して`executor.shutdown(wait=True, cancel_futures=True)`を呼ぶため、未着手のキュー済みセグメント取得はキャンセルされる（実行中の最大`_FRAGMENT_DOWNLOAD_WORKERS`件の完了は待つ）。以前は`except Exception:`だったため`KeyboardInterrupt`が素通りし、`with`ブロック終了時の暗黙の`shutdown(wait=True)`でキュー済み全件の完走を待っていた。
 * 根拠: [_download_segments_and_localize_manifestのexcept BaseException] (行番号: 988, 997〜1003 / 抜粋: "except BaseException:" / "# Exception ではなく BaseException を捕捉する: 2回目の停止シグナルで\n                # _handle_signal が送出する KeyboardInterrupt は Exception の派生ではなく、\n                # 以前はここを素通りして with ブロック終了時の shutdown(wait=True)\n                # (cancel_futures なし)に落ち" / "executor.shutdown(wait=True, cancel_futures=True)\n                raise")
-* 根拠: [_signal_handlerのD-L3コメント] (行番号: 1328〜1330 / 抜粋: "# D-L3: 1回目のシグナル後もタスクが終わらない(数GB規模のダウンロード中\n        # 等)場合、2回目のシグナルで即座に強制中断する。ロック解放は\n        # run()のtry/finallyが担保する。")
+* 根拠: [_signal_handlerのD-L3コメント] (行番号: 1338〜1340 / 抜粋: "# D-L3: 1回目のシグナル後もタスクが終わらない(数GB規模のダウンロード中\n        # 等)場合、2回目のシグナルで即座に強制中断する。ロック解放は\n        # run()のtry/finallyが担保する。")
 * **（D-L1で修正）outtmplへのディレクトリ埋め込み回避**: `UniversalYtDlpStrategy.download`は以前、保存先ディレクトリ(`target_dir`)をf-stringで`outtmpl`文字列に直接連結していたため、リストファイル名由来の`source_name`に`'%'`が含まれる場合にyt-dlpのテンプレート展開と衝突しテンプレートエラーになりうった。`'paths': {'home': str(target_dir)}`でディレクトリ指定を分離し、`outtmpl`はファイル名部分のみのテンプレートにした。同様のパターン（ユーザー制御可能な文字列を`outtmpl`へ直接連結すること）を新たに追加する際は注意すること。
 * **（D-L2で修正）メタデータ取得の二重リクエスト解消**: `UniversalYtDlpStrategy.download`は以前、`extract_info(download=False)`でメタデータを取得した後、改めて`ydl.download([task.url])`を呼んでおり、ネットワークリクエストが2回発生していた（ボット検知対策として抑えているはずのアクセス回数を自ら増やしていた）。取得済みの`info`を`ydl.process_ie_result(info, download=True)`へ渡すことで1回のリクエストに統一した。
 * **（D-L5で修正）JSパッカーのradix取り違え**: `ScrapingStrategy._extract_m3u8_url`は以前、正規表現で捕捉したパッカーの基数(`a`)を無視し、単語索引の復元を常にbase36固定（36文字にmod 36）で行っていた。radixが36以外（典型的には62）のページでは索引文字列を取り違え、対応する単語へ正しく置換できずm3u8抽出に失敗しうった。捕捉した`radix`をモジュールレベル関数`_packer_base_n_digits`に渡して正しい進数変換を行うよう修正した。
@@ -1192,7 +1192,7 @@ flowchart TD
 * 根拠: [_download_with_ytdlpとverify_nas_mountのコメント] (行番号: 858〜867, 926〜934, 151〜153 / 抜粋: "yt-dlpによる結合(merge)先もローカルディスクにする。以前はここに\n        # final_path(NAS上)を直接指定していたが", "NAS(CIFS)は接続が不安定な場合があり、実機のdmesgでも\n        # "sends on sock ... stuck for 15 seconds"や"No writable handle\n        # in writepages"", "REQUIRE_NAS_MOUNT: bool = os.getenv("DDD_REQUIRE_NAS_MOUNT", "true").lower() == "true"")
 * **missav専用ロジックの脆弱性**: `_extract_m3u8_url` はmissavサイト側のJS難読化パターン（`eval(function(p,a,c,k,e,d)...`）や変数名（`source1280`等）にハードコードで依存しており、サイト構造の変更時に抽出が失敗する可能性がある（フォールバック抽出パターンは用意されている）。
 * **`curl_cffi`によるTLS指紋(WAF)回避の脆弱性**: `_fetch_m3u8_manifest`のDocstringによれば、missavのm3u8はCloudflareのボットチャレンジがかかったCDNで配信されており、`yt-dlp`の`impersonate`指定は最初のリクエストにしか効かない（内部の再取得リクエストには引き継がれない）ことが実機検証で確認されている。また`_download_segments_and_localize_manifest`のDocstringによれば、`yt-dlp`自身の"requests"ネットワークハンドラは独自のSSLContextを使うためTLS指紋(JA3)がブラウザ/素のrequestsと異なり、WAFに403でブロックされ続けることを実機の生トラフィック検証(`debug_printtraffic`)で確認したとされている。そのためマニフェスト取得・セグメント取得の両方を`curl_cffi`の`impersonate="chrome"`偽装に置き換えているが、これは裏を返せば`curl_cffi`のChrome偽装プロファイルが実際のChromeのTLS/HTTP指紋と一致しなくなった場合や、CDN側が`curl_cffi`のChrome偽装自体を検知してブロックするようになった場合には、同じ問題が再発するリスクを内包している。
-* 根拠: [_fetch_m3u8_manifest / _download_segments_and_localize_manifestのDocstring] (行番号: 925, 1037〜1040 / 抜粋: "impersonate設定が引き継がれない(yt-dlp側の制限。実機検証で403の再現を確認済み)。", "ハンドラが独自のSSLContextを使うためTLS指紋(JA3)がブラウザ/素のrequests\n        とは異なり、User-Agent等のヘッダーを完全に一致させてもWAFに403で\n        ブロックされ続けることを実機の生トラフィック検証(debug_printtraffic)で\n        確認した。")
+* 根拠: [_fetch_m3u8_manifest / _download_segments_and_localize_manifestのDocstring] (行番号: 935, 1047〜1050 / 抜粋: "impersonate設定が引き継がれない(yt-dlp側の制限。実機検証で403の再現を確認済み)。", "ハンドラが独自のSSLContextを使うためTLS指紋(JA3)がブラウザ/素のrequests\n        とは異なり、User-Agent等のヘッダーを完全に一致させてもWAFに403で\n        ブロックされ続けることを実機の生トラフィック検証(debug_printtraffic)で\n        確認した。")
 * **状態のミスマッチ**: プログラム実行中に手動で `history.txt` やリストファイルが編集された場合、インメモリのタスク一覧とディスク上の状態に乖離が生じる可能性がある。
 * **クールダウンファイルの信頼性**: `CooldownManager.is_in_cooldown`はクールダウンファイルの内容が壊れている場合、安全側（＝クールダウンしない）に倒す設計であり、意図せずクールダウンが無効化されるリスクがある一方、システム停止よりは優先される設計判断となっている。
 * **`BOT_DETECTION_MARKERS`は数字・フレーズを問わず単語境界一致に統一済み（Issue #467）**: `_is_bot_detection_error`は当初、"429"/"403"/"503"のような数字のみのマーカーだけを正規表現の単語境界(`\b`)で厳密に判定し、"sign in to confirm you're not a bot"等のフレーズマーカーは部分文字列一致(`in`)のままだった。動画IDなどに埋め込まれた偶然の数字列（例:「AbC403XyZ」）への誤検知は数字マーカー側の`\b`化で解消済みだったが、フレーズマーカー側にも「無関係なログにたまたま同一フレーズが含まれる場合の誤検知」という同種のリスクが残っていたため、Issue #467でマーカー種別を問わず`\b`による単語境界一致へ統一した。**（Issue #396で修正）** 以前の`"sign in to confirm"`はyt-dlpの年齢制限メッセージ（"Sign in to confirm your age..."）にも一致し、年齢制限動画1本で12時間の全停止に入っていた（`ENABLE_YOUTUBE_DL=true`環境で顕在化）。マーカーを"not a bot"まで含む文言へ絞り、`BOT_DETECTION_EXCLUDED_MARKERS`（"confirm your age"）を含むメッセージは判定より優先して除外する。新たなマーカーを追加する際は、`\b`（正規表現の単語境界）による一致になる点を踏まえ、yt-dlpの他のサインイン系メッセージ（年齢制限・会員限定等）に意図せず一致しないか確認すること。回帰テストは`test_batch_download_discord_fixes.py`の`TestIsBotDetectionError`。**（2026-09-06 品質監査で修正）** 数字マーカー（`marker.isdigit()`が真のもの）は`\b`ではなく`(?<![\w\-/.])NNN(?![\w\-/]|\.\w)`で判定するようになった。`\b`は`-`・`/`・`.`も単語境界とみなすため、品番・URLパス・一時ファイル名に埋め込まれた数字列（"ssis-403"、"/dm18/ja/ssis-403"、"ssni-429.mp4.fragments"、"seg-403-v1"等）にも一致し、通信エラー1件で12時間クールダウンに入っていた。前後が英数字・`_`・`-`・`/`・`.`（後続については「`.`＋英数字」）のいずれかであれば識別子の一部とみなして除外し、"HTTP Error 403: Forbidden"・"too many 503 error responses"・"error 429."のような文言は引き続き一致する。フレーズマーカーは従来どおり`\b...\b`のままである。
