@@ -1,5 +1,6 @@
 # MY_HOME_SYSTEM/tests/test_nas_monitor.py
 import unittest
+import pytest
 import sys
 import os
 import subprocess
@@ -677,3 +678,110 @@ class TestNasMonitorStateFileRobustness(unittest.TestCase):
                 self.assertEqual(
                     monitor._load_state(), {"is_healthy": False, "last_cleanup_date": "2026-09-16"}
                 )
+
+
+_FULL_USAGE = {"percent": 100.0, "used_gb": 5554.0, "total_gb": 5554.0, "free_gb": 0.0}
+
+
+def _stub_monitor(monkeypatch, state, usages, write_ok=True, freed_gb=0.0):
+    """run() の外部依存を差し替えたモニターと、送信した (本文, チャンネル) の記録を返す。"""
+    import monitors.nas_monitor as nm
+
+    monitor = NasMonitor()
+    remaining = list(usages)
+    sent, saved = [], []
+    monkeypatch.setattr(monitor, "check_ping", lambda: True)
+    monkeypatch.setattr(monitor, "check_mount", lambda: True)
+    monkeypatch.setattr(monitor, "check_write_permission", lambda: write_ok)
+    monkeypatch.setattr(monitor, "get_disk_usage", lambda: remaining.pop(0) if len(remaining) > 1 else remaining[0])
+    monkeypatch.setattr(monitor, "save_to_db", lambda ping, mount, usage: saved.append(usage))
+    monkeypatch.setattr(monitor, "run_retention_cleanup", lambda: freed_gb)
+    monkeypatch.setattr(monitor, "_load_state", lambda: state)
+    monkeypatch.setattr(monitor, "_save_state", lambda s: state.update(s))
+    monkeypatch.setattr(nm, "send_push", lambda msgs, **k: sent.append((msgs[0]["text"], k.get("channel"))))
+    return monitor, sent, saved
+
+
+class TestNasCapacityPrevention:
+    """2026-12-01 の NAS 満杯障害の再発防止(Issue #902 の再発)。"""
+
+    def test_full_alert_is_sent_once_while_write_check_fails(self, monkeypatch):
+        state = {"is_healthy": False}
+        monitor, sent, saved = _stub_monitor(monkeypatch, state, [_FULL_USAGE], write_ok=False)
+
+        monitor.run()
+        monitor.run()
+
+        assert [channel for _text, channel in sent] == ["error"]
+        assert "容量不足警告" in sent[0][0]
+        assert saved == [_FULL_USAGE, _FULL_USAGE]
+
+    def test_warns_when_cleanup_does_not_free_space(self, monkeypatch):
+        from freezegun import freeze_time
+        state = {"is_healthy": True, "last_report_date": "2026-09-06"}
+        usage = {"percent": 50.0, "used_gb": 2700.0, "total_gb": 5554.0, "free_gb": 2854.0}
+        monitor, sent, _saved = _stub_monitor(monkeypatch, state, [usage, usage], freed_gb=60.0)
+
+        with freeze_time("2026-09-06 00:05:00"):
+            monitor.run()
+
+        assert len(sent) == 1 and "空きが増えていません" in sent[0][0]
+        assert sent[0][1] == "error"
+
+    def test_no_warning_when_cleanup_frees_space(self, monkeypatch):
+        from freezegun import freeze_time
+        state = {"is_healthy": True, "last_report_date": "2026-09-06"}
+        before = {"percent": 50.0, "used_gb": 2700.0, "total_gb": 5554.0, "free_gb": 2854.0}
+        after = {"percent": 49.0, "used_gb": 2642.0, "total_gb": 5554.0, "free_gb": 2912.0}
+        monitor, sent, _saved = _stub_monitor(monkeypatch, state, [before, after], freed_gb=60.0)
+
+        with freeze_time("2026-09-06 00:05:00"):
+            monitor.run()
+
+        assert sent == []
+
+    @pytest.mark.parametrize("percent,channel", [(93.0, "report"), (95.0, "error")])
+    def test_critical_usage_goes_to_error_channel(self, monkeypatch, percent, channel):
+        state = {"is_healthy": True, "last_cleanup_date": "2999-01-01"}
+        usage = dict(_FULL_USAGE, percent=percent)
+        monitor, sent, _saved = _stub_monitor(monkeypatch, state, [usage])
+        monkeypatch.setattr("monitors.nas_monitor.get_now_jst", lambda: __import__("datetime").datetime(2999, 1, 1, 9, 0))
+
+        monitor.run()
+
+        assert [c for _text, c in sent] == [channel]
+
+    def test_only_nas_deletions_are_counted(self, monkeypatch, tmp_path):
+        monitor = NasMonitor()
+        monitor.mount_point = str(tmp_path / "nas")
+        monkeypatch.setattr(config, "NVR_RECORD_DIR", str(tmp_path / "nas" / "nvr"), raising=False)
+        monkeypatch.setattr(config, "DB_BACKUPS_DIR", None, raising=False)
+        monkeypatch.setattr(config, "BASE_DIR", str(tmp_path / "local"), raising=False)
+        monkeypatch.setattr(config, "FALLBACK_ROOT", str(tmp_path / "fallback"), raising=False)
+        monkeypatch.setattr(config, "ASSETS_DIR", str(tmp_path / "local_assets"), raising=False)
+        monkeypatch.setattr(monitor, "cleanup_old_files",
+                            lambda *a, **k: {"deleted_count": 1, "freed_gb": 7.0})
+        monkeypatch.setattr(monitor, "_run_db_row_retention", lambda: [])
+        monkeypatch.setattr("monitors.nas_monitor.send_push", lambda *a, **k: None)
+
+        assert monitor.run_retention_cleanup() == 7.0
+
+    def test_unknown_usage_is_recorded_as_null(self, isolated_db):
+        NasMonitor().save_to_db(ping_ok=True, mount_ok=True, usage=None)
+
+        with get_db_cursor() as cur:
+            row = cur.execute("SELECT percent FROM nas_records ORDER BY id DESC LIMIT 1").fetchone()
+
+        assert row["percent"] is None
+
+    def test_hanging_disk_usage_returns_none(self, monkeypatch):
+        release = threading.Event()
+        monitor = NasMonitor()
+        monitor.timeout = 0.1
+        monkeypatch.setattr("monitors.nas_monitor.shutil.disk_usage", lambda _p: release.wait(5))
+
+        try:
+            assert monitor.get_disk_usage() is None
+        finally:
+            release.set()
+

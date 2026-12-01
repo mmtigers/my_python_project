@@ -5,6 +5,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from typing import Dict, Optional, Any, Tuple
 
@@ -28,6 +29,16 @@ DB_BACKUP_KEEP_MIN_GENERATIONS: int = 7
 # バックアップのファイル名に入る日時(`home_system_20261124_040000.db` / `devices_20261124_040000.json`)。
 # これを除いた名前を「種類」とみなし、種類ごとに最新の世代を数える。
 _BACKUP_TIMESTAMP_RE = re.compile(r"_\d{8}_\d{6}")
+
+# 容量不足警告を出す使用率(超えたら1日1回)
+NAS_FULL_ALERT_PERCENT: float = 90.0
+# この使用率以上は定期レポート用の report ではなく error チャンネルへ送る
+NAS_CRITICAL_PERCENT: float = 95.0
+# 2026-12-01 の満杯障害: NAS の共有でごみ箱が有効だと、削除したファイルは trashbox へ
+# 移るだけで空きが増えない(Issue #902 の再発)。NAS 上でこのGB以上を削除したのに、
+# 使用量の減りが削除量のこの割合に満たなければ警告する。
+CLEANUP_VERIFY_MIN_GB: float = 5.0
+CLEANUP_VERIFY_MIN_RATIO: float = 0.5
 
 # ロガー設定
 logger = setup_logging("nas_monitor")
@@ -265,9 +276,29 @@ class NasMonitor:
                         logger.warning(f"空ディレクトリの削除に失敗しました: {dir_path}: {e}")
 
     def get_disk_usage(self) -> Optional[Dict[str, float]]:
-        """ディスク使用量を取得 (GB単位)"""
+        """ディスク使用量を取得 (GB単位)
+
+        書き込みチェックに失敗している間も呼ぶため、無応答の CIFS で監視ごと止まらないよう
+        別スレッドで取得して `self.timeout` 秒だけ待つ(時間切れは None)。
+        """
+        outcome: Dict[str, Any] = {}
+
+        def _probe() -> None:
+            try:
+                outcome["usage"] = shutil.disk_usage(self.mount_point)
+            except Exception as e:
+                outcome["error"] = e
+
+        probe = threading.Thread(target=_probe, daemon=True)
+        probe.start()
+        probe.join(self.timeout)
+        if probe.is_alive():
+            logger.warning(f"Disk usage check timed out ({self.timeout}s): {self.mount_point}")
+            return None
         try:
-            total, used, free = shutil.disk_usage(self.mount_point)
+            if "error" in outcome:
+                raise outcome["error"]
+            total, used, free = outcome["usage"]
             return {
                 "total_gb": round(total / (2**30), 2),
                 "used_gb": round(used / (2**30), 2),
@@ -338,8 +369,12 @@ class NasMonitor:
         result["freed_gb"] = round(freed_bytes / (2**30), 2)
         return result
 
-    def run_retention_cleanup(self) -> None:
-        """保持期間を超えたNVR録画・カメラスナップショット・DBバックアップを削除する。"""
+    def run_retention_cleanup(self) -> float:
+        """保持期間を超えたNVR録画・カメラスナップショット・DBバックアップを削除する。
+
+        Returns:
+            float: NAS(マウントポイント配下)で削除したファイルの合計サイズ(GB)。
+        """
         targets = [
             ("NVR録画", getattr(config, "NVR_RECORD_DIR", None),
              getattr(config, "RECORDING_RETENTION_DAYS", 30), (".mp4",)),
@@ -383,11 +418,15 @@ class NasMonitor:
         ]
 
         summary_lines = []
+        nas_prefix = os.path.join(self.mount_point, "")
+        nas_freed_gb = 0.0
         for label, directory, retention_days, extensions, *rest in targets:
             if not directory:
                 continue
             keep_newest = rest[0] if rest else 0
             result = self.cleanup_old_files(directory, retention_days, extensions, keep_newest=keep_newest)
+            if directory.startswith(nas_prefix):
+                nas_freed_gb += result["freed_gb"]
             if result["deleted_count"] > 0:
                 logger.info(
                     f"🗑️ Cleanup {label} ({directory}): "
@@ -406,6 +445,55 @@ class NasMonitor:
                 [{"type": "text", "text": "🗑️ **古いファイルの自動削除**\n" + "\n".join(summary_lines)}],
                 target="discord", channel="report"
             )
+        return nas_freed_gb
+
+    def _run_cleanup_and_verify(self, before: Dict[str, float]) -> Dict[str, float]:
+        """保持期間削除を実行し、削除したぶん NAS の空きが増えたかを確かめる。
+
+        録画は削除の間も増えるが、削除にかかる時間の増分は削除量に比べて小さい。
+
+        Returns:
+            Dict[str, float]: 削除後の使用量(取得できなければ削除前の値)。
+        """
+        freed_gb = self.run_retention_cleanup() or 0.0
+        after = self.get_disk_usage()
+        if after is None:
+            return before
+        decreased_gb = before["used_gb"] - after["used_gb"]
+        if freed_gb >= CLEANUP_VERIFY_MIN_GB and decreased_gb < freed_gb * CLEANUP_VERIFY_MIN_RATIO:
+            msg = (
+                "⚠️ **NASの空きが増えていません**\n"
+                f"保持期間削除で {freed_gb:.1f} GB 削除しましたが、使用量の減少は {decreased_gb:.1f} GB です。\n"
+                "NASの共有フォルダーのごみ箱(trashbox)が有効になっていないか確認してください。\n"
+                f"使用率: {after['percent']:.1f}% (残り {after['free_gb']} GB)"
+            )
+            logger.warning(msg.replace("\n", " "))
+            send_push([{"type": "text", "text": msg}], target="discord", channel="error")
+        return after
+
+    def _alert_capacity_while_unhealthy(
+        self, usage: Optional[Dict[str, float]], state: Dict[str, Any]
+    ) -> None:
+        """書き込みチェックに失敗している間も、使用率が高ければ1日1回知らせる。
+
+        満杯になると書き込みチェック自体が通らなくなりうるため、正常時だけの警告では
+        原因が容量だと分からない(2026-12-01 の障害)。
+        """
+        if not usage or usage["percent"] <= NAS_FULL_ALERT_PERCENT:
+            return
+        today_str = get_now_jst().strftime("%Y-%m-%d")
+        if state.get("last_full_alert_date") == today_str:
+            return
+        msg = (
+            "🔴 **容量不足警告(NAS異常中)**\n"
+            f"デバイス: {self.device_name}\n"
+            "NASへの書き込みに失敗しており、容量不足が原因の可能性があります。\n"
+            f"💾 使用率: {usage['percent']:.1f}% (残り {usage['free_gb']} GB)\n"
+            "NASの管理画面で使用量とごみ箱を確認してください。"
+        )
+        send_push([{"type": "text", "text": msg}], target="discord", channel="error")
+        state["last_full_alert_date"] = today_str
+        self._save_state(state)
 
     def _run_db_row_retention(self) -> list[str]:
         """SQLite の行の保持期間削除を実行し、通知に載せる行を返す (Issue #733)。
@@ -426,7 +514,8 @@ class NasMonitor:
 
     def save_to_db(self, ping_ok: bool, mount_ok: bool, usage: Optional[Dict[str, float]]) -> None:
         """状態をDBに保存"""
-        percent = usage['percent'] if usage else 0
+        # 取得できなかったときは 0% ではなく NULL(グラフ・カードは欠測として扱う)
+        percent = usage['percent'] if usage else None
         save_log_generic(
             config.SQLITE_TABLE_SENSOR,
             ["timestamp", "device_name", "device_id", "device_type", "contact_state", "nas_usage_percent"],
@@ -498,11 +587,12 @@ class NasMonitor:
             self._save_state(previous_state)
 
         # DB記録
-        usage = self.get_disk_usage() if is_currently_healthy else None
+        usage = self.get_disk_usage() if mount_ok else None
         self.save_to_db(ping_ok, mount_ok, usage)
 
-        # 異常継続中の場合はここで処理終了（ログ汚染を防ぐ）
+        # 異常継続中は容量の警告だけ出して終了（ログ汚染を防ぐ）
         if not is_currently_healthy:
+            self._alert_capacity_while_unhealthy(usage, previous_state)
             return
 
         # 3. 正常継続時の定常チェック
@@ -512,7 +602,6 @@ class NasMonitor:
             return
 
         # 通知判定 (容量不足または定期レポート)
-        is_full = usage['percent'] > 90
         # Issue #592: 「8時以降」判定はJSTの8時を意図しており、ホストOSのタイムゾーン
         # 設定に依存するnaiveなdatetime.now()ではなく明示的にJSTの現在時刻を使う。
         now = get_now_jst()
@@ -528,9 +617,11 @@ class NasMonitor:
         # 8時台の実行が無く、その日の削除がまるごとスキップされていた。状態ファイルに
         # 最終実行日を持ち、「今日まだ実行していない かつ 8時以降」で判定する。
         if now.hour >= 8 and previous_state.get("last_cleanup_date") != today_str:
-            self.run_retention_cleanup()
+            usage = self._run_cleanup_and_verify(usage)
             previous_state["last_cleanup_date"] = today_str
             self._save_state(previous_state)
+
+        is_full = usage['percent'] > NAS_FULL_ALERT_PERCENT
 
         # 容量不足警告は使用率が高止まりしている間、実行のたび(約1時間おき)に届いて
         # 通知が埋もれるため、1日1回に絞る(Issue #902)。
@@ -553,9 +644,11 @@ class NasMonitor:
         
         # チャンネル再設計(2026-09): 容量不足警告・定期レポートいずれも運用者向け
         # チャンネル(#operations)へ統合(以前は容量不足時のみ#alerts相当へ送っていた)。
+        # ただし NAS_CRITICAL_PERCENT 以上は定期レポートに埋もれないよう error へ送る。
+        channel = "error" if usage['percent'] >= NAS_CRITICAL_PERCENT else "report"
         send_push(
             [{"type": "text", "text": msg}],
-            target="discord", channel="report"
+            target="discord", channel=channel
         )
         if is_report_time:
             previous_state["last_report_date"] = today_str
