@@ -14,7 +14,6 @@
 * [../MY_HOME_SYSTEM/notification_service.md](../MY_HOME_SYSTEM/notification_service.md) — 本ファイルがフォールバック的にインポートするDiscord Webhook通知処理（`_send_discord_webhook`）の実装元。
 * [../MY_HOME_SYSTEM/nas_monitor.md](../MY_HOME_SYSTEM/nas_monitor.md) — NASの死活・容量監視。**(Issue #656 で訂正)** 両者の間に連携は無く、`nas_monitor.py` は通知・DB記録のみでDDDのバッチを止めたり絞ったりしない。DDD側は `FileSystemManager.check_disk_space` で独自に空き容量を判定する。
 * [../全体設計書.md](../全体設計書.md) — DDDサブシステム全体の位置付けおよびMY_HOME_SYSTEMとのNASリソース協調に関する記述。
-* [newface_monitor.md](./newface_monitor.md) — `run_monitor`の多重起動防止ロックは、本ファイルの`BatchDownloader.run`が既に採用している`fcntl.flock`による同種のロックパターンを踏襲したものである（`newface_monitor.py`のコメントで直接言及されている）。
 
 ## 2. ファイルの概要
 

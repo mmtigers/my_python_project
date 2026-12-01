@@ -9,7 +9,6 @@
 | スクリプト | 役割 |
 | --- | --- |
 | `batch_download_discord.py` | `list/`配下のURLリストから動画を一括ダウンロードし、Discordへ通知する。 |
-| `newface_monitor.py` | 対象サイトの新人紹介ページを定期巡回し、新規追加をDiscordへ通知する。 |
 | `extract_youtube_urls.py` | 指定チャンネル・プレイリストから動画URLを抽出する。 |
 | `split_prompts.py` | 番号付きMarkdownを項目ごとの個別ファイルへ分割する。 |
 

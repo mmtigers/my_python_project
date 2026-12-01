@@ -25,7 +25,7 @@ crontab -l
 `crontab -l` と本ファイルをコメント・空行を除いて比較し、差分があれば Discord の error チャンネルへ
 通知する(自動で書き戻しはしない)。
 
-`run_task.sh` を経由しないエントリ(`newface_monitor.py`等)がログを
+`run_task.sh` を経由しないエントリがログを
 リポジトリ管理外のディレクトリ(`.gitignore`対象)へリダイレクトする場合は、
 そのディレクトリが実機に存在する保証が無い(`run_task.sh`経由のエントリは
 `start_all.sh`起動時の`mkdir -p logs`に暗黙で依存できるが、これらは依存できない)。

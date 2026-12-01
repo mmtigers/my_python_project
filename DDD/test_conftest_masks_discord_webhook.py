@@ -2,7 +2,7 @@
 """
 Issue #103の回帰テスト。
 
-newface_monitor.py は MY_HOME_SYSTEM を sys.path に追加して本物の
+extract_youtube_urls.py は MY_HOME_SYSTEM を sys.path に追加して本物の
 core.logger.get_logger() を import しており、これはモジュール import 時点
 (=pytestのcollection時点)で config.DISCORD_WEBHOOK_ERROR/REPORT を
 DiscordErrorHandler に焼き込む。本番Raspberry Pi等、本物の認証情報が入った
@@ -16,7 +16,7 @@ DiscordErrorHandler に焼き込む。本番Raspberry Pi等、本物の認証情
 (logger.error、非CRITICAL)はDISCORD_WEBHOOK_REPORTの無害化を検証する。
 
 同一プロセス内でのmonkeypatchでは「モジュールimport時に一度だけ焼き込まれる」
-という挙動を正しく再現できない(既にimportされたnewface_monitorのlogger.handlers
+という挙動を正しく再現できない(既にimportされたextract_youtube_urlsのlogger.handlers
 はos.environの変更やconfigのmonkeypatchでは変わらない)ため、本テストは
 実際に別プロセス(pytestサブプロセス)を起動し、ローカルに立てたダミーWebhook
 サーバへの実POSTの有無で検証する。
@@ -37,7 +37,7 @@ _PROBE_TEST_SOURCE = textwrap.dedent(
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-    import newface_monitor as m
+    import extract_youtube_urls as m
 
     def test_probe_emits_error_log():
         # 破損ファイル検知等、ERRORレベルのログを出す既存テストケースを模した
@@ -96,7 +96,7 @@ def _run_probe_and_count_webhook_posts(*, conftest_active: bool) -> list:
             [sys.executable, "-m", "pytest", str(probe_path), "-q"],
             cwd=str(DDD_DIR),
             env=env,
-            # このサブプロセスはnewface_monitor経由でcore.logger/configの重い
+            # このサブプロセスはextract_youtube_urls経由でcore.logger/configの重い
             # importチェーンをコールドスタートで走らせる(モジュールimportの
             # キャッシュを外側のpytestプロセスと共有できないため)。ローカルの
             # コールドキャッシュ実測で約10秒だったが、CI初回実行(依存インストール
@@ -123,13 +123,13 @@ def test_without_conftest_masking_a_real_webhook_url_would_actually_fire():
     received = _run_probe_and_count_webhook_posts(conftest_active=False)
     assert received, (
         "DDD/conftest.pyが無い状態でも実POSTが発生しなかった。"
-        "本テスト自体の前提(newface_monitor経由の焼き込み)が崩れている可能性がある。"
+        "本テスト自体の前提(extract_youtube_urls経由の焼き込み)が崩れている可能性がある。"
     )
 
 
 def test_conftest_masks_real_webhook_url_before_any_post_fires():
     """本修正の本体: DDD/conftest.pyがある状態では、環境変数に本物のURLが
-    設定されていても、newface_monitor経由のERRORログでWebhookへの実POSTが
+    設定されていても、extract_youtube_urls経由のERRORログでWebhookへの実POSTが
     発生しない。"""
     received = _run_probe_and_count_webhook_posts(conftest_active=True)
     assert not received, f"DDD/conftest.pyがあるにも関わらずWebhookへPOSTが発生した: {received}"
