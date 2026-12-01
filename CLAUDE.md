@@ -139,7 +139,6 @@ NASマウントを共有している（ただし `nas_monitor.py` はNASの死�
 
 | ファイル | import 内容 |
 | --- | --- |
-| `newface_monitor.py` | `core.logger.get_logger`、`core.nas_utils.get_managed_target_directory`、`core.utils.wait_for_storage_warmup` |
 | `extract_youtube_urls.py` | `core.logger.get_logger`、`core.nas_utils.get_managed_target_directory` |
 | `batch_download_discord.py` | `services.notification_service._send_discord_webhook`（`_standalone_send_discord_webhook` フォールバックあり） |
 

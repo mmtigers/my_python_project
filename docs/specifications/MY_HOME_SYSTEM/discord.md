@@ -13,7 +13,6 @@
 * [notification_service.md](./notification_service.md) - 上位の送信経路(チャンネル振り分け・LINEメッセージのテキスト化)。分割とリトライは本ファイルへ委譲する
 * [logger.md](./logger.md) - `DiscordErrorHandler` がエラー通知の POST に本ファイルを使う
 * [smart_timelapse_generator.md](./smart_timelapse_generator.md) - 動画ファイルのアップロード・完了通知の呼び出し元
-* [newface_monitor.md](../DDD/newface_monitor.md) - embed ペイロードの呼び出し元(`session` / `raise_for_status` を使う)
 
 ## 2. ファイルの概要
 

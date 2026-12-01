@@ -2,7 +2,7 @@
 """
 DDD配下のテスト共通フィクスチャ。
 
-newface_monitor.py・extract_youtube_urls.py は起動時に MY_HOME_SYSTEM を
+extract_youtube_urls.py は起動時に MY_HOME_SYSTEM を
 sys.path に追加し、本物の core.logger.get_logger()/config を import する
 (単体テスト用フォールバックが無い環境が前提)。core.logger.setup_logging()は
 import された時点(=各テストファイルの collection 時点)で

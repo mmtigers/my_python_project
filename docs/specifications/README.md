@@ -9,7 +9,7 @@
 | [全体設計書.md](./全体設計書.md) | 3サブシステムの役割・データフロー・システム間連携をまとめた全体アーキテクチャ概要。個別ソースファイルには対応しない例外ドキュメント。 |
 | [MY_HOME_SYSTEM/](./MY_HOME_SYSTEM/README.md) | IoT制御・環境監視・API統合ルーティングを担うFastAPIバックエンド(125件、廃止済み3件は同ディレクトリのREADME末尾に一覧のみ記録)。 |
 | [family-quest/](./family-quest/README.md) | クエスト管理をRPG風UIで提供するReact/TypeScriptフロントエンド(75件、`src/`構造をミラー。廃止済み11件は同ディレクトリのREADME末尾に一覧のみ記録)。 |
-| [DDD/](./DDD/README.md) | 動画・画像等のデータ自動収集バッチ処理群(6件)。 |
+| [DDD/](./DDD/README.md) | 動画・画像等のデータ自動収集バッチ処理群(5件)。 |
 
 ## 仕様書の規約
 
@@ -88,12 +88,12 @@
 `name` または `Class.method`(デコレータの行もそのシンボルの中として扱います)、シェルなら関数名(行頭の `name() {` から
 次の行頭の `}` まで)で書きます。TypeScript(`family-quest`)なら、行頭から始まるトップレベルの宣言名(`function`/`const`/`class`/`type`/`interface`/`enum`。次の行頭の文の直前まで。同名が複数あるものは指せません)で書きます。既存の行番号引用を書き換えるには、次を使います。
 
-    python3 .github/scripts/check_spec_line_refs.py --to-symbol-refs docs/specifications/DDD/newface_monitor.md
+    python3 .github/scripts/check_spec_line_refs.py --to-symbol-refs docs/specifications/DDD/batch_download_discord.md
 
 いまは正しい(引用範囲に抜粋がある)がゲートに入らない引用も移すには `--include-valid` を付けます。引用範囲の中にある抜粋の出現が
 すべて同じ1つのシンボルに収まるものだけを書き換え、範囲が複数のシンボルやモジュールレベルにまたがるものは触りません。
 
-    python3 .github/scripts/check_spec_line_refs.py --to-symbol-refs --include-valid docs/specifications/DDD/newface_monitor.md
+    python3 .github/scripts/check_spec_line_refs.py --to-symbol-refs --include-valid docs/specifications/DDD/batch_download_discord.md
 
 書き換えるのは、(1) 1項+抜粋1つの書式Aで、(2) 引用した場所にすでに抜粋が無く、(3) 直前の `### `シンボル`` 見出し
 (`### 関数 `name`` のような種別つきも可)のシンボルが一意に決まり、(4) その本体の中に抜粋がある、ものだけです。
