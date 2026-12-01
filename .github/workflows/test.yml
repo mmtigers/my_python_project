@@ -294,15 +294,13 @@ jobs:
         # 状態だったため配線する。スイート自体は約20秒で終わり追加コストはほぼ無い。
         # 床 74 は実測(2026-09-21: 77%)の約3pt下。MY_HOME_SYSTEM と同じく
         # 「実測より約3pt下へ段階的に引き上げる」(Issue #494/#536)に倣う。
-        # 2026-12-01: テストの厚かった newface_monitor の廃止で実測が 77% → 70.6% に
-        # 下がったため、同じ考え方で床を 74 → 67 に置き直した。
         working-directory: ./DDD
         run: |
           python -m pytest -v \
             --cov=. \
             --cov-report=term-missing \
             --cov-report=xml \
-            --cov-fail-under=67
+            --cov-fail-under=74
 
       - name: Download master DDD coverage baseline
         # 比較元の run ID は上の `baseline_run` ステップ(同一ジョブ)の出力を再利用する。
@@ -318,7 +316,7 @@ jobs:
 
       - name: DDD coverage ratchet vs master (blocking, PR only)
         # backend / frontend と同じ 0.5pt ラチェット。固定閾値(床)は上の
-        # `--cov-fail-under=67` が担い、こちらは master 比の退行だけを見る。
+        # `--cov-fail-under=74` が担い、こちらは master 比の退行だけを見る。
         if: github.event_name == 'pull_request'
         working-directory: ./DDD
         run: |
