@@ -239,3 +239,19 @@ class TestMonitor:
 
     def test_CSV_が無くても取り込みは失敗しない(self, isolated_db, tmp_path):
         assert monitor.import_csv(str(tmp_path)) == {"saved": 0, "observations": 0, "unreadable": 0}
+
+
+@pytest.mark.parametrize("error", [
+    BlockingIOError(11, "Resource temporarily unavailable"),
+    OSError(112, "Host is down"),
+    OSError(16, "Device or resource busy"),
+])
+def test_録画の一覧を読めないときは失敗させず次回に回す(isolated_db, monkeypatch, tmp_path, error):
+    """Issue #1195: NAS が応答しない間の os.listdir の例外で、定期タスクを失敗させない。"""
+    def _raise(path):
+        raise error
+
+    monkeypatch.setattr(backfill.os, "listdir", _raise)
+
+    assert monitor.main(["--record-dir", str(tmp_path)]) == 0
+    assert _count("parking_observations") == 0

@@ -52,14 +52,19 @@ def process_pending(record_dir: str, days: int, limit: Optional[int]) -> Dict[st
     now = _now()
     since = datetime.datetime.combine(now.date() - datetime.timedelta(days=days - 1), datetime.time())
     known = records.known_files(since)
-    pending = [
-        path for path in backfill.find_recordings(record_dir, days, now.date())
-        if os.path.basename(path) not in known
-    ]
+    counts = {"saved": 0, "observations": 0, "unreadable": 0, "retry": 0}
+    try:
+        recordings = backfill.find_recordings(record_dir, days, now.date())
+    except OSError as e:
+        # Issue #1195: NAS(CIFS の soft mount)が応答しない間は、録画ディレクトリの一覧が
+        # BlockingIOError / "Host is down" / "Device or resource busy" で失敗する。タスクを
+        # 失敗させず(失敗はスケジューラが毎回通知する)、何も記録せず次回に回す。
+        logger.warning(f"🚗 録画の一覧を読めないので次回に回します(NAS が応答していない可能性があります): {e}")
+        return counts
+    pending = [path for path in recordings if os.path.basename(path) not in known]
     if limit is not None:
         pending = pending[:limit]
 
-    counts = {"saved": 0, "observations": 0, "unreadable": 0, "retry": 0}
     for path in pending:
         start = backfill.recording_start(path)
         if start is None:  # find_recordings が名前を読めたものだけ返すので通らない
