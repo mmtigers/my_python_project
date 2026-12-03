@@ -8,6 +8,7 @@ import logging
 import ipaddress
 import re
 import time
+from urllib.parse import urlparse
 
 from typing import AsyncGenerator, Dict, List, Optional, Callable, Awaitable, Set
 
@@ -450,15 +451,8 @@ async def ip_restriction_middleware(request: Request, call_next: Callable[[Reque
     限定されていること（ルーター/FW側の設定）を前提とする。詳細は
     `docs/reports/CODE_REVIEW_REPORT_ALL.md`のCritical#2/#8を参照。
     """
-    allowed_webhook_paths = {
-        "/webhook/switchbot",
-        "/callback/line",
-        # Alexaカスタムスキル「ファミクエ」のエンドポイント(routers/alexa_router.py)。
-        # 上2つと同じく Alexa クラウドから外部到達する必要があるが、長らくこのリストから
-        # 漏れていた(docstringが列挙する「外部Webhook」の意図と非対称だった)。
-        # 署名・タイムスタンプ検証は core/alexa_verifier.py が別途行う。
-        "/webhook/alexa",
-    }
+    # 一覧の実体はモジュール末尾の EXTERNAL_WEBHOOK_PATHS(cross_site_request_guard_middleware と共用)。
+    allowed_webhook_paths = EXTERNAL_WEBHOOK_PATHS
 
     # 1. 例外パスの判定（Webhook関連は無条件で許可）
     if request.url.path in allowed_webhook_paths:
@@ -518,6 +512,70 @@ async def ip_restriction_middleware(request: Request, call_next: Callable[[Reque
 
 # Issue #1156: 外部アクセスのうち、INFO で記録しない(閲覧だけの)メソッド
 _READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+# 外部のサービスから到達する必要があるWebhookのパス(ip_restriction_middleware の allowed_webhook_paths)。
+# 2つのミドルウェアで別々のリストを持つと片方だけ更新される事故が起きるため、ここに一本化する。
+EXTERNAL_WEBHOOK_PATHS = frozenset({
+    "/webhook/switchbot",
+    "/callback/line",
+    # Alexaカスタムスキル「ファミクエ」のエンドポイント(routers/alexa_router.py)。
+    # 上2つと同じく Alexa クラウドから外部到達する必要があるが、長らくこのリストから
+    # 漏れていた(docstringが列挙する「外部Webhook」の意図と非対称だった)。
+    # 署名・タイムスタンプ検証は core/alexa_verifier.py が別途行う。
+    "/webhook/alexa",
+})
+
+
+def _is_cross_site_request(request: Request) -> bool:
+    """
+    ブラウザが別サイトのページから送らせた要求かを判定する。
+
+    - Origin が config.CORS_ORIGINS に載っていれば、開発サーバー等の許可済みの送り元なので通す。
+    - Sec-Fetch-Site(現行のブラウザは必ず付ける)があれば、その値が cross-site のときだけ拒否する。
+    - Sec-Fetch-Site の無い古いブラウザでは、Origin のホストが Host ヘッダーと違えば拒否する。
+    - どちらのヘッダーも無い要求(curl・reset_game.py・スケジューラ等のブラウザ以外)は通す。
+    """
+    origin = request.headers.get("origin")
+    if origin and origin in config.CORS_ORIGINS:
+        return False
+    sec_fetch_site = request.headers.get("sec-fetch-site")
+    if sec_fetch_site:
+        return sec_fetch_site.lower() == "cross-site"
+    if not origin:
+        return False
+    if origin == "null":
+        return True
+    return urlparse(origin).netloc.lower() != request.headers.get("host", "").lower()
+
+
+@app.middleware("http")
+async def cross_site_request_guard_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+    """
+    別サイトのページから送らせた、状態を変える要求(GET/HEAD/OPTIONS 以外)を 403 で拒否する。
+
+    アプリ層に認証が無い(Issue #321・#614)ため、家族がブラウザで Cloudflare Access に
+    ログインしたまま悪意あるページを開くと、そのページがフォームや fetch(no-cors)で
+    /api/system/restart・/api/system/deploy 等へ POST させられる(CSRF)。CORS は
+    レスポンスの読み取りを防ぐだけで、送信そのもの(単純リクエスト)は止めない。
+
+    外部サービスからの Webhook(EXTERNAL_WEBHOOK_PATHS)は対象外。
+    ALLOW_ALL_ORIGINS=true(CORS_ORIGINS が ["*"])のとき、または CROSS_SITE_GUARD_ENABLED=false
+    のときは何もしない。
+    """
+    if (
+        config.CROSS_SITE_GUARD_ENABLED
+        and config.CORS_ORIGINS != ["*"]
+        and request.method not in _READ_ONLY_METHODS
+        and request.url.path not in EXTERNAL_WEBHOOK_PATHS
+        and _is_cross_site_request(request)
+    ):
+        logger.warning(
+            f"Rejected cross-site request: {request.method} {request.url.path} "
+            f"(Origin: {request.headers.get('origin')}, Sec-Fetch-Site: {request.headers.get('sec-fetch-site')})"
+        )
+        return JSONResponse(status_code=403, content={"detail": "Cross-site request rejected"})
+    return await call_next(request)
+
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
