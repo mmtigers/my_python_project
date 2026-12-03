@@ -260,6 +260,9 @@ SECURITY_HEADERS_ENABLED: bool = os.getenv("SECURITY_HEADERS_ENABLED", "true").s
 # 同一オリジンiframe埋め込みまで壊れるため、既定では同一オリジンを許す)。
 # 空文字にするとこのヘッダーだけ付与しない。
 SECURITY_HEADER_X_FRAME_OPTIONS: str = os.getenv("SECURITY_HEADER_X_FRAME_OPTIONS", "SAMEORIGIN").strip()
+# 別サイトのページから送らせた状態変更の要求(CSRF)を 403 で拒否する
+# (unified_server.cross_site_request_guard_middleware)。不具合時の逃げ道として false で止められる。
+CROSS_SITE_GUARD_ENABLED: bool = os.getenv("CROSS_SITE_GUARD_ENABLED", "true").strip().lower() != "false"
 
 # ==========================================
 # 2. 認証・API設定 (Secrets)
