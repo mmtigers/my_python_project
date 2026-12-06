@@ -175,9 +175,9 @@ def _home_status_parts(cards) -> dict:
 
 def _climate_heatmap_html(
     hm_loc: str | None, hm_metric: str | None, hm_src: str | None = None,
-    hm_view: str | None = None, hm_date: str | None = None,
+    hm_view: str | None = None, hm_date: str | None = None, hm_dev: str | None = None,
 ) -> str:
-    """「くらし」ページの「過去30日の温度/湿度/動き」。どれも10分キャッシュの集計から作る。
+    """「くらし」ページの「過去30日の温度/湿度/動き」。`hm_dev` は動きを1機器に絞る(不正なら「すべて」)。どれも10分キャッシュの集計から作る。
     選んでいる指標の分だけを読む(動きを選んでいないときは動きの集計に触れない)。
     `hm_view=day` は1日分を拠点ごとに並べる表示で、`hm_date` がその日(過去30日の範囲外・不正なら今日)。"""
     metric = dashboard_page_service.parse_climate_metric(hm_metric)
@@ -197,6 +197,7 @@ def _climate_heatmap_html(
         view=dashboard_page_service.parse_climate_view(hm_view),
         day=dashboard_page_service.parse_climate_date(hm_date, now.date(), home_status_service.CLIMATE_DAYS),
         car_away=home_status_service.get_hourly_car_away() if metric == "car" else None,
+        device=hm_dev or None,
     )
 
 
@@ -308,16 +309,16 @@ def dashboard_watch_detail(
 @router.get(f"{_BASE_PATH}/life", include_in_schema=False)
 def dashboard_life(
     hm_loc: str | None = None, hm_metric: str | None = None, hm_src: str | None = None,
-    hm_view: str | None = None, hm_date: str | None = None,
+    hm_view: str | None = None, hm_date: str | None = None, hm_dev: str | None = None,
 ) -> HTMLResponse:
-    """くらしページ。`?hm_loc=itami|takasago|nagaokakyo&hm_metric=temp|hum|act&hm_src=security|takasago|itami`は
+    """くらしページ。`hm_dev=<機器キー>`は動きを1機器に絞る。`?hm_loc=itami|takasago|nagaokakyo&hm_metric=temp|hum|act&hm_src=security|takasago|itami`は
     過去30日ヒートマップの拠点・指標・動きの対象、`hm_view=days|day&hm_date=YYYY-MM-DD`は表示
     (30日の推移/その日を拠点で並べる)と並べる日(不正な値は既定)。"""
     cards, _ = home_status_service.collect_status_cards()
     return HTMLResponse(
         dashboard_page_service.render_life_page(
             cards, dashboard_path=f"{_BASE_PATH}/",
-            climate_html=_climate_heatmap_html(hm_loc, hm_metric, hm_src, hm_view, hm_date),
+            climate_html=_climate_heatmap_html(hm_loc, hm_metric, hm_src, hm_view, hm_date, hm_dev),
             car_usage=home_status_service.get_car_usage_trends(),
         )
     )

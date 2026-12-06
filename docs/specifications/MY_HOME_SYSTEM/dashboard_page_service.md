@@ -505,7 +505,7 @@
 ### 活動ヒートマップ(`hourly_activity_counts` / `_render_heatmap_rows` / `_render_activity_heatmap` / `activity_source_frames` / `render_home_activity_heatmaps` / `_render_hour_detail`)
 
 * **(2026-11-24)** マスのリンク先(`_hour_detail_href`)を`{dashboard_path}/watch/<src>?date=&hour=[&hdev=]#hour-log`(詳細画面)にした(`src`クエリは無くなった)。`_render_hour_detail`の「閉じる」は`/watch/<src>?date=...#<src>-log`。`render_home_activity_heatmaps`(3行の「📊 今日の動き」)は見守りの一覧で使う。
-* 根拠: [関数定義] (行番号: 1389 / 抜粋: "def _hour_detail_href(dashboard_path: str, day: date, hour: int, src: str, device: str | None = None) -> str:")、[関数定義] (行番号: 1508 / 抜粋: "def _render_hour_detail(")
+* 根拠: [関数定義] (行番号: 1441 / 抜粋: "def _hour_detail_href(dashboard_path: str, day: date, hour: int, src: str, device: str | None = None) -> str:")、[関数定義] (行番号: 1560 / 抜粋: "def _render_hour_detail(")
 
 * **役割**: **(新機能)** 「1日の動き」を機器×0〜23時(1時間マス)の色で一目で見せる。色の段階は`_heatmap_level`(0回=グレー、1〜2回=薄い赤、3〜9回=中間の赤、10回以上=濃い赤。閾値は`_HEATMAP_LEVEL_THRESHOLDS`)。純HTML/CSS(JS・外部ライブラリなし)。各マスは`title`/`aria-label`に「N時台: M回」を持ち(色だけに頼らない)、今日は現在の時間帯より先のマスを枠線だけの「まだ先です」にして「動きなし」と区別する。1マスの高さは44px(タップ対象の最小サイズ。幅は390pxで約13px)。色は`--hm-0`〜`--hm-3`(ダークモード対応)。
 * `hourly_activity_counts(df, day)`: `day`(JST)の機器別(キーは表示名。無ければ「不明」)・時間別の件数。入力は`sensor_state_change_log`+`merge_open_close_events`の出力(1行=1回)。`timestamp`が日時型でない・列が無いと空。
@@ -518,16 +518,16 @@
 ### `render_watch_page`
 
 * **(2026-11-24 改訂)** 見守りの一覧になった。引数は`cards, *, dashboard_path, snapshot_url_prefix, df_today=None, now=None`。見守りの4枚のカード(`compact`)→「🎥 カメラ」(`render_camera_stills`。カメラが無ければ案内)→「📊 今日の動き」(`render_home_activity_heatmaps(df_today, now)`)→ 🛡️防犯ログ(`/watch/security`)・🎞️写真・タイムラプス(`/watch/live#timelapse-section`)のナビカード。ログ・絞り込み・時間帯の詳細は`render_watch_detail_page`、ライブ・写真・タイムラプスは`render_watch_live_page`へ移し、`_watch_sensor_logs`・`_watch_heat_frames`・`_watch_hour_detail_html`は削除した。下の記述は以前のもの。
-* 根拠: [関数定義] (行番号: 1563 / 抜粋: "def render_watch_page(")
+* 根拠: [関数定義] (行番号: 1615 / 抜粋: "def render_watch_page(")
 * **`render_watch_detail_page(src, df_sensor, *, dashboard_path, selected_date=None, selected_device=None, df_heatmap=None, hour=None, hour_device=None, card=None)`**: 見守りの詳細画面。`src`が`HEATMAP_SOURCES`以外なら`security`。防犯は`home_status_service.camera_motion_log(df_sensor)`、高砂・伊丹(`_WATCH_DETAIL_LOCATIONS`)はその拠点の行を`sensor_state_change_log`→(選択肢はこの時点の機器から作り、無い`selected_device`は無視)→`_filter_by_device`→`merge_open_close_events`。ヒートマップの元は`df_heatmap`があれば`activity_source_frames(df_heatmap, selected_device)[src]`、無ければログと同じ行。構成は「← 見守りへ戻る → 見出し(`_WATCH_DETAIL_TITLES`)→ `card`(あれば)→ 絞り込み(`page=f"watch/{src}"`。防犯は機器の選択なし)→ `hour`があれば`_render_hour_detail` → `<div id="<src>-log">`に📊動き(1時間ごと)と📋ログ(`_render_collapsible_log_table`。日付指定時は全件)」。
-* 根拠: `_WATCH_DETAIL_TITLES = {` (行番号: 1493)、[関数定義] (行番号: 1603 / 抜粋: "def render_watch_detail_page(")
+* 根拠: `_WATCH_DETAIL_TITLES = {` (行番号: 1493)、[関数定義] (行番号: 1655 / 抜粋: "def render_watch_detail_page(")
 * **`render_watch_live_page(*, dashboard_path, snapshot_url_prefix, timelapses=None, show_all_timelapses=False)`**: 📷カメラのページ。`<div id="camera-section">`のカメラのタイル(`_render_camera_selector`。録画の状態つき)→🖼️最近の写真(`_render_snapshot_gallery`)→🎞️タイムラプス(`_render_timelapse_section`)→防犯ログへのナビカード。`extra_head`は`_camera_script()`、下部ナビの現在地は`camera`。
-* 根拠: [関数定義] (行番号: 1681 / 抜粋: "def render_watch_live_page(")
+* 根拠: [関数定義] (行番号: 1733 / 抜粋: "def render_watch_live_page(")
 
 * **(新機能)** 引数`timelapses`(`timelapse_service.list_timelapses`の結果)・`show_all_timelapses`を追加し、「🖼️ 最近の写真」の下に「🎞️ タイムラプス」(`id="timelapse-section"`)を出す。新しい順で先頭10件(`_TIMELAPSE_VISIBLE`)だけ表示し、`?tl_all=1`で全件。1件は`<details class="tl-card">`で、閉じている間はサムネイル・日付(曜日)・朝/午後と時間帯・カメラ名・サイズ、開くと`<video controls playsinline preload="none">`(開くまで動画を読み込まない。JS不要)と保存リンクを出す。動画・サムネイルのURLは`timelapse_service.URL_PREFIX`(`/assets/timelapse/`)の静的配信で、ファイル名は`quote`と`html.escape`を通す。動画が無いときは案内だけ。
 
 * **役割**: 👀見守りページ全体を組み立てる。**(UI改善)** 高砂・伊丹のセンサーログは`sensor_state_change_log`の後に`merge_open_close_events`を通し、「open」の直後60秒以内の「close」を「開 → 閉（N秒）」の1行にまとめる。**(新機能)** 引数`selected_device`(`str | None`)を追加。高砂・伊丹のセンサーログ(防犯ログは対象外)をその`device_id`の機器だけに絞る。機器の選択肢は絞り込む前の全機器から作り(選び直せなくなるのを防ぐ)、選択肢に無い値は無視して全機器を表示する。**(新機能)** 引数`selected_date`(`date | None`)を追加。指定時は3つのログ表の件数上限(通常50件)を外して`df_sensor`の全行を表示する(先頭5件の常時表示+折りたたみは同じ)。`df_sensor`は呼び出し側が指定日の全件を渡す前提で、ここでは日付による再フィルタはしない。3つのログの上に日付フィルタ(`_render_log_date_filter`)を置く。`config.CAMERAS`から有効なカメラ一覧を作り、`df_sensor`から`location == "高砂"`/`location == "伊丹"`の行をそれぞれ抽出し(**(UI改善)** さらに`sensor_state_change_log`で開閉/動体の状態変化行だけに絞って)、カメラ選択・スナップショットギャラリー・防犯ログ表・高砂実家センサーログ表・伊丹(自宅)センサーログ表の順に並べる。**(不具合修正)** カメラ映像セクションに`id="camera-section"`、高砂ログに`id="takasago-log"`、伊丹ログに`id="itami-log"`を付けている。以前は見守りグループの4枚のステータスカード(高砂・伊丹・駐車場・カメラ)が全部このページの`tab="watch"`だけを指し`anchor`が無かったため、どのカードをタップしても同じURL(ページ先頭=カメラ映像)にしか飛べなかった。`home_status_service.build_status_cards`が付ける`anchor`(`#takasago-log`等)がこれらのidを指すことで、カードごとに該当セクションへ遷移できるようにした。伊丹用のセンサーログ表(`df_itami`)は今回新設したもので、以前は`location == "伊丹"`の行を表示する場所がどこにも無かった。**(不具合修正)** 防犯ログは以前引数`df_security_log`(`security_logs`テーブル。書き込むコードが存在せず常に空)を`analysis_service.apply_friendly_names`に通して表示していたが、この引数自体を削除し、`home_status_service.camera_motion_log(df_sensor)`(カメラの動体検知。`df_sensor`は`load_sensor_data`側で既に`apply_friendly_names`済み)を防犯ログの正のデータとして使うよう差し替えた。**(UI改善)** 3つのログ表(防犯ログ・高砂/伊丹センサーログ)は以前`_render_simple_table`で直接描画しており最大50行が縦に連なりスクロールが大変だったため、`_render_collapsible_log_table`に差し替えて先頭5件だけを常時表示するようにした。 **(新機能)** 引数`df_heatmap`(`pd.DataFrame | None`)を追加。高砂・伊丹の活動ヒートマップの集計元で、表と同じ絞り込み(`location`→`sensor_state_change_log`→機器フィルタ→`merge_open_close_events`)を通して使う。日付未指定時、呼び出し側は今日(JST)の全件を渡す(`df_sensor`は直近N件のキャッシュで今日の早い時間帯が欠けうるため)。省略時は表と同じ`df_sensor`から作る。 **(新機能)** 防犯ログ・高砂・伊丹の3つにヒートマップを置き(防犯ログの節は`id="security-log"`)、件数のあるマスは時間帯の詳細へのリンク。引数`hour`(`int | None`)・`hour_src`(`str | None`)・`hour_device`(`str | None`)を追加し、`hour`と`hour_src`が有効なときだけ日付フィルタの下に`_render_hour_detail`(`id="hour-log"`)を出す。
-* 根拠: [関数定義] (行番号: 1563〜1600 / 抜粋: "def render_watch_page(\n    df_sensor: pd.DataFrame,\n    *,\n    dashboard_path: str,\n    snapshot_url_prefix: str,\n    selected_date: date | None = None,\n    selected_device: str | None = None,\n) -> str:")、[セクションid] (行番号: 525〜540 / 抜粋: '\'<div id="camera-section">\'', '\'<div id="takasago-log">\'', '\'<div id="itami-log">\'')、[防犯ログの差し替え] (行番号: 505〜507, 514 / 抜粋: "df_camera_motion = home_status_service.camera_motion_log(df_sensor)")
+* 根拠: [関数定義] (行番号: 1615〜1652 / 抜粋: "def render_watch_page(\n    df_sensor: pd.DataFrame,\n    *,\n    dashboard_path: str,\n    snapshot_url_prefix: str,\n    selected_date: date | None = None,\n    selected_device: str | None = None,\n) -> str:")、[セクションid] (行番号: 525〜540 / 抜粋: '\'<div id="camera-section">\'', '\'<div id="takasago-log">\'', '\'<div id="itami-log">\'')、[防犯ログの差し替え] (行番号: 505〜507, 514 / 抜粋: "df_camera_motion = home_status_service.camera_motion_log(df_sensor)")
 
 
 **（Issue #954 で分割）** 本関数は134行あったため、出力するHTMLを変えずに次の3つの非公開関数へ切り出した。3つのログ欄(防犯・高砂・伊丹)は同じ形のHTMLを`log_sections`のループで組み立てる。docstring のうちセンサーログの絞り込みとヒートマップの集計元、時間帯詳細の説明は、それぞれの関数の docstring へ移した。分割前後で既存テストの全34回の描画結果が文字列として一致することを確認している。
@@ -560,10 +560,10 @@
 ### `_render_daily_cost_history`
 
 * **(2026-11-24)** 引数`today: date | None = None`を追加(渡せば日付が一致する行を「今日」、無ければ従来どおり先頭行)。「⚡ 電気」ページの今月のまとめ(`power_page_service._this_month_section`)が使う。CSSで日付・金額を折り返さないようにした(`.cost-date`/`.cost-value`に`white-space: nowrap`、金額欄は`min-width`で中身に合わせて広がる。以前は固定幅で4桁以上の金額の「円」が次の行に落ちていた)。
-* 根拠: [関数定義] (行番号: 1714 / 抜粋: "def _render_daily_cost_history(rows: list[tuple[Any, int]], today: date | None = None) -> str:")
+* 根拠: [関数定義] (行番号: 1766 / 抜粋: "def _render_daily_cost_history(rows: list[tuple[Any, int]], today: date | None = None) -> str:")
 
 * **役割**: **（不具合修正で新設）** `analysis_service.calculate_daily_cost_series`の結果(新しい順、先頭が今日)を横棒グラフ付きの簡易リスト(`.cost-history`)で表示する。以前は「今月の電気代」カードをタップしても同じカードの再掲だけで詳細と呼べる情報が無かったため、タップする価値のある詳細として日別推移を追加した。バーの幅は当該リスト内の最大値に対する相対値(`round(cost / max_cost * 100)`)で、0円の日でもバー自体が見えなくなって「データが無い」ように見えないよう最小2%の幅を確保する。先頭行(今日)は日付ではなく「今日」と表示する。
-* 根拠: `def _render_daily_cost_history(rows: list[tuple[Any, int]]) -> str:` (行番号: 1714〜1736 / 抜粋: "def _render_daily_cost_history(rows: list[tuple[Any, int]]) -> str:")
+* 根拠: `def _render_daily_cost_history(rows: list[tuple[Any, int]]) -> str:` (行番号: 1766〜1788 / 抜粋: "def _render_daily_cost_history(rows: list[tuple[Any, int]]) -> str:")
 
 
 * **引数/リクエスト**: `rows: list[tuple[Any, int]]`(`(日付, 電気代概算円)`のリスト)
@@ -586,15 +586,15 @@
 ### `render_life_page`
 
 * **(2026-11-24 改訂)** 引数は`cards, *, dashboard_path, climate_html=""`(`daily_cost_rows`を削除)。電気代カード(`compact`。`dashboard_path`を渡すのでタップで`/power`)→概算の注記→🌡️室温のカード(`mini`)→`climate_html`の順(`_LIFE_GRID_VARIANTS`)。日別の電気代と「電気のくわしい分析」のナビカードは削除した(カードがその導線)。下の記述は以前のもの。
-* 根拠: `_LIFE_GRID_VARIANTS = {"life": "compact", "climate": "mini"}` (行番号: 1680)、[関数定義] (行番号: 1776 / 抜粋: "def render_life_page(")
+* 根拠: `_LIFE_GRID_VARIANTS = {"life": "compact", "climate": "mini"}` (行番号: 1680)、[関数定義] (行番号: 1828 / 抜粋: "def render_life_page(")
 
 * **(2026-11-12 UX改善)** 引数`climate_html`を追加。電気のカード・日別の電気代の下に「🌡️ 室温」(`group == "climate"`のカードの再掲)と過去30日ヒートマップ(`render_home_climate_heatmap`の出力。見出しのid`climate-heatmap`がホームの室温カードのリンク先)を出す。ページ上部の「ホームへ戻る」は廃止。切替リンク(`_climate_switch`)の行き先も`{dashboard_path}/life`になった。
-* 根拠: [関数定義] (行番号: 1776 / 抜粋: "def render_life_page(")
+* 根拠: [関数定義] (行番号: 1828 / 抜粋: "def render_life_page(")
 
 * **(新機能)** 電気代の詳細の下に、電気ページ(`{dashboard_path}/power`)へのリンクカード「⚡電気のくわしい分析」を置く。電気ページ用のCSS(`.bar-chart`・`.bar`・`.power-stat`等。グラフはインラインSVG)は、他のページと同じ共通スタイルに追加してある(組み立ては[power_page_service.md](./power_page_service.md))。
 
 * **役割**: 💡くらしページを組み立てる。渡された`cards`のうち`group == "life"`のものだけを`home_status_service.render_status_grid_html(show_group_titles=False)`で描画し(ページ見出し「💡 くらし」とグループ見出しが重複するため)、「今月の電気代はスマートメーターの記録からの概算です」の注記を添える。**(不具合修正)** `daily_cost_rows`引数(`analysis_service.calculate_daily_cost_series`)を追加し、`_render_daily_cost_history`で日別の電気代推移を「📊 日別の電気代(概算)」セクションとして表示するようにした。電気代カードをタップしても意味のある詳細が無かった不具合の修正。
-* 根拠: [関数定義] (行番号: 1776〜1806 / 抜粋: "def render_life_page(cards, *, dashboard_path: str, daily_cost_rows: list[tuple[Any, int]] | None = None) -> str:")
+* 根拠: [関数定義] (行番号: 1828〜1858 / 抜粋: "def render_life_page(cards, *, dashboard_path: str, daily_cost_rows: list[tuple[Any, int]] | None = None) -> str:")
 
 
 * **引数/リクエスト**: `cards`、キーワード専用で `dashboard_path: str`, `daily_cost_rows: list[tuple[Any, int]] | None = None`
@@ -617,7 +617,7 @@
 ### `FreshnessRow`
 
 * **役割**: システムページの鮮度一覧1行を表す型エイリアス(ラベル・最終更新時刻・異常とみなす経過分数のタプル。分数が`None`なら情報表示のみ)。
-* 根拠: [型宣言] (行番号: 1811〜1812 / 抜粋: "# (ラベル, 最終更新時刻を取り出す関数のキー, 異常とみなす経過分数。Noneは情報表示のみ)\nFreshnessRow = tuple[str, datetime | None, int | None]")
+* 根拠: [型宣言] (行番号: 1863〜1864 / 抜粋: "# (ラベル, 最終更新時刻を取り出す関数のキー, 異常とみなす経過分数。Noneは情報表示のみ)\nFreshnessRow = tuple[str, datetime | None, int | None]")
 
 
 * **引数/リクエスト**: 該当なし
@@ -664,7 +664,7 @@
 
 * **（Issue #1182 で追加）在否判定の行**: キーワード引数 `car`(ルーターが `home_status_service.get_car_summary()` を渡す)があれば、「🚗 駐車場の在否判定」の行に最後の観測の時刻(`last_observed_at`)を相対表記で出し、`home_status_service.car_is_stale`(ホームの「🚗 駐車場」カードと同じ `CAR_STATE_STALE_MINUTES`=45分)が真なら赤の「(更新が止まっています)」、観測が無ければ赤の「データがありません」にする。判定はページ組み立て側に書かない。`car` が `None`(判定のデータが無い)なら行を出さない。動体検知の「🚗 駐車場カメラ(参考)」行は残している。
 * **役割**: システムページの「各機能の最終データ更新時刻」一覧(⚡電気・環境の見守り/🗄️保存装置(NAS)/🚗駐車場の在否判定(#1182)/🚗駐車場カメラ(参考)/🖥️サーバー本体)を組み立てる。内部の`_add`ヘルパーが、時刻が無ければ「データがありません」(閾値ありなら赤、無ければ情報表示)、閾値を超えていれば赤で「(更新が止まっています)」を付記、それ以外は閾値の有無に応じて`ok`/`info`状態にする。駐車場カメラはイベント駆動(動きがあった時だけ記録)のため閾値`None`で「更新が無い=異常」とはみなさない。サーバー本体は`memory`の有無だけで`ok`/`red`を決める。
-* 根拠: [関数定義] (行番号: 1824〜1888 / 抜粋: "def build_freshness_rows(\n    df_sensor: pd.DataFrame,\n    nas_data: pd.Series | None,\n    memory: dict[str, float] | None,\n    now: datetime,\n) -> list[dict[str, Any]]:")、[閾値判定] (行番号: 1844〜1854 / 抜粋: "def _add(label: str, at: datetime | None, threshold_min: int | None):")
+* 根拠: [関数定義] (行番号: 1876〜1940 / 抜粋: "def build_freshness_rows(\n    df_sensor: pd.DataFrame,\n    nas_data: pd.Series | None,\n    memory: dict[str, float] | None,\n    now: datetime,\n) -> list[dict[str, Any]]:")、[閾値判定] (行番号: 1896〜1906 / 抜粋: "def _add(label: str, at: datetime | None, threshold_min: int | None):")
 
 
 * **引数/リクエスト**: `df_sensor: pd.DataFrame`, `nas_data: pd.Series | None`, `memory: dict[str, float] | None`, `now: datetime`
@@ -672,7 +672,7 @@
 
 
 * **戻り値/レスポンス**: `list[dict[str, Any]]`(各要素は`label`/`text`/`state`キーを持つ)
-* 根拠: [戻り値] (行番号: 1888 / 抜粋: "return rows")、[辞書組み立て] (行番号: 511, 516, 519, 536〜540)
+* 根拠: [戻り値] (行番号: 1940 / 抜粋: "return rows")、[辞書組み立て] (行番号: 511, 516, 519, 536〜540)
 
 
 * **副作用**: なし(渡された引数を読むのみ)
@@ -687,7 +687,7 @@
 ### `_render_freshness_rows`
 
 * **役割**: `build_freshness_rows`の戻り値を`<div class="freshness-row">`の並びに変換する。`state`(`red`/`ok`/`info`)に応じてCSSクラス(`freshness-red`/`freshness-ok`/`freshness-info`)を付ける。
-* 根拠: [関数定義] (行番号: 1891〜1898 / 抜粋: "def _render_freshness_rows(rows: list[dict[str, Any]]) -> str:")
+* 根拠: [関数定義] (行番号: 1943〜1950 / 抜粋: "def _render_freshness_rows(rows: list[dict[str, Any]]) -> str:")
 
 
 * **引数/リクエスト**: `rows: list[dict[str, Any]]`
@@ -710,10 +710,10 @@
 ### `_render_overall_summary`
 
 * **(2026-11-12 UX改善)** 第2引数`extra_red`(既定0)を追加。`render_sys_page`が`_health_red_count(health)`(定期チェックが止まっていれば1、そうでなければ異常の件数)を渡し、「○件、確認が必要です」に加算する。
-* 根拠: [関数定義] (行番号: 1946 / 抜粋: "def _render_overall_summary(rows: list[dict[str, Any]], extra_red: int = 0) -> str:")
+* 根拠: [関数定義] (行番号: 1998 / 抜粋: "def _render_overall_summary(rows: list[dict[str, Any]], extra_red: int = 0) -> str:")
 
 * **役割**: `build_freshness_rows`の戻り値のうち`state == "red"`の件数を数え、0件なら「✅ すべて正常です」、1件以上なら「⚠️ N件、確認が必要です」を返す(項目3の全体サマリー)。
-* 根拠: [関数定義] (行番号: 1946〜1950 / 抜粋: "def _render_overall_summary(rows: list[dict[str, Any]]) -> str:")
+* 根拠: [関数定義] (行番号: 1998〜2002 / 抜粋: "def _render_overall_summary(rows: list[dict[str, Any]]) -> str:")
 
 
 * **引数/リクエスト**: `rows: list[dict[str, Any]]`
@@ -737,7 +737,7 @@
 
 * **役割(UI改善)**: 以前の描画は「縦軸0-100%固定」「点を時刻でなく件数で等間隔」で、使用率が数%しか動かないNASでは水平線にしか見えなかった。現在は(1)縦軸を実測の最小〜最大に余白を足した範囲(最低`_NAS_CHART_MIN_SPAN`=4%幅。0%/100%に張り付くときは反対側へ広げる)にして%の軸ラベルを付け、(2)横軸を時刻で配置して始点・終点の日付を付け、(3)点数が`_NAS_CHART_MAX_POINTS`(150)を超えるときは期間を等間隔の時間枠に分け各枠の最後の1行だけ描く(`_downsample_by_time`)、(4)グラフの上に「空き容量・現在の使用率」と増加ペース・満杯までの目安(`compute_nas_forecast`/`_format_nas_forecast`)を文字で出し、(5)`days`/`sys_path`を渡すと表示期間(7/30/90日。`NAS_HISTORY_DAYS_CHOICES`、既定30)の切替リンク(`?nas_days=`。JS不要)を付ける。`compute_nas_forecast`は期間内の`used_gb`を時刻に対する最小二乗の直線で近似した傾きを増加ペース(GB/日)とし、増加中で空きがあるときだけ`空き ÷ ペース`を満杯までの日数とする(期間が2日未満・`used_gb`/`free_gb`列が無い・有効な点が2未満なら予測しない)。録画の自動削除で使用量が増減するため直線の目安であることを画面にも書く。`render_sys_page`には`nas_days`(既定30)を追加した。
 * **以下は旧仕様(新設時)の記述**: **（不具合修正で新設）** `analysis_service.load_nas_history`の`percent`列を、インラインSVGの折れ線グラフ(`.nas-chart`)で表示する。以前はNASカードをタップしても容量履歴を見る手段が無かった。使用率は0〜100%固定でスケールし(実測範囲での拡大縮小はしない)、0/50/100%の位置に補助線(`.nas-chart-grid`)を引く。グラフだけでは正確な値を読み取れないため、`<details>`で折りたたんだ詳細テーブル(直近10件、`_render_simple_table`を再利用)も併設する。データが無い、または2点未満の場合は「表示できるデータがありません」を返す(折れ線を引くには最低2点必要)。
-* 根拠: `_NAS_CHART_WIDTH = 300` (行番号: 737)、`_NAS_CHART_HEIGHT = 90` (行番号: 738)、`_NAS_CHART_PAD = 8` (行番号: 739)、`def _render_nas_history_chart(df: pd.DataFrame) -> str:` (行番号: 2038〜2117 / 抜粋: "def _render_nas_history_chart(")
+* 根拠: `_NAS_CHART_WIDTH = 300` (行番号: 737)、`_NAS_CHART_HEIGHT = 90` (行番号: 738)、`_NAS_CHART_PAD = 8` (行番号: 739)、`def _render_nas_history_chart(df: pd.DataFrame) -> str:` (行番号: 2090〜2169 / 抜粋: "def _render_nas_history_chart(")
 
 
 * **引数/リクエスト**: `df: pd.DataFrame`(`timestamp`/`percent`/`free_gb`等の列を持つ、`load_nas_history`と同じ形)
@@ -762,34 +762,34 @@
 * **(2026-11-12 UX改善)** ページ上部は`_back_link(dashboard_path, 'sys', 'システム')`(「← システムへ戻る」)、下部ナビの現在地は`sys`になった(アップデートは下部ナビから外れ、システムページの「管理者向け」から開く)。
 
 * **役割**: **(新機能)** 📜アップデートページ。`release_history_service.get_release_history`の`entries`/`sources`を受け取り、4アプリの更新履歴を新しい順に1本で表示する。アプリ名のバッジ(`release-badge-<app>`)・版数(あれば`v...`)・日付・タイトル・要約・詳細の箇条書きを持つカード(`_render_release_card`)。絞り込みのチップ(`?app=`。「すべて(件数)」と各アプリ(件数)。選択中は`active`)。取得に失敗したアプリは画面上部に注意(`release-warn`。古い内容があればそれを表示)。最初の`_RELEASES_VISIBLE`(20)件だけ展開し、残りは`<details>`で折りたたむ。**取得元は外部アプリ由来の文字列なので、すべて`html.escape`して出す**。
-* 根拠: `def render_updates_page(` (行番号: 2147)、`def _render_release_card(entry: dict[str, Any]) -> str:` (行番号: 2124)
+* 根拠: `def render_updates_page(` (行番号: 2199)、`def _render_release_card(entry: dict[str, Any]) -> str:` (行番号: 2176)
 * **引数/リクエスト**: `entries`, `sources`、キーワード専用で`dashboard_path`, `selected_app`(未知の値は無視して全件)。
 
 ### `_render_boot_history_box` / `_render_git_status_box` / `static/dashboard/git_status.js`(旧`_GIT_STATUS_SCRIPT`)
 
 * **役割**: システムページの「🔁サーバーの起動履歴」と「🔀Gitの状態」。**(UI改善)** 起動履歴は`system_info_service.get_boot_history`の結果を、1件1枚のカード(`.boot-card`。日時・きっかけのバッジ・コミットのハッシュと件名・ブランチ)で並べる。表は使わないので狭い画面でも横にはみ出さない。きっかけは色分けする(`_BOOT_REASON_BADGE_CLASS`: 更新=青、手動再起動=橙、不明=グレー)。先頭の1件は「最新の起動」のバッジと強調枠を付ける。記録が無いときはその旨のプレースホルダ。異常終了は記録されないことを注記する。Gitの状態の枠は中身が空(「確認中...」)で、外部JS`git_status.js`(#949で切り出し)が`DOMContentLoaded`後に`GET /api/system/git/status`を取得して描く。**(UI改善)** 上部に状態バッジ(⚠️未再起動/⚠️未コミットの変更N件・✅変更なし/⬇️未取り込みN件・✅最新/手元だけN件。`dirty`が`null`のときは変更の有無のバッジを出さない)、続いて起動中のコード・手元(実機)の最新・GitHubの最新の3枚のカード(`.git-card`)、最近のコミット(取り込み済み/未取り込み/起動中の印を行頭に置く)を描く。**コミット件名は外部由来の文字列なので、DOMへは`textContent`で入れる(`innerHTML`は使わない)**。
-* 根拠: `def _render_boot_history_box(boots: list[dict[str, Any]]) -> str:` (行番号: 2214)、`def _render_git_status_box() -> str:` (行番号: 2249)
+* 根拠: `def _render_boot_history_box(boots: list[dict[str, Any]]) -> str:` (行番号: 2266)、`def _render_git_status_box() -> str:` (行番号: 2301)
 
 ### `render_sys_page`
 
 * **(2026-11-24 改訂)** システムの一覧になった。`render_sys_page(sys_cards, rows, *, dashboard_path, health=None)`は「🔧 システム → `_render_overall_summary(rows, _health_red_count(health))` → カード(`compact`)」だけを返す(JSは読まない)。カードは`build_sys_cards(cards, rows, *, health, link_health)`が`SYS_SECTIONS`の順に作る: サーバー・NAS(`home_status_service.build_status_cards`のカードを流用)、🩺定期チェック(`_health_card_status`: 記録なし=灰/止まっている・異常あり=赤/異常なし=緑、補足は最後のチェック時刻)、📦バックアップ(青「手動で実行」)、⚡データの更新(`_data_card_status`: `rows`のうちサーバー本体以外に赤があれば赤「N件停止」)、📱アプリ(`_apps_card_status`: Falseがあれば赤、Noneを含めば灰「確認中」、全部Trueなら緑)、🛠️管理者向け(灰)。すべて`tab="sys"`・`anchor="/<キー>"`。
-* 根拠: `SYS_SECTIONS: tuple[tuple[str, str], ...] = (` (行番号: 2186)、[関数定義] (行番号: 2311 / 抜粋: "def _health_card_status(health: dict[str, Any] | None) -> tuple[str, str, str | None]:")、[関数定義] (行番号: 2323 / 抜粋: "def _data_card_status(rows: list[dict[str, Any]]) -> tuple[str, str, str | None]:")、[関数定義] (行番号: 2337 / 抜粋: "def _apps_card_status(link_health: dict[str, bool | None] | None) -> tuple[str, str, str | None]:")、[関数定義] (行番号: 2349 / 抜粋: "def build_sys_cards(")、[関数定義] (行番号: 2381 / 抜粋: "def render_sys_page(")
+* 根拠: `SYS_SECTIONS: tuple[tuple[str, str], ...] = (` (行番号: 2186)、[関数定義] (行番号: 2363 / 抜粋: "def _health_card_status(health: dict[str, Any] | None) -> tuple[str, str, str | None]:")、[関数定義] (行番号: 2375 / 抜粋: "def _data_card_status(rows: list[dict[str, Any]]) -> tuple[str, str, str | None]:")、[関数定義] (行番号: 2389 / 抜粋: "def _apps_card_status(link_health: dict[str, bool | None] | None) -> tuple[str, str, str | None]:")、[関数定義] (行番号: 2401 / 抜粋: "def build_sys_cards(")、[関数定義] (行番号: 2433 / 抜粋: "def render_sys_page(")
 * **`render_sys_detail_page(section, *, dashboard_path, sys_cards=(), rows=None, memory=None, disk=None, nas_history=None, nas_days=..., boot_history=None, log_groups=None, health=None, link_health=None, quest_path="", asa_note_url="", yoru_note_url=None)`**: システムの詳細画面。知らない`section`は`server`。「← システムへ戻る → 見出し → 一覧と同じカード(`anchor`が`/<section>`のもの)→ 中身」。中身は server=`_render_server_info`(応答・メモリ・保存容量)+`_render_boot_history_box`、nas=`_render_nas_history_chart`(期間リンクは`/sys/nas?nas_days=`)、health=`_render_health_check_box`、backup=`_render_backup_box`(+`maintenance.js`)、data=`_render_freshness_rows`、apps=`_render_external_links`、admin=`_render_admin_section`(アップデート・Gitの状態・ログのダウンロード・メンテナンス。+`maintenance.js`・`git_status.js`)。以前の`<details id="admin-section">`の折りたたみは、一覧から1段奥の画面になったため無くなった。下の記述は以前の1ページ構成のもの。
-* 根拠: [関数定義] (行番号: 2405 / 抜粋: "def _render_server_info(memory: dict[str, float] | None, disk: dict[str, float] | None) -> str:")、[関数定義] (行番号: 2418 / 抜粋: "def _render_backup_box() -> str:")、[関数定義] (行番号: 2432 / 抜粋: "def _render_admin_section(dashboard_path: str, log_groups: list[Any]) -> str:")、[関数定義] (行番号: 2473 / 抜粋: "def render_sys_detail_page(")
+* 根拠: [関数定義] (行番号: 2457 / 抜粋: "def _render_server_info(memory: dict[str, float] | None, disk: dict[str, float] | None) -> str:")、[関数定義] (行番号: 2470 / 抜粋: "def _render_backup_box() -> str:")、[関数定義] (行番号: 2484 / 抜粋: "def _render_admin_section(dashboard_path: str, log_groups: list[Any]) -> str:")、[関数定義] (行番号: 2525 / 抜粋: "def render_sys_detail_page(")
 
 * **(2026-11-12 UX改善)** 並びを「家族が見るもの → 管理者だけが使うもの」に変えた: サマリー → 各機能の最終更新 → 🩺 定期チェック(`_render_health_check_box`) → NASの容量推移 → バックアップ → `<details class="admin-section" id="admin-section">`(アップデートへのリンク・Gitの状態・起動履歴・ログのダウンロード・更新して再起動・システム再起動)。再起動系のボタンは折りたたみの中で、既定では見えない。`#git-status`等へ直接飛んだときは`app.js`が開く。引数`health`(`home_status_service.read_health_result()`の戻り値)を追加。
 * **`_render_health_check_box`**: `health`が`None`なら「まだ記録がありません」、`stale`なら「定期チェックが止まっています」、異常なしなら「異常は見つかっていません」、異常ありなら件数と各項目(表示名と本文。本文は`html.escape`)を出す。`history`があれば「これまでの記録」を`<details>`で出す(異常の組が空の行は「異常なしに戻りました」)。
-* 根拠: [関数定義] (行番号: 1908 / 抜粋: "def _render_health_check_box(health: dict[str, Any] | None) -> str:")、[関数定義] (行番号: 2381 / 抜粋: "def render_sys_page(")
+* 根拠: [関数定義] (行番号: 1960 / 抜粋: "def _render_health_check_box(health: dict[str, Any] | None) -> str:")、[関数定義] (行番号: 2433 / 抜粋: "def render_sys_page(")
 
 * **(新機能)** 引数`log_groups`(`list[Any] | None`、`services/log_download_service.LogGroup`の列)を追加し、NASの容量推移の次に「📄 ログのダウンロード」の枠(`_render_log_download_box`、`id="log-download"`)を置く。`log_groups`が空・省略のときは「ダウンロードできるログはありません」と表示する。それ以外は`GET {dashboard_path}/sys/logs`へ送るフォーム(`method="get"`)で、グループ(`x.log`と退避分`x.log.1`を1つにまとめたもの)ごとに`name="group"`のチェックボックスを1つ置き、各行にファイルごとのサイズ(KB)・更新時刻(最新/1つ前)を出す。名前はHTMLエスケープする。注意書きとして、トークン等は伏せるが氏名やIPアドレスは伏せないことを画面にも明記する。チェックボックスと送信ボタンの高さは44px以上(`dashboard.css`の`.log-row`/`.log-submit`)。
-* 根拠: [関数定義] (行番号: 2260〜2294 / 抜粋: "def _render_log_download_box(log_groups: list[Any], *, sys_path: str) -> str:")、[呼び出し] (行番号: 2279 / 抜粋: "f\"{_render_log_download_box(log_groups or [], sys_path=dashboard_path.rstrip('/') + '/sys')}\"")
+* 根拠: [関数定義] (行番号: 2312〜2346 / 抜粋: "def _render_log_download_box(log_groups: list[Any], *, sys_path: str) -> str:")、[呼び出し] (行番号: 2279 / 抜粋: "f\"{_render_log_download_box(log_groups or [], sys_path=dashboard_path.rstrip('/') + '/sys')}\"")
 
 * **(UI改善)** 情報の箱の並びを「いまの状態 → 履歴 → 操作」に変えた。`.box-grid`の中は、Gitの状態→起動履歴→各機能の最終更新→NASの容量推移の順で、その下にメンテナンス操作が続く。ボタン・チェックボックスのid、呼び出すAPIは変更していない。`_page_shell`には`dashboard_path`と`current="sys"`を渡し、フッターを付ける。
 
 * **(新機能)** 引数`boot_history`(`list[dict] | None`)を追加し、NAS容量グラフとメンテナンス操作の間に、起動履歴とGitの状態の枠を置く。`_NAV_CARDS`にはホームのナビカード「📜アップデート」(`/updates`)も追加した。
 
 * **役割**: 🔧システムページ全体を組み立てる。全体サマリー(`_render_overall_summary`)・各機能の最終更新一覧(`_render_freshness_rows`)・NASの容量推移(`_render_nas_history_chart`)・保存容量の使用率(`disk`があれば)・メンテナンス操作(サービス再起動の確認チェックボックス付きボタン、今すぐバックアップボタン)を並べる。**(不具合修正)** `nas_history`引数を追加し、`id="nas-history"`の`.info-box`セクションとしてNASの容量推移グラフを表示するようにした(「🗄️ NAS」カードの`anchor`のタップ先)。あわせて「各機能の最終更新」・NAS推移の各セクションを`.info-box`で視覚的にグループ化し、システムページを見やすくした。**(UI改善)** 情報の箱は`.box-grid`で包み、900px以上では2列に並べる。メンテナンスは「📦 バックアップ」(安全な日常操作)を先頭に、再起動を伴う2操作(最新に更新して再起動・システム再起動)を共通の注意文の下に`.is-danger`の箱として並べ、各箱に見出しを付けた。確認チェックは44px以上の`label.confirm-row`にした。ボタン・チェックボックスのid、呼び出すAPIは変更していない。**(UI改善)** バックアップ欄に「最新のバックアップ: 日時(サイズ)」(`id="backupLatest"`)を追加し、実行中のボタン無効化+スピナー表示・完了/失敗のトースト(`.dashboard-toast`)を出す。最新時刻はNAS列挙が必要なためページ描画には含めず、JSが`GET /api/system/backup/status`で非同期に取得する。
-* 根拠: [関数定義] (行番号: 2381〜2402 / 抜粋: "def render_sys_page(\n    df_sensor: pd.DataFrame,\n    nas_data: pd.Series | None,\n    nas_history: pd.DataFrame,\n    memory: dict[str, float] | None,\n    disk: dict[str, float] | None,\n    now: datetime,\n    *,\n    dashboard_path: str,\n) -> str:")
+* 根拠: [関数定義] (行番号: 2433〜2454 / 抜粋: "def render_sys_page(\n    df_sensor: pd.DataFrame,\n    nas_data: pd.Series | None,\n    nas_history: pd.DataFrame,\n    memory: dict[str, float] | None,\n    disk: dict[str, float] | None,\n    now: datetime,\n    *,\n    dashboard_path: str,\n) -> str:")
 
 
 * **引数/リクエスト**: `df_sensor: pd.DataFrame`, `nas_data: pd.Series | None`, `nas_history: pd.DataFrame`, `memory: dict[str, float] | None`, `disk: dict[str, float] | None`, `now: datetime`、キーワード専用で `dashboard_path: str`
@@ -960,3 +960,5 @@ graph TD
 * **`render_car_usage_trends(trends)`**: `parking_occupancy_service.UsageTrends` から、曜日ごと・出発の時間帯ごとの外出回数と平均の外出時間の2つの表（`simple-table`）と、集計期間（直近8週間）・合計回数の注記を組み立てる。`trends` が `None` か外出0回なら空文字を返し、節を出さない。
 * **`_render_car_away_heatmap(...)`**（`render_home_climate_heatmap` の `metric="car"`）: 行=日付（新しい日が上）、列=0〜23時。色は `parking_occupancy_service.away_level`（4段階の赤）。記録なし・まだ来ていない時間は枠線だけ（車あり=0分と区別）。`hm_metric=car` で選び、切り替えの「🚗 車」は対象・表示の切り替えを持たない。
 * **`render_life_page`** はキーワード引数 `car_usage` を追加で受け取り、ヒートマップの後ろにこの節を置く。
+
+* **(新機能)** 「🏃 動き」ヒートマップを機器ごとにも見られるようにした。`activity_hourly_grids`の戻り値に`devices`キー(`{対象: {機器キー: {"name", "grid"}}}`)を追加(数え方は見守り詳細画面の機器絞り込み`activity_source_frames(df, device)`と同じ。防犯はカメラ別)。集計は共通の`_hourly_counts`に切り出した。`render_home_climate_heatmap`は`device`引数、`_climate_switch`は`devices`/`device`引数を受け取り、動き指標で機器が2台以上ある対象のときだけ3段目に「すべて/機器…」の切替行を出す(リンクは`hm_dev=<機器キー>`。対象・指標を切り替えると機器の指定は外れる)。存在しない機器は「すべて」に戻し、小見出しには機器名を足す。
