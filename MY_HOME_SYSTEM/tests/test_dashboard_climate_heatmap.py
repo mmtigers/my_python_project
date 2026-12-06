@@ -374,6 +374,23 @@ class TestActivityGrids:
         assert grids["itami"]["2026-10-15"][23] == 1
         assert sum(grids["itami"]["2026-10-16"]) == 1
 
+    def test_per_device_grids_use_the_same_counting(self):
+        df = _events([
+            ("2026-10-16T10:00:00+09:00", "door_a", "Contact Sensor", "高砂", "open", None),
+            ("2026-10-16T10:00:20+09:00", "door_a", "Contact Sensor", "高砂", "close", None),
+            ("2026-10-16T12:00:00+09:00", "door_b", "Contact Sensor", "高砂", "open", None),
+            ("2026-10-16T12:00:20+09:00", "door_b", "Contact Sensor", "高砂", "close", None),
+            ("2026-10-16T09:01:00+09:00", "cam1", CAMERA, "その他", None, "ON"),
+            ("2026-10-16T09:02:00+09:00", "cam2", CAMERA, "その他", None, "ON"),
+        ])
+        devices = dashboard_page_service.activity_hourly_grids(df)["devices"]
+        assert devices["takasago"]["door_a"]["grid"]["2026-10-16"][10] == 1
+        assert devices["takasago"]["door_a"]["grid"]["2026-10-16"][12] == 0
+        assert devices["takasago"]["door_b"]["grid"]["2026-10-16"][12] == 1
+        assert devices["security"]["cam1"]["grid"]["2026-10-16"][9] == 1
+        assert devices["security"]["cam2"]["grid"]["2026-10-16"][9] == 1
+        assert devices["itami"] == {}
+
     def test_empty_input_gives_empty_grids_for_every_source(self):
         assert dashboard_page_service.activity_hourly_grids(pd.DataFrame()) == {"security": {}, "takasago": {}, "itami": {}}
 
@@ -421,6 +438,35 @@ class TestActivityRender:
         assert html.count('aria-current="true"') == 2
         for label in ("🌡️ 温度", "💧 湿度", "🏃 動き", "🛡️ 防犯", "👵 高砂(実家)", "🏠 伊丹(自宅)"):
             assert label in html
+
+    DEV_ACT = {
+        **ACT,
+        "devices": {"security": {
+            "c1": {"name": "玄関", "grid": {"2026-10-16": [0] * 9 + [7] + [0] * 14}},
+            "c2": {"name": "駐車場", "grid": {}},
+        }},
+    }
+
+    def test_device_row_filters_to_one_device(self):
+        html = dashboard_page_service.render_home_climate_heatmap(
+            pd.DataFrame(), NOW, dashboard_path="/dashboard/", metric="act", activity=self.DEV_ACT, device="c1")
+        assert 'title="10/16 9時台: 7回"' in html
+        assert "🛡️ 防犯・玄関・1時間ごとの回数" in html
+        assert "hm_dev=c2" in html and "玄関" in html and "すべて" in html
+
+    def test_invalid_device_falls_back_to_all_and_single_device_hides_row(self):
+        html = dashboard_page_service.render_home_climate_heatmap(
+            pd.DataFrame(), NOW, dashboard_path="/dashboard/", metric="act", activity=self.DEV_ACT, device="<x>")
+        assert "<x>" not in html and 'title="10/16 10時台: 5回"' in html
+        one = {**self.DEV_ACT, "devices": {"security": {"c1": self.DEV_ACT["devices"]["security"]["c1"]}}}
+        html = dashboard_page_service.render_home_climate_heatmap(
+            pd.DataFrame(), NOW, dashboard_path="/dashboard/", metric="act", activity=one)
+        assert "hm_dev" not in html
+
+    def test_source_links_drop_device(self):
+        html = dashboard_page_service.render_home_climate_heatmap(
+            pd.DataFrame(), NOW, dashboard_path="/dashboard/", metric="act", activity=self.DEV_ACT, device="c1")
+        assert 'hm_src=takasago#' in html and 'hm_src=takasago&amp;hm_dev' not in html
 
     def test_temperature_view_also_offers_the_activity_tab(self):
         html = dashboard_page_service.render_home_climate_heatmap(TestRender.DF, NOW, dashboard_path="/dashboard/")

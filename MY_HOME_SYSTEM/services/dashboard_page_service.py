@@ -1040,16 +1040,44 @@ def activity_hourly_grids(df: pd.DataFrame) -> dict[str, dict[str, list[int]]]:
     数え方は「📊 今日の動き」と同じ(`activity_source_frames`: 防犯=カメラの動体検知、高砂・伊丹=
     状態が変わった行を開→閉でまとめたもの)。入力は`analysis_service.load_activity_events`の戻り値。
     記録のない日は含めない(描画側が0回として扱う)。"""
-    grids: dict[str, dict[str, list[int]]] = {src: {} for src in HEATMAP_SOURCES}
+    grids: dict[str, Any] = {src: {} for src in HEATMAP_SOURCES}
     if df.empty:
         return grids
     for src, frame in activity_source_frames(df).items():
-        if frame.empty or "timestamp" not in frame.columns or not pd.api.types.is_datetime64_any_dtype(frame["timestamp"]):
-            continue
-        counts = frame.groupby([frame["timestamp"].dt.date, frame["timestamp"].dt.hour]).size()
-        for (day, hour), n in counts.items():
-            grids[src].setdefault(day.isoformat(), [0] * 24)[int(hour)] = int(n)
+        grids[src] = _hourly_counts(frame)
+    # 機器別(各対象の機器ごとの同じ集計)。キー"devices"={対象: {機器キー: {"name", "grid"}}}。
+    # 数え方は見守り詳細画面の機器絞り込み(`activity_source_frames(df, device)`)と同じ。
+    devices: dict[str, dict[str, dict[str, Any]]] = {src: {} for src in HEATMAP_SOURCES}
+    base = activity_source_frames(df)
+    option_frames = {
+        "security": base["security"],
+        **{
+            src: sensor_state_change_log(df[df["location"] == loc]) if "location" in df.columns else df.iloc[0:0]
+            for src, loc in (("takasago", "高砂"), ("itami", "伊丹"))
+        },
+    }
+    for src, opt_frame in option_frames.items():
+        for key, name in _sensor_device_options(opt_frame):
+            if src == "security":
+                frame = _filter_by_device(base["security"], key)
+            else:
+                frame = activity_source_frames(df, key)[src]
+            grid = _hourly_counts(frame)
+            if grid:
+                devices[src][key] = {"name": name, "grid": grid}
+    grids["devices"] = devices
     return grids
+
+
+def _hourly_counts(frame: pd.DataFrame) -> dict[str, list[int]]:
+    """行を`{日付: [0〜23時の回数]}`に数える(`timestamp`が日時でなければ空)。"""
+    grid: dict[str, list[int]] = {}
+    if frame.empty or "timestamp" not in frame.columns or not pd.api.types.is_datetime64_any_dtype(frame["timestamp"]):
+        return grid
+    counts = frame.groupby([frame["timestamp"].dt.date, frame["timestamp"].dt.hour]).size()
+    for (day, hour), n in counts.items():
+        grid.setdefault(day.isoformat(), [0] * 24)[int(hour)] = int(n)
+    return grid
 
 
 def _climate_location(device_id: Any, device_name: Any) -> str | None:
@@ -1103,6 +1131,8 @@ def _climate_switch(
     day: date | None = None,
     today: date | None = None,
     days: int = 30,
+    devices: list[tuple[str, str]] | None = None,
+    device: str | None = None,
 ) -> str:
     """指標(温度/湿度/動き)と、その対象(温度・湿度=拠点、動き=防犯/高砂/伊丹)の切り替えリンク(JS不要)。
     選んだ組み合わせは`?hm_loc=&hm_metric=[&hm_src=][&hm_view=day&hm_date=]`で持つ
@@ -1114,11 +1144,13 @@ def _climate_switch(
     base = dashboard_path.rstrip("/") + "/life"
     def link(
         label: str, loc: str, met: str, src: str, current: bool,
-        vw: str = CLIMATE_DEFAULT_VIEW, dt: date | None = None,
+        vw: str = CLIMATE_DEFAULT_VIEW, dt: date | None = None, dev: str | None = None,
     ) -> str:
         query = {"hm_loc": _CLIMATE_LOCATION_KEYS[loc], "hm_metric": met}
         if src != CLIMATE_DEFAULT_SOURCE:
             query["hm_src"] = src
+        if dev:
+            query["hm_dev"] = dev
         if vw != CLIMATE_DEFAULT_VIEW:
             query["hm_view"] = vw
             if dt is not None and dt != today:
@@ -1150,10 +1182,18 @@ def _climate_switch(
             link(_CLIMATE_VIEW_LABELS[v], location, metric, source, v == view, v, day) for v in CLIMATE_VIEWS
         ) + "</div>"
     target_row = f'<div class="climate-switch">{"".join(targets)}</div>' if targets else ""
+    device_row = ""
+    if metric == "act" and devices and len(devices) >= 2:
+        # 機器が1台だけの対象は「すべて」と同じなので出さない
+        device_links = [link("すべて", location, metric, source, not device)] + [
+            link(name, location, metric, source, key == device, dev=key) for key, name in devices
+        ]
+        device_row = f'<div class="climate-switch">{"".join(device_links)}</div>'
     return (
         f'<div class="climate-switch">{"".join(metrics)}</div>'
         f"{views}"
         f"{target_row}"
+        f"{device_row}"
     )
 
 
@@ -1180,6 +1220,7 @@ def render_home_climate_heatmap(
     view: str = CLIMATE_DEFAULT_VIEW,
     day: date | None = None,
     car_away: dict[str, list[float | None]] | None = None,
+    device: str | None = None,
 ) -> str:
     """「くらし」ページの「過去30日の温度/湿度/動き/車」ヒートマップ。行=日付(新しい日が上)、列=0〜23時。
 
@@ -1209,9 +1250,16 @@ def render_home_climate_heatmap(
             df, now, dashboard_path=dashboard_path, location=location, metric=metric,
             days=days, source=source, present=present, day=day or now.date(),
         )
+    device_entries: dict[str, dict[str, Any]] = {}
+    if is_activity:
+        device_entries = ((activity or {}).get("devices") or {}).get(source) or {}
+        if device not in device_entries:
+            device = None  # 不正・存在しない機器は「すべて」
     grid = (
         (activity or {}).get(source, {}) if is_activity else climate_hourly_grid(df, location, metric)
     )
+    if is_activity and device:
+        grid = device_entries[device]["grid"]
     unit = _CLIMATE_METRIC_UNITS.get(metric, "")
     today = now.date()
     rows = []
@@ -1239,11 +1287,15 @@ def render_home_climate_heatmap(
             f'<span><i style="background:var(--hm-{lvl})"></i>{html.escape(text)}</span>'
             for lvl, text in enumerate(_HEATMAP_LEVEL_LABELS)
         )
-        subtitle = f"{_HEATMAP_SOURCE_LABELS[source]}・1時間ごとの回数(「今日の動き」と同じ数え方)"
+        device_note = f"・{device_entries[device]['name']}" if device else ""
+        subtitle = f"{_HEATMAP_SOURCE_LABELS[source]}{device_note}・1時間ごとの回数(「今日の動き」と同じ数え方)"
     else:
         legend = _climate_legend(metric)
         subtitle = f"{location}・1時間ごとの平均(5分おきの記録から)"
-    switch = _climate_switch(dashboard_path, location=location, metric=metric, source=source, locations=present)
+    device_options = sorted(((k, v["name"]) for k, v in device_entries.items()), key=lambda kv: kv[1])
+    switch = _climate_switch(
+        dashboard_path, location=location, metric=metric, source=source, locations=present,
+        devices=device_options, device=device)
     return (
         f"{heading}"
         f'<div class="climate">{switch}'
