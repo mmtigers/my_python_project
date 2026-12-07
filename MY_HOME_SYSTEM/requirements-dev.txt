@@ -48,7 +48,7 @@ httpx==0.28.1
     # via
     #   -c requirements.txt
     #   -r requirements-dev.in
-hypothesis==6.170.17
+hypothesis==6.170.28
     # via -r requirements-dev.in
 idna==3.18
     # via
@@ -104,7 +104,7 @@ pytest-asyncio==1.5.0
     # via -r requirements-dev.in
 pytest-cov==7.1.0
     # via -r requirements-dev.in
-python-dateutil==2.9.0.post0
+python-dateutil==3.0.0
     # via
     #   -c requirements.txt
     #   freezegun
@@ -140,6 +140,10 @@ typing-extensions==4.16.0
     #   -c requirements.txt
     #   anyio
     #   pytest-asyncio
+tzdata==2026.6
+    # via
+    #   -c requirements.txt
+    #   python-dateutil
 urllib3==2.8.0
     # via
     #   -c requirements.txt
