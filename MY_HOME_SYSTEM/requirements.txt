@@ -22,7 +22,7 @@ anyio==4.14.2
     # via
     #   fastapi
     #   google-genai
-    #   httpx
+    #   httpx2
     #   starlette
 ask-sdk-core==1.19.0
     # via -r requirements.in
@@ -41,8 +41,6 @@ beautifulsoup4==4.15.0
 certifi==2026.10.23
     # via
     #   curl-cffi
-    #   httpcore
-    #   httpx
     #   requests
 cffi==2.1.1
     # via
@@ -72,20 +70,20 @@ future==1.0.0
     # via line-bot-sdk
 google-auth==2.59.1
     # via google-genai
-google-genai==2.31.0
+google-genai==3.7.0
     # via -r requirements.in
 h11==0.16.0
     # via
-    #   httpcore
+    #   httpcore2
     #   uvicorn
-httpcore==1.0.9
-    # via httpx
-httpx==0.28.1
+httpcore2==2.18.0
+    # via httpx2
+httpx2==2.18.0
     # via google-genai
 idna==3.18
     # via
     #   anyio
-    #   httpx
+    #   httpx2
     #   requests
     #   yarl
 isodate==0.7.2
@@ -176,6 +174,10 @@ tenacity==9.1.4
     # via
     #   -r requirements.in
     #   google-genai
+truststore==0.10.5
+    # via
+    #   httpcore2
+    #   httpx2
 typing-extensions==4.16.0
     # via
     #   aiohttp
@@ -184,6 +186,7 @@ typing-extensions==4.16.0
     #   beautifulsoup4
     #   fastapi
     #   google-genai
+    #   httpx2
     #   opentelemetry-api
     #   pydantic
     #   pydantic-core
