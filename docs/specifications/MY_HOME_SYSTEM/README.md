@@ -1,6 +1,6 @@
 # MY_HOME_SYSTEM 仕様書一覧
 
-IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全125件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
+IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全126件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
 
 ## A. コアサーバー・ルーティング機構
 
@@ -108,6 +108,7 @@ IoT機器の制御、環境データの収集・分析、各種API・Webhookの�
 | [switchbot_webhook_service.md](./switchbot_webhook_service.md) | SwitchBot Webhook の共有シークレット検証とセンサーイベント抽出(Issue #954 でルーターから分離)。 |
 | [rclone_sync_docs.md](./rclone_sync_docs.md) | `docs/` を Google Drive へ rclone で同期する cron 用シェル(終了コードを返し失敗を通知させる。Issue #947)。 |
 | [check_switchbot_hub_api.md](./check_switchbot_hub_api.md) | SwitchBotハブの稼働時/停止時で SwitchBot API の応答に差が出るかを実機で確かめる読み取り専用の確認用 CLI(Issue #881)。 |
+| [check_onvif_subscription.md](./check_onvif_subscription.md) | カメラごとの ONVIF PullPoint 購読の上限・TerminationTime・Renew 対応を実機で確かめる確認用 CLI(Issue #1174)。作った購読は必ず解除する。 |
 | [db_retention_service.md](./db_retention_service.md) | SQLite の**行**の保持期間削除(2026-09-20 新設、Issue #733)。従来の保持期間削除はすべて「ファイル」が対象で、DB の行を消す経路が無かった。既定はドライランで1行も削除せず、削除予定件数を報告するだけ。有効時も直近のバックアップを確認してからバッチ分割して削除する。 |
 | [db_retention.md](./db_retention.md) | 上記を実機で確認・実行するための CLI(2026-09-20 新設、Issue #733)。引数なしで現状と削除予定のレポート、`--apply` で削除、`--vacuum` でファイル縮小。 |
 | [parking_occupancy_service.md](./parking_occupancy_service.md) | 駐車場カメラの映像から自家用車の在否を判定し、外出(出庫→入庫)の区間と日ごとの集計にまとめるサービス(Phase 0: 実現性検討。DB・ダッシュボードには未接続)。石畳のエッジ密度と床の外れ画素の割合をしきい値で判定し、2つが一致した時だけ在/不在とする。 |
