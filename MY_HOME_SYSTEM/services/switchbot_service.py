@@ -260,6 +260,35 @@ def get_tv_block_state(now: datetime.datetime | None = None) -> dict[str, Any] |
     }
 
 
+# #1057: プラグON後に消費電力を記録するまでの待ち時間(秒、累積ではなく各回の間隔)。
+# 自由時間開始の1〜4分後に画面がつく事例で、通電時の自動オンか手動操作かを
+# ログの時刻と電力で切り分けられるようにする。
+TV_UNLOCK_POWER_LOG_DELAYS_SEC: tuple[int, ...] = (60, 120)
+
+
+def _log_tv_power_after_unlock(context: str, sleep=None) -> None:
+    """プラグONの60秒後・180秒後にTVの消費電力をINFOログへ残す(#1057)。
+
+    リモコン信号は送らない。閾値(TV_POWER_ON_THRESHOLD_WATTS)以上なら
+    「画面がついている」判定になるため、待機電力(20〜30W台)と点灯中
+    (100W超)のどちらに近いかも含めて記録する。取得失敗でも例外にしない。
+    """
+    sleep = sleep or time.sleep
+    elapsed = 0
+    for delay in TV_UNLOCK_POWER_LOG_DELAYS_SEC:
+        sleep(delay)
+        elapsed += delay
+        watts = get_tv_power_watts()
+        if watts is None:
+            logger.info(f"📺 TV power {elapsed}s after unlock ({context}): unavailable")
+        else:
+            state = "on" if watts >= config.TV_POWER_ON_THRESHOLD_WATTS else "standby/off"
+            logger.info(
+                f"📺 TV power {elapsed}s after unlock ({context}): "
+                f"{watts:.1f}W (threshold {config.TV_POWER_ON_THRESHOLD_WATTS}W, {state})"
+            )
+
+
 def trigger_tv_unlock(context: str) -> None:
     """TVプラグの電源をONにする(非同期・Fail-Soft)。
 
@@ -281,6 +310,7 @@ def trigger_tv_unlock(context: str) -> None:
             res = send_device_command(config.TV_PLUG_DEVICE_ID, "turnOn")
             if res and res.get("statusCode") == 100:
                 logger.info("✅ TV Unlock successful.")
+                _log_tv_power_after_unlock(context)
             else:
                 raise Exception(f"API returned error: {res}")
         except Exception as e:
