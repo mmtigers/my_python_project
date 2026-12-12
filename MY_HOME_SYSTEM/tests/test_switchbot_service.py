@@ -16,6 +16,7 @@ import base64
 import datetime
 import hashlib
 import hmac
+import json
 import os
 import sys
 import threading
@@ -552,11 +553,18 @@ class TestTurnOffTvGracefully:
     """プラグを切る前に、テレビがついていればNature Remoで先に消す。"""
 
     @pytest.fixture(autouse=True)
-    def _config(self, monkeypatch):
+    def _config(self, monkeypatch, tmp_path):
         monkeypatch.setattr(config, "TV_PLUG_DEVICE_ID", "plug-1", raising=False)
         monkeypatch.setattr(config, "TV_POWER_ON_THRESHOLD_WATTS", 10.0, raising=False)
         monkeypatch.setattr(config, "TV_GRACEFUL_OFF_WAIT_SECONDS", 15, raising=False)
         monkeypatch.setattr(nature_remo_service, "is_tv_remote_configured", lambda: True)
+        # 「テレビを消せたか」の記録は実機の状態ファイルではなく一時ディレクトリへ
+        self.cut_record = tmp_path / "last_tv_ungraceful_cut.json"
+        monkeypatch.setattr(config, "TV_UNGRACEFUL_CUT_FILE", str(self.cut_record), raising=False)
+
+    def _recorded_reason(self):
+        """記録された「消しそこなった理由」。正常に消せたときは None。"""
+        return json.loads(self.cut_record.read_text(encoding="utf-8"))["reason"]
 
     @staticmethod
     def _status(watts):
@@ -647,20 +655,81 @@ class TestTurnOffTvGracefully:
 
         assert calls == [("plug-1", "turnOff")]
 
-    def test_does_not_read_power_or_use_remote_when_not_configured(self, monkeypatch):
+    def test_does_not_use_the_remote_when_not_configured(self, monkeypatch):
+        """リモコン未設定ならトグル信号は送らない(が、消費電力は読んで記録する)。
+
+        以前は消費電力も読まずに素通りしていたため、「点灯中のテレビをそのまま
+        プラグで切っている」ことが、ログにも記録にも一切残らなかった。
+        """
         monkeypatch.setattr(nature_remo_service, "is_tv_remote_configured", lambda: False)
         calls = self._patch(monkeypatch, [80.0])
-        status = MagicMock()
-        monkeypatch.setattr(switchbot_service, "get_device_status", status)
+
+        switchbot_service.turn_off_tv_gracefully(sleep=lambda s: None)
+
+        assert calls == [("plug-1", "turnOff")]  # ("remo", "power") を含まない
+        assert self._recorded_reason() == "remote_not_configured"
+
+    def test_does_not_record_when_not_configured_but_tv_is_off(self, monkeypatch):
+        """リモコン未設定でも、テレビが消えていればプラグを切って実害が無いので記録しない。"""
+        monkeypatch.setattr(nature_remo_service, "is_tv_remote_configured", lambda: False)
+        calls = self._patch(monkeypatch, [0.4])
 
         switchbot_service.turn_off_tv_gracefully(sleep=lambda s: None)
 
         assert calls == [("plug-1", "turnOff")]
-        status.assert_not_called()
+        assert self._recorded_reason() is None
 
     def test_returns_the_plug_command_result(self, monkeypatch):
         self._patch(monkeypatch, [0.0])
         assert switchbot_service.turn_off_tv_gracefully(sleep=lambda s: None) == {"statusCode": 100}
+
+    # --- 「テレビを消せたか」の記録(health_watch のチェック15が読む) ---
+
+    def test_records_success_when_the_remote_turned_the_tv_off(self, monkeypatch):
+        self._patch(monkeypatch, [80.0, 80.0, 0.5])
+        switchbot_service.turn_off_tv_gracefully(sleep=lambda s: None)
+        assert self._recorded_reason() is None
+
+    def test_records_success_when_the_tv_was_already_off(self, monkeypatch):
+        self._patch(monkeypatch, [0.4])
+        switchbot_service.turn_off_tv_gracefully(sleep=lambda s: None)
+        assert self._recorded_reason() is None
+
+    def test_records_failure_when_power_does_not_drop(self, monkeypatch):
+        self._patch(monkeypatch, [80.0])
+        switchbot_service.turn_off_tv_gracefully(sleep=lambda s: None)
+        assert self._recorded_reason() == "power_did_not_drop"
+
+    def test_records_failure_when_the_remote_signal_fails(self, monkeypatch):
+        self._patch(monkeypatch, [80.0], remote_ok=False)
+        switchbot_service.turn_off_tv_gracefully(sleep=lambda s: None)
+        assert self._recorded_reason() == "remote_send_failed"
+
+    def test_records_failure_when_power_is_unavailable(self, monkeypatch):
+        monkeypatch.setattr(switchbot_service, "get_device_status", lambda _id: None)
+        monkeypatch.setattr(
+            switchbot_service, "send_device_command",
+            lambda device_id, command, *a, **k: {"statusCode": 100},
+        )
+        switchbot_service.turn_off_tv_gracefully(sleep=lambda s: None)
+        assert self._recorded_reason() == "power_unavailable"
+
+    def test_a_later_success_clears_an_earlier_failure(self, monkeypatch):
+        """次に消せたら正常で上書きされる(未解消の間だけチェック15が鳴るようにするため)。"""
+        self._patch(monkeypatch, [80.0])
+        switchbot_service.turn_off_tv_gracefully(sleep=lambda s: None)
+        assert self._recorded_reason() == "power_did_not_drop"
+
+        self._patch(monkeypatch, [80.0, 80.0, 0.5])
+        switchbot_service.turn_off_tv_gracefully(sleep=lambda s: None)
+        assert self._recorded_reason() is None
+
+    def test_every_recorded_reason_has_a_description(self):
+        """記録するキーは必ず説明文を持つ(health_watch の通知文が空にならないようにする)。"""
+        assert set(switchbot_service.TV_CUT_FAILURE_REASONS) == {
+            "remote_not_configured", "power_unavailable", "remote_send_failed", "power_did_not_drop",
+        }
+        assert all(switchbot_service.TV_CUT_FAILURE_REASONS.values())
 
 
 class TestGetTvPowerWatts:

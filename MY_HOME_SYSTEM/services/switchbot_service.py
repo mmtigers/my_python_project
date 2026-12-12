@@ -12,6 +12,7 @@ import requests
 import config
 # (以前ここにあった `from common import retry_api_call` のコメントは、common.py ごと廃止された。Issue #664)
 
+from core import state_file
 from core.jp_holidays import is_offday
 from core.logger import setup_logging   # 修正: core.loggerを使用
 from core.utils import get_now_jst, retry_with_backoff
@@ -153,40 +154,110 @@ def get_tv_power_watts() -> float | None:
     return None
 
 
+# 「テレビを消せたか確認できないままプラグを切った」理由と、画面・通知に出す説明。
+# キーは config.TV_UNGRACEFUL_CUT_FILE に記録し、monitors/health_watch.py の
+# チェック15(check_tv_ungraceful_cut)が説明文の方を使う。
+TV_CUT_FAILURE_REASONS: dict[str, str] = {
+    "remote_not_configured": (
+        "テレビのリモコン設定(Nature Remo)が入っていないため、"
+        "テレビがついたままプラグを切りました"
+    ),
+    "power_unavailable": (
+        "プラグの消費電力を取得できず、テレビが消えているか確認できないまま"
+        "プラグを切りました"
+    ),
+    "remote_send_failed": (
+        "リモコンの電源信号を送れず、テレビがついたままプラグを切りました"
+    ),
+    "power_did_not_drop": (
+        "リモコンの電源信号を送ったあとも消費電力が下がらず、"
+        "テレビが消えたか確認できないままプラグを切りました"
+    ),
+}
+
+
+def _record_tv_cut_outcome(reason: str | None, watts: float | None) -> None:
+    """プラグを切る直前に「テレビを消せたか」を記録する(health_watch のチェック15が読む)。
+
+    `reason` が None なら消せた(または元から消えていた)ので正常として上書きする。
+    記録ファイルを消すのではなく正常で上書きするのは、削除の競合を避けるためと、
+    「最後に確認できたのはいつか」を画面に出せるようにするため。
+    """
+    state_file.write_json_atomic(config.TV_UNGRACEFUL_CUT_FILE, {
+        "at": get_now_jst().isoformat(),
+        "reason": reason,
+        "detail": TV_CUT_FAILURE_REASONS.get(reason or "", ""),
+        "watts": watts,
+    })
+
+
 def turn_off_tv_gracefully(sleep=time.sleep) -> dict[str, Any] | None:
     """テレビがついていれば先にリモコンで消してから、TVプラグの電源をOFFにする。
 
     電源が入ったままプラグで100Vを断つのを避けるため(テレビ内蔵ストレージ・録画への
-    負担)。Nature Remoでテレビを操作できる設定(nature_remo_service.is_tv_remote_configured)
+    負担、および「点灯したまま通電を断つと、休日13:59のプラグONで通電が戻った瞬間に
+    テレビがオンへ復帰する」=「休日の14時にテレビが勝手につく」の防止)。
+    Nature Remoでテレビを操作できる設定(nature_remo_service.is_tv_remote_configured)
     があり、消費電力が TV_POWER_ON_THRESHOLD_WATTS 以上(=オン状態)のときだけ、
     Nature Remoで電源信号を送り、消費電力が下がるまで最大 TV_GRACEFUL_OFF_WAIT_SECONDS 秒待つ。
     消費電力を取得できない・リモコン未設定・リモコンの送信失敗・待っても下がらない場合も、
     ロックが目的なのでプラグは必ず切る。戻り値は最後のプラグ OFF コマンドの結果。
+
+    消しそこなった(=オンのまま切った可能性がある)ときは、理由を
+    `_record_tv_cut_outcome` で記録し、health_watch のチェック15からダッシュボードと
+    Discordへ出す。とくに「リモコン未設定」は、以前はログも記録も一切残さず素通り
+    していたため、点灯中のテレビを毎回プラグで切っていても気づく手がかりが無かった。
+
+    なお `_tv_still_on_after_recheck` が「下がっていた」と判断してトグルを送らない経路は、
+    意図的な安全策(トグルで逆につけてしまうのを避ける)のため記録の対象にしない。
     """
-    if nature_remo_service.is_tv_remote_configured():
-        threshold = config.TV_POWER_ON_THRESHOLD_WATTS
-        watts = get_tv_power_watts()
+    cut_reason: str | None = None
+    threshold = config.TV_POWER_ON_THRESHOLD_WATTS
+    # リモコン未設定でも消費電力は読む。「テレビがついたまま切ったのか」を
+    # 判断できないと、記録も通知もできないため(以前はこの分岐で一切読まなかった)。
+    watts = get_tv_power_watts()
+    if not nature_remo_service.is_tv_remote_configured():
         if watts is None:
-            logger.warning("📺 TV consumption unavailable; cutting the plug without the remote.")
-        elif watts >= threshold and not _tv_still_on_after_recheck(threshold, sleep):
-            logger.info("📺 TV power dropped on recheck (already turning off); skipping the remote toggle.")
+            logger.warning(
+                "📺 TV remote is not configured and the consumption is unavailable; cutting the plug as is."
+            )
+            cut_reason = "power_unavailable"
         elif watts >= threshold:
-            logger.info(f"📺 TV is on ({watts:.1f}W >= {threshold}W). Turning it off with the remote first.")
-            if not nature_remo_service.send_tv_power():
-                logger.error("❌ TV remote power signal failed; cutting the plug anyway.")
-            else:
-                waited = 0
-                while waited < config.TV_GRACEFUL_OFF_WAIT_SECONDS:
-                    sleep(_TV_POWER_POLL_SECONDS)
-                    waited += _TV_POWER_POLL_SECONDS
-                    watts = get_tv_power_watts()
-                    if watts is not None and watts < threshold:
-                        logger.info(f"✅ TV turned off by the remote ({watts:.1f}W).")
-                        break
-                else:
-                    logger.warning("⚠️ TV power did not drop after the remote turnOff; cutting the plug anyway.")
+            logger.error(
+                f"❌ TV remote (Nature Remo) is not configured; cutting the plug while the TV is on ({watts:.1f}W)."
+            )
+            cut_reason = "remote_not_configured"
         else:
-            logger.info(f"📺 TV is already off ({watts:.1f}W < {threshold}W).")
+            # テレビが消えていれば、リモコンが無くても実害が無い(記録しない)。
+            logger.info(f"📺 TV remote is not configured, but the TV is already off ({watts:.1f}W < {threshold}W).")
+    elif watts is None:
+        logger.warning("📺 TV consumption unavailable; cutting the plug without the remote.")
+        cut_reason = "power_unavailable"
+    elif watts < threshold:
+        logger.info(f"📺 TV is already off ({watts:.1f}W < {threshold}W).")
+    elif not _tv_still_on_after_recheck(threshold, sleep):
+        logger.info("📺 TV power dropped on recheck (already turning off); skipping the remote toggle.")
+    else:
+        logger.info(f"📺 TV is on ({watts:.1f}W >= {threshold}W). Turning it off with the remote first.")
+        if not nature_remo_service.send_tv_power():
+            logger.error("❌ TV remote power signal failed; cutting the plug anyway.")
+            cut_reason = "remote_send_failed"
+        else:
+            waited = 0
+            while waited < config.TV_GRACEFUL_OFF_WAIT_SECONDS:
+                sleep(_TV_POWER_POLL_SECONDS)
+                waited += _TV_POWER_POLL_SECONDS
+                watts = get_tv_power_watts()
+                if watts is not None and watts < threshold:
+                    logger.info(f"✅ TV turned off by the remote ({watts:.1f}W).")
+                    break
+            else:
+                # WARNING から ERROR へ上げた: これは「テレビがついたまま100Vを断った」
+                # 可能性そのもので、休日14時の勝手なオンの直接原因になる。
+                logger.error("❌ TV power did not drop after the remote turnOff; cutting the plug anyway.")
+                cut_reason = "power_did_not_drop"
+
+    _record_tv_cut_outcome(cut_reason, watts)
     return send_device_command(config.TV_PLUG_DEVICE_ID, "turnOff")
 
 

@@ -139,6 +139,13 @@ def _cut_if_turned_on_while_blocked(now) -> None:
     res = switchbot_service.turn_off_tv_gracefully()
     if not res or res.get("statusCode") != 100:
         logger.error(f"❌ [TV Lock] Re-cut API Error: {res}")
+        return
+    # スロットで切ったとき(上の main 内)と同じく、切った時刻を記録する。これが無いと
+    # RECUT_GRACE_SECONDS の猶予が再カット自身には効かず、プラグの消費電力が遅れて
+    # 古い値のまま残っている間、60秒ごとに turn_off_tv_gracefully を呼んで
+    # リモコンのトグル信号を撃ち続けてしまう(通電中なら、消えているテレビを
+    # 逆につけてしまう)。時刻の基準も main と揃えて now を使う。
+    state_file.write_text_atomic(LAST_CUT_FILE, now.replace(tzinfo=None).isoformat())
 
 
 if __name__ == "__main__":

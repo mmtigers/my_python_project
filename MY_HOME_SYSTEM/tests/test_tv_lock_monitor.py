@@ -311,3 +311,36 @@ class TestRecutWhileBlocked:
         (tmp_path / "run_1200.txt").write_text("2026-09-05")
         cut = self._run(monkeypatch, self.SATURDAY.replace(hour=12, minute=3), 80.0, tmp_path)
         assert cut.call_count == 1
+
+    def test_recut_records_the_cut_time(self, monkeypatch, tmp_path):
+        """再カットも「切った時刻」を記録する。
+
+        記録が無いと RECUT_GRACE_SECONDS の猶予が再カット自身には効かず、プラグの
+        消費電力が遅れて古い値のまま残っている間、60秒ごとにリモコンのトグル信号を
+        撃ち続けてしまう(通電中なら、消えているテレビを逆につける)。
+        """
+        now = self.SATURDAY.replace(hour=12, minute=30, second=5)
+        assert self._run(monkeypatch, now, 80.0, tmp_path).call_count == 1
+
+        recorded = (tmp_path / "last_tv_cut_at.txt").read_text()
+        assert recorded == now.replace(tzinfo=None).isoformat()
+
+    def test_does_not_recut_right_after_a_recut(self, monkeypatch, tmp_path):
+        """再カットの直後は、電力値が古くて高くても再度切らない(トグルの連打防止)。"""
+        self._run(monkeypatch, self.SATURDAY.replace(hour=12, minute=30), 80.0, tmp_path)
+        cut = self._run(monkeypatch, self.SATURDAY.replace(hour=12, minute=31), 80.0, tmp_path)
+        assert cut.call_count == 0
+
+    def test_recut_does_not_record_the_cut_time_on_api_failure(self, monkeypatch, tmp_path):
+        """APIが失敗したら切れていないので記録しない(次の1分で再試行させる)。"""
+        monkeypatch.setattr(config, "TV_PLUG_DEVICE_ID", "tv-plug-1", raising=False)
+        monkeypatch.setattr(config, "TV_POWER_ON_THRESHOLD_WATTS", 10.0, raising=False)
+        sw = tv_lock_monitor.switchbot_service
+        now = self.SATURDAY.replace(hour=12, minute=30)
+        with patch.object(tv_lock_monitor, "get_now_jst", lambda: now), \
+             patch.object(sw, "get_tv_power_watts", return_value=80.0), \
+             patch.object(sw, "turn_off_tv_gracefully", return_value={"statusCode": 161}), \
+             patch.object(sw, "send_device_command", return_value={"statusCode": 100}):
+            tv_lock_monitor.main()
+
+        assert not (tmp_path / "last_tv_cut_at.txt").exists()
