@@ -20,6 +20,7 @@
 * **（休日のテレビ時間帯で追加）** 休日（土日・国民の祝日・家の休み。`core.jp_holidays.is_offday`）だけ、12:00に`turnOff`、13:59に`turnOn`（14:00ちょうどに使える状態にするため）、20:00に`turnOff`も実行する（各時刻から5分以内）。20:00のスロットだけは平日（休日以外）も実行するが、平日の20:00はリモコン信号（トグル）を送らず`send_device_command`でプラグのOFFだけを行う（`_PLUG_ONLY_ON_WEEKDAY`。消費電力の誤判定で消えているテレビをつけてしまうのを避けるため。休日の20:00は従来どおり`turn_off_tv_gracefully`）。実行するスロットは`_SLOTS`（時・分・操作・休日のみか）で定義し、スロットごとに1日1回の記録ファイル（深夜2時は`last_tv_lock.txt`、休日スロットは`last_tv_lock_1200.txt`・`last_tv_lock_1359.txt`等）で重複実行を防ぐ。12:00〜14:00と20:00以降に「つけられない」ようにする側は、`switchbot_service.is_tv_blocked_now`がアプリ経由の自動ONを止めることで担保する（プラグ本体のボタンは止められない。要件確認済み: 切る時刻に1回だけオフ）。
 * **（Issue #900で追加）** スロット処理を実行しなかった起動では、`_cut_if_turned_on_while_blocked`が休日の禁止時間帯（`switchbot_service.is_tv_blocked_now`）かどうかを見て、`get_tv_power_watts`が`TV_POWER_ON_THRESHOLD_WATTS`以上なら`turn_off_tv_gracefully`で再度切る。プラグ本体のボタンで入れ直されても最大1分（起動間隔）で切れる。13:59以降は直前の`turnOn`を打ち消さないよう再切断しない。電力を取得できないときは切らず、通知は送らない（家族との合意）。API呼び出しは休日の禁止時間帯（計6時間）に最大360回/日増える（起動間隔60秒）。
 * **（再カットの二重送信防止で追加）** `turnOff`スロットが成功したとき、その時刻（JSTの壁時計・tzなし）を`LAST_CUT_FILE`（`last_tv_cut_at.txt`）に記録する。`_cut_recently`が`RECUT_GRACE_SECONDS`（300秒）以内ならTrueを返し、`_cut_if_turned_on_while_blocked`はその間は再カットしない。スロットでプラグを切った直後はプラグの消費電力が遅れて古い値（実例: 2026-10-24 12:01に27.5W）のまま残り、「まだオン」と誤判定して2回目のリモコン信号（トグル）を送ってしまうため。記録が無い・壊れている場合は従来どおり判定する。
+* **（修正）** `_cut_if_turned_on_while_blocked`は、再カットが成功しても`LAST_CUT_FILE`を記録していなかったため、上記の猶予が再カット自身には効いていなかった。プラグの消費電力が遅れて古い値のまま残っている間、60秒ごとに`turn_off_tv_gracefully`を呼んでリモコンのトグル信号を撃ち続ける（通電中なら、消えているテレビを逆につける）状態になりうる。現在は`turn_off_tv_gracefully`が`statusCode == 100`を返したときだけ、スロット側と同じ基準（`main`が先頭で取得した`now`）で`LAST_CUT_FILE`へ記録する。API失敗時は記録せず、次の起動（最大1分後）で再試行する。
 * **（先にリモコンで消す機能で追加）** `turnOff`のスロットは`send_device_command`ではなく`switchbot_service.turn_off_tv_gracefully`を呼ぶ。テレビがついていれば（プラグの消費電力が閾値以上）、先にNature Remoのリモコン信号でテレビを消し、消費電力が下がるのを待ってからプラグを切る。Nature Remoの設定(`TV_NATURE_REMO_LOCATION`と`TV_REMO_SIGNAL_ID`または`TV_REMO_APPLIANCE_ID`)が未設定なら従来どおりプラグだけ切る。`turnOn`（13:59）は従来どおり`send_device_command`。
 * 1日1回の重複実行を防止するための記録・判定機能を有しています。
 
@@ -68,6 +69,10 @@
 
 * 実行済みフラグファイル（深夜2時の実行は`last_tv_lock.txt`、それ以外の時刻は時刻別のファイル。`_run_file_for`が選ぶ）への日付文字列書き込み。**（#661）** 書き込みは`core/state_file.write_text_atomic`(tmp + fsync + `os.replace`)へ一本化した
 * 根拠: `state_file.write_text_atomic` (参照: main / 抜粋: "state_file.write_text_atomic(run_file, today_str)")、ファイルの選択 (参照: _run_file_for / 抜粋: "return HOLIDAY_RUN_FILE_TEMPLATE.format(hhmm=f\"{hour:02d}{minute:02d}\")")
+
+
+* 「切った時刻」（`LAST_CUT_FILE`）への書き込み。スロットでの`turnOff`成功時と、`_cut_if_turned_on_while_blocked`での再カット成功時の両方で記録する（後者は以前は記録していなかった）
+* 根拠: 再カット時の記録 (参照: _cut_if_turned_on_while_blocked / 抜粋: "state_file.write_text_atomic(LAST_CUT_FILE, now.replace(tzinfo=None).isoformat())")
 
 
 
