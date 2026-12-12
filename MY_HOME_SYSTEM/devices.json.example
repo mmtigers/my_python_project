@@ -20,6 +20,8 @@
       "name": "デバイス名",
       "notify_settings": {
         "power_threshold_watts": 5.0,
+        "power_off_threshold_watts": 2.0,
+        "min_on_sec": 600,
         "notify_mode": "LOG_ONLY"
       }
     },

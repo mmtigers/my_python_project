@@ -426,6 +426,11 @@ class TestTriggerTvUnlock:
         monkeypatch.setattr(threading.Thread, "start", threading.Thread.run)
 
     @pytest.fixture(autouse=True)
+    def _no_power_log_delay(self, monkeypatch):
+        """#1057 の電力ログ待ち(60+120秒)をテストでは無効化する。"""
+        monkeypatch.setattr(switchbot_service, "TV_UNLOCK_POWER_LOG_DELAYS_SEC", ())
+
+    @pytest.fixture(autouse=True)
     def _pin_clock_to_weekday_afternoon(self, monkeypatch):
         """実時刻が休日のテレビ禁止時間帯に当たってもテストが変わらないよう平日の午後に固定する。"""
         monkeypatch.setattr(
@@ -507,6 +512,30 @@ class TestTriggerTvUnlock:
 
         assert len(captured_threads) == 1
         assert captured_threads[0].daemon is True
+
+
+class TestLogTvPowerAfterUnlock:
+    """#1057: プラグON後の消費電力を時刻付きで残し、自動オンか切り分けられるようにする。"""
+
+    def test_logs_watts_and_state_at_each_delay(self, monkeypatch, caplog):
+        monkeypatch.setattr(switchbot_service, "TV_UNLOCK_POWER_LOG_DELAYS_SEC", (60, 120))
+        monkeypatch.setattr(config, "TV_POWER_ON_THRESHOLD_WATTS", 60.0, raising=False)
+        watts = iter([25.0, 120.0])
+        monkeypatch.setattr(switchbot_service, "get_tv_power_watts", lambda: next(watts))
+        slept = []
+        with caplog.at_level("INFO"):
+            switchbot_service._log_tv_power_after_unlock("quest_id=101", sleep=slept.append)
+        assert slept == [60, 120]
+        assert "60s after unlock" in caplog.text and "25.0W" in caplog.text
+        assert "standby/off" in caplog.text
+        assert "180s after unlock" in caplog.text and "120.0W" in caplog.text
+
+    def test_unavailable_watts_does_not_raise(self, monkeypatch, caplog):
+        monkeypatch.setattr(switchbot_service, "TV_UNLOCK_POWER_LOG_DELAYS_SEC", (60,))
+        monkeypatch.setattr(switchbot_service, "get_tv_power_watts", lambda: None)
+        with caplog.at_level("INFO"):
+            switchbot_service._log_tv_power_after_unlock("ctx", sleep=lambda _: None)
+        assert "unavailable" in caplog.text
 
 
 class TestIsTvBlockedNow:
