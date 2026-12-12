@@ -28,6 +28,9 @@ scheduler_boot.py 配下の監視群(server_watchdog等)は home_system.service 
       (`git pull` 後の再起動漏れの検知)
   14. 実機の Python 版が `.python-version`(CI の版)とずれていないか
       (CI が通らない版の挙動差を見逃さないための検知。Issue #1033)
+  15. TVプラグを切るときに、テレビを消せたか確認できていたか
+      (点灯したまま100Vを断つと、休日13:59のプラグONで通電が戻った瞬間に
+      テレビがオンへ復帰する=「休日の14時にテレビが勝手につく」の検知)
 
 異常があれば notification_service 経由でDiscordのerrorチャンネルへ要約を通知する。
 自動復旧(systemctl restart等)は行わない(ランブックのガードレール参照)。
@@ -103,10 +106,11 @@ INVESTIGATE_COOLDOWN_SEC: int = 24 * 3600
 #   - stale_code     : 稼働中のサーバーが古いコード → 再起動で解消する
 #   - deploy_config  : 実機の crontab/systemd/logrotate が deploy/ と食い違う → 反映で解消する
 #   - python_version : 実機の Python が .python-version とずれる → 環境の作り直しで解消する
+#   - tv_lock        : テレビのリモコン設定・プラグの電力取得の問題 → 記録された理由で解消する
 # それ以外(service・api・journal・app_logs・disk・memory・nas・recording・quest_master・
 # orphaned_rows)は原因が自明でないため、従来どおり層2の対象にする。
 INVESTIGATE_NOTIFY_ONLY_KEYS: frozenset = frozenset(
-    {"repo_behind", "stale_code", "deploy_config", "python_version"}
+    {"repo_behind", "stale_code", "deploy_config", "python_version", "tv_lock"}
 )
 # マーカーが無い初回実行時に遡る時間
 DEFAULT_LOOKBACK_SEC: int = 3600
@@ -228,6 +232,46 @@ def check_python_version_drift(running: Optional[tuple[int, int]] = None) -> Opt
         f"{expected[0]}.{expected[1]} と一致しません(CIが通らない版の挙動差を検知できません):\n"
         f"  → 実機の .venv を {expected[0]}.{expected[1]} で作り直す、または .python-version・"
         f"test.yml・CLAUDE.md を {running[0]}.{running[1]} に揃える"
+    )
+
+
+# === テレビを消しそこなったままプラグを切った検知 (チェック15) ===
+# `services/switchbot_service.turn_off_tv_gracefully` が、プラグを切る直前に
+# テレビを消せたかどうかを config.TV_UNGRACEFUL_CUT_FILE へ毎回書く。点灯したまま
+# 100Vを断つと、休日13:59のプラグONで通電が戻った瞬間にテレビがオンへ復帰するため
+# (「休日の14時にテレビが勝手につく」)、消しそこなった事実をここで拾う。
+# **検知のみ**(リモコン設定を入れる・プラグの電力取得を直すのは運用判断)。
+# 記録は次に消せた時点で正常へ上書きされるので、理由が残っている間は未解消とみなす。
+
+
+def check_tv_ungraceful_cut() -> Optional[str]:
+    """TVプラグを切るときにテレビを消せたか確認できていたかを見る。
+
+    TVプラグ自体を使っていない環境(`config.TV_PLUG_DEVICE_ID` 未設定)では判定しない。
+    記録が無い(まだ一度も切っていない)場合もスキップする。
+    """
+    if not getattr(config, "TV_PLUG_DEVICE_ID", None):
+        return None
+    state = state_file.read_json(config.TV_UNGRACEFUL_CUT_FILE)
+    if not isinstance(state, dict):
+        return None
+    reason = state.get("reason")
+    if not reason:
+        return None
+    detail = str(state.get("detail") or reason)
+    when = ""
+    try:
+        at = datetime.datetime.fromisoformat(str(state.get("at")))
+        when = at.strftime("%m/%d %H:%M")
+    except (TypeError, ValueError):
+        pass
+    head = f"テレビを消せたか確認できないままプラグを切りました({when})" if when else (
+        "テレビを消せたか確認できないままプラグを切りました"
+    )
+    return (
+        f"{head}: {detail}\n"
+        "  → このまま通電を断つと、休日13:59のプラグONでテレビがオンに戻ります"
+        "(.env の TV_NATURE_REMO_LOCATION / TV_REMO_SIGNAL_ID / TV_REMO_APPLIANCE_ID を確認)"
     )
 
 
@@ -1255,6 +1299,7 @@ def run_checks() -> int:
         ("repo_behind", check_repo_behind_upstream),
         ("stale_code", check_service_running_stale_code),
         ("python_version", check_python_version_drift),
+        ("tv_lock", check_tv_ungraceful_cut),
     ]
 
     anomalies: List[str] = []

@@ -1640,6 +1640,9 @@ HEALTH_CHECK_LABELS: dict[str, str] = {
     "repo_behind": "更新の取り込み遅れ",
     "stale_code": "再起動待ちの更新",
     "python_version": "Pythonの版の差",
+    # テレビを消せたか確認できないままプラグを切った(休日13:59の通電復帰で
+    # テレビがオンに戻る原因)。家族向けのホームには出さず、システムページだけに出す。
+    "tv_lock": "テレビのロック",
 }
 # ホームのサマリーに出す(家の状態に関わる)チェック。それ以外は管理者向けでシステムページだけに出す。
 HEALTH_HOME_KEYS: frozenset[str] = frozenset({"service", "api", "disk", "memory", "nas", "recording"})

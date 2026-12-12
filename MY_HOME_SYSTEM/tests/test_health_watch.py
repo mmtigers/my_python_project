@@ -8,6 +8,7 @@ fire-and-forget起動の内容(引数・標準入力・detach)のみを検証す
 実際のclaude -p呼び出し(scripts/claude_investigate.sh)は実機依存のためテスト対象外。
 """
 import datetime
+import json
 import os
 import stat
 import subprocess
@@ -1477,3 +1478,103 @@ class TestUsageBandInFingerprint:
     def test_band_is_only_for_usage_keys(self):
         assert "band=" not in health_watch._anomaly_summary("recording", "x 95% y")
         assert health_watch._anomaly_summary("disk", "ディスク使用率が 97.5% です").endswith("|band=95")
+
+
+class TestCheckTvUngracefulCut:
+    """チェック15: テレビを消せたか確認できないままTVプラグを切ったことの検知。
+
+    点灯したまま100Vを断つと、休日13:59のプラグONで通電が戻った瞬間にテレビが
+    オンへ復帰する(「休日の14時にテレビが勝手につく」)。記録を書くのは
+    `services/switchbot_service.turn_off_tv_gracefully` 側。
+    """
+
+    @pytest.fixture(autouse=True)
+    def _state(self, tmp_path, monkeypatch):
+        self.path = tmp_path / "last_tv_ungraceful_cut.json"
+        monkeypatch.setattr(config, "TV_UNGRACEFUL_CUT_FILE", str(self.path), raising=False)
+        monkeypatch.setattr(config, "TV_PLUG_DEVICE_ID", "plug-1", raising=False)
+
+    def _write(self, data):
+        self.path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    def test_none_when_the_plug_is_not_used(self, monkeypatch):
+        monkeypatch.setattr(config, "TV_PLUG_DEVICE_ID", None, raising=False)
+        self._write({"at": "2026-12-12T12:00:00+09:00", "reason": "remote_not_configured", "detail": "x"})
+        assert health_watch.check_tv_ungraceful_cut() is None
+
+    def test_none_without_a_record(self):
+        assert health_watch.check_tv_ungraceful_cut() is None
+
+    def test_none_when_the_tv_was_turned_off_before_the_cut(self):
+        self._write({"at": "2026-12-12T12:00:00+09:00", "reason": None, "detail": "", "watts": 0.4})
+        assert health_watch.check_tv_ungraceful_cut() is None
+
+    def test_reports_the_recorded_reason_with_the_time(self):
+        self._write({
+            "at": "2026-12-12T12:00:31+09:00",
+            "reason": "remote_not_configured",
+            "detail": "テレビのリモコン設定(Nature Remo)が入っていないため、テレビがついたままプラグを切りました",
+            "watts": 142.0,
+        })
+        result = health_watch.check_tv_ungraceful_cut()
+        assert "12/12 12:00" in result
+        assert "リモコン設定(Nature Remo)" in result
+        assert "13:59" in result  # 復電でオンに戻る旨の案内
+
+    def test_reports_without_the_time_when_it_is_broken(self):
+        self._write({"at": "not-a-time", "reason": "power_did_not_drop", "detail": "電力が下がりません"})
+        result = health_watch.check_tv_ungraceful_cut()
+        assert "電力が下がりません" in result
+
+    def test_falls_back_to_the_reason_key_without_a_detail(self):
+        self._write({"at": "2026-12-12T12:00:00+09:00", "reason": "power_unavailable"})
+        assert "power_unavailable" in health_watch.check_tv_ungraceful_cut()
+
+    def test_a_corrupt_record_is_not_reported(self):
+        self.path.write_text("{ broken", encoding="utf-8")
+        assert health_watch.check_tv_ungraceful_cut() is None
+
+    def test_is_registered_as_a_notify_only_check(self):
+        """原因が記録に書かれているので、層2の自動調査フックは起こさない。"""
+        assert "tv_lock" in health_watch.INVESTIGATE_NOTIFY_ONLY_KEYS
+
+    def test_run_checks_includes_it(self, monkeypatch):
+        _stub_every_check(monkeypatch)
+        monkeypatch.setattr(health_watch, "NOTIFY_STATE_FILE", str(self.path.parent / "notify"))
+        monkeypatch.setattr(
+            health_watch, "check_tv_ungraceful_cut", lambda: "テレビを消せたか確認できないままプラグを切りました"
+        )
+        sent = []
+        monkeypatch.setattr(health_watch, "send_push", lambda msgs, **kw: sent.append(msgs) or True)
+
+        health_watch.run_checks()
+
+        assert any("テレビを消せたか確認できない" in m[0]["text"] for m in sent)
+
+
+class TestEveryCheckHasADashboardLabel:
+    """run_checks が実行する全チェックが、ダッシュボードに出す日本語名を持っていること。
+
+    `services/home_status_service.HEALTH_CHECK_LABELS` に無いキーは、システムページに
+    `tv_lock` のような内部名のまま出てしまう。チェックを足したときの付け忘れを固定する。
+    """
+
+    def test_all_check_keys_have_labels(self, monkeypatch, tmp_path):
+        from services import home_status_service
+
+        for name in dir(health_watch):
+            if name.startswith("check_") and callable(getattr(health_watch, name)):
+                monkeypatch.setattr(health_watch, name, lambda *a, **k: "異常")
+        monkeypatch.setattr(health_watch, "NOTIFY_STATE_FILE", str(tmp_path / "notify"))
+        monkeypatch.setattr(health_watch, "MARKER_FILE", str(tmp_path / "marker"))
+        monkeypatch.setattr(health_watch, "send_push", lambda *a, **k: True)
+        monkeypatch.setattr(health_watch, "_fire_investigate_hook", lambda *a, **k: None)
+        captured: list[str] = []
+        monkeypatch.setattr(
+            health_watch, "_write_result_state", lambda keys, anomalies: captured.extend(keys)
+        )
+
+        health_watch.run_checks()
+
+        assert captured, "チェックが1つも実行されていない(テストの前提が壊れている)"
+        assert [k for k in captured if k not in home_status_service.HEALTH_CHECK_LABELS] == []

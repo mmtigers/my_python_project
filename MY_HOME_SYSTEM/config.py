@@ -718,6 +718,13 @@ except ValueError:
     TV_POWER_ON_THRESHOLD_WATTS = 60.0
 # リモコンで消してから、消費電力が下がるのを待つ最大秒数(超えてもプラグは切る)。
 TV_GRACEFUL_OFF_WAIT_SECONDS: int = _get_int_env("TV_GRACEFUL_OFF_WAIT_SECONDS", 45)
+# 「テレビを消せたか確認できないままプラグを切った」ことの記録。
+# services/switchbot_service.py の turn_off_tv_gracefully が毎回ここへ結果を書き、
+# monitors/health_watch.py のチェック15が読んでダッシュボード・Discordへ出す。
+# 点灯中のテレビから100Vを断つと、休日13:59のプラグONで通電が戻った瞬間に
+# テレビがオンへ復帰する(「休日の14時にテレビが勝手につく」の原因)ため、
+# 消しそこなったこと自体に気づけるようにしている。
+TV_UNGRACEFUL_CUT_FILE: str = os.path.join(FALLBACK_ROOT, "last_tv_ungraceful_cut.json")
 
 # ==========================================
 # 11. Alexaスキル設定
