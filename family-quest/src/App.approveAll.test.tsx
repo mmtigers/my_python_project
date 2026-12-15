@@ -92,12 +92,20 @@ function renderApp(): ReactElement | void {
 const approveAllButton = () => screen.getByRole('button', { name: /クエストをすべて承認/ });
 
 beforeEach(() => {
+  // 縦画面(フッターナビ)を明示する。jsdom 31.1 以降は matchMedia が実装され既定が横画面に
+  // なるため、未スタブだと同名のタブボタンが4人分並んでフッターナビの操作が曖昧になる。
+  vi.stubGlobal('matchMedia', vi.fn(() => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
   mocks.pendingQuests = [history(1), history(2), history(3)];
   mocks.approveQuest.mockResolvedValue(ok());
 });
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
