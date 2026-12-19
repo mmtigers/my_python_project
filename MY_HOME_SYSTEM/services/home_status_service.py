@@ -1450,7 +1450,8 @@ def check_asa_note_health(url: str) -> bool | str:
         with requests.get(url, timeout=ASA_NOTE_HEALTH_TIMEOUT_SEC, stream=True) as res:
             return 200 <= res.status_code < 400
     except requests.exceptions.RequestException as e:
-        logger.warning(f"あさノートの稼働チェックに失敗しました: {type(e).__name__}: {e}")
+        # あさノート・よるノートの両方で使うので、ログにはどちらか分かるよう確認先を出す。
+        logger.warning(f"外部アプリ({url})の稼働チェックに失敗しました: {type(e).__name__}: {e}")
         return LINK_UNREACHABLE
 
 
