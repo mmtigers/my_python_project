@@ -108,17 +108,22 @@ def _monthly_section(report: dict[str, Any]) -> str:
         return '<p class="empty-note">スマートメーターの記録がまだありません</p>'
     cmp_ = report["comparison"]
     lines = []
+    # #1235: 今月の金額と先月との比較は「🧾 今月のまとめ」だけに出す(くらしのカードと同じ数字)。以前はここにも
+    # 「今月(昨日までのN日間)」と先月比を数え方を変えて出しており、同じ画面に今月の金額が2組並んでいた。
+    # ここでは、今月のまとめに無い「去年の同じ月との比較」だけを出す。
     if cmp_ and cmp_["this"]:
         span, this = cmp_["span_days"], cmp_["this"]
-        lines.append(f'<p class="power-lead">今月(昨日までの{span}日間): <b>{_yen(this["yen"])}</b>({_kwh(this["kwh"])})</p>')
-        for label, key in (("先月の同じ日数", "last_month"), ("去年の同じ月の同じ日数", "last_year")):
-            base = cmp_[key]
-            if base:
-                lines.append(f'<p class="meta">{label}: {_yen(base["yen"])}({_diff_percent(this["yen"], base["yen"]) or "差なし"})</p>')
-            else:
-                lines.append(f'<p class="meta">{label}: 記録がそろっていないため比べられません</p>')
+        last_year = cmp_["last_year"]
+        if last_year:
+            diff = _diff_percent(this["yen"], last_year["yen"]) or "差なし"
+            lines.append(
+                f'<p class="power-lead">去年の同じ月と比べて: <b>{html.escape(diff)}</b></p>'
+                f'<p class="meta">月初から昨日までの{span}日間どうしで比べています(去年は {_yen(last_year["yen"])})。</p>'
+            )
+        else:
+            lines.append('<p class="meta">去年の同じ月の記録がそろっていないため、去年とは比べられません</p>')
     else:
-        lines.append('<p class="meta">月の途中の比較は、月が始まって2日目から出ます(記録が欠けた月は比べません)</p>')
+        lines.append('<p class="meta">去年の同じ月との比較は、月が始まって2日目から出ます(記録が欠けた月は比べません)</p>')
     labels = [f'{int(m["month"][5:])}月' for m in monthly]
     chart = svg_bars(
         [m["yen"] for m in monthly], labels,
@@ -169,12 +174,18 @@ def _daily_section(report: dict[str, Any], today: date) -> str:
     return out
 
 
-def _temp_section(report: dict[str, Any]) -> str:
+def _admin_note(dashboard_path: str) -> str:
+    """家族向けの「準備中」の案内に添える、管理者向けの確認方法へのリンク(#1234)。"""
+    href = html.escape(f"{dashboard_path.rstrip('/')}/sys/admin#power-setup")
+    return f'<p class="meta">管理者の方は<a href="{href}">「🛠️ 管理者向け」の確認方法</a>を見てください。</p>'
+
+
+def _temp_section(report: dict[str, Any], dashboard_path: str = "/dashboard/") -> str:
     weather = report["weather"]
     if not weather["has_data"]:
-        return ('<p class="empty-note">気温のデータがまだありません。実機で '
-                '<code>python monitors/weather_monitor.py --backfill-days 400</code> を一度実行すると過去分が入り、'
-                '以降は自動で更新されます。</p>')
+        # #1234: 家族向けの画面なので、コマンドや設定名は出さない(手順は管理者向けの画面へ移した)。
+        return ('<p class="empty-note">気温のデータはまだありません。準備ができると、ここに気温ごとの電気代が出ます'
+                '(何もしなくて大丈夫です)。</p>' + _admin_note(dashboard_path))
     bands = report["temp_bands"]
     if not any(b["days"] for b in bands):
         return '<p class="empty-note">気温と電気代がそろった日がまだありません(記録率が低い日・当日は除きます)</p>'
@@ -199,13 +210,15 @@ def _stat(label: str, value: str) -> str:
     return f'<div class="power-stat"><div class="power-stat-value">{html.escape(value)}</div><div class="meta">{html.escape(label)}</div></div>'
 
 
-def _tv_section(report: dict[str, Any]) -> str:
+def _tv_section(report: dict[str, Any], dashboard_path: str = "/dashboard/") -> str:
     tv, days = report["tv"], report["days"]
+    # #1234: 設定名・ファイル名は出さず、何もしなくてよいことを伝える(確認方法は管理者向けの画面)。
     if not tv["configured"]:
-        return '<p class="empty-note">テレビのプラグ(<code>TV_PLUG_DEVICE_ID</code>)が設定されていません</p>'
+        return ('<p class="empty-note">テレビのプラグはまだ登録されていません。登録されると、ここにテレビの使い方が出ます'
+                '(何もしなくて大丈夫です)。</p>' + _admin_note(dashboard_path))
     if not tv["has_data"]:
-        return ('<p class="empty-note">テレビのプラグの消費電力の記録がありません。そのプラグが '
-                '<code>devices.json</code> の監視対象に入っているか確認してください。</p>')
+        return ('<p class="empty-note">テレビのプラグの記録はまだありません。記録が始まると、ここに出ます'
+                '(何もしなくて大丈夫です)。</p>' + _admin_note(dashboard_path))
     daily = tv["daily"]
     on_total = sum(r["on_hours"] for r in daily)
     longest = tv["longest_minutes"]
@@ -306,13 +319,13 @@ def render_power_page(
         f'<p class="meta">スマートメーターの記録からの概算です(単価 {report["unit_price"]:g}円/kWh の固定。'
         "契約プランや燃料費調整は考慮していません)。</p>"
         f"{_period_links(base, report['days'])}"
-        '<div class="info-box"><h2>📈 月ごとの推移</h2>'
+        '<div class="info-box"><h2>📈 月ごとの推移(去年との比較)</h2>'
         f"{_monthly_section(report)}</div>"
         f'<div class="info-box"><h2>📅 日別の電気代({report["days"]}日)</h2>'
         f"{_daily_section(report, today)}</div>"
         '<div class="info-box"><h2>🌡️ 気温との関係</h2>'
-        f"{_temp_section(report)}</div>"
+        f"{_temp_section(report, dashboard_path)}</div>"
         '<div class="info-box"><h2>📺 テレビの使い方</h2>'
-        f"{_tv_section(report)}</div>"
+        f"{_tv_section(report, dashboard_path)}</div>"
     )
     return page._page_shell("電気 - おうちの様子", body, dashboard_path=dashboard_path, current="life")

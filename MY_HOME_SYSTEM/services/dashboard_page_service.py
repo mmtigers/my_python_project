@@ -47,6 +47,8 @@ STATIC_ASSET_FILES: dict[str, str] = {
     "README.md": "text/markdown; charset=utf-8",
     "git_status.js": "text/javascript; charset=utf-8",
     "maintenance.js": "text/javascript; charset=utf-8",
+    # くらしのヒートマップで、タップしたマスの日時と値を出す(#1231)。
+    "heatmap.js": "text/javascript; charset=utf-8",
 }
 
 
@@ -852,6 +854,10 @@ def _render_camera_selector(
 
     接続できないときは「接続できません」と「もう一度試す」を出す(以前は黒い枠で読み込み中の
     表示が回り続けるだけだった)。`recording`(カメラごとの録画の状態)があれば名前の横に出す。
+
+    #1239: タイルに録画の状態(`data-recording`)を持たせ、`camera.js` が接続できなかったときの文言に
+    見当を添える(録画も止まっていれば「カメラが止まっている可能性」、録画中なら「時間をおいて」)。
+    失敗の表示には、そのカメラの最新の写真(無ければこのページの「最近の写真」)へのリンクを置く。
     """
     if not cameras:
         return '<p class="empty-note">カメラが登録されていません</p>'
@@ -868,8 +874,13 @@ def _render_camera_selector(
             css, text = _RECORDING_BADGES.get(states[cam["id"]], ("", ""))
             badge = f'<span class="rec-badge {css}">{text}</span>' if text else ""
         cam_id = html.escape(cam["id"])
+        photo_href = (
+            f"{html.escape(snapshot_url_prefix)}/{html.escape(quote(poster_name))}" if poster_name else "#recent-photos"
+        )
+        photo_target = ' target="_blank" rel="noopener"' if poster_name else ""
+        recording_attr = html.escape(states.get(cam["id"], ""))
         tiles.append(
-            f'<div class="camera-tile" data-state="idle" data-camera-id="{cam_id}">'
+            f'<div class="camera-tile" data-state="idle" data-camera-id="{cam_id}" data-recording="{recording_attr}">'
             f'<div class="camera-name">{html.escape(cam["name"])}{badge}</div>'
             '<div class="camera-video-box">'
             f'<video class="camera-video" data-camera-id="{cam_id}" muted playsinline preload="none"{poster}></video>'
@@ -878,6 +889,7 @@ def _render_camera_selector(
             '<div class="camera-overlay camera-error" role="alert">'
             '<p class="camera-error-text">接続できません</p>'
             '<button type="button" class="camera-retry">もう一度試す</button>'
+            f'<a class="camera-photo-link" href="{photo_href}"{photo_target}>最近の写真を見る</a>'
             "</div>"
             "</div></div>"
         )
@@ -964,10 +976,12 @@ def _render_log_date_filter(
         parts.append(f'{selected_date.strftime("%Y/%m/%d")} のログを全件表示')
     if device_name:
         parts.append(f"「{html.escape(device_name)}」だけ表示")
+    # #1238: 機器を選べない画面(防犯ログ)では、説明に「機器」を出さない。
+    hint = "日付や機器を選ぶと、ログを絞り込みます" if device_options else "日付を選ぶと、その日のログを全件表示します"
     note = (
         f'<p class="meta">{" ・ ".join(parts)}しています</p>'
         if parts
-        else '<p class="meta">日付や機器を選ぶと、ログを絞り込みます</p>'
+        else f'<p class="meta">{hint}</p>'
     )
     return (
         '<div id="log-filter">'
@@ -1227,35 +1241,66 @@ def _climate_switch(
     else:
         targets = [link(loc, loc, metric, source, loc == location) for loc in locations]
     metrics = [link(_CLIMATE_METRIC_LABELS[m], location, m, source, m == metric, view, day) for m in CLIMATE_METRICS]
+
+    def row(label: str, links: list[str]) -> str:
+        # #1232: 各段の左に、何を切り替える段かの見出しを付ける(以前は同じ見た目のボタンが最大4段並ぶだけだった)。
+        return (
+            f'<div class="climate-switch" role="group" aria-label="{html.escape(label)}">'
+            f'<span class="climate-switch-label">{html.escape(label)}</span>{"".join(links)}</div>'
+        )
+
     views = ""
     if metric not in ("act", "car"):
-        views = '<div class="climate-switch">' + "".join(
+        views = row("表示", [
             link(_CLIMATE_VIEW_LABELS[v], location, metric, source, v == view, v, day) for v in CLIMATE_VIEWS
-        ) + "</div>"
-    target_row = f'<div class="climate-switch">{"".join(targets)}</div>' if targets else ""
+        ])
+    # 「拠点を並べる」ときは同じ位置の段が日付の移動になるので、見出しで「日付」と分かるようにする。
+    target_label = "日付" if metric not in ("act", "car") and view == "day" else "場所"
+    target_row = row(target_label, targets) if targets else ""
     device_row = ""
     if metric == "act" and devices and len(devices) >= 2:
         # 機器が1台だけの対象は「すべて」と同じなので出さない
         device_links = [link("すべて", location, metric, source, not device)] + [
             link(name, location, metric, source, key == device, dev=key) for key, name in devices
         ]
-        device_row = f'<div class="climate-switch">{"".join(device_links)}</div>'
+        device_row = row("機器", device_links)
     return (
-        f'<div class="climate-switch">{"".join(metrics)}</div>'
+        f"{row('見るもの', metrics)}"
         f"{views}"
         f"{target_row}"
         f"{device_row}"
     )
 
 
+def _heat_cell(css_class: str, tip: str) -> str:
+    """くらしのヒートマップのマス1つ(#1231)。
+
+    以前は `title` だけで値を持っており、スマホ・タブレットではタップしても何も出なかった。
+    `data-tip` を `static/dashboard/heatmap.js` が読み、タップしたマスの日時と値をヒートマップの上の1行
+    (`.climate-readout`)に出す。読み上げ用に `role="img"` と `aria-label` も付ける(`title` はPCのマウス用に残す)。
+    """
+    tip_attr = html.escape(tip)
+    return (
+        f'<div class="climate-cell {css_class}" title="{tip_attr}" data-tip="{tip_attr}"'
+        f' role="img" aria-label="{tip_attr}"></div>'
+    )
+
+
+# ヒートマップの上の、タップしたマスの値を出す1行(#1231)。JSが無いときは案内のまま。
+_CLIMATE_READOUT = (
+    '<p class="climate-readout" role="status" aria-live="polite">'
+    "マスをタップすると、その日時の値がここに出ます</p>"
+)
+
+
 def _climate_cell(day: date, hour: int, value: float | None, metric: str, now: datetime, unit: str) -> str:
     """温度・湿度のマス1つ。まだ来ていない時間・記録なしは枠線だけ。"""
     tip = f"{day.month}/{day.day} {hour}時台"
     if day == now.date() and hour > now.hour:
-        return f'<div class="climate-cell cl-none" title="{tip}: まだ先です"></div>'
+        return _heat_cell("cl-none", f"{tip}: まだ先です")
     if value is None:
-        return f'<div class="climate-cell cl-none" title="{tip}: 記録なし"></div>'
-    return f'<div class="climate-cell {_climate_class(value, metric)}" title="{tip}: {value:.1f}{unit}"></div>'
+        return _heat_cell("cl-none", f"{tip}: 記録なし")
+    return _heat_cell(_climate_class(value, metric), f"{tip}: {value:.1f}{unit}")
 
 
 def render_home_climate_heatmap(
@@ -1282,7 +1327,8 @@ def render_home_climate_heatmap(
     温度・湿度は1時間の平均(`df`=`load_hourly_climate`の結果。記録のない時間は枠線だけ)、
     動きは1時間の回数(`activity`=`activity_hourly_grids`の結果。「📊 今日の動き」と同じ4段階の赤。
     動きなしは灰色の0回で、記録なしとは区別しない)。まだ来ていない時間は枠線だけ。
-    マスはタップできない閲覧用。温度・湿度は記録のある拠点だけを切り替えに出す(1つも無ければ案内だけ)。
+    マスをタップすると、その日時と値が上の1行に出る(#1231。`_heat_cell`・`heatmap.js`)。
+    温度・湿度は記録のある拠点だけを切り替えに出す(1つも無ければ案内だけ)。
     """
     if metric == "car":
         return _render_car_away_heatmap(
@@ -1321,14 +1367,13 @@ def render_home_climate_heatmap(
         for hour in range(24):
             future = day == today and hour > now.hour
             value = values[hour] if values is not None else None
+            tip = f"{day.month}/{day.day} {hour}時台"
             if is_activity and future:
-                cells.append(f'<div class="climate-cell cl-none" title="{day.month}/{day.day} {hour}時台: まだ先です"></div>')
+                cells.append(_heat_cell("cl-none", f"{tip}: まだ先です"))
             elif is_activity:
                 count = int(value or 0)
                 note = f"{count}回" if count else "動きなし"
-                cells.append(
-                    f'<div class="climate-cell hm-{_heatmap_level(count)}" title="{day.month}/{day.day} {hour}時台: {note}"></div>'
-                )
+                cells.append(_heat_cell(f"hm-{_heatmap_level(count)}", f"{tip}: {note}"))
             else:
                 cells.append(_climate_cell(day, hour, value, metric, now, unit))
         label = f"{day.month}/{day.day}({_WEEKDAYS[day.weekday()]})"
@@ -1351,6 +1396,7 @@ def render_home_climate_heatmap(
         f"{heading}"
         f'<div class="climate">{switch}'
         f'<div class="meta">{html.escape(subtitle)}</div>'
+        f"{_CLIMATE_READOUT}"
         f'<div class="climate-axis heatmap-axis-ticks">{_HOUR_AXIS_TICKS}</div>'
         f'{"".join(rows)}'
         f'<div class="heatmap-legend">{legend}</div>'
@@ -1386,12 +1432,12 @@ def _render_car_away_heatmap(
             tip = f"{d.month}/{d.day} {hour}時台"
             value = values[hour] if values is not None else None
             if d == today and hour > now.hour:
-                cells.append(f'<div class="climate-cell cl-none" title="{tip}: まだ先です"></div>')
+                cells.append(_heat_cell("cl-none", f"{tip}: まだ先です"))
             elif value is None:
-                cells.append(f'<div class="climate-cell cl-none" title="{tip}: 記録なし"></div>')
+                cells.append(_heat_cell("cl-none", f"{tip}: 記録なし"))
             else:
                 note = f"不在{int(round(value))}分" if value >= 1 else "車あり"
-                cells.append(f'<div class="climate-cell hm-{parking_occupancy.away_level(value)}" title="{tip}: {note}"></div>')
+                cells.append(_heat_cell(f"hm-{parking_occupancy.away_level(value)}", f"{tip}: {note}"))
         label = f"{d.month}/{d.day}({_WEEKDAYS[d.weekday()]})"
         rows.append(f'<div class="climate-row"><span class="climate-day">{label}</span><div class="climate-cells">{"".join(cells)}</div></div>')
     legend = "".join(
@@ -1402,6 +1448,7 @@ def _render_car_away_heatmap(
         f"{heading}"
         f'<div class="climate">{switch}'
         '<div class="meta">駐車場カメラの録画から判定・1時間のうち車が出ていた時間(短い外出は見えにくいことがあります)</div>'
+        f"{_CLIMATE_READOUT}"
         f'<div class="climate-axis heatmap-axis-ticks">{_HOUR_AXIS_TICKS}</div>'
         f'{"".join(rows)}'
         f'<div class="heatmap-legend">{legend}</div>'
@@ -1457,6 +1504,7 @@ def _render_climate_day_compare(
         f"{heading}"
         f'<div class="climate">{switch}'
         f'<div class="meta">{html.escape("拠点ごとの1時間の平均(5分おきの記録から)。前後の日は上のボタンで移動")}</div>'
+        f"{_CLIMATE_READOUT}"
         f'<div class="climate-axis heatmap-axis-ticks">{_HOUR_AXIS_TICKS}</div>'
         f'{"".join(rows)}'
         f'<div class="heatmap-legend">{_climate_legend(metric)}</div>'
@@ -1802,7 +1850,7 @@ def render_watch_live_page(
         '<div id="camera-section">'
         f"{_render_camera_selector(cameras, posters=latest_snapshot_by_camera(cameras), snapshot_url_prefix=snapshot_url_prefix, recording=home_status_service.get_camera_recording_states())}"
         "</div>"
-        "<h2>🖼️ 最近の写真</h2>"
+        '<h2 id="recent-photos">🖼️ 最近の写真</h2>'
         f"{_render_snapshot_gallery(snapshot_url_prefix)}"
         f"{_render_timelapse_section(timelapses or [], dashboard_path=dashboard_path, camera_names={c['id']: c['name'] for c in cameras}, show_all=show_all_timelapses)}"
         f'<div class="link-grid"><a class="nav-card" href="{base}/watch/security">🛡️ 防犯ログ'
@@ -1906,7 +1954,9 @@ def render_life_page(
         f"{climate_block}"
         f"{render_car_usage_trends(car_usage)}"
     )
-    return _page_shell("くらし - おうちの様子", body, dashboard_path=dashboard_path, current="life")
+    return _page_shell(
+        "くらし - おうちの様子", body, extra_head=_script_tag("heatmap.js"), dashboard_path=dashboard_path, current="life",
+    )
 
 
 # === システムページ ===
@@ -2656,6 +2706,26 @@ def _render_backup_box() -> str:
     )
 
 
+# 「⚡ 電気」ページで家族向けに「準備中」と出る項目の、管理者向けの確認方法(#1234)。
+# 以前は電気ページ(家族向け)にコマンドや設定名がそのまま出ていた。
+_POWER_SETUP_NOTES: tuple[tuple[str, str], ...] = (
+    ("気温との関係が出ない", "実機で python monitors/weather_monitor.py --backfill-days 400 を一度実行すると過去分が入り、以降は自動で更新されます。"),
+    ("テレビの使い方が「登録されていません」", ".env の TV_PLUG_DEVICE_ID にテレビのプラグの機器IDを設定してください。"),
+    ("テレビの使い方が「記録はまだありません」", "そのプラグが devices.json の監視対象に入っているか確認してください。"),
+)
+
+
+def _render_power_setup_notes() -> str:
+    items = "".join(
+        f"<li><strong>{html.escape(title)}</strong><div class=\"meta\">{html.escape(text)}</div></li>"
+        for title, text in _POWER_SETUP_NOTES
+    )
+    return (
+        '<details class="info-box" id="power-setup"><summary>⚡ 電気ページに出ない項目があるとき</summary>'
+        f'<ul class="health-list">{items}</ul></details>'
+    )
+
+
 def _render_admin_section(dashboard_path: str, log_groups: list[Any]) -> str:
     base = html.escape(dashboard_path.rstrip("/"))
     sys_path = dashboard_path.rstrip("/") + "/sys"
@@ -2694,6 +2764,7 @@ def _render_admin_section(dashboard_path: str, log_groups: list[Any]) -> str:
         "</div>"
         "</div>"
         "</div>"
+        f"{_render_power_setup_notes()}"
     )
 
 

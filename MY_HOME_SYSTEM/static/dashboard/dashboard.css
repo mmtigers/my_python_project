@@ -222,11 +222,17 @@
     .heatmap-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 0.7rem; color: var(--muted); }
     .heatmap-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 3px; }
 
-    /* ホームの温湿度ヒートマップ(行=日付、列=0〜23時。値は1時間の平均)。閲覧用でタップしない。
-       値の段階は色+凡例+各マスのtitleで示し、記録なしは枠線だけにして0と区別する。 */
+    /* くらしの温湿度ヒートマップ(行=日付、列=0〜23時。値は1時間の平均)。
+       値の段階は色+凡例で示し、タップしたマスの日時と値は上の1行に出す(#1231、heatmap.js)。
+       記録なしは枠線だけにして0と区別する。 */
     .climate { margin: 4px 0 16px; padding: 10px 12px; background: var(--surface);
         border: 1px solid var(--border); border-radius: var(--radius-sm); }
-    .climate-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+    .climate-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+    /* #1232: 段の見出し(見るもの・表示・場所/日付・機器)。ボタンと見分けられるよう枠を付けない。 */
+    .climate-switch-label { flex: none; width: 4.6em; font-size: 0.8rem; font-weight: bold; color: var(--muted); }
+    /* #1231: タップしたマスの日時と値。 */
+    .climate-readout { margin: 6px 0; min-height: 1.4em; font-size: 0.9rem; font-weight: bold; color: var(--text); }
+    .climate-cell.is-picked { outline: 2px solid var(--text); outline-offset: 1px; }
     .climate-switch a {
         display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px;
         border: 1px solid var(--border); background: var(--surface); color: var(--text);
@@ -236,7 +242,7 @@
     .climate-row { display: flex; align-items: center; gap: 6px; }
     .climate-day { flex: none; width: 5.2em; font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
     .climate-cells { flex: 1; display: grid; grid-template-columns: repeat(24, 1fr); gap: 1px; min-width: 0; }
-    .climate-cell { height: 13px; border-radius: 2px; background: var(--hm-0); }
+    .climate-cell { height: 16px; border-radius: 2px; background: var(--hm-0); cursor: pointer; }
     .climate-cell.cl-0 { background: var(--cl-0); }
     .climate-cell.cl-1 { background: var(--cl-1); }
     .climate-cell.cl-2 { background: var(--cl-2); }
@@ -549,7 +555,9 @@
     .camera-tile[data-state="loading"] .camera-loading,
     .camera-tile[data-state="error"] .camera-error { display: flex; }
     .camera-error { background: rgba(0,0,0,0.72); }
-    .camera-error-text { margin: 0; }
+    .camera-error-text { margin: 0; text-align: center; padding: 0 8px; }
+    /* #1239: 失敗時に、代わりに見られる最近の写真へ。 */
+    a.camera-photo-link { color: #fff; font-weight: bold; font-size: 0.85rem; display: inline-flex; align-items: center; min-height: 44px; }
     button.camera-retry {
         min-height: 44px; padding: 0 20px; border-radius: var(--radius-sm); border: 1px solid #fff;
         background: transparent; color: #fff; font-size: 0.9rem; font-weight: bold; cursor: pointer;

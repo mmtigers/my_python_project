@@ -10,6 +10,7 @@
 | `sw.js` | サーバーに繋がらないときの案内画面を返す Service Worker(`/dashboard/sw.js` で配信) |
 | `camera.js` | 見守りページのライブ映像(タップしたカメラだけ再生・接続できないときの表示) |
 | `maintenance.js` / `git_status.js` | システムページ |
+| `heatmap.js` | くらしのヒートマップ(タップしたマスの日時と値を出す。#1231) |
 | `hls.light.min.js` | [hls.js](https://github.com/video-dev/hls.js) 1.5.20 の light ビルド(npm の `hls.js@1.5.20` の `dist/hls.light.min.js` をそのまま置いたもの。Apache-2.0、`hls.LICENSE.txt`) |
 
 ## hls.js を更新するとき

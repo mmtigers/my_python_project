@@ -198,7 +198,7 @@ class TestDayCompare:
         html = self._render(day=date(2026, 10, 15))
         assert html.count('class="climate-row"') == 2
         assert 'ct-1" title="10/15 9時台: 8.0℃"' in html
-        assert html.count("10/15 9時台: 記録なし") == 1   # 伊丹はその日の記録が無い
+        assert html.count('title="10/15 9時台: 記録なし"') == 1   # 伊丹はその日の記録が無い
 
     def test_room_site_label_fits_the_row_heading(self):
         assert dashboard_page_service._climate_site_label("伊丹(WIC)") == "伊丹 WIC"

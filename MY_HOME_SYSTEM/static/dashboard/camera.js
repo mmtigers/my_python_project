@@ -65,12 +65,25 @@
         leaveAllModeIfNothingRuns();
     }
 
+    // #1239: 接続できなかったとき、録画の状態(サーバーが data-recording に入れる)から見当を添える。
+    // 以前は理由にかかわらず「接続できません」だけで、次に何をすればよいか分からなかった。
+    function failureMessage(tile) {
+        var recording = tile.dataset.recording;
+        if (recording === "stalled" || recording === "missing") {
+            return "接続できません。カメラが止まっている可能性があります(録画も停止中)";
+        }
+        if (recording === "ok") {
+            return "接続できません。通信が混み合っている可能性があります。少し待ってからお試しください";
+        }
+        return "接続できません";
+    }
+
     function fail(tile, message) {
         release(tile);
         tile.querySelector("video").controls = false;
         tile.dataset.state = "error";
         var text = tile.querySelector(".camera-error-text");
-        if (text) { text.textContent = message || "接続できません"; }
+        if (text) { text.textContent = message || failureMessage(tile); }
         leaveAllModeIfNothingRuns();
     }
 
