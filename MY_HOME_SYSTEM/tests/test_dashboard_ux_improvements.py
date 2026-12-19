@@ -371,9 +371,11 @@ class TestHealthResult:
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), None, {"percent": 10}, NOW)
         sys_cards = dashboard_page_service.build_sys_cards([], rows, health=health, link_health=None)
         html = dashboard_page_service.render_sys_page(sys_cards, rows, dashboard_path="/dashboard/", health=health)
-        # 鮮度の行(電気・NAS がデータなし=2件)+ 定期チェック2件
-        assert "4件、確認が必要です" in html
+        # #1223: 件数は赤のカードの枚数(「⚡ データの更新」(電気・NASがデータなし)と「🩺 定期チェック」の2枚)。
+        # 以前は鮮度の行と異常の件数を足した数(4件)で、並ぶ赤のカードの数と一致しなかった。
+        assert "2件、確認が必要です" in html
         assert "🔴 2件の異常" in html  # 定期チェックのカード
+        assert 'href="/dashboard/sys/health"' in html and 'href="/dashboard/sys/data"' in html
 
 
 # === 見守りログの言葉 ===
@@ -627,8 +629,9 @@ class TestHomeLayout:
             'class="alerts alerts-ok home-summary"', "👀 見守り", "🌡️ 室温", "🖥️ システム・サービス",
         )]
         assert order == sorted(order)
-        for title in ("🖥️ サーバー", "🗄️ NAS", "🎥 録画", "⚔️ ファミクエ", "📝 あさノート"):
+        for title in ("🖥️ サーバー", "🗄️ NAS", "⚔️ ファミクエ", "📝 あさノート"):
             assert title in text.split("🖥️ システム・サービス", 1)[1], title
+        assert "🎥 録画" not in text.split("🖥️ システム・サービス", 1)[1]  # #1233
 
     def test_weather_time_and_refresh_note_are_gone(self):
         """要望で外したもの: 今日の天気・取得時刻と「60秒ごとに自動更新」の表示。自動更新そのものは続ける。"""
@@ -667,22 +670,23 @@ class TestHomeLayout:
 
 
 class TestServiceTiles:
-    def _tiles(self, link_health=None, recording=None, yoru=None):
+    def _tiles(self, link_health=None, yoru=None):
         cards = home_status_service.build_status_cards(NOW, pd.DataFrame(), None, {"percent": 10}, None)
         return home_status_service.build_service_cards(
-            cards, link_health=link_health, recording=recording,
+            cards, link_health=link_health,
             quest_path="/quest/", asa_note_url="https://asa.example", yoru_note_url=yoru,
         )
 
     def test_order_and_destinations(self):
         tiles = self._tiles({"quest": True, "asa_note": False, "yoru_note": None}, yoru="https://yoru.example")
-        assert [t.title for t in tiles] == ["🖥️ サーバー", "🗄️ NAS", "🎥 録画", "⚔️ ファミクエ", "📝 あさノート", "🌙 よるノート"]
+        # #1233: 「🎥 録画」タイルは見守りの「🎥 カメラ」カードと同じ内容だったのでやめた(5枚)。
+        assert [t.title for t in tiles] == ["🖥️ サーバー", "🗄️ NAS", "⚔️ ファミクエ", "📝 あさノート", "🌙 よるノート"]
         assert all(t.group == "service" for t in tiles)
         hrefs = [home_status_service.card_detail_href(t, "/dashboard/") for t in tiles]
-        assert hrefs[:3] == ["/dashboard/sys/server", "/dashboard/sys/nas", "/dashboard/watch/live"]
-        assert hrefs[3:] == ["/quest/", "https://asa.example", "https://yoru.example"]
-        assert [t.new_tab for t in tiles] == [False, False, False, True, True, True]
-        assert [t.theme for t in tiles[3:]] == ["theme-green", "theme-red", "theme-gray"]
+        assert hrefs[:2] == ["/dashboard/sys/server", "/dashboard/sys/nas"]
+        assert hrefs[2:] == ["/quest/", "https://asa.example", "https://yoru.example"]
+        assert [t.new_tab for t in tiles] == [False, False, True, True, True]
+        assert [t.theme for t in tiles[2:]] == ["theme-green", "theme-red", "theme-gray"]
 
     def test_server_tile_uses_the_same_judgement_as_the_server_card(self):
         server = self._tiles()[0]
@@ -691,13 +695,9 @@ class TestServiceTiles:
     def test_yoru_note_is_left_out_without_its_url(self):
         assert "🌙 よるノート" not in [t.title for t in self._tiles()]
 
-    @pytest.mark.parametrize("recording,expected", [
-        (None, ("⚪ 不明", "theme-gray")),
-        ([{"id": "a", "name": "A", "state": "ok"}, {"id": "b", "name": "B", "state": "ok"}], ("🟢 録画中", "theme-green")),
-        ([{"id": "a", "name": "A", "state": "ok"}, {"id": "b", "name": "B", "state": "stalled"}], ("🔴 1台停止", "theme-red")),
-    ])
-    def test_recording_tile(self, recording, expected):
-        assert home_status_service.get_recording_tile_status(recording) == expected
+    def test_no_recording_tile(self):
+        """#1233: 録画が止まると「🎥 カメラ」カードと「🎥 録画」タイルの両方が赤になり、同じことを2回出していた。"""
+        assert all("録画" not in t.title for t in self._tiles())
 
     def test_tiles_hide_the_sub_line(self):
         html = home_status_service.render_status_grid_html(

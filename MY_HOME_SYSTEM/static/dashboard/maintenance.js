@@ -217,3 +217,47 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("backupLatest").textContent = "最新のバックアップ: 取得できませんでした";
     });
 });
+
+// #1237: ログのダウンロード。1つも選んでいない・合計が上限を超えたときはボタンを押せなくし、
+// 選んだ合計と理由を出す(以前は押した後に400/413のエラー画面になるまで分からなかった)。
+// 見積もり(data-bytes)と上限(data-max-bytes)はサーバーの判定と同じ値。
+function logDownloadUpdate() {
+    var form = document.getElementById("logDownloadForm");
+    var btn = document.getElementById("logDownloadBtn");
+    var out = document.getElementById("logDownloadTotal");
+    if (!form || !btn || !out) { return; }
+    var max = parseInt(form.getAttribute("data-max-bytes"), 10) || 0;
+    var total = 0;
+    var count = 0;
+    var boxes = form.querySelectorAll('input[name="group"]');
+    for (var i = 0; i < boxes.length; i++) {
+        if (boxes[i].checked) {
+            count += 1;
+            total += parseInt(boxes[i].getAttribute("data-bytes"), 10) || 0;
+        }
+    }
+    var mb = function (bytes) { return (bytes / 1048576).toFixed(1) + "MB"; };
+    if (count === 0) {
+        btn.disabled = true;
+        out.textContent = "ダウンロードするログを選んでください(合計の上限 " + mb(max) + ")";
+    } else if (max && total > max) {
+        btn.disabled = true;
+        out.textContent = "⚠️ 選んだ合計 " + mb(total) + " が上限 " + mb(max) + " を超えています。選択を減らしてください";
+    } else {
+        btn.disabled = false;
+        out.textContent = count + "件・合計 " + mb(total) + "(上限 " + mb(max) + ")";
+    }
+}
+(function () {
+    function init() {
+        var form = document.getElementById("logDownloadForm");
+        if (!form) { return; }
+        form.addEventListener("change", logDownloadUpdate);
+        logDownloadUpdate();
+    }
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+    } else {
+        init();
+    }
+})();

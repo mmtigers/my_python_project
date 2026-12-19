@@ -250,7 +250,7 @@ CARD_GROUPS: tuple[tuple[str, str], ...] = (
     ("climate", "🌡️ 室温"),
     ("life", "💡 くらし"),
     ("sys", "🔧 システム"),
-    # ホームの「システム・サービス」タイル(`build_service_cards`)。サーバー・NAS・録画・外部アプリの稼働を
+    # ホームの「システム・サービス」タイル(`build_service_cards`)。サーバー・NAS・外部アプリの稼働を
     # 1か所で一目で見るためのもので、上の `sys` のカード(システムページ用)とは別に組み立てる。
     ("service", "🖥️ システム・サービス"),
 )
@@ -1122,25 +1122,13 @@ def build_status_cards(
 
 
 
-def get_recording_tile_status(recording: list[dict[str, Any]] | None) -> tuple[str, str]:
-    """ホームの「🎥 録画」タイルの値と色。全台録画中=緑、1台でも止まっていれば赤、判定できなければ灰色。
-
-    `recording` は `get_camera_recording_states()` の結果(`get_camera_status` と同じもの)。
-    「🎥 カメラ」カードは録画が判定できないとき最後の動体検知に切り替わるが、このタイルは
-    稼働状況だけを示すので、判定できなければ「不明」にする。
-    """
-    if not recording:
-        return "⚪ 不明", "theme-gray"
-    stopped = [r for r in recording if r.get("state") != "ok"]
-    if stopped:
-        return f"🔴 {len(stopped)}台停止", "theme-red"
-    return "🟢 録画中", "theme-green"
-
-
-def get_app_tile_status(healthy: bool | None) -> tuple[str, str]:
-    """外部アプリ(ファミクエ・あさノート・よるノート)のタイルの値と色。None はまだ確認中(灰色)。"""
+def get_app_tile_status(healthy: bool | str | None) -> tuple[str, str]:
+    """外部アプリ(ファミクエ・あさノート・よるノート)のタイルの値と色。None はまだ確認中(灰色)、
+    `LINK_UNREACHABLE`(接続できない・時間切れ)は「確認できません」(灰色。#1240)。"""
     if healthy is None:
         return "⚪ 確認中", "theme-gray"
+    if healthy == LINK_UNREACHABLE:
+        return "⚪ 確認できません", "theme-gray"
     if healthy:
         return "🟢 稼働中", "theme-green"
     return "🔴 停止中", "theme-red"
@@ -1149,19 +1137,21 @@ def get_app_tile_status(healthy: bool | None) -> tuple[str, str]:
 def build_service_cards(
     cards,
     *,
-    link_health: dict[str, bool | None] | None,
-    recording: list[dict[str, Any]] | None,
+    link_health: dict[str, bool | str | None] | None,
     quest_path: str,
     asa_note_url: str,
     yoru_note_url: str | None = None,
 ) -> list[StatusCard]:
-    """ホームの「🖥️ システム・サービス」タイル(サーバー・NAS・録画・ファミクエ・あさノート・よるノート)。
+    """ホームの「🖥️ システム・サービス」タイル(サーバー・NAS・ファミクエ・あさノート・よるノート)。
 
     スマホでホームを開いたとき、家の様子と一緒にシステムとアプリが動いているかを一目で分かるように
     する(以前はサーバー・NASのカードがページの下の方、アプリは「よく使うリンク」として最後にあった)。
     サーバー・NASは `build_status_cards` のカードと同じ判定を流用し(2か所で判定が食い違わないように)、
-    行き先はシステムページの詳細画面。録画は見守りのライブ映像(カメラごとに録画の状態が出る)。
-    アプリのタイルはそのアプリを新しいタブで開く。
+    行き先はシステムページの詳細画面。アプリのタイルはそのアプリを新しいタブで開く。
+
+    #1233: 以前は「🎥 録画」タイルもここにあったが、見守りの「🎥 カメラ」カードと同じ内容(録画の
+    状態・行き先 `/watch/live`)を2回出していたのでやめた。カメラのカードは止まったカメラの名前と
+    最新の録画の時刻を出せ、赤になるとホームのサマリーにも出る(タイルはサマリーに数えない)。
     """
     by_title = {card.title: card for card in cards}
     tiles: list[StatusCard] = []
@@ -1169,8 +1159,6 @@ def build_service_cards(
         card = by_title.get(title)
         if card is not None:
             tiles.append(card._replace(group="service"))
-    rec_val, rec_theme = get_recording_tile_status(recording)
-    tiles.append(StatusCard("🎥 録画", rec_val, rec_theme, tab="watch", group="service", anchor="/live"))
     health = link_health or {}
     apps = [("⚔️ ファミクエ", quest_path, "quest"), ("📝 あさノート", asa_note_url, "asa_note")]
     if yoru_note_url:
@@ -1426,6 +1414,11 @@ def get_daily_cost_rows() -> list[tuple[Any, int]]:
 
 # あさノート(外部サービス)へのチェックのタイムアウト(秒)。ホームの表示を待たせないよう短くする。
 ASA_NOTE_HEALTH_TIMEOUT_SEC = 3
+# 外部アプリの稼働チェックで「確かめられなかった」(接続できない・時間切れ)ことを表す値(#1240)。
+# 稼働の結果は True(稼働中)・False(応答があってエラー=停止中)・この値・None(まだ確認中)の4つ。
+# 自宅のインターネットが切れている・一時的に遅いだけで、外のアプリが動いていても「停止中」と
+# 出していたため、相手が答えた(4xx/5xx)ときだけ停止中にする。
+LINK_UNREACHABLE = "unreachable"
 
 
 def check_quest_app_health() -> bool:
@@ -1449,18 +1442,19 @@ def check_quest_app_health() -> bool:
         return False
 
 
-def check_asa_note_health(url: str) -> bool:
-    """あさノート(外部サービス)が応答するか。最終的なHTTPステータスが200〜399なら True。
-    接続失敗・タイムアウト・4xx/5xx は False。本文は読まない。"""
+def check_asa_note_health(url: str) -> bool | str:
+    """あさノート(外部サービス)が応答するか。最終的なHTTPステータスが200〜399なら True、
+    4xx/5xx(相手は答えたがエラー)は False。接続失敗・タイムアウトは `LINK_UNREACHABLE`
+    (相手が止まっているのか、こちらの回線の問題なのか分からない。#1240)。本文は読まない。"""
     try:
         with requests.get(url, timeout=ASA_NOTE_HEALTH_TIMEOUT_SEC, stream=True) as res:
             return 200 <= res.status_code < 400
     except requests.exceptions.RequestException as e:
         logger.warning(f"あさノートの稼働チェックに失敗しました: {type(e).__name__}: {e}")
-        return False
+        return LINK_UNREACHABLE
 
 
-def collect_link_health(asa_note_url: str, yoru_note_url: str | None = None) -> dict[str, bool | None]:
+def collect_link_health(asa_note_url: str, yoru_note_url: str | None = None) -> dict[str, bool | str | None]:
     """ホームの外部リンクの稼働状況(`{"quest": bool, "asa_note": bool}`。`yoru_note_url`を
     渡したときだけ `"yoru_note"` も入る)。`STATUS_CACHE_TTL_SEC`のTTLキャッシュ付き。
     `render_within_budget()`の中で確認が間に合わなかったものは None(未判定)。
@@ -1478,12 +1472,15 @@ def collect_link_health(asa_note_url: str, yoru_note_url: str | None = None) -> 
     return health
 
 
-def _health_flag(value: Any) -> bool | None:
+def _health_flag(value: Any) -> bool | str | None:
     """チェック結果を表示用に。None(`render_within_budget()`の中でまだ確認中)は None のまま返し、
     リンクを「停止中」ではなく状態表示なしで出す(確認が終わればページの取り直しで色が付く)。
-    `render_within_budget()`の外では従来どおり None(取得失敗)も False(停止中)として扱う。"""
-    if value is None and _render_budget.get() is not None:
-        return None
+    `render_within_budget()`の外の None(チェック自体が例外で取れなかった)と `LINK_UNREACHABLE` は
+    「確かめられなかった」(`LINK_UNREACHABLE`)。停止中(False)にはしない(#1240)。"""
+    if value is None:
+        return None if _render_budget.get() is not None else LINK_UNREACHABLE
+    if value == LINK_UNREACHABLE:
+        return LINK_UNREACHABLE
     return bool(value)
 
 
@@ -1629,29 +1626,62 @@ class HomeAlert(NamedTuple):
     href: str | None = None
 
 
-def build_home_alerts(
-    cards, *, dashboard_path: str, health: dict[str, Any] | None = None
-) -> list[HomeAlert]:
-    """「確認が必要なこと」の一覧を作る。空なら「すべて正常」。
+# 定期チェックそのものが止まっているときにサマリーへ出す文言(ホーム・システムで共通)。
+HEALTH_STALE_ALERT_TEXT = "定期チェックが止まっています"
 
-    - 赤のカード(`theme-red`)を、カードの並び順のまま1件ずつ出す。黄・灰・青は出さない
-      (黄は「しばらく動きがない」程度で留守のたびに付き、毎回埋まるとサマリーが意味を失うため)。
-    - `health`(`read_health_result()` の結果)に、家の状態に関わる異常(`HEALTH_HOME_KEYS`)が
-      あれば1件にまとめて出す。更新の遅れ・構成の差分など管理者向けの項目はホームには出さない
-      (システムページには全件出る)。
+
+def build_attention_alerts(
+    cards,
+    *,
+    dashboard_path: str,
+    health: dict[str, Any] | None = None,
+    health_keys: frozenset[str] | None = None,
+) -> list[HomeAlert]:
+    """「確認が必要なこと」の一覧を作る。ホームとシステムのサマリーが共通で使う唯一の数え方(#1223)。
+
+    - 赤のカード(`theme-red`)を、カードの並び順のまま1件ずつ出す。黄・灰・青は出さない。
+    - `health`(`read_health_result()` の結果)を渡すと、チェック自体が止まっていれば
+      `HEALTH_STALE_ALERT_TEXT` を1件、そうでなければ `health_keys` に含まれる異常(None なら全部)を
+      1件にまとめて出す。どちらも行き先は `/sys/health`。
+      システムページは「🩺 定期チェック」カード自体が同じ状態で赤になるので `health` を渡さない
+      (渡すと二重に数える)。
+
+    以前はシステムページが「最終更新の赤」と「定期チェックの件数」だけを数え、同じ画面に並ぶ
+    赤のカード(NASの応答なし・メモリ不足・アプリ停止)を数えていなかったため、ホームと逆の結論
+    (✅ すべて正常です)を出すことがあった。
     """
     alerts = [
         HomeAlert(f"{_strip_leading_emoji(card.title)}: {_strip_leading_emoji(card.value)}", card_detail_href(card, dashboard_path))
         for card in cards
         if card.theme == "theme-red" and not card.value_is_html
     ]
-    if health and not health.get("stale"):
-        labels = [a["label"] for a in health.get("anomalies", []) if a.get("key") in HEALTH_HOME_KEYS]
-        if labels:
-            alerts.append(HomeAlert(
-                "定期チェック: " + "・".join(labels), f"{dashboard_path.rstrip('/')}/sys/health"
-            ))
+    if health:
+        health_href = f"{dashboard_path.rstrip('/')}/sys/health"
+        if health.get("stale"):
+            alerts.append(HomeAlert(HEALTH_STALE_ALERT_TEXT, health_href))
+        else:
+            labels = [
+                a["label"] for a in health.get("anomalies", [])
+                if health_keys is None or a.get("key") in health_keys
+            ]
+            if labels:
+                alerts.append(HomeAlert("定期チェック: " + "・".join(labels), health_href))
     return alerts
+
+
+def build_home_alerts(
+    cards, *, dashboard_path: str, health: dict[str, Any] | None = None
+) -> list[HomeAlert]:
+    """ホームのサマリー(`build_attention_alerts` を家の状態に関わる定期チェックだけに絞って呼ぶ)。
+
+    - 黄は「しばらく動きがない」程度で留守のたびに付き、毎回埋まるとサマリーが意味を失うため出さない
+      (過去の要望で決まった方針)。アプリのタイルは `cards` に含めない。
+    - 定期チェックの異常は家の状態に関わるもの(`HEALTH_HOME_KEYS`)だけ。更新の遅れ・構成の差分など
+      管理者向けの項目はシステムページにだけ出る。
+    - 定期チェック自体が止まっているときは「定期チェックが止まっています」を1件出す(#1223。以前は
+      何も出さず、監視が止まっていても「すべて正常です」のままだった)。
+    """
+    return build_attention_alerts(cards, dashboard_path=dashboard_path, health=health, health_keys=HEALTH_HOME_KEYS)
 
 
 def _strip_leading_emoji(text: str) -> str:
@@ -1663,7 +1693,7 @@ def _strip_leading_emoji(text: str) -> str:
 
 
 def render_home_alerts_html(alerts: list[HomeAlert]) -> str:
-    """ホーム最上部のサマリー。異常なしは緑の1行、ありは件数と各項目(タップで詳細へ)。"""
+    """ホーム・システム冒頭のサマリー。異常なしは緑の1行、ありは件数と各項目(タップで詳細へ)。"""
     if not alerts:
         return '<p class="alerts alerts-ok home-summary">✅ すべて正常です</p>'
     items = "".join(

@@ -134,6 +134,10 @@
         content: "⚠️ 更新できていません(表示は最後に取得できた内容です)";
         display: block; margin-top: 8px; font-size: 0.8rem; color: var(--bad);
     }
+    /* #1224: ホーム以外のページで、画面に戻ったときの取り直しに失敗したときの案内(app.js が見出しの下に出す)。 */
+    .page-stale { margin: 0 0 12px; font-size: 0.9rem; }
+    /* #1225: エラーの案内画面の本文。 */
+    .error-message { margin: 0 0 16px; font-size: 0.95rem; line-height: 1.6; }
 
     /* 操作できる要素(リンク・ボタン)は共通で「青の面+枠+太字」に揃え、
        表示だけの要素(カード・箱)は白地+細い枠で区別する。 */

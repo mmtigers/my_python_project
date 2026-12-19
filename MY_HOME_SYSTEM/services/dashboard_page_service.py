@@ -25,7 +25,7 @@ from urllib.parse import quote, urlencode
 import config
 import pandas as pd
 
-from services import home_status_service, system_info_service, timelapse_service
+from services import home_status_service, log_download_service, system_info_service, timelapse_service
 from services import parking_occupancy_service as parking_occupancy
 
 # === ページ共通のシェル ===
@@ -117,6 +117,11 @@ _THEME_BOOT_SCRIPT = (
 )
 
 
+# 画面に戻ったときの取り直し(#1224)をしないページ(`_page_shell` の `current`)。ホームはカードだけを
+# 差し替える自前の自動更新(`_status_refresh_script`)があり、カメラは再生中の映像を止め直さないため。
+_NO_AUTO_RELOAD_PAGES = frozenset({"home", "camera"})
+
+
 def _page_shell(
     title: str,
     body_html: str,
@@ -124,13 +129,24 @@ def _page_shell(
     extra_head: str = "",
     dashboard_path: str | None = None,
     current: str | None = None,
+    auto_reload: bool | None = None,
 ) -> str:
     """`dashboard_path`を渡すと、画面下にフッターナビを付ける(`current`が現在地)。
 
     全ページ共通で、右上に表示テーマの切替ボタン(自動→暗い→明るい。端末ごとに保存)を置き、
     `app.js`(テーマ切替・オフライン画面用のService Worker登録)を読み込む。
+
+    `auto_reload`(#1224): 真なら `<body data-auto-reload-sec>` を付け、`app.js` が「表示から
+    `MOBILE_PAGE_REFRESH_SEC` 秒以上たって画面に戻ったとき」にページを取り直す(取れなければ
+    ホームと同じ文言で古い表示であることを出す)。既定(None)は、下部ナビのあるページのうち
+    ホーム(カードだけを差し替える自前の自動更新がある)とカメラ(再生中の映像を止め直さない)以外。
     """
     footer = _render_bottom_nav(dashboard_path, current) if dashboard_path is not None else ""
+    if auto_reload is None:
+        auto_reload = dashboard_path is not None and current not in _NO_AUTO_RELOAD_PAGES
+    body_attr = (
+        f' data-auto-reload-sec="{int(home_status_service.MOBILE_PAGE_REFRESH_SEC)}"' if auto_reload else ""
+    )
     return (
         "<!DOCTYPE html>"
         '<html lang="ja"><head>'
@@ -142,7 +158,7 @@ def _page_shell(
         f"<style>{home_status_service.STATUS_CARD_CSS}</style>"
         f'<script src="{_static_url("app.js")}" data-base="{html.escape(config.DASHBOARD_BASE_PATH)}" defer></script>'
         f"{extra_head}"
-        "</head><body>"
+        f"</head><body{body_attr}>"
         '<button type="button" class="theme-toggle" id="themeToggle" aria-label="表示の明るさを切り替える">'
         '表示: <span class="theme-toggle-label" id="themeToggleLabel">自動</span></button>'
         f"{body_html}"
@@ -158,13 +174,45 @@ def _back_link(dashboard_path: str, key: str, label: str) -> str:
     return f'<div class="page-head"><a class="back-link" href="{href}">← {html.escape(label)}へ戻る</a></div>'
 
 
+# === エラーの案内画面(#1225) ===
+
+def render_error_page(
+    *,
+    dashboard_path: str,
+    heading: str,
+    message: str,
+    back_href: str | None = None,
+    back_label: str | None = None,
+) -> str:
+    """ダッシュボードのページでエラーが起きたときの案内画面(HTML)。
+
+    #1225: 以前は `{"detail": "Internal Server Error"}` 等の英語のJSONだけが出て、下部ナビも戻るリンクも
+    無かった(ホーム画面に追加した表示ではブラウザの戻るボタンも無い)。家族向けの言葉で何が起きたかを伝え、
+    下部ナビ・元の画面(またはホーム)へ戻るリンク・「もう一度読み込む」ボタンを置く。HTTPの番号・
+    例外名は出さない。`back_href` はルート相対のURL(呼び出し側が組み立てる)。
+    """
+    base = dashboard_path.rstrip("/")
+    href = back_href or f"{base}/"
+    label = back_label or "ホーム"
+    body = (
+        f'<div class="page-head"><a class="back-link" href="{html.escape(href)}">← {html.escape(label)}へ戻る</a></div>'
+        f"<h1>⚠️ {html.escape(heading)}</h1>"
+        f'<p class="alerts alerts-warn error-message">{html.escape(message)}</p>'
+        '<p><button type="button" class="primary" onclick="location.reload()">もう一度読み込む</button></p>'
+    )
+    return _page_shell(f"{heading} - おうちの様子", body, dashboard_path=dashboard_path, auto_reload=False)
+
+
 # === ホームページ ===
 
-def _render_external_link(href: str, label: str, healthy: bool | None) -> str:
+def _render_external_link(href: str, label: str, healthy: bool | str | None) -> str:
     """外部リンクカード1枚。`healthy`が True なら緑・「稼働中」、False なら赤・「停止中」、
-    None(未判定)なら従来のティールで状態表示なし。タップで遷移できる点は状態に関わらず同じ。"""
+    `LINK_UNREACHABLE` なら「確認できません」(#1240)、None(未判定)なら従来のティールで状態表示なし。
+    タップで遷移できる点は状態に関わらず同じ。"""
     if healthy is None:
         css, state = "external-card", ""
+    elif healthy == home_status_service.LINK_UNREACHABLE:
+        css, state = "external-card", '<span class="link-state">● 確認できません</span>'
     elif healthy:
         css, state = "external-card external-up", '<span class="link-state">● 稼働中</span>'
     else:
@@ -182,7 +230,7 @@ def _render_external_link(href: str, label: str, healthy: bool | None) -> str:
 def _render_external_links(
     quest_path: str,
     asa_note_url: str,
-    link_health: dict[str, bool] | None,
+    link_health: dict[str, bool | str | None] | None,
     yoru_note_url: str | None = None,
 ) -> str:
     """システムの「📱 アプリ」詳細画面のリンク(ファミクエ・あさノート・よるノート)。`link_health`は
@@ -203,7 +251,7 @@ def _render_external_links(
 
 
 # ホームのカードの見た目(`home_status_service.render_status_grid_html` の `variants`)。
-# スマホ(390x844)で、見守り4枚・室温4枚・システムとサービス6枚が下部ナビの上に収まる大きさにする。
+# スマホ(390x844)で、見守り4枚・室温4枚・システムとサービス5枚(#1233で録画のタイルをやめた)が下部ナビの上に収まる大きさにする。
 _HOME_GRID_VARIANTS = {"watch": "compact", "climate": "mini", "service": "tiles"}
 
 
@@ -1953,13 +2001,6 @@ def _render_freshness_rows(rows: list[dict[str, Any]]) -> str:
     return items
 
 
-def _health_red_count(health: dict[str, Any] | None) -> int:
-    """定期チェックのうち「確認が必要」に数える件数(チェック自体が止まっていれば1件)。"""
-    if not health:
-        return 0
-    return 1 if health["stale"] else len(health["anomalies"])
-
-
 def _render_health_check_box(health: dict[str, Any] | None) -> str:
     """🩺 定期チェック: `monitors/health_watch.py`(毎時)の最新結果と、異常の組が変わった履歴。
 
@@ -1998,11 +2039,16 @@ def _render_health_check_box(health: dict[str, Any] | None) -> str:
     return f'<div class="info-box" id="health-check"><h2>🩺 定期チェック(1時間ごと)</h2>{body}</div>'
 
 
-def _render_overall_summary(rows: list[dict[str, Any]], extra_red: int = 0) -> str:
-    red_count = sum(1 for row in rows if row["state"] == "red") + extra_red
-    if red_count == 0:
-        return '<p class="alerts alerts-ok">✅ すべて正常です</p>'
-    return f'<p class="alerts alerts-warn">⚠️ {red_count}件、確認が必要です</p>'
+def render_sys_summary(sys_cards, *, dashboard_path: str) -> str:
+    """システム冒頭のサマリー。一覧に並ぶ赤のカードを、ホームと同じ関数(`build_attention_alerts`)で数える。
+
+    #1223: 以前は最終更新の赤と定期チェックの件数だけを数えていたため、NASの応答なし・メモリ不足・
+    アプリの停止でカードが赤でも冒頭は「✅ すべて正常です」のままだった。定期チェックの異常・停止は
+    「🩺 定期チェック」カード自体が赤になるので、`health` は渡さず二重に数えない。件数は赤のカードの
+    枚数と一致し、内訳をカードの詳細画面へのリンクで1行ずつ出す。
+    """
+    alerts = home_status_service.build_attention_alerts(sys_cards, dashboard_path=dashboard_path)
+    return home_status_service.render_home_alerts_html(alerts)
 
 
 # NASの容量推移グラフのサイズ(viewBox)。
@@ -2244,8 +2290,9 @@ def render_updates_page(
             else ""
         )
         cards = head + more
+    # #1236: 開いた元は「🛠️ 管理者向け」(`/sys/admin` のリンク)なので、そこへ戻す(以前はシステム一覧へ戻っていた)。
     body = (
-        f"{_back_link(dashboard_path, 'sys', 'システム')}"
+        f"{_back_link(dashboard_path, 'sys/admin', '管理者向け')}"
         "<h1>📜 アップデート</h1>"
         '<p class="meta">ダッシュボード・ファミクエ・あさノート・よるノートの更新履歴を、新しい順にまとめています。</p>'
         f'<div class="release-filter">{"".join(chips)}</div>'
@@ -2317,6 +2364,11 @@ def _render_log_download_box(log_groups: list[Any], *, sys_path: str) -> str:
 
     `x.log` と、logrotateで退避された `x.log.1` は1つのチェックボックスにまとめる(古い順に連結される)。
     機密情報は伏せて返る。
+
+    #1237: 合計の上限(`LOG_DOWNLOAD_MAX_TOTAL_MB`)を画面に書き、各チェックボックスに返却サイズの見積もり
+    (`data-bytes`。サーバーの413判定と同じ `estimated_download_bytes`)を持たせる。`maintenance.js` が
+    選んだ合計を表示し、1つも選んでいない・上限を超えたときはボタンを押せなくして理由を出す。
+    JSが無いときはボタンは押せたままで、サーバー側の入力エラーは日本語の案内画面になる(#1225)。
     """
     if not log_groups:
         body = '<p class="meta">ダウンロードできるログはありません。</p>'
@@ -2327,23 +2379,27 @@ def _render_log_download_box(log_groups: list[Any], *, sys_path: str) -> str:
                 f'{"1つ前" if f.name.endswith(".log.1") else "最新"} {f.size / 1024:.0f}KB・{f.mtime.strftime("%m/%d %H:%M")}'
                 for f in g.files
             )
+            size = log_download_service.estimated_download_bytes([g])
             rows.append(
                 '<li><label class="log-row">'
-                f'<input type="checkbox" name="group" value="{html.escape(g.key)}">'
+                f'<input type="checkbox" name="group" value="{html.escape(g.key)}" data-bytes="{int(size)}">'
                 f'<span>{html.escape(g.key)}<span class="meta"> {html.escape(detail)}</span></span>'
                 "</label></li>"
             )
         body = (
-            f'<form method="get" action="{html.escape(sys_path)}/logs">'
+            f'<form method="get" action="{html.escape(sys_path)}/logs" id="logDownloadForm"'
+            f' data-max-bytes="{int(log_download_service.max_total_bytes())}">'
             f'<ul class="log-list">{"".join(rows)}</ul>'
-            '<button type="submit" class="primary log-submit">選択したログをダウンロード</button>'
+            '<p class="meta" id="logDownloadTotal" role="status" aria-live="polite"></p>'
+            '<button type="submit" class="primary log-submit" id="logDownloadBtn">選択したログをダウンロード</button>'
             "</form>"
         )
     return (
         '<div class="info-box" id="log-download">'
         "<h2>📄 ログのダウンロード</h2>"
         '<p class="meta">チェックしたログを1つのテキストにまとめて保存します。トークン等は伏せて返しますが、'
-        "氏名やIPアドレスは伏せません。</p>"
+        "氏名やIPアドレスは伏せません。"
+        f"一度に保存できるのは合計 {int(config.LOG_DOWNLOAD_MAX_TOTAL_MB)}MB までです。</p>"
         f"{body}"
         "</div>"
     )
@@ -2376,10 +2432,12 @@ def _health_card_status(health: dict[str, Any] | None) -> tuple[str, str, str | 
 
 
 def _data_card_status(rows: list[dict[str, Any]]) -> tuple[str, str, str | None]:
-    """「⚡ データの更新」カードの(値, 色, 補足)。`build_freshness_rows` のうちサーバー本体以外を見る
-    (サーバーは「🖥️ サーバー」カードが示す)。"""
-    data_rows = [r for r in rows if not r["label"].startswith("🖥️")]
-    red = [r for r in data_rows if r["state"] == "red"]
+    """「⚡ データの更新」カードの(値, 色, 補足)。`build_freshness_rows` の全行を見る。
+
+    「🖥️ サーバー本体」の行も含める: 「🖥️ サーバー」カードは応答が取れないとき灰(分からない)になり
+    赤にならないため、ここで数えないとシステム冒頭のサマリー(赤のカードの数、#1223)から抜け落ちる。
+    """
+    red = [r for r in rows if r["state"] == "red"]
     if red:
         return f"🔴 {len(red)}件停止", "theme-red", "・".join(_strip_label_icon(r["label"]) for r in red)
     return "🟢 正常", "theme-green", "電気・環境・NAS・駐車場カメラ"
@@ -2389,13 +2447,28 @@ def _strip_label_icon(label: str) -> str:
     return label.split(" ", 1)[-1]
 
 
-def _apps_card_status(link_health: dict[str, bool | None] | None) -> tuple[str, str, str | None]:
-    """「📱 アプリ」カードの(値, 色, 補足)。`collect_link_health` の結果を見る(None はまだ確認中)。"""
+# 外部アプリがこの数以上まとめて「確認できません」なら、こちらの回線を疑う補足を出す(#1240)。
+_APPS_UNREACHABLE_NETWORK_HINT_MIN = 2
+
+
+def _apps_card_status(link_health: dict[str, bool | str | None] | None) -> tuple[str, str, str | None]:
+    """「📱 アプリ」カードの(値, 色, 補足)。`collect_link_health` の結果を見る(None はまだ確認中)。
+
+    #1240: 停止中(赤)に数えるのは、相手が答えてエラーだったもの(False)だけ。接続できない・時間切れ
+    (`LINK_UNREACHABLE`)は「確認できません」(灰)にし、複数がまとめて確かめられないときは
+    インターネットの不調の可能性を補足に出す。
+    """
     names = {"quest": "ファミクエ", "asa_note": "あさノート", "yoru_note": "よるノート"}
     health = link_health or {}
     down = [names.get(k, k) for k, v in health.items() if v is False]
     if down:
         return f"🔴 {len(down)}件停止", "theme-red", "・".join(down)
+    unreachable = [names.get(k, k) for k, v in health.items() if v == home_status_service.LINK_UNREACHABLE]
+    if unreachable:
+        sub = "・".join(unreachable)
+        if len(unreachable) >= _APPS_UNREACHABLE_NETWORK_HINT_MIN:
+            sub += "(インターネットにつながっていない可能性があります)"
+        return f"⚪ {len(unreachable)}件 確認できません", "theme-gray", sub
     if not health or any(v is None for v in health.values()):
         return "⚪ 確認中", "theme-gray", None
     return "🟢 すべて稼働中", "theme-green", "・".join(names.get(k, k) for k in health)
@@ -2406,7 +2479,7 @@ def build_sys_cards(
     rows: list[dict[str, Any]],
     *,
     health: dict[str, Any] | None,
-    link_health: dict[str, bool | None] | None,
+    link_health: dict[str, bool | str | None] | None,
 ) -> list:
     """システムページの一覧に並べるカード(`SYS_SECTIONS` の順)。どれもタップでその詳細画面(`/sys/<キー>`)。
 
@@ -2447,12 +2520,12 @@ def render_sys_page(
     1ページに縦に並び、スマホでは下までスクロールしないと全体が分からなかった。ホームと同じ
     カードで状態を一目で示し、中身は `render_sys_detail_page` の詳細画面へ移した。
 
-    冒頭の「確認が必要です」の件数は、各機能の最終更新(`rows`)の赤と定期チェックの異常(または
-    チェック自体の停止)の合計(以前と同じ数え方)。
+    冒頭の「確認が必要です」の件数は、一覧に並ぶ赤のカードの枚数(`render_sys_summary`。#1223)。
+    `rows`・`health` はカードの判定(`build_sys_cards`)に使い済みで、ここでは数えない(互換のため引数は残す)。
     """
     body = (
         "<h1>🔧 システム</h1>"
-        f"{_render_overall_summary(rows, _health_red_count(health))}"
+        f"{render_sys_summary(sys_cards, dashboard_path=dashboard_path)}"
         f"{home_status_service.render_status_grid_html(sys_cards, dashboard_path=dashboard_path, show_group_titles=False, variants=_SYS_GRID_VARIANTS)}"
         f"{_render_help_link(dashboard_path)}"
     )
@@ -2637,7 +2710,7 @@ def render_sys_detail_page(
     boot_history: list[dict[str, Any]] | None = None,
     log_groups: list[Any] | None = None,
     health: dict[str, Any] | None = None,
-    link_health: dict[str, bool | None] | None = None,
+    link_health: dict[str, bool | str | None] | None = None,
     quest_path: str = "",
     asa_note_url: str = "",
     yoru_note_url: str | None = None,

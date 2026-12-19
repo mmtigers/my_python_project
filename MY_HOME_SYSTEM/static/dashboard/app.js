@@ -54,6 +54,54 @@
         init();
     }
 
+    // #1224: ホーム以外のカードのあるページ(<body data-auto-reload-sec>)は、表示から一定時間たって
+    // 画面に戻ったら取り直す。スマホのホーム画面から開く(standalone)と、アプリを切り替えて戻っても
+    // 何時間も前の見守りページがそのまま出ていたため。取れなければ古い表示であることを出す
+    // (文言・見た目はホームの #status.stale と同じ)。入力・選択の途中のページは消さないよう取り直さない。
+    var loadedAt = Date.now();
+    var edited = false;
+    var reloading = false;
+    document.addEventListener("input", function () { edited = true; });
+    document.addEventListener("change", function () { edited = true; });
+
+    function showStale() {
+        if (document.getElementById("pageStale")) { return; }
+        var note = document.createElement("p");
+        note.id = "pageStale";
+        note.className = "alerts alerts-bad page-stale";
+        note.setAttribute("role", "status");
+        note.textContent = "⚠️ 更新できていません(表示は最後に取得できた内容です)";
+        var head = document.querySelector("h1");
+        if (head && head.parentNode) {
+            head.parentNode.insertBefore(note, head.nextSibling);
+        } else {
+            document.body.insertBefore(note, document.body.firstChild);
+        }
+    }
+
+    function reloadIfOld() {
+        var sec = parseInt(document.body && document.body.getAttribute("data-auto-reload-sec"), 10);
+        if (!sec || document.hidden || edited || reloading) { return; }
+        if (Date.now() - loadedAt < sec * 1000) { return; }
+        reloading = true;
+        fetch(window.location.href, { credentials: "same-origin", cache: "no-store" })
+            .then(function (res) {
+                if (!res.ok) { throw new Error("status " + res.status); }
+                window.location.reload();
+            })
+            .catch(function () {
+                reloading = false;
+                loadedAt = Date.now();  // 失敗が続いても、戻るたびに何度も問い合わせない
+                showStale();
+            });
+    }
+
+    document.addEventListener("visibilitychange", reloadIfOld);
+    // 戻る操作でキャッシュ(bfcache)から表示されたときも、同じように古さを確かめる。
+    window.addEventListener("pageshow", function (event) {
+        if (event.persisted) { reloadIfOld(); }
+    });
+
     // サーバーに繋がらないとき、ブラウザのエラー画面の代わりに案内を出す(sw.js)。
     if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register(base + "/sw.js", { scope: base + "/" }).catch(function () {});

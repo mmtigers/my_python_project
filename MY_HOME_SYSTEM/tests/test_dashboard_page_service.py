@@ -450,18 +450,24 @@ class TestBuildFreshnessRows:
         assert not any(r["label"] == "🚗 駐車場の在否判定" for r in rows)
 
 
-class TestRenderOverallSummary:
+class TestRenderSysSummary:
+    def _card(self, title, value, theme, anchor):
+        return dashboard_page_service.home_status_service.StatusCard(title, value, theme, tab="sys", anchor=anchor)
+
     def test_all_ok_shows_positive_message(self):
-        html = dashboard_page_service._render_overall_summary(
-            [{"label": "a", "text": "ok", "state": "ok"}]
+        html = dashboard_page_service.render_sys_summary(
+            [self._card("🖥️ サーバー", "🟢 正常", "theme-green", "/server")], dashboard_path="/dashboard/"
         )
         assert "すべて正常です" in html
 
-    def test_red_rows_are_counted(self):
-        html = dashboard_page_service._render_overall_summary(
-            [{"label": "a", "text": "x", "state": "red"}, {"label": "b", "text": "y", "state": "ok"}]
+    def test_red_cards_are_counted(self):
+        html = dashboard_page_service.render_sys_summary(
+            [self._card("🖥️ サーバー", "🔴 メモリ不足", "theme-red", "/server"),
+             self._card("🗄️ NAS", "🟢 稼働中", "theme-green", "/nas")],
+            dashboard_path="/dashboard/",
         )
         assert "1件、確認が必要です" in html
+        assert 'href="/dashboard/sys/server"' in html
 
 
 class TestRenderLifePage:
@@ -879,7 +885,8 @@ class TestRenderUpdatesPage:
 
     def test_has_a_back_link_to_the_system_page(self):
         html = self._render([])
-        assert 'class="back-link" href="/dashboard/sys"' in html and "システムへ戻る" in html
+        # #1236: 開いた元の「🛠️ 管理者向け」へ戻る
+        assert 'class="back-link" href="/dashboard/sys/admin"' in html and "管理者向けへ戻る" in html
         # 下部ナビでは親の「システム」を現在地にする
         assert 'href="/dashboard/sys" aria-current="page"' in html
 
