@@ -4,6 +4,7 @@
 - #1223: システム冒頭が赤のカード(NASの応答なし・メモリ不足・アプリ停止)を数えず「✅ すべて正常です」と
   出していた。ホームは定期チェックが止まっていても何も出さなかった。
 - #1240: 接続できない・時間切れだけで外部アプリを「停止中」(赤)にしていた。
+- #1246: ホームのサマリーがアプリの「停止中」を数えず「すべて正常です」と出ていた。
 """
 import os
 import sys
@@ -113,6 +114,32 @@ class TestHomeShowsStoppedHealthCheck:
         cards = [home_status_service.StatusCard("a", "🟡 静か", "theme-yellow"),
                  home_status_service.StatusCard("b", "⚪ データなし", "theme-gray")]
         assert home_status_service.build_home_alerts(cards, dashboard_path=DASH, health=_health()) == []
+
+
+class TestHomeCountsStoppedApps:
+    """#1246: アプリのタイルの「停止中」(赤)だけをホームのサマリーに数える。"""
+
+    def _tiles(self, link_health):
+        return [t for t in home_status_service.build_service_cards(
+            [], link_health=link_health, quest_path="/quest",
+            asa_note_url="https://a.example/", yoru_note_url="https://y.example/") if t.new_tab]
+
+    def test_stopped_app_is_one_item_linking_to_the_apps_page(self):
+        tiles = self._tiles({**ALL_APPS_UP, "quest": False})
+        alerts = home_status_service.build_home_alerts([], dashboard_path=DASH, health=_health(), app_tiles=tiles)
+        assert [(a.text, a.href) for a in alerts] == [("ファミクエ: 停止中", "/dashboard/sys/apps")]
+
+    def test_unreachable_and_healthy_apps_are_not_counted(self):
+        unreachable = home_status_service.LINK_UNREACHABLE
+        tiles = self._tiles({"quest": True, "asa_note": unreachable, "yoru_note": unreachable})
+        assert home_status_service.build_home_alerts([], dashboard_path=DASH, health=_health(), app_tiles=tiles) == []
+
+    def test_other_cards_still_count_only_red(self):
+        """黄・灰のカードを数えない方針はそのまま。アプリの停止だけが加わる。"""
+        cards = [home_status_service.StatusCard("a", "🟡 静か", "theme-yellow")]
+        tiles = self._tiles({**ALL_APPS_UP, "asa_note": False, "yoru_note": False})
+        alerts = home_status_service.build_home_alerts(cards, dashboard_path=DASH, health=_health(), app_tiles=tiles)
+        assert [a.text for a in alerts] == ["あさノート: 停止中", "よるノート: 停止中"]
 
 
 # ホームとシステムの両方に出る「家の状態に関わる赤」の行き先。

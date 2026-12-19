@@ -1151,7 +1151,7 @@ def build_service_cards(
 
     #1233: 以前は「🎥 録画」タイルもここにあったが、見守りの「🎥 カメラ」カードと同じ内容(録画の
     状態・行き先 `/watch/live`)を2回出していたのでやめた。カメラのカードは止まったカメラの名前と
-    最新の録画の時刻を出せ、赤になるとホームのサマリーにも出る(タイルはサマリーに数えない)。
+    最新の録画の時刻を出せ、赤になるとホームのサマリーにも出る(サーバー・NASのタイルはカードと同じ判定なのでタイルとしては数えない。アプリのタイルの「停止中」は数える。#1246)。
     """
     by_title = {card.title: card for card in cards}
     tiles: list[StatusCard] = []
@@ -1671,18 +1671,29 @@ def build_attention_alerts(
 
 
 def build_home_alerts(
-    cards, *, dashboard_path: str, health: dict[str, Any] | None = None
+    cards, *, dashboard_path: str, health: dict[str, Any] | None = None, app_tiles=()
 ) -> list[HomeAlert]:
     """ホームのサマリー(`build_attention_alerts` を家の状態に関わる定期チェックだけに絞って呼ぶ)。
 
     - 黄は「しばらく動きがない」程度で留守のたびに付き、毎回埋まるとサマリーが意味を失うため出さない
       (過去の要望で決まった方針)。アプリのタイルは `cards` に含めない。
+    - アプリのタイル(`app_tiles`。`build_service_cards` のうち別アプリを開くもの)は、赤「🔴 停止中」
+      のときだけ1件ずつ数える(#1246。以前は数えず、ファミクエが停止中でも「すべて正常です」と出た)。
+      灰「⚪ 確認できません」(接続できなかっただけ。#1240)は家の回線断で全部そろって灰になるため数えない。
+      行き先はアプリそのものではなく、システムの「📱 アプリ」詳細。
     - 定期チェックの異常は家の状態に関わるもの(`HEALTH_HOME_KEYS`)だけ。更新の遅れ・構成の差分など
       管理者向けの項目はシステムページにだけ出る。
     - 定期チェック自体が止まっているときは「定期チェックが止まっています」を1件出す(#1223。以前は
       何も出さず、監視が止まっていても「すべて正常です」のままだった)。
     """
-    return build_attention_alerts(cards, dashboard_path=dashboard_path, health=health, health_keys=HEALTH_HOME_KEYS)
+    alerts = build_attention_alerts(cards, dashboard_path=dashboard_path, health=health, health_keys=HEALTH_HOME_KEYS)
+    apps_href = f"{dashboard_path.rstrip('/')}/sys/apps"
+    alerts.extend(
+        HomeAlert(f"{_strip_leading_emoji(tile.title)}: {_strip_leading_emoji(tile.value)}", apps_href)
+        for tile in app_tiles
+        if tile.theme == "theme-red"
+    )
+    return alerts
 
 
 def _strip_leading_emoji(text: str) -> str:

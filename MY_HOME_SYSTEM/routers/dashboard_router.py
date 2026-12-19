@@ -154,15 +154,19 @@ def _collect_home_status():
 def _home_status_parts(cards) -> dict:
     """ホームページ本体と自動更新フラグメントが共有する材料(同じ並び・同じ内容にするため1か所で作る)。"""
     dashboard_path = f"{_BASE_PATH}/"
-    alerts = home_status_service.build_home_alerts(
-        cards, dashboard_path=dashboard_path, health=home_status_service.read_health_result()
-    )
     service_cards = home_status_service.build_service_cards(
         cards,
         link_health=home_status_service.collect_link_health(config.ASA_NOTE_URL, config.YORU_NOTE_URL),
         quest_path=_QUEST_APP_PATH,
         asa_note_url=config.ASA_NOTE_URL,
         yoru_note_url=config.YORU_NOTE_URL,
+    )
+    # #1246: アプリのタイル(別のアプリを開くもの)の「停止中」もサマリーに数える。
+    alerts = home_status_service.build_home_alerts(
+        cards,
+        dashboard_path=dashboard_path,
+        health=home_status_service.read_health_result(),
+        app_tiles=[tile for tile in service_cards if tile.new_tab],
     )
     return {
         "dashboard_path": dashboard_path,

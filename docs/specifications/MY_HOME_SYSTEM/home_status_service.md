@@ -563,6 +563,8 @@
 
 ### ホーム最上部の「いまの状態」(`HomeAlert` / `build_home_alerts` / `_strip_leading_emoji` / `render_home_alerts_html`)
 
+* **(2026-12-19 #1246)** `build_home_alerts(cards, *, dashboard_path, health=None, app_tiles=())`。`app_tiles`(ルーターが`build_service_cards`のうち`new_tab`のもの=アプリのタイルを渡す)のうち赤(`theme-red`=「🔴 停止中」)を「ファミクエ: 停止中」の形で1件ずつ足し、行き先は`/sys/apps`。灰「⚪ 確認できません」(#1240)は数えない。以前はアプリのタイルを数えず、ファミクエが停止中でも「✅ すべて正常です」と出ていた(利用者の判断で数えることにした)。黄・灰のカードを数えない方針は変えない。
+* 根拠: `def build_home_alerts(` (行番号: 1673)
 * **(2026-12-19 #1223)** 数え方を`build_attention_alerts(cards, *, dashboard_path, health=None, health_keys=None)`の1か所にまとめ、ホーム(`build_home_alerts`=`health_keys=HEALTH_HOME_KEYS`で呼ぶ)とシステム冒頭(`dashboard_page_service.render_sys_summary`=システムの一覧のカードを`health`なしで渡す)が同じ関数を使う。`health`の`stale`が真なら`HEALTH_STALE_ALERT_TEXT`(「定期チェックが止まっています」、行き先`{dashboard_path}/sys/health`)を1件出す(以前のホームは何も出さず、監視が止まっていても「✅ すべて正常です」のままだった)。黄・灰を数えない方針は変えない。
 * 根拠: `HEALTH_STALE_ALERT_TEXT = "定期チェックが止まっています"` (行番号: 1572)、[関数定義] (行番号: 1634 / 抜粋: "def build_attention_alerts(")
 
@@ -570,7 +572,7 @@
 * 根拠: `def build_home_alerts(` (行番号: 1673)
 
 * **役割**: **(2026-11-12 新設)** ホームを開いてすぐ「大丈夫か」が分かるよう、確認が必要なことを1か所にまとめる。`build_home_alerts`は (1) `theme-red`のカードをカードの並び順のまま1件ずつ(文言は「タイトル: 値」から先頭の絵文字を除いたもの。リンク先は`card_detail_href`)、(2) `health`(`read_health_result()`の結果)が古くなく、`HEALTH_HOME_KEYS`(service/api/disk/memory/nas/recording)に含まれる異常があれば「定期チェック: …」を1件(リンク先は`{dashboard_path}/sys#health-check`)、を返す。黄・灰・青のカード、管理者向けの異常(更新の遅れ・構成の差分等)は数えない。`render_home_alerts_html`は空なら「✅ すべて正常です」、あれば「⚠️ N件、確認が必要です」と各項目のリスト(文言・URLは`html.escape`)。
-* 根拠: [関数定義] (行番号: 1673 / 抜粋: "def build_home_alerts(")、[関数定義] (行番号: 1696 / 抜粋: "def render_home_alerts_html(alerts: list[HomeAlert]) -> str:")、[関数定義] (行番号: 1688 / 抜粋: "def _strip_leading_emoji(text: str) -> str:")
+* 根拠: [関数定義] (行番号: 1673 / 抜粋: "def build_home_alerts(")、[関数定義] (行番号: 1707 / 抜粋: "def render_home_alerts_html(alerts: list[HomeAlert]) -> str:")、[関数定義] (行番号: 1699 / 抜粋: "def _strip_leading_emoji(text: str) -> str:")
 
 
 * **引数/リクエスト**: `cards`、`dashboard_path: str`、`health: dict[str, Any] | None = None`(後ろ2つはキーワード専用)
@@ -585,7 +587,7 @@
 
 * **役割**: **(2026-11-12 新設)** `monitors/health_watch.py`(毎時)が`{config.LOG_DIR}/.health_watch_last_result`へ書いた検知結果を読む。戻り値は`{"checked_at": datetime, "stale": bool, "anomalies": [{"key", "label", "text"}], "history": [{"at": datetime, "labels": [str]}]}`。`label`はチェック名を`HEALTH_CHECK_LABELS`で画面用の短い名前にしたもの(表に無いチェック名はそのまま)。`stale`は最後のチェックから`HEALTH_RESULT_STALE_MIN`(150分)以上経っていること。時刻は`_as_jst`でJSTのawareに揃える(naiveはJSTとみなす)。
 * **（チェック15の追加で更新）** `HEALTH_CHECK_LABELS`に`tv_lock`(表示名「テレビのロック」)を追加した。`monitors/health_watch.py`の`check_tv_ungraceful_cut`が「TVプラグを切るときにテレビを消せたか確認できなかった」ことを検知するチェックで、`HEALTH_HOME_KEYS`には**含めない**ため、家族が見るホームのサマリーには出ずシステムページ(`/sys`・`/sys/health`)にだけ出る。`run_checks`が実行する全チェックのキーがこの表に載っていることは`tests/test_health_watch.py`の`TestEveryCheckHasADashboardLabel`が固定する(表に無いキーは`tv_lock`のような内部名のまま画面に出てしまうため)。
-* 根拠: [関数定義] (行番号: 1751 / 抜粋: "def read_health_result(now: datetime | None = None) -> dict[str, Any] | None:")、[関数定義] (行番号: 1747 / 抜粋: "def health_result_path() -> str:")、[関数定義] (行番号: 1742 / 抜粋: "def _as_jst(value: datetime) -> datetime:")
+* 根拠: [関数定義] (行番号: 1762 / 抜粋: "def read_health_result(now: datetime | None = None) -> dict[str, Any] | None:")、[関数定義] (行番号: 1758 / 抜粋: "def health_result_path() -> str:")、[関数定義] (行番号: 1753 / 抜粋: "def _as_jst(value: datetime) -> datetime:")
 
 
 * **引数/リクエスト**: `now: datetime | None = None`
@@ -612,7 +614,7 @@
 * **(2026-11-12 UX改善)** `build_status_cards`に`recording=get_camera_recording_states()`を渡す。
 
 * **役割**: `get_cached_materials`で材料を集め、`build_status_cards`に渡して`(カード一覧, 取得時刻)`を返す。ホームページ用。
-* 根拠: `def collect_status_cards(now: datetime | None = None) -> tuple[list[StatusCard], datetime]:` (行番号: 1792〜1808)
+* 根拠: `def collect_status_cards(now: datetime | None = None) -> tuple[list[StatusCard], datetime]:` (行番号: 1803〜1819)
 
 
 * **引数/リクエスト**: `now` (`datetime | None`。省略時は `core.utils.get_now_jst()`)
