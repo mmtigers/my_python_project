@@ -125,8 +125,13 @@ def dashboard_server(tmp_path_factory):
     import config
 
     db_path = tmp_path_factory.mktemp("e2e") / "home_system.db"
+    # #1246: ホームのサマリーはファミクエの「停止中」を数える。CIでは family-quest をビルドしないため
+    # 配信物(index.html)が無く停止中になるので、空の配信物を置いて「データの無い家」だけを再現する。
+    quest_dist = tmp_path_factory.mktemp("quest_dist")
+    (quest_dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
     env = {
         **os.environ,
+        "QUEST_DIST_DIR": str(quest_dist),
         "SQLITE_DB_PATH": str(db_path),
         "NAS_MOUNT_POINT": str(tmp_path_factory.mktemp("nas")),
         "NOTIFICATION_TARGET": "none",
@@ -224,7 +229,7 @@ class TestHomePageLayout:
         以前の「気になること」要約行は要望により削除された(黄色の「静か」等まで並び、毎回埋まって
         意味を失っていたため)。再導入にあたり、数えるのは赤(異常)のカードと定期チェックの異常だけに
         絞ってある。データの無い状態(このテストの空DB)では灰色のカードしか無いので「すべて正常」になる
-        = 灰色・黄色で要約行が埋まらないことの確認を兼ねる。"""
+        = 灰色・黄色で要約行が埋まらないことの確認を兼ねる(ファミクエは配信物を置いて稼働中にしてある。#1246)。"""
         summary = home_page.locator(".home-summary")
         assert summary.count() == 1
         assert "すべて正常です" in summary.inner_text()
