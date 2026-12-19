@@ -367,6 +367,9 @@
 
 ### `GET {DASHBOARD_BASE_PATH}/static/{filename}` (`dashboard_static`)
 
+* **(2026-12-19 #1230)** この直前に `GET {DASHBOARD_BASE_PATH}/help`(`dashboard_help`)を追加した。「📖 カードの色と見方」(`dashboard_page_service.render_help_page`)を返す。システム一覧の下のリンクから開く(下部ナビは増やさない)。
+* 根拠: [関数定義] (行番号: 511 / 抜粋: "def dashboard_help() -> HTMLResponse:")
+
 * **役割**: **(#949)** ページ共通のCSS・各ページのJS(`MY_HOME_SYSTEM/static/dashboard/`の`dashboard.css`・`camera.js`・`git_status.js`・`maintenance.js`)を返す。許可リスト(`dashboard_page_service.resolve_static_asset`)にある名前だけ配信し、それ以外(パストラバーサルを含む)は404。URLの`?v=`(更新時刻)で版が切り替わり、`Cache-Control: no-cache`で毎回再検証させる。
 * **引数/リクエスト**: パス`filename`
 * **戻り値/レスポンス**: `FileResponse`(Content-Typeはファイル種別ごと)/ 404

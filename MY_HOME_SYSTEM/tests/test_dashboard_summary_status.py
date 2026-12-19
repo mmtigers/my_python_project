@@ -60,14 +60,14 @@ class TestGetTakasagoStatus:
         df = _sensor_df([_row(location="高砂", contact_state="detected",
                               timestamp=NOW - timedelta(minutes=30))])
         val, theme = home_status_service.get_takasago_status(df, NOW)
-        assert val == "🟢 元気 (1h以内)"
+        assert val == "🟢 元気(1時間以内)"
         assert theme == "theme-green"
 
     def test_activity_within_three_hours_is_yellow(self):
         df = _sensor_df([_row(location="高砂", contact_state="open",
                               timestamp=NOW - timedelta(hours=2))])
         val, theme = home_status_service.get_takasago_status(df, NOW)
-        assert val == "🟡 静か (3h以内)"
+        assert val == "🟡 静か(3時間以内)"
         assert theme == "theme-yellow"
 
     def test_no_activity_for_hours_is_red_with_hour_count(self):
@@ -103,7 +103,7 @@ class TestGetItamiStatus:
     def test_motion_over_one_hour_ago_is_quiet(self):
         df = _sensor_df([_row(device_type="Motion Sensor", movement_state="detected",
                               timestamp=NOW - timedelta(hours=3))])
-        assert home_status_service.get_itami_status(df, NOW) == ("🟡 静か (3h前)", "theme-yellow")
+        assert home_status_service.get_itami_status(df, NOW) == ("🟡 静か(3時間前)", "theme-yellow")
 
     def test_falls_back_to_contact_sensor_when_no_motion(self):
         df = _sensor_df([_row(device_type="Contact Sensor", contact_state="open",
@@ -323,7 +323,7 @@ class TestBuildStatusCards:
         assert titles[0] == "👵 高砂 (実家)"
         assert "💰 今月の電気代" in titles
         # 電気代は3桁区切りで整形される
-        assert any(c.value == "4,321 円" for c in cards)
+        assert any(c.value == "4,321円" for c in cards)
         # 退役したカード(駐輪場・JR運行情報・ファミクエ・炊飯器)が復活していないこと
         assert not any("駐輪場" in t or "JR" in t or "承認待ち" in t or "炊飯器" in t for t in titles)
 

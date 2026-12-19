@@ -408,21 +408,21 @@ class TestBuildFreshnessRows:
         now = _jst(2026, 1, 1, 12, 0, 0)
         nas_data = pd.Series({"timestamp": now - timedelta(minutes=1)})
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), nas_data, None, now)
-        nas_row = next(r for r in rows if r["label"] == "🗄️ 保存装置(NAS)")
+        nas_row = next(r for r in rows if r["label"] == "🗄️ NAS")
         assert nas_row["state"] == "ok"
 
     def test_unparseable_nas_timestamp_is_treated_as_missing(self):
         now = _jst(2026, 1, 1, 12, 0, 0)
         nas_data = pd.Series({"timestamp": "not-a-timestamp"})
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), nas_data, None, now)
-        nas_row = next(r for r in rows if r["label"] == "🗄️ 保存装置(NAS)")
+        nas_row = next(r for r in rows if r["label"] == "🗄️ NAS")
         assert nas_row["state"] == "red"
 
     def test_missing_timestamp_key_does_not_raise(self):
         now = _jst(2026, 1, 1, 12, 0, 0)
         nas_data = pd.Series({"other": 1})
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), nas_data, None, now)
-        nas_row = next(r for r in rows if r["label"] == "🗄️ 保存装置(NAS)")
+        nas_row = next(r for r in rows if r["label"] == "🗄️ NAS")
         assert nas_row["state"] == "red"
 
 
@@ -492,7 +492,7 @@ class TestRenderLifePage:
         cards = home_status_service.build_status_cards(_jst(2026, 9, 15, 12), pd.DataFrame(), None, None, 1234)
         html = dashboard_page_service.render_life_page(cards, dashboard_path="/dashboard/")
         assert 'href="/dashboard/power"' in html
-        assert "1,234 円" in html
+        assert "1,234円" in html
         assert "日別の電気代" not in html and "cost-history" not in html
 
     def test_cards_come_before_the_heatmap(self):

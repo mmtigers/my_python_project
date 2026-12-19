@@ -507,6 +507,12 @@ def dashboard_updates(app: str | None = None) -> HTMLResponse:
     )
 
 
+@router.get(f"{_BASE_PATH}/help", include_in_schema=False)
+def dashboard_help() -> HTMLResponse:
+    """「📖 カードの色と見方」(#1230)。システム一覧の下のリンクから開く。基準は判定の定数から作る。"""
+    return HTMLResponse(dashboard_page_service.render_help_page(dashboard_path=f"{_BASE_PATH}/"))
+
+
 @router.get(f"{_BASE_PATH}/static/{{filename}}", include_in_schema=False)
 def dashboard_static(filename: str) -> FileResponse:
     """ページ共通のCSS・JSを返す。URLの`?v=`(更新時刻)で版を切り替えるので、古い版を握らせないよう毎回再検証させる。"""

@@ -101,15 +101,16 @@ class TestGetClimateStatus:
         assert home_status_service.get_climate_status(df, "長岡京", NOW) == ("19.3℃ / 43%", "theme-green")
 
     @pytest.mark.parametrize("temp,theme", [
-        (14.9, "theme-blue"), (15.0, "theme-green"), (29.9, "theme-green"), (30.0, "theme-red"),
+        (14.9, "theme-yellow"), (15.0, "theme-green"), (29.9, "theme-green"), (30.0, "theme-red"),
     ])
     def test_theme_by_temperature(self, temp, theme):
         df = _df(_row(5, temp, 50.0))
         assert home_status_service.get_climate_status(df, "伊丹", NOW)[1] == theme
 
-    def test_stale_value_is_gray_but_still_shown(self):
+    def test_stale_value_is_yellow_but_still_shown(self):
+        """#1227: 更新が止まっているときは、ただの「データなし」(灰)と見分けられるよう黄にする。"""
         df = _df(_row(31, 32.0, 50.0))
-        assert home_status_service.get_climate_status(df, "伊丹", NOW) == ("32.0℃ / 50%", "theme-gray")
+        assert home_status_service.get_climate_status(df, "伊丹", NOW) == ("32.0℃ / 50%", "theme-yellow")
         assert home_status_service.describe_climate(df, "伊丹", NOW) == "31分前の値(更新が止まっています)"
 
     def test_exactly_30_minutes_is_still_fresh(self):

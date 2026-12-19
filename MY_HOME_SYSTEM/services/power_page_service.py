@@ -25,7 +25,8 @@ _WEEKDAYS = "月火水木金土日"
 
 
 def _yen(value: float) -> str:
-    return f"¥{int(value):,}"
+    """金額は全ページ「12,345円」の書式(#1228。以前は電気ページだけ「¥12,345」だった)。"""
+    return f"{int(value):,}円"
 
 
 def _kwh(value: float) -> str:
@@ -181,7 +182,7 @@ def _temp_section(report: dict[str, Any]) -> str:
         [b["avg_yen"] for b in bands], [b["label"] for b in bands],
         titles=[f'{b["label"]}: 1日あたり{_yen(b["avg_yen"])}・{_kwh(b["avg_kwh"])}({b["days"]}日)' for b in bands],
         faded=[0 < b["days"] < 3 for b in bands],
-        value_labels=[_yen(b["avg_yen"]).replace("¥", "") if b["days"] else "" for b in bands],
+        value_labels=[f'{int(b["avg_yen"]):,}' if b["days"] else "" for b in bands],
         aria="平均気温の帯ごとの、1日あたりの電気代",
     )
     head_row = "".join(f'<th>{html.escape(b["label"])}</th>' for b in bands)

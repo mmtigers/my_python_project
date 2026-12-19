@@ -55,8 +55,8 @@ class TestHomeSummary:
 
     def test_all_normal_when_no_card_is_red(self):
         """以前はホームに結論が無く、10枚のカードを全部読まないと「大丈夫か」が分からなかった。"""
-        cards = [self._card("👵 高砂 (実家)", "🟢 元気 (1h以内)", "theme-green"),
-                 self._card("🏠 伊丹 (自宅)", "🟡 静か (2h前)", "theme-yellow")]
+        cards = [self._card("👵 高砂 (実家)", "🟢 元気(1時間以内)", "theme-green"),
+                 self._card("🏠 伊丹 (自宅)", "🟡 静か(2時間前)", "theme-yellow")]
         alerts = home_status_service.build_home_alerts(cards, dashboard_path="/dashboard/")
         assert alerts == []
         assert "すべて正常です" in home_status_service.render_home_alerts_html(alerts)
@@ -101,8 +101,8 @@ class TestCardValues:
     def test_cost_fetch_failure_is_not_shown_as_zero_yen(self):
         """以前は取得失敗を 0 に丸めており、「⚡ 0 円」と本当の0円を区別できなかった。"""
         assert home_status_service.get_cost_status(None) == ("⚪ 取得できません", "theme-gray")
-        assert home_status_service.get_cost_status(0) == ("0 円", "theme-blue")
-        assert home_status_service.get_cost_status(12345) == ("12,345 円", "theme-blue")
+        assert home_status_service.get_cost_status(0) == ("0円", "theme-blue")
+        assert home_status_service.get_cost_status(12345) == ("12,345円", "theme-blue")
         assert home_status_service.describe_cost(None, 1000) is None
 
     def test_materials_keep_none_when_cost_loader_fails(self):
@@ -316,7 +316,7 @@ class TestHealthResult:
         result = home_status_service.read_health_result(NOW)
         assert result["stale"] is False
         assert [a["label"] for a in result["anomalies"]] == ["カメラの録画", "zzz"]
-        assert [h["labels"] for h in result["history"]] == [["保存装置(NAS)の接続", "カメラの録画"]]
+        assert [h["labels"] for h in result["history"]] == [["NASの接続", "カメラの録画"]]
 
     def test_old_result_is_stale(self, tmp_path, monkeypatch):
         """チェックが動いていないのに「異常なし」と出すと、止まっていることに気づけない。"""
@@ -360,7 +360,7 @@ class TestHealthResult:
         ok = {"checked_at": NOW, "stale": False, "anomalies": [], "history": []}
         assert "異常は見つかっていません" in render(ok)
         bad = {"checked_at": NOW, "stale": False, "history": [{"at": NOW, "labels": []}],
-               "anomalies": [{"key": "nas", "label": "保存装置(NAS)の接続", "text": "<b>NAS</b>"}]}
+               "anomalies": [{"key": "nas", "label": "NASの接続", "text": "<b>NAS</b>"}]}
         html = render(bad)
         assert "1件の異常を検知しています" in html and "&lt;b&gt;NAS&lt;/b&gt;" in html and "異常なしに戻りました" in html
         assert "定期チェックが止まっています" in render({**ok, "stale": True})
