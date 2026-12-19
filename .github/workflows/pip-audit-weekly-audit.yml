@@ -105,6 +105,17 @@ jobs:
           fi
           echo "overall exit code: ${overall_code}"
 
+      - name: Upload full pip-audit report
+        # 全文レポートは Issue 本文上限(65,536文字)を超えうるためアーティファクトに保存し、
+        # Issue には要約だけを載せる(下のステップ)。検知なし/失敗時も証跡として残す。
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pip-audit-report-${{ github.run_id }}
+          path: MY_HOME_SYSTEM/pip-audit-report.md
+          retention-days: 90
+          if-no-files-found: ignore
+
       - name: Create or update tracking issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -112,6 +123,47 @@ jobs:
             const fs = require("fs");
             const title = "📋 pip-audit 定期監査";
             const header = "## pip-audit 定期監査（MY_HOME_SYSTEM/requirements.txt, requirements-dev.txt。DDD の依存も含む）\n\n";
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const date = new Date().toISOString().slice(0, 10);
+            // GitHub の Issue 本文上限は 65,536 文字。pip-audit の全文レポートは
+            // 説明文(--desc)が長く上限を超えることがあるため(冒頭コメント参照)、
+            // 本文には要約だけを載せ、組み立て後にも上限チェックをかける。
+            const MAX_BODY = 60000;
+            // pip-audit の Markdown 表(Name | Version | ID | Fix Versions | Description)
+            // から説明文列を除いた要約を作る。表として解析できない場合は先頭だけを使う。
+            function summarizeReport(raw) {
+              const rows = [];
+              for (const line of raw.split("\n")) {
+                const cells = line.split("|").map((c) => c.trim());
+                if (cells.length >= 5 && cells[0] && cells[0] !== "Name" && !/^-+$/.test(cells[0])) {
+                  rows.push(cells);
+                }
+              }
+              const lines = [];
+              if (rows.length > 0) {
+                const perPackage = {};
+                for (const r of rows) perPackage[r[0]] = (perPackage[r[0]] || 0) + 1;
+                const pkgSummary = Object.entries(perPackage)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([name, n]) => `${name}: ${n}件`)
+                  .join("、");
+                lines.push(`**検知: ${rows.length}件**（${pkgSummary}）`);
+                lines.push("");
+                lines.push("Name | Version | ID | Fix Versions");
+                lines.push("--- | --- | --- | ---");
+                for (const r of rows) lines.push(`${r[0]} | ${r[1]} | ${r[2]} | ${r[3]}`);
+                lines.push("");
+              } else {
+                lines.push(raw);
+                lines.push("");
+              }
+              lines.push(`全文（説明文つき）はワークフロー実行のアーティファクト \`pip-audit-report-${context.runId}\` を参照してください: ${runUrl}`);
+              let text = lines.join("\n");
+              if (text.length > MAX_BODY) {
+                text = text.slice(0, MAX_BODY) + "\n\n…（一覧が長いため省略しました。全文はアーティファクトを参照してください）";
+              }
+              return text;
+            }
             // Issue #366: 判定はレポートファイルの有無/中身ではなく、前ステップが記録した
             // exit code と「pip-auditがレポートを書いたか」で行う(0件時はファイルが生成されないため)。
             const exitCode = "${{ steps.audit.outputs.exit_code }}";
@@ -122,23 +174,24 @@ jobs:
               isClean = true;
               report = header + "検知事項なし。";
             } else if (exitCode === "1" && reportWritten) {
-              // 脆弱性検知あり: pip-audit が書いた Markdown レポートをそのまま載せる
-              let body = "";
+              // 脆弱性検知あり: 全文はアーティファクトに保存し、本文には要約だけを載せる
+              let raw = "";
               try {
-                body = fs.readFileSync("MY_HOME_SYSTEM/pip-audit-report.md", "utf8").trim();
+                raw = fs.readFileSync("MY_HOME_SYSTEM/pip-audit-report.md", "utf8").trim();
               } catch (e) {
-                body = "";
+                raw = "";
               }
-              report = header + (body || "脆弱性が検知されましたが、レポート本文を読み取れませんでした。Actionsのログを確認してください。");
+              report = header + (raw ? summarizeReport(raw) : "脆弱性が検知されましたが、レポート本文を読み取れませんでした。Actionsのログを確認してください。");
             } else {
               // exit 1 でレポート未生成(=pip-audit自体のエラー)、またはその他の異常終了
               report = header +
                 `チェック自体が失敗しました(pip-audit exit code: ${exitCode || "不明"})。` +
                 "Actionsのログを確認してください（このチェックはブロッキングではありません）。";
             }
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const date = new Date().toISOString().slice(0, 10);
-            const body = report + `\n\n---\n最終実行: ${date} ([ワークフロー実行結果](${runUrl}))`;
+            let body = report + `\n\n---\n最終実行: ${date} ([ワークフロー実行結果](${runUrl}))`;
+            if (body.length > MAX_BODY) {
+              body = body.slice(0, MAX_BODY) + "\n\n…（本文が長いため省略しました。全文はアーティファクトを参照してください）";
+            }
 
             const { data: issues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
