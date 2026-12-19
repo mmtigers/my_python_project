@@ -91,7 +91,7 @@ class TestCarCard:
 
     def test_判定が古ければ止まっていると示す(self):
         stale = _summary(P, last_minutes_ago=home_status_service.CAR_STATE_STALE_MINUTES + 1)
-        assert home_status_service.get_car_status(stale, NOW) == ("⚪ 判定が止まっています", "theme-gray")
+        assert home_status_service.get_car_status(stale, NOW) == ("🟡 判定が止まっています", "theme-yellow")  # #1227: 「判定できません」(灰)と見分ける
         assert home_status_service.describe_car(stale, NOW) == "最終判定 11:14"
         fresh = _summary(P, last_minutes_ago=home_status_service.CAR_STATE_STALE_MINUTES - 1)
         assert home_status_service.get_car_status(fresh, NOW)[0] == "🅿️ 駐車中"

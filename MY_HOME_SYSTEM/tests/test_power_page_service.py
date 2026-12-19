@@ -102,8 +102,8 @@ class TestPage:
 
     def test_monthly_section_summary_and_comparison(self):
         html = _render()
-        assert "今月(昨日までの9日間)" in html and "¥2,694" in html and "86.9kWh" in html
-        assert "先月の同じ日数: ¥2,732(-1%)" in html
+        assert "今月(昨日までの9日間)" in html and "2,694円" in html and "86.9kWh" in html
+        assert "先月の同じ日数: 2,732円(-1%)" in html
         assert "去年の同じ月の同じ日数: 記録がそろっていないため比べられません" in html
         assert html.count('class="bar"') + html.count("bar bar-faded") >= 10
 
@@ -141,7 +141,7 @@ class TestPage:
         html = _render()
         assert "テレビの使い方" in html
         assert "1日あたりの点灯時間(30日平均)" in html and "2.0時間" in html  # 2.0h×30日÷30日
-        assert "¥381" in html and "5.9%" in html and "40回" in html
+        assert "381円" in html and "5.9%" in html and "40回" in html
         assert "3時間5分" in html and "97W" in html and "0.8W" in html
         assert "平日(21日)" in html and "休日(9日)" in html and "bar bar-alt" in html
         assert "日別の数字を見る" in html and "・休" in html

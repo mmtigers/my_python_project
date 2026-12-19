@@ -315,7 +315,7 @@ class TestSubPages:
             res = self._get("power")
         text = res.text
         assert text.index("🧾 今月のまとめ") < text.index("📈 月ごとの推移")
-        assert "¥1,234" in text and "¥1,000" in text and "+234円(+23%)" in text
+        assert "1,234円" in text and "1,000円" in text and "+234円(+23%)" in text
         assert "今月の日別を見る(1日)" in text and "cost-history" in text and "123円" in text
 
     def test_sys_page_shows_overall_summary_and_maintenance_actions(self):
@@ -941,7 +941,7 @@ class TestExternalLinkHealth:
         res = self._home("/")
         for title in ("⚔️ ファミクエ", "📝 あさノート", "🌙 よるノート"):
             assert "theme-green" in self._tile(res.text, title), title
-        assert res.text.count("🟢 稼働中") == 3
+        assert res.text.count('<div class="status-value">🟢 稼働中</div>') == 3
 
     def test_down_app_is_red_and_other_stays_green(self, monkeypatch):
         monkeypatch.setattr(home_status_service, "check_asa_note_health", lambda url: False)
@@ -954,7 +954,7 @@ class TestExternalLinkHealth:
         monkeypatch.setattr(home_status_service, "check_quest_app_health", lambda: False)
         res = self._home("/")
         tile = self._tile(res.text, "⚔️ ファミクエ")
-        assert 'class="status-card theme-red" href="/quest"' in tile
+        assert 'class="status-card theme-red status-card-external" href="/quest"' in tile
 
     def test_app_tiles_open_in_a_new_tab_but_the_others_do_not(self):
         res = self._home("/")

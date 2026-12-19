@@ -17,7 +17,7 @@
 ## 2. ファイルの概要
 
 「家のいまの状況」を表すステータスカードについて、**判定ロジック・カードのHTML組み立て・カードのCSS・時刻の相対表記**を1箇所に集めたモジュール。Streamlitをimportしないため`unified_server.py`(FastAPI)側から使える。Issue #829でStreamlit版ダッシュボード(`dashboard.py`ほか)を廃止し、`routers/dashboard_router.py`配下のページ(この`unified_server`自身がHTMLを返す)だけになったが、「Streamlitに依存しないダッシュボードの正のロジック置き場」という役割自体は変わっていない。判定関数(`get_takasago_status`等)はいずれも副作用を持たない純粋関数で、DataFrameや取得済みの値を受け取って`(表示文字列, テーマ名)`を返す。取得はサーバー側の`get_cached_materials`/`collect_status_cards`が担う。ダッシュボードのページ定義(`DASHBOARD_TABS`)・カードの並びとグループ(`CARD_GROUPS`)・family-questへのパス(`QUEST_APP_PATH`)・値の下の補足を組み立てる`describe_*`群も持つ。**(不具合修正)** 以前あった「気になること」要約行(`summarize_alerts`/`render_alerts_html`/`ALERT_THEMES`)は要望により削除された。
-根拠: `def build_status_cards(` (行番号: 998 / 抜粋: "def build_status_cards(")、`from services import analysis_service` (行番号: 38 / 抜粋: "from services import analysis_service")、`def get_takasago_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 365)、`DASHBOARD_TABS: tuple[tuple[str, str], ...] = (` (行番号: 173)、`CARD_GROUPS: tuple[tuple[str, str], ...] = (` (行番号: 194)、`QUEST_APP_PATH = "/quest"` (行番号: 184)、`def describe_takasago(df_sensor: pd.DataFrame, now: datetime) -> str | None:` (行番号: 796)
+根拠: `def build_status_cards(` (行番号: 1058 / 抜粋: "def build_status_cards(")、`from services import analysis_service` (行番号: 38 / 抜粋: "from services import analysis_service")、`def get_takasago_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 365)、`DASHBOARD_TABS: tuple[tuple[str, str], ...] = (` (行番号: 173)、`CARD_GROUPS: tuple[tuple[str, str], ...] = (` (行番号: 194)、`QUEST_APP_PATH = "/quest"` (行番号: 184)、`def describe_takasago(df_sensor: pd.DataFrame, now: datetime) -> str | None:` (行番号: 847)
 
 ## 3. 外部依存関係
 
@@ -98,8 +98,12 @@
 
 ### `STATUS_CARD_CSS` (モジュールレベル定数)
 
+* **(2026-12-19 #1227 新設) `CARD_THEME_MEANINGS` / `NAV_CARD_THEME`**: カードの色の意味の唯一の定義(緑=正常・黄=気にしておく(ホームのサマリーには数えない)・赤=確認が必要・青=お知らせ(良し悪しのない状態)・灰=分からない)。「見方」ページ(`dashboard_page_service.render_help_page`)もここから表を作る。`NAV_CARD_THEME`(`"card-nav"`)は状態を持たない入口のカード(システムの「📦 バックアップ」「🛠️ 管理者向け」)用で、左の帯の無いナビの見た目(`.card-nav`、右に「›」)。
+* 根拠: `CARD_THEME_MEANINGS: tuple[tuple[str, str, str], ...] = (` (行番号: 90)、`NAV_CARD_THEME = "card-nav"` (行番号: 99)
+* **(2026-12-19 #1226)** 小さいカードの文字を 0.75rem 以上にした(compact の補足・mini の見出しと補足・tiles の見出し。以前は 0.68〜0.72rem)。**(#1229)** 別のアプリへのカード用に `.status-card-external`(右上の「↗」)を加えた。
+
 * **役割**: カード1枚分のCSS（`.status-grid` / `.status-card` / `.theme-*`）。ホームページと各サブページ(`services/dashboard_page_service.py`)が共有する。グリッドは `repeat(auto-fit, minmax(160px, 1fr))` で、スマホ幅では2列・PCでは4〜6列に自動で折り返す。**(UI刷新)** 色は `MY_HOME_SYSTEM/static/dashboard/dashboard.css` のデザイントークン(CSS変数)を参照し、`.theme-*` は背景色に加えて左端の太い帯でも状態を示す(ダークモードは変数側で切替)。
-* 根拠: `STATUS_CARD_CSS = """` (行番号: 86 / 抜粋: "STATUS_CARD_CSS = \"\"\"")
+* 根拠: `STATUS_CARD_CSS = """` (行番号: 101 / 抜粋: "STATUS_CARD_CSS = \"\"\"")
 
 
 * **引数/リクエスト**: なし（定数）
@@ -155,16 +159,19 @@
 
 * **役割**: **(新機能)** 温湿度を表示する拠点の唯一の定義元。`CLIMATE_SITES`は`(拠点名, ?hm_loc= のキー, カードの見出し)`のタプルで、伊丹(`itami`)・伊丹のWIC(`伊丹(WIC)`/`itami_wic`)・高砂(`takasago`)・長岡京(`nagaokakyo`。単身赴任先)の順。**(新機能)** 同じ拠点の別の部屋は「拠点名(部屋名)」を1つの拠点として扱う(`climate_site_name(location, room)`: 部屋が空なら拠点名のまま、あれば`f"{location}({room})"`)。以前は拠点ごとに1枚で、同じ拠点に温湿度計が2台あるとカードの値が5分ごとに入れ替わり、ヒートマップは2部屋の平均になっていたため。並び順はカードとヒートマップの切り替えで共通。`CLIMATE_LOCATIONS`(拠点名のタプル)と`CLIMATE_LOCATION_KEYS`(拠点名→キー)はここから作る。以前は拠点名とキーの対応が`dashboard_page_service`の3か所(`CLIMATE_LOCATIONS`・`parse_climate_location`・`_climate_switch`)に散らばり、1か所だけ足すと切り替えリンクの組み立てが`KeyError`でホームごと500になる構造だったため、ここへ集約した。`dashboard_page_service`は循環importになるため、こちらに置いて向こうから参照させる。カードの見出しは見守りの「🏠 伊丹 (自宅)」等と重ならないよう「〜の室温」で揃える。
 * `climate_location(device_id, device_name)`: 温湿度の記録がどの拠点のものか。`devices.json`で一致した機器に`room`があれば`climate_site_name(location, room)`を返し、その名前が`CLIMATE_LOCATIONS`に無ければ`None`(拠点の値へは混ぜない)。`room`が無く`location`が`CLIMATE_LOCATIONS`に入っていればそれ、無ければ機器名の先頭(`伊丹_`/`高砂_`。Nature Remoの保存名。部屋の拠点=名前に`(`を含むものは対象外で、部屋は`room`でしか決めない)で判定し、どちらでも分からなければ`None`。Nature Remo由来の行はdevice_idが`devices.json`に無く`load_sensor_data`の`location`列が「その他」になるため、カード・ヒートマップとも`location`列ではなくこれで判定する(旧`dashboard_page_service._climate_location`を移したもの)。
-* 根拠: `CLIMATE_SITES: tuple[tuple[str, str, str], ...] = (` (行番号: 213)、`def climate_site_name(location: Any, room: Any = None) -> str:` (行番号: 273)、`def climate_location(device_id: Any, device_name: Any) -> str | None:` (行番号: 279)
+* 根拠: `CLIMATE_SITES: tuple[tuple[str, str, str], ...] = (` (行番号: 213)、`def climate_site_name(location: Any, room: Any = None) -> str:` (行番号: 296)、`def climate_location(device_id: Any, device_name: Any) -> str | None:` (行番号: 302)
 
 
 ### 温湿度カード(`get_climate_status` / `describe_climate` / `build_climate_cards`)
+
+* **(2026-12-19 #1227)** 色の意味を `CARD_THEME_MEANINGS` に合わせた: 15℃未満は青ではなく黄、`CLIMATE_STALE_MIN` を超えて更新が止まっているときは灰ではなく黄(「データなし」の灰と見分けるため)。`describe_climate` は暑い(30℃以上)・寒い(15℃未満)・乾燥を「・」でつないで補足に出す(色だけでなく文字でも分かるように)。
+* 根拠: [関数定義] (行番号: 995 / 抜粋: "def get_climate_status(df_sensor: pd.DataFrame, location: str, now: datetime) -> tuple[str, str]:")、[関数定義] (行番号: 1021 / 抜粋: "def describe_climate(df_sensor: pd.DataFrame, location: str, now: datetime) -> str | None:")
 
 * **役割**: **(新機能)** 拠点別の温湿度カード(「🌡️ 室温」グループ)。材料は他のカードと同じ`df_sensor`(`load_sensor_data`の結合結果。`switchbot_meter_logs`の行が`temperature_celsius`/`humidity_percent`を持つ)で、専用のクエリ・キャッシュは持たない。抽出(`_climate_rows`: `temperature_celsius`が欠けていない行のうち`climate_location`が一致するもの、新しい順)は判定と補足で共有する。同じ拠点に複数の機器があれば一番新しい記録を使う(別の部屋の機器は`room`で別の拠点になるので混ざらない)。
 * `get_climate_status(df_sensor, location, now)`: `"19.3℃ / 43%"`(温度は小数1桁、湿度は整数)と色を返す。記録が無い・`CLIMATE_MAX_AGE_MIN`(24時間)より古い → `⚪ データなし`(灰色)。`CLIMATE_STALE_MIN`(30分。システムページの「⚡ 電気・環境の見守り」と同じ閾値)より古い → 値は出すが灰色。それ以外は温度で色分け(`CLIMATE_HOT_C`=30℃以上は赤、`CLIMATE_COLD_C`=15℃未満は青、その間は緑。ヒートマップの5段階の両端)。湿度0以下は取れなかったときの代用値とみなして`--%`(前の記録の湿度は混ぜない)。
 * `describe_climate(df_sensor, location, now)`: 補足。何分前の値か(`format_relative_time`)。30分を超えたら「◯分前の値(更新が止まっています)」、湿度が`CLIMATE_DRY_PCT`(30%)未満なら「◯分前・乾燥」。記録が無ければ`None`。
 * `build_climate_cards(df_sensor, now)`: `CLIMATE_SITES`の順に4枚(伊丹・👔 伊丹のWIC・高砂・長岡京)。`tab="home"`・`anchor="?hm_loc=<キー>&hm_metric=temp#climate-heatmap"`で、タップするとホームのヒートマップでその拠点を開く。
-* 根拠: `def get_climate_status(df_sensor: pd.DataFrame, location: str, now: datetime) -> tuple[str, str]:` (行番号: 944)、`def describe_climate(df_sensor: pd.DataFrame, location: str, now: datetime) -> str | None:` (行番号: 968)、`def build_climate_cards(df_sensor: pd.DataFrame, now: datetime) -> list[StatusCard]:` (行番号: 983)
+* 根拠: `def get_climate_status(df_sensor: pd.DataFrame, location: str, now: datetime) -> tuple[str, str]:` (行番号: 995)、`def describe_climate(df_sensor: pd.DataFrame, location: str, now: datetime) -> str | None:` (行番号: 1021)、`def build_climate_cards(df_sensor: pd.DataFrame, now: datetime) -> list[StatusCard]:` (行番号: 1043)
 
 
 * **引数/リクエスト**: なし（定数）
@@ -187,10 +194,10 @@
 ### `StatusCard` (NamedTuple)
 
 * **(2026-11-24)** フィールド`new_tab: bool = False`を追加した(別アプリへのリンクを新しいタブで開くタイル用)。見守りのカードの`anchor`は詳細画面のパス(`/takasago`・`/itami`・`/live?camera=<駐車場カメラ>`・`/live`)、サーバー・NASは`/server`・`/nas`になり、電気代カードの`tab`は`power`になった(下の`#takasago-log`等の例は以前のもの)。
-* 根拠: `class StatusCard(NamedTuple):` (行番号: 302)
+* 根拠: `class StatusCard(NamedTuple):` (行番号: 325)
 
 * **役割**: 1枚のカードを表す。`title`, `value`, `theme`, `value_is_html`（既定 `False`）, `tab`（既定 `None`）, `sub`（既定 `None`）, `href`（既定 `None`）, `group`（既定 `None`）, `anchor`（既定 `None`）を持つ。`tab`はそのカードの詳細が載っているページのキー(`DASHBOARD_TABS`)で、`card_detail_href`がこれを`/watch`等のURLに変換する。`href`は詳細がダッシュボードの外にあるカードのための直接リンク先で、`tab`より優先される。**(不具合修正で追加)** `anchor`は`tab`のURLの末尾にそのまま付け足す文字列(例: `#takasago-log`、`?camera=xxx#camera-section`)。同じ`tab`を持つ複数のカードがあるとき、タップしたカードの内容が実際に載っているページ内の場所まで連れて行くために使う(以前は見守りグループの4枚が全部`tab="watch"`だけを持ち、どれをタップしても同じURL=ページ先頭のカメラ映像にしか飛べなかった)。
-* 根拠: `class StatusCard(NamedTuple):` (行番号: 302)
+* 根拠: `class StatusCard(NamedTuple):` (行番号: 325)
 
 
 * **引数/リクエスト**: `title` (str), `value` (str), `theme` (str), `value_is_html` (bool, 既定 False), `tab` (str | None, 既定 None), `sub` (str | None, 既定 None), `href` (str | None, 既定 None), `group` (str | None, 既定 None), `anchor` (str | None, 既定 None)
@@ -212,11 +219,13 @@
 
 ### `render_status_card_html`
 
+* **(2026-12-19 #1229)** `new_tab=True`(別のアプリ)のカードは、`status-card-external` を付け、先頭に `<span class="external-mark" aria-hidden="true">↗</span>` を置き、`aria-label="(見出し)を別の画面で開く(いまの状態: 値)"` を付ける(`value_is_html` のときは状態を省く)。ダッシュボード内へ移るカードには付けない。
+
 * **(2026-11-24)** キーワード引数`new_tab: bool = False`を追加。True かつ`href`があれば`<a>`に`target="_blank" rel="noopener"`を付ける。
-* 根拠: `def render_status_card_html(` (行番号: 333)
+* 根拠: `def render_status_card_html(` (行番号: 356)
 
 * **役割**: カード1枚のHTML文字列を返す。`title` は常にHTMLエスケープし、`value` も既定でエスケープする（Issue #378）。`value_is_html=True` のときだけ `value` のエスケープをスキップする。`href` を渡すと外枠が `<a>` になりカード全体がリンクになる。`sub` を渡すと値の下に `.status-sub` の行を足す（常にエスケープする）。改行・インデントを含まない1行の文字列を返す。
-* 根拠: `def render_status_card_html(` (行番号: 333〜382)
+* 根拠: `def render_status_card_html(` (行番号: 356〜415)
 
 
 * **引数/リクエスト**: `title` (str), `value` (str), `theme` (str), キーワード専用 `value_is_html` (bool, 既定 False), `href` (str | None, 既定 None), `sub` (str | None, 既定 None)
@@ -239,7 +248,7 @@
 ### `card_detail_href`
 
 * **役割**: カードの詳細ページへのURLを返す。`card.href`があればそれを、無ければ`{dashboard_path}/{tab}`(例: `/dashboard/watch`)を返す。`tab`も`href`も無いカードは`None`。**(不具合修正)** `card.anchor`があれば、そのURLの末尾にそのまま付け足す(例: `/dashboard/watch#takasago-log`)。同じ`tab`の複数カードをページ内の異なる場所へ振り分けるための仕組み。**(新機能)** `tab="home"`はサブページではなくダッシュボードのルート(`/dashboard/`)を指す(温湿度カードが`anchor`で同じホームのヒートマップへ飛ぶため)。
-* 根拠: `def card_detail_href(card: StatusCard, dashboard_path: str) -> str | None:` (行番号: 385〜405)
+* 根拠: `def card_detail_href(card: StatusCard, dashboard_path: str) -> str | None:` (行番号: 418〜438)
 
 
 * **引数/リクエスト**: `card` (`StatusCard`), `dashboard_path` (str)
@@ -255,7 +264,7 @@
 
 
 * **エラーハンドリング**: なし
-* 根拠: [関数本体] (行番号: 398 / 抜粋: "if card.tab is None:")
+* 根拠: [関数本体] (行番号: 431 / 抜粋: "if card.tab is None:")
 
 
 
@@ -271,7 +280,7 @@
 ### `group_cards`
 
 * **役割**: カードを `group` ごとの塊に分ける（並び順は変えない）。隣り合う同じグループをまとめる。`group` を持たないカードは見出し `None` の塊になる。
-* 根拠: `def group_cards(cards) -> list[tuple[str | None, list[StatusCard]]]:` (行番号: 408〜421)
+* 根拠: `def group_cards(cards) -> list[tuple[str | None, list[StatusCard]]]:` (行番号: 441〜454)
 
 
 * **引数/リクエスト**: `cards` (`StatusCard` のイテラブル)
@@ -279,7 +288,7 @@
 
 
 * **戻り値/レスポンス**: `[(グループキー | None, カードのリスト), ...]`
-* 根拠: [戻り値] (行番号: 421 / 抜粋: "return grouped")
+* 根拠: [戻り値] (行番号: 454 / 抜粋: "return grouped")
 
 
 * **副作用**: なし
@@ -287,19 +296,19 @@
 
 
 * **エラーハンドリング**: なし（空のイテラブルは空のリストになる）
-* 根拠: [初期化] (行番号: 415 / 抜粋: "grouped: list[tuple[str | None, list[StatusCard]]] = []")
+* 根拠: [初期化] (行番号: 448 / 抜粋: "grouped: list[tuple[str | None, list[StatusCard]]] = []")
 
 
 
 ### `render_status_grid_html`
 
 * **(2026-11-24)** 引数`variants`(`{グループのキー: 見た目の種類}`)を追加した。グリッドに`status-grid-<種類>`のクラスを付ける(`compact`=背を低く、`mini`=さらに小さく、`tiles`=3列のタイル)。`tiles`のグループは補足(`sub`)を出さない。各カードの`new_tab`も`render_status_card_html`へ渡す。対応するCSSは`STATUS_CARD_CSS`にある(見出し・補足を1行に収めて「…」にする)。
-* 根拠: `def render_status_grid_html(` (行番号: 424)
+* 根拠: `def render_status_grid_html(` (行番号: 457)
 
 * **(新機能)** 引数`group_extras`(`{グループのキー: HTML}`)を追加した。そのグループのカードの直後にHTMLを差し込む(ホームの「見守り」の直下に温湿度ヒートマップを置くため。**(新機能)** 拠点別の温湿度カードの追加に伴い、差し込み先は「🌡️ 室温」グループの直下に変わった)。
 
 * **役割**: 複数のカードを `.status-grid` のブロックにまとめたHTMLを返す。`group` を持つカードには見出し(`<h2 class="group-title">`)が付き、1枚だけのグループには`.status-grid-solo`が付く。`dashboard_path`を渡すと、行き先を持つカードがその行き先へのリンク(`<a>`)になる。`show_group_titles=False`でグループ見出しを出さない(ページ見出しと重複するサブページ用。既定True)。
-* 根拠: `def render_status_grid_html(` (行番号: 424)
+* 根拠: `def render_status_grid_html(` (行番号: 457)
 
 
 * **引数/リクエスト**: `cards`, キーワード専用 `dashboard_path` (str | None, 既定 None), `show_group_titles` (bool, 既定 True)
@@ -321,6 +330,9 @@
 
 ### 判定関数（`get_takasago_status` / `get_itami_status` / `get_camera_status` / `get_parking_status` / `get_server_status` / `get_nas_status_simple`）
 
+* **(2026-12-19 #1228/#1230)** 判定の基準を定数にした(`TAKASAGO_ACTIVE_MIN`=60・`TAKASAGO_QUIET_MIN`=180・`ITAMI_NOW_MIN`=10・`ITAMI_ACTIVE_MIN`=60。「見方」ページがこの値から説明を作る)。時間の表記は `_hours_text` で「N時間」に揃えた(「🟢 元気(1時間以内)」「🟡 静か(3時間以内)」「🟡 静か(2時間前)」。以前は「1h」と「5時間」が混在)。`get_cost_status` は「12,345円」(空白なし。全ページ「数字+円」)。
+* 根拠: `TAKASAGO_ACTIVE_MIN = 60` (行番号: 518)、[関数定義] (行番号: 535 / 抜粋: "def _hours_text(minutes: float) -> str:")、`ITAMI_NOW_MIN = 10` (行番号: 577)
+
 * **(2026-11-12 UX改善)** 値の文言を変えた。下の記述のうち旧文言は現在のコードには当てはまらない。
     * `get_itami_status`: 10〜59分前は「🟢 活動中」(以前は「🟢 活動中 (N分前)」。スマホ幅で2行に折れていたため、何分前かは補足の「最終検知 HH:MM」に任せる)。
     * `get_server_status`: `memory["percent"]`が`SERVER_MEMORY_ALERT_PERCENT`(80)未満なら「🟢 正常」、以上なら「🔴 メモリ不足」、取得失敗は「⚪ 取得できません」(以前は「💻 RAM: N%」/「⚪ 取得失敗」)。
@@ -328,7 +340,7 @@
     * `get_parking_status`: 値から「🚗」を除いた(タイトルと二重になるため)。
     * `get_camera_status(df_sensor, now, recording=None)`: `recording`(`get_camera_recording_states()`の結果)があるときは録画の状態を値にする。止まっているカメラが1台なら「🔴 {カメラ名} 録画停止」、複数なら「🔴 N台 録画停止」(いずれも`theme-red`)、全台録画中なら「🟢 N台とも録画中」(1台だけなら「🟢 録画中」。`theme-green`)。`recording`が`None`のときは従来どおり最後の動体検知(値から「🎥」を除いた。色は青か灰)。
     * `get_cost_status(monthly_cost)`(新設): `None`(取得失敗)なら「⚪ 取得できません」(`theme-gray`)、それ以外は「N 円」(`theme-blue`)。以前は取得失敗を0に丸めて「⚡ 0 円」と表示していた。
-* 根拠: [関数定義] (行番号: 590 / 抜粋: "def get_server_status(memory: dict[str, float] | None) -> tuple[str, str]:")、[関数定義] (行番号: 648 / 抜粋: "def get_camera_status(")、[関数定義] (行番号: 861 / 抜粋: "def get_cost_status(monthly_cost: int | None) -> tuple[str, str]:")
+* 根拠: [関数定義] (行番号: 640 / 抜粋: "def get_server_status(memory: dict[str, float] | None) -> tuple[str, str]:")、[関数定義] (行番号: 698 / 抜粋: "def get_camera_status(")、[関数定義] (行番号: 912 / 抜粋: "def get_cost_status(monthly_cost: int | None) -> tuple[str, str]:")
 
 * **役割**: それぞれ1枚のカードの `(表示文字列, テーマ名)` を返す純粋関数。
   * `get_takasago_status`: 高砂（実家）の `contact_state` が `open`/`detected` の最新行からの経過時間で、1時間未満=緑「元気」、3時間未満=黄「静か」、それ以上=赤「N時間 動きなし」。
@@ -339,11 +351,11 @@
   * `get_nas_status_simple`: `status_ping` が `OK` なら緑、それ以外は赤。`None` はグレー、キー欠落は黄「データ異常」。
 * **(不具合修正で削除)** `get_rice_status`(炊飯器カードの判定)は、炊飯器の表示自体が不要という要望により`_rice_cooking_rows`/`RICE_COOKER_ON_WATTS`とともに削除された。
 * 判定に使う行の抽出は、補足表示（`describe_*`）と共有する private 関数（`_takasago_activity` / `_itami_motion` / `_itami_contact` / `_camera_motion` / `_parking_camera_motion`）に切り出してある。
-* 根拠: `def get_takasago_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 496)、`def get_itami_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 555)、`def get_server_status(memory: dict[str, float] | None) -> tuple[str, str]:` (行番号: 590)、`def get_nas_status_simple(nas_data: pd.Series | None) -> tuple[str, str]:` (行番号: 599)、`def get_camera_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 648)、`def get_parking_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 695)、`PARKING_CAMERA_ID = "VIGI_C540_Parking"` (行番号: 491)
+* 根拠: `def get_takasago_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 540)、`def get_itami_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 605)、`def get_server_status(memory: dict[str, float] | None) -> tuple[str, str]:` (行番号: 640)、`def get_nas_status_simple(nas_data: pd.Series | None) -> tuple[str, str]:` (行番号: 649)、`def get_camera_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 698)、`def get_parking_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 745)、`PARKING_CAMERA_ID = "VIGI_C540_Parking"` (行番号: 491)
 
 
 * **引数/リクエスト**: DataFrame（センサー）、`now`（`datetime`）、取得済みの辞書（メモリ使用率）、`pd.Series | None`（NAS）
-* 根拠: `def get_server_status(memory: dict[str, float] | None) -> tuple[str, str]:` (行番号: 590)
+* 根拠: `def get_server_status(memory: dict[str, float] | None) -> tuple[str, str]:` (行番号: 640)
 
 
 * **戻り値/レスポンス**: `(表示文字列, テーマ名)` のタプル。テーマ名は `theme-green` / `theme-yellow` / `theme-red` / `theme-blue` / `theme-gray` のいずれか。
@@ -362,24 +374,24 @@
 ### `build_status_cards`
 
 * **(2026-11-24)** 見守りの4枚の`anchor`を、見守りの詳細画面・カメラのページのパスにした(高砂=`/takasago`、伊丹=`/itami`、駐車場=`/live?camera=PARKING_CAMERA_ID`、カメラ=`/live`)。電気代は`tab="power"`(「⚡ 電気」ページの今月のまとめ)、サーバー=`anchor="/server"`、NAS=`anchor="/nas"`(システムの詳細画面)。判定・並び順は変わらない。
-* 根拠: `def build_status_cards(` (行番号: 998)
+* 根拠: `def build_status_cards(` (行番号: 1058)
 
 ### ホームの「システム・サービス」タイル(`get_recording_tile_status` / `get_app_tile_status` / `build_service_cards`)
 
 * **役割**: **(2026-11-24 新設)** ホームで、家の様子と一緒にシステムとアプリの稼働を一目で見るためのタイル。`build_service_cards`は`[🖥️ サーバー, 🗄️ NAS, 🎥 録画, ⚔️ ファミクエ, 📝 あさノート, (🌙 よるノート)]`を返す(すべて`group="service"`)。サーバー・NASは`build_status_cards`のカードを`_replace(group="service")`で流用する(判定を食い違わせないため)。録画は`get_recording_tile_status(recording)`(全台`ok`=緑「🟢 録画中」、1台でも`ok`以外=赤「🔴 N台停止」、`recording`が空/None=灰「⚪ 不明」)で、行き先は`tab="watch", anchor="/live"`。アプリは`get_app_tile_status(link_health[キー])`(True=緑「🟢 稼働中」、False=赤「🔴 停止中」、None=灰「⚪ 確認中」)で、`href`=各URL・`new_tab=True`。よるノートは`yoru_note_url`があるときだけ。
-* 根拠: [関数定義] (行番号: 1065 / 抜粋: "def get_recording_tile_status(recording: list[dict[str, Any]] | None) -> tuple[str, str]:")、[関数定義] (行番号: 1080 / 抜粋: "def get_app_tile_status(healthy: bool | None) -> tuple[str, str]:")、[関数定義] (行番号: 1089 / 抜粋: "def build_service_cards(")
+* 根拠: [関数定義] (行番号: 1125 / 抜粋: "def get_recording_tile_status(recording: list[dict[str, Any]] | None) -> tuple[str, str]:")、[関数定義] (行番号: 1140 / 抜粋: "def get_app_tile_status(healthy: bool | None) -> tuple[str, str]:")、[関数定義] (行番号: 1149 / 抜粋: "def build_service_cards(")
 * **引数/リクエスト**: `build_service_cards(cards, *, link_health, recording, quest_path, asa_note_url, yoru_note_url=None)`
 * **戻り値/レスポンス**: `list[StatusCard]` / `tuple[str, str]`(値, テーマ)
 * **副作用**: なし(取得は呼び出し元=`dashboard_router._home_status_parts`)
 * **エラーハンドリング**: `cards`にサーバー・NASのカードが無ければそのタイルを出さないだけ
 
 * **(#1117 で変更)** 引数 `car`(`parking_record_service.CarSummary | None`)を追加。`get_car_status` が値を返せば「🚗 駐車場」カードは車の在否(駐車中/外出中)と `describe_car` の補足を出し、`None`(判定のデータが無い)なら従来どおり `get_parking_status` / `describe_parking`(駐車場カメラの最後の動体検知)に戻る。リンク先(`?camera=…#camera-section`)は変わらない。`collect_status_cards` は `get_car_summary()` を渡すので、ホームと自動更新フラグメントで内容は食い違わない。
-* 根拠: `def build_status_cards(` (行番号: 998 / 抜粋: "def build_status_cards(")
+* 根拠: `def build_status_cards(` (行番号: 1058 / 抜粋: "def build_status_cards(")
 
 * **(2026-11-12 UX改善)** `monthly_cost`の型は`int | None`(Noneは取得失敗)。引数`recording: list[dict[str, Any]] | None = None`を追加し、`get_camera_status`/`describe_camera`へ渡す。室温カード(`build_climate_cards`)のリンク先は`tab="life"`になった(過去30日ヒートマップを「くらし」ページへ移したため)。
 
 * **役割**: 渡された材料から、画面に並べる順で11枚の `StatusCard` を組み立てる（取得は行わない）。**(新機能)** 室温グループに「👔 伊丹のWIC」を足したため10枚から11枚になった。並び順は`CARD_GROUPS`と同じ順(見守り→室温→くらし→システム)。**(新機能)** 見守りの4枚の後に、拠点別の温湿度カード3枚(`build_climate_cards`。伊丹・高砂・長岡京)を挟んだため7枚から10枚になった。既存のカードの相対的な順番は変えていない。**(#829)** 以前は9枚(ファミクエの「📝承認待ち」カードを含む)だったが、ダッシュボード内にファミクエの状態表示を残さず外部リンクのみにする方針変更により、そのカードを削除して8枚になった。同時に、`df_car`/`pending_quests`引数も廃止された(車カードは`df_sensor`から駐車場カメラの動きを見るように変更、ファミクエカード自体が無くなったため)。**(不具合修正)** 炊飯器表示が不要という要望により「🍚 炊飯器」カードを削除し7枚になった。あわせて、見守りグループの4枚(高砂・伊丹・駐車場・カメラ)は以前すべて`tab="watch"`のみで`anchor`を持たなかったため、どのカードをタップしても同じURL(見守りページ先頭=カメラ映像)にしか飛べなかった不具合を修正し、それぞれ`anchor`(`#takasago-log`/`#itami-log`/`?camera={PARKING_CAMERA_ID}#camera-section`/`#camera-section`)で見守りページ内の異なる場所に振り分けるようにした。**(不具合修正)** 「🗄️ NAS」カードにも`anchor="#nas-history"`を追加した。以前はNASカードをタップしてもシステムページの先頭に飛ぶだけで、容量履歴を見る手段が無かったため。
-* 根拠: `def build_status_cards(` (行番号: 998〜1061)
+* 根拠: `def build_status_cards(` (行番号: 1058〜1121)
 
 
 * **引数/リクエスト**: `now`, `df_sensor`, `nas_data`, `memory`, `monthly_cost`、および補足表示にだけ使う省略可能な `last_month_cost` (int | None, 既定 None), `disk` (dict | None, 既定 None)
@@ -402,11 +414,11 @@
 ### ホームを待たせない取得(`HOME_RENDER_BUDGET_SEC` / `STALE_SERVE_MAX_SEC` / `RenderBudget` / `render_within_budget` / `_start_refresh` / `_resolve_in_budget`)
 
 * **役割**: **(2026-11-23 新設)** ホームをスマートフォンのホーム画面から開くと、最初の描画までPWAの起動画面が出続ける。以前は材料(DB・外部リンクの稼働チェック・NASの一覧)を1つずつ順番に取得しており、キャッシュが切れていると外部サイト・NASの待ちが足し算になって起動画面が長く続いていた。`render_within_budget(build, budget_sec=None)`は`build`を2回呼ぶ: 1回目(`RenderBudget(prefetch=True)`)は`_cached`・`cached_with_timeout`が取得を裏で始めるだけで待たずに値(キャッシュか None)を返し、結果は捨てる。始まった取得を最大`budget_sec`(省略時`HOME_RENDER_BUDGET_SEC`=1.0秒)だけまとめて待ったあと、2回目で組み立てる。戻り値は`(build の結果, pending)`。
-* 根拠: `HOME_RENDER_BUDGET_SEC = 1.0` (行番号: 981)、`STALE_SERVE_MAX_SEC = 15 * 60` (行番号: 982)、`class RenderBudget:` (行番号: 1153)、`def render_within_budget(build: Callable[[], Any], budget_sec: float | None = None) -> tuple[Any, bool]:` (行番号: 1235)
+* 根拠: `HOME_RENDER_BUDGET_SEC = 1.0` (行番号: 981)、`STALE_SERVE_MAX_SEC = 15 * 60` (行番号: 982)、`class RenderBudget:` (行番号: 1213)、`def render_within_budget(build: Callable[[], Any], budget_sec: float | None = None) -> tuple[Any, bool]:` (行番号: 1295)
 * **2回目での値の決め方**(`_resolve_in_budget`): `optional=False`(DB由来の材料)は取得が終わるまで必ず待つ(古い家の状態や空の値を出さないため)。`optional=True`(外部サイトの稼働チェック)と`cached_with_timeout`(NASの一覧)は期限までに終わらなければ待たず、`RenderBudget.pending`を True にして、取得から`STALE_SERVE_MAX_SEC`(15分)以内のキャッシュがあればその値、無ければ None を返す。
 * 根拠: `return _result_or_none(future)  # DB由来の材料は必ず待つ` (行番号: 1058)、`budget.pending = True` (行番号: 1065)
 * **同時に1本だけ(single-flight)**: `_start_refresh(key, loader, pool)`は同じキーの取得が実行中ならその Future を返し、新たには始めない(モジュールレベルの`_inflight`で管理)。結果は`(成功したか, 値)`で、成功時だけ`_cache`へ書く。`clear_status_cache()`が`_inflight`も空にするため、その前に始まった取得は結果を書き戻さない(識別子が外れる)。DB・外部チェックは`_refresh_pool`(ワーカー8)、NASの読み取りは`_nas_read_pool`(ワーカー2)で実行する。
-* 根拠: `def _start_refresh(key: str, loader: Callable[[], Any], pool: ThreadPoolExecutor) -> tuple[Future, float]:` (行番号: 1176)、`_refresh_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="dash-refresh")` (行番号: 983)、`_inflight.clear()` (行番号: 1132)
+* 根拠: `def _start_refresh(key: str, loader: Callable[[], Any], pool: ThreadPoolExecutor) -> tuple[Future, float]:` (行番号: 1236)、`_refresh_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="dash-refresh")` (行番号: 983)、`_inflight.clear()` (行番号: 1132)
 * **引数/リクエスト**: `build: Callable[[], Any]`(材料が None でも組み立てられること)、`budget_sec: float | None`
 * **戻り値/レスポンス**: `(Any, bool)`
 * **副作用**: スレッドプールでの取得、`_cache`・`_inflight`の更新。現在の`RenderBudget`は`contextvars.ContextVar`(`_render_budget`)で`_cached`へ渡す。
@@ -415,14 +427,14 @@
 ### `_cached` / `clear_status_cache`
 
 * **(2026-11-23)** キーワード専用引数`optional: bool = False`を追加した。`render_within_budget()`の中で呼ばれたとき(`_render_budget`が設定されているとき)は自分で`loader`を実行せず、`_start_refresh`で裏の取得に回して`_resolve_in_budget`で値を決める(上の節を参照)。それ以外では従来どおり同期で`loader`を実行する。
-* 根拠: `def _cached(key: str, loader: Callable[[], Any], ttl: float | None = None, *, optional: bool = False) -> Any:` (行番号: 1261)
+* 根拠: `def _cached(key: str, loader: Callable[[], Any], ttl: float | None = None, *, optional: bool = False) -> Any:` (行番号: 1321)
 
 * **(新機能)** `get_hourly_activity(build)`: 過去`CLIMATE_DAYS`日の動きを、`analysis_service.load_activity_events`の結果を`build`(呼び出し側の`dashboard_page_service.activity_hourly_grids`。循環importを避けるため引数で受け取る)で集計した軽い辞書として10分キャッシュして返す。DataFrameは保持しない。
 
 * **(新機能)** `_cached`に任意の`ttl`(秒。省略時は`STATUS_CACHE_TTL_SEC`)を追加した。温湿度ヒートマップの集計(`get_hourly_climate`。`CLIMATE_CACHE_TTL_SEC`=600秒、対象は`CLIMATE_DAYS`=30日)が、ホームの自動更新(60秒)より長く保持するために使う。
 
 * **役割**: `unified_server`には`st.cache_data`が無いため、同じTTL（60秒）の小さなメモを自前で持つ。`_cached(key, loader)`はTTL内なら前回値を返し、`loader`が例外を送出した場合は例外を伝播させず`None`を返す。**失敗はキャッシュしない**。`clear_status_cache()`はTTLを待たずに捨てる。
-* 根拠: `def _cached(key: str, loader: Callable[[], Any]) -> Any:` (行番号: 1261〜1288)、`def clear_status_cache() -> None:` (行番号: 1291〜1296)
+* 根拠: `def _cached(key: str, loader: Callable[[], Any]) -> Any:` (行番号: 1321〜1348)、`def clear_status_cache() -> None:` (行番号: 1351〜1356)
 
 
 * **引数/リクエスト**: `key` (str), `loader` (引数なしの呼び出し可能オブジェクト)
@@ -470,7 +482,7 @@
 * **(2026-11-12 UX改善)** `monthly_cost`は`int | None`。取得失敗(None)を0に丸めなくなった。
 
 * **役割**: **(#829で新設)** ホーム・見守り・くらし・システムの各ページが共有する材料(`df_sensor`/`nas_data`/`nas_history`/`memory`/`disk`/`monthly_cost`/`last_month_cost`/`daily_cost_rows`)をまとめた型と、それを`_cached`経由でTTLキャッシュしつつ集める関数。同じリクエストで複数ページぶんの材料を集めてもDB・スクレイピングの回数は増えない(`_cached`のキーはページに関わらず共通)。**(不具合修正で削除)** 以前は`df_security_log`(`security_logs`テーブルから`load_generic_data`で取得)も持っていたが、このテーブルへ書き込むコードがリポジトリ内のどこにも存在せず常に空だった(防犯ログが恒常的に「表示できるデータがありません」になる不具合の原因)。見守りページの防犯ログは`df_sensor`から`camera_motion_log`で抽出したカメラの動体検知を使うよう切り替えたため、この材料自体が不要になり削除された。**(不具合修正で追加)** NASカードのタップ先(容量履歴グラフ)用に`nas_history`(`analysis_service.load_nas_history`)、電気代カードのタップ先(日別推移)用に`daily_cost_rows`(`analysis_service.calculate_daily_cost_series`)をそれぞれ追加した。
-* 根拠: `class DashboardMaterials(NamedTuple):` (行番号: 1308〜1321)、`def get_cached_materials() -> DashboardMaterials:` (行番号: 1324〜1347)
+* 根拠: `class DashboardMaterials(NamedTuple):` (行番号: 1368〜1381)、`def get_cached_materials() -> DashboardMaterials:` (行番号: 1384〜1407)
 * **（Issue #1178 で変更）`daily_cost_rows` を共通の材料から外した**: 日別の電気代(`analysis_service.calculate_daily_cost_series(DAILY_COST_HISTORY_DAYS)`。1日ごとにスマートメーターを読むので最大31回の集計)を使うのは電気ページ(`/power`)の「今月のまとめ」だけだが、以前は `get_cached_materials()` が毎回集めていたため、キャッシュ(60秒)が切れるたびにホーム・見守り・システムの各ページとホームの60秒ごとの自動更新でも集計が走っていた。電気ページを開いたときだけ `get_daily_cost_rows()`(`_cached("daily_cost_rows", …, ttl=DAILY_COST_CACHE_TTL_SEC)`、電気ページの分析と同じ10分。失敗時は空のリスト)で取る。31回の集計を1回の読み取りにまとめる案は、電気ページでしか走らなくなり頻度が十分下がったため見送った。
 * 根拠: `def get_daily_cost_rows() -> list[tuple[Any, int]]:` (参照: get_daily_cost_rows)
 
@@ -495,10 +507,10 @@
 ### `ASA_NOTE_HEALTH_TIMEOUT_SEC` / `check_quest_app_health` / `check_asa_note_health` / `collect_link_health`
 
 * **役割**: **(新機能)** ホームの外部リンク(ファミクエ・あさノート)の稼働状況を判定する。`check_quest_app_health`は`config.QUEST_DIST_DIR/index.html`が存在し、かつ`quest_users`を読み取り専用接続(`get_ro_connection`)で読めるとき True(`/quest`が404になる状態と、DB異常で`/api/quest/data`が500になる状態の両方を異常とする。ファミクエは`unified_server`自身が配信するため自分自身へのHTTPは使わない)。`check_asa_note_health`は外部URLへ`requests.get`(`stream=True`で本文は読まない、タイムアウト`ASA_NOTE_HEALTH_TIMEOUT_SEC`=3秒)を送り、最終ステータスが200〜399なら True(接続失敗・タイムアウト・4xx/5xxは False)。`collect_link_health(asa_note_url, yoru_note_url=None)`は両者を`_cached`(TTL60秒、**(2026-11-23)** `optional=True`)経由で呼び`{"quest": bool, "asa_note": bool}`を返す。**(新機能)** `yoru_note_url`を渡すとよるノートも同じ`check_asa_note_health`で判定し`"yoru_note"`キーを追加する。
-* 根拠: `ASA_NOTE_HEALTH_TIMEOUT_SEC = 3` (行番号: 805)、`def check_quest_app_health() -> bool:` (行番号: 1371)、`def check_asa_note_health(url: str) -> bool:` (行番号: 1392)、`def collect_link_health(asa_note_url: str) -> dict[str, bool]:` (行番号: 1403)
+* 根拠: `ASA_NOTE_HEALTH_TIMEOUT_SEC = 3` (行番号: 805)、`def check_quest_app_health() -> bool:` (行番号: 1431)、`def check_asa_note_health(url: str) -> bool:` (行番号: 1452)、`def collect_link_health(asa_note_url: str) -> dict[str, bool]:` (行番号: 1463)
 * **引数/リクエスト**: `check_asa_note_health(url: str)`、`collect_link_health(asa_note_url: str)`。他は引数なし。
 * **戻り値/レスポンス**: `bool`(`collect_link_health`は`dict[str, bool | None]`。`_cached`が`None`を返した場合、`render_within_budget()`の外では異常(False)として扱い、中では確認中として None(状態表示なし)のまま返す。`_health_flag`)
-* 根拠: `def collect_link_health(asa_note_url: str, yoru_note_url: str | None = None) -> dict[str, bool | None]:` (行番号: 1403)、`def _health_flag(value: Any) -> bool | None:` (行番号: 1421)
+* 根拠: `def collect_link_health(asa_note_url: str, yoru_note_url: str | None = None) -> dict[str, bool | None]:` (行番号: 1463)、`def _health_flag(value: Any) -> bool | None:` (行番号: 1481)
 * **副作用**: DBの読み取り、ファイルの存在確認、あさノートへのHTTP GET。書き込みは行わない。
 * **エラーハンドリング**: どのチェックも例外を送出せず、失敗は警告ログを出して False(=異常)にする。**(2026-11-23)** ホームでは`render_within_budget()`の中で呼ばれるため、あさノートが遅い・不達でもページは`HOME_RENDER_BUDGET_SEC`以内に返る(以前はタイムアウトの3秒×サイト数を待っていた)。
 
@@ -506,7 +518,7 @@
 ### `get_nas_history`
 
 * **役割**: **(新機能)** システムページのNAS容量グラフ用に、直近`days`日の履歴を`analysis_service.load_nas_history(days=days)`から返す。期間ごとのキー(`nas_history:{days}`)の`_cached`(TTL付き)経由。期間は呼び出し側(`dashboard_router`)が7/30/90に絞るのでキーは3種類に収まる。
-* 根拠: `def get_nas_history(days: int) -> pd.DataFrame:` (行番号: 1430)
+* 根拠: `def get_nas_history(days: int) -> pd.DataFrame:` (行番号: 1490)
 * **引数/リクエスト**: `days: int`
 * **戻り値/レスポンス**: `pd.DataFrame`(取得失敗時は空)
 * **副作用**: DBの読み取りのみ(TTLキャッシュ)。
@@ -519,7 +531,7 @@
 ### `get_sensor_data_for_day`
 
 * **役割**: **(新機能)** 見守りページのログの日付フィルタ用に、指定日(JST)のセンサーデータを全件返す。`get_cached_materials()`の`df_sensor`は直近`MOBILE_SENSOR_ROW_LIMIT`件までで、それより古い日は含まれないため、日付指定時だけ`analysis_service.load_sensor_data(day=day)`でDBから範囲取得する。日付ごとにキーが増えて`_cache`が肥大しないよう、このデータはキャッシュしない。
-* 根拠: `def get_sensor_data_for_day(day: date) -> pd.DataFrame:` (行番号: 1438)
+* 根拠: `def get_sensor_data_for_day(day: date) -> pd.DataFrame:` (行番号: 1498)
 * **引数/リクエスト**: `day` (`date`)
 * **戻り値/レスポンス**: `pd.DataFrame`(失敗時は空)
 * **副作用**: DBの読み取りのみ。
@@ -530,7 +542,7 @@
 ### NAS上のファイルを読む取得(`NAS_READ_TIMEOUT_SEC` / `cached_with_timeout` / `get_camera_recording_states`)
 
 * **役割**: **(2026-11-12 新設)** 録画の状態・カメラの写真はNAS上のファイル一覧から作る。NASが応答しないまま待たされるとホームごと固まるため、`cached_with_timeout`は`loader`を専用のスレッドプール(`_nas_read_pool`、ワーカー2)で実行し、`timeout`(既定`NAS_READ_TIMEOUT_SEC`=3秒)で打ち切る。間に合わなければ`None`(失敗はキャッシュしない)。成功した値は`ttl`(既定`NAS_READ_CACHE_TTL_SEC`=120秒)の間キャッシュする。**(2026-11-23)** 同じキーの読み取りは`_start_refresh`で同時に1本だけにし、2回目以降の要求は**最初の読み取りの開始から**`timeout`秒までしか待たない(以前は時間切れをキャッシュしなかったため、NASが固まっている間は要求のたびに3秒ずつ待たされていた)。`render_within_budget()`の中では`optional=True`の材料として扱う。`get_camera_recording_states`は`recording_status_service.camera_recording_states`をこれで包んだもの。
-* 根拠: [関数定義] (行番号: 1508 / 抜粋: "def cached_with_timeout(")、[関数定義] (行番号: 1532 / 抜粋: "def get_camera_recording_states() -> list[dict[str, Any]] | None:")
+* 根拠: [関数定義] (行番号: 1568 / 抜粋: "def cached_with_timeout(")、[関数定義] (行番号: 1592 / 抜粋: "def get_camera_recording_states() -> list[dict[str, Any]] | None:")
 
 
 * **引数/リクエスト**: `key: str`、`loader: Callable[[], Any]`、`ttl: float`、`timeout: float`(後ろ2つはキーワード専用)
@@ -542,10 +554,10 @@
 ### ホーム最上部の「いまの状態」(`HomeAlert` / `build_home_alerts` / `_strip_leading_emoji` / `render_home_alerts_html`)
 
 * **(2026-11-24)** 定期チェックの異常の行き先を`{dashboard_path}/sys/health`(システムの「🩺 定期チェック」の詳細画面)にした(以前は`/sys#health-check`)。数え方は変わらない(赤のカード+`HEALTH_HOME_KEYS`の異常。ホームのアプリのタイルが赤でも数えない)。
-* 根拠: `def build_home_alerts(` (行番号: 1572)
+* 根拠: `def build_home_alerts(` (行番号: 1632)
 
 * **役割**: **(2026-11-12 新設)** ホームを開いてすぐ「大丈夫か」が分かるよう、確認が必要なことを1か所にまとめる。`build_home_alerts`は (1) `theme-red`のカードをカードの並び順のまま1件ずつ(文言は「タイトル: 値」から先頭の絵文字を除いたもの。リンク先は`card_detail_href`)、(2) `health`(`read_health_result()`の結果)が古くなく、`HEALTH_HOME_KEYS`(service/api/disk/memory/nas/recording)に含まれる異常があれば「定期チェック: …」を1件(リンク先は`{dashboard_path}/sys#health-check`)、を返す。黄・灰・青のカード、管理者向けの異常(更新の遅れ・構成の差分等)は数えない。`render_home_alerts_html`は空なら「✅ すべて正常です」、あれば「⚠️ N件、確認が必要です」と各項目のリスト(文言・URLは`html.escape`)。
-* 根拠: [関数定義] (行番号: 1572 / 抜粋: "def build_home_alerts(")、[関数定義] (行番号: 1605 / 抜粋: "def render_home_alerts_html(alerts: list[HomeAlert]) -> str:")、[関数定義] (行番号: 1597 / 抜粋: "def _strip_leading_emoji(text: str) -> str:")
+* 根拠: [関数定義] (行番号: 1632 / 抜粋: "def build_home_alerts(")、[関数定義] (行番号: 1665 / 抜粋: "def render_home_alerts_html(alerts: list[HomeAlert]) -> str:")、[関数定義] (行番号: 1657 / 抜粋: "def _strip_leading_emoji(text: str) -> str:")
 
 
 * **引数/リクエスト**: `cards`、`dashboard_path: str`、`health: dict[str, Any] | None = None`(後ろ2つはキーワード専用)
@@ -556,9 +568,11 @@
 
 ### 定期チェックの結果(`HEALTH_RESULT_FILENAME` / `HEALTH_CHECK_LABELS` / `HEALTH_HOME_KEYS` / `health_result_path` / `read_health_result` / `_as_jst`)
 
+* **(2026-12-19 #1228)** `HEALTH_CHECK_LABELS["nas"]` を「NASの接続」にした(カードの「🗄️ NAS」・最終更新の「🗄️ NAS」と同じ呼び名。以前は「保存装置(NAS)の接続」)。
+
 * **役割**: **(2026-11-12 新設)** `monitors/health_watch.py`(毎時)が`{config.LOG_DIR}/.health_watch_last_result`へ書いた検知結果を読む。戻り値は`{"checked_at": datetime, "stale": bool, "anomalies": [{"key", "label", "text"}], "history": [{"at": datetime, "labels": [str]}]}`。`label`はチェック名を`HEALTH_CHECK_LABELS`で画面用の短い名前にしたもの(表に無いチェック名はそのまま)。`stale`は最後のチェックから`HEALTH_RESULT_STALE_MIN`(150分)以上経っていること。時刻は`_as_jst`でJSTのawareに揃える(naiveはJSTとみなす)。
 * **（チェック15の追加で更新）** `HEALTH_CHECK_LABELS`に`tv_lock`(表示名「テレビのロック」)を追加した。`monitors/health_watch.py`の`check_tv_ungraceful_cut`が「TVプラグを切るときにテレビを消せたか確認できなかった」ことを検知するチェックで、`HEALTH_HOME_KEYS`には**含めない**ため、家族が見るホームのサマリーには出ずシステムページ(`/sys`・`/sys/health`)にだけ出る。`run_checks`が実行する全チェックのキーがこの表に載っていることは`tests/test_health_watch.py`の`TestEveryCheckHasADashboardLabel`が固定する(表に無いキーは`tv_lock`のような内部名のまま画面に出てしまうため)。
-* 根拠: [関数定義] (行番号: 1660 / 抜粋: "def read_health_result(now: datetime | None = None) -> dict[str, Any] | None:")、[関数定義] (行番号: 1656 / 抜粋: "def health_result_path() -> str:")、[関数定義] (行番号: 1651 / 抜粋: "def _as_jst(value: datetime) -> datetime:")
+* 根拠: [関数定義] (行番号: 1720 / 抜粋: "def read_health_result(now: datetime | None = None) -> dict[str, Any] | None:")、[関数定義] (行番号: 1716 / 抜粋: "def health_result_path() -> str:")、[関数定義] (行番号: 1711 / 抜粋: "def _as_jst(value: datetime) -> datetime:")
 
 
 * **引数/リクエスト**: `now: datetime | None = None`
@@ -585,7 +599,7 @@
 * **(2026-11-12 UX改善)** `build_status_cards`に`recording=get_camera_recording_states()`を渡す。
 
 * **役割**: `get_cached_materials`で材料を集め、`build_status_cards`に渡して`(カード一覧, 取得時刻)`を返す。ホームページ用。
-* 根拠: `def collect_status_cards(now: datetime | None = None) -> tuple[list[StatusCard], datetime]:` (行番号: 1701〜1717)
+* 根拠: `def collect_status_cards(now: datetime | None = None) -> tuple[list[StatusCard], datetime]:` (行番号: 1761〜1777)
 
 
 * **引数/リクエスト**: `now` (`datetime | None`。省略時は `core.utils.get_now_jst()`)
@@ -617,7 +631,7 @@
   * `describe_server`: `ディスク 55%`。`describe_nas`: `空き 1,234GB`。
   * 時刻の書式は `_format_moment` が決める。
 * **(#829で削除)** `describe_quest`(ファミクエの承認待ちの補足)は、ファミクエのカード自体が廃止されたため削除された。**(不具合修正で削除)** `describe_rice`(炊飯器の前回稼働時刻の補足)は、`get_rice_status`と同時に炊飯器カード自体が削除されたため削除された。
-* 根拠: `def describe_takasago(df_sensor: pd.DataFrame, now: datetime) -> str | None:` (行番号: 796)、`def describe_itami(df_sensor: pd.DataFrame, now: datetime) -> str | None:` (行番号: 801)、`def describe_parking(df_sensor: pd.DataFrame, now: datetime) -> str | None:` (行番号: 810)、`def describe_camera(df_sensor: pd.DataFrame, now: datetime) -> str | None:` (行番号: 836)、`def describe_cost(monthly_cost: int, last_month_cost: int | None) -> str | None:` (行番号: 868)、`def _format_moment(moment, now: datetime) -> str | None:` (行番号: 776)
+* 根拠: `def describe_takasago(df_sensor: pd.DataFrame, now: datetime) -> str | None:` (行番号: 847)、`def describe_itami(df_sensor: pd.DataFrame, now: datetime) -> str | None:` (行番号: 852)、`def describe_parking(df_sensor: pd.DataFrame, now: datetime) -> str | None:` (行番号: 861)、`def describe_camera(df_sensor: pd.DataFrame, now: datetime) -> str | None:` (行番号: 887)、`def describe_cost(monthly_cost: int, last_month_cost: int | None) -> str | None:` (行番号: 919)、`def _format_moment(moment, now: datetime) -> str | None:` (行番号: 827)
 
 
 * **引数/リクエスト**: 判定関数と同じ材料（DataFrame・取得済みの辞書・`now`）
@@ -633,16 +647,18 @@
 
 
 * **エラーハンドリング**: 空DataFrame・列の欠落・`NaT`はいずれも `None` を返す。
-* 根拠: `def _latest_timestamp(df: pd.DataFrame):` (行番号: 789)
+* 根拠: `def _latest_timestamp(df: pd.DataFrame):` (行番号: 840)
 
 
 
 ### `get_car_status` / `describe_car` / `get_car_summary`
 
+* **(2026-12-19 #1227)** 判定が止まっているときは「🟡 判定が止まっています」(黄)にした(以前は灰で、「⚪ 判定できません」と見分けられなかった)。
+
 * **役割**: **(#1117 で新設)** 「🚗 駐車場」カードを、駐車場カメラの録画から判定した車の在否で示す。`get_car_status` は「🅿️ 駐車中」(緑)・「🚙 外出中」(青)・「⚪ 判定できません」(灰)を返す。どちらもふだんの状態なので赤・黄にはしない(ホームの「確認が必要です」に数えない)。最後の判定が `CAR_STATE_STALE_MINUTES`(45分)より古ければ「⚪ 判定が止まっています」(灰)にする。判定は書き終わった録画(10分)を10分ごとに解析して積み上がるので、ふだんでも10〜20分遅れる。`describe_car` は「09:30 に帰宅」「昨日 18:05 に出発」と今日の外出回数(「今日 2回外出」)を「・」でつなぎ、判定が止まっていれば「最終判定 …」を返す。`get_car_summary` は `parking_record_service.get_car_summary` を `_cached`(60秒)で包み、録画ファイル名と同じホストのローカル時刻(`datetime.now()`)で読む。カードの `now` はタイムゾーン付きなので、比べるときは `tzinfo` を外す。
-* 根拠: `def get_car_status(car: "parking_record_service.CarSummary | None", now: datetime) -> tuple[str, str] | None:` (行番号: 733 / 抜粋: "def get_car_status(")
-* 根拠: `def describe_car(car: "parking_record_service.CarSummary | None", now: datetime) -> str | None:` (行番号: 750 / 抜粋: "def describe_car(")
-* 根拠: `def get_car_summary() -> "parking_record_service.CarSummary | None":` (行番号: 1538 / 抜粋: "def get_car_summary(")
+* 根拠: `def get_car_status(car: "parking_record_service.CarSummary | None", now: datetime) -> tuple[str, str] | None:` (行番号: 783 / 抜粋: "def get_car_status(")
+* 根拠: `def describe_car(car: "parking_record_service.CarSummary | None", now: datetime) -> str | None:` (行番号: 801 / 抜粋: "def describe_car(")
+* 根拠: `def get_car_summary() -> "parking_record_service.CarSummary | None":` (行番号: 1598 / 抜粋: "def get_car_summary(")
 
 * **引数/リクエスト**: `car`(`CarSummary` または None)、`now`
 * 根拠: [関数定義] (行番号: 684)
@@ -659,7 +675,7 @@
 ### `latest_parking_motion_at`
 
 * **役割**: **(#829で新設)** 駐車場カメラが最後に動きを捉えた時刻を返す(無ければ`None`)。システムページ(`services/dashboard_page_service.py`)の鮮度一覧が、カード判定(`get_parking_status`/`describe_parking`)と同じ抽出(`_parking_camera_motion`)を使うための公開ラッパー。
-* 根拠: `def latest_parking_motion_at(df_sensor: pd.DataFrame):` (行番号: 815〜821)
+* 根拠: `def latest_parking_motion_at(df_sensor: pd.DataFrame):` (行番号: 866〜872)
 
 
 * **引数/リクエスト**: `df_sensor: pd.DataFrame`
@@ -682,7 +698,7 @@
 ### `camera_motion_log`
 
 * **役割**: **(不具合修正で新設)** 見守りページの防犯ログに出す、カメラが動きを捉えた行(新しい順)を返す。以前は`security_logs`テーブル(`analysis_service.load_generic_data("security_logs", ...)`)を読んでいたが、このテーブルへ書き込むコードがリポジトリ内のどこにも存在せず(`monitors/camera_monitor.py`が動体検知を記録するのは`device_records`のみ)、防犯ログは常に「表示できるデータがありません」のままだった。カード側の判定(`get_camera_status`)と同じ抽出(`_camera_motion`)を公開する薄いラッパーで、`df_sensor`(既に`analysis_service.load_sensor_data`側で`apply_friendly_names`済み)から抽出するため`friendly_name`/`location`を追加で付与し直す必要が無い。
-* 根拠: `def camera_motion_log(df_sensor: pd.DataFrame) -> pd.DataFrame:` (行番号: 824〜833)
+* 根拠: `def camera_motion_log(df_sensor: pd.DataFrame) -> pd.DataFrame:` (行番号: 875〜884)
 
 
 * **引数/リクエスト**: `df_sensor: pd.DataFrame`
@@ -792,7 +808,7 @@ graph TD
 * 根拠: `from services import analysis_service` (行番号: 29)
 
 * **判定をページ組み立て側（`dashboard_page_service.py`）へ戻さないこと**: 戻すとページごとに同じカードの内容が食い違いうる。
-* 根拠: `def build_status_cards(` (行番号: 998)
+* 根拠: `def build_status_cards(` (行番号: 1058)
 
 * **`render_within_budget()`で DB 由来の材料を`optional=True`にしないこと**: `optional=True`は期限までに取れなければ古い値か None で組み立てるため、家の状態(カード・サマリー)が古いまま、または「取得できません」と誤って出る。待たずに済ませてよいのは、表示が「未判定」で成り立つ外部サイトの稼働チェックと、従来から None を「分からない」として扱っている NAS の一覧だけ。
 * 根拠: `return _result_or_none(future)  # DB由来の材料は必ず待つ` (行番号: 1058)
@@ -804,19 +820,19 @@ graph TD
 * 根拠: [`render_status_card_html`本体] (行番号: 253付近のエスケープ分岐)
 
 * **判定と補足表示で同じ行の抽出を使うこと**: `describe_*` が判定（`get_*_status`）と別の条件で行を絞ると、「カードの色は緑なのに最終検知の時刻だけ新しい」という食い違いが起きる。抽出は `_takasago_activity` / `_itami_motion` / `_itami_contact` / `_parking_camera_motion` に集約してある。
-* 根拠: `def _takasago_activity(df_sensor: pd.DataFrame) -> pd.DataFrame:` (行番号: 483)
+* 根拠: `def _takasago_activity(df_sensor: pd.DataFrame) -> pd.DataFrame:` (行番号: 516)
 
 * **カードの並びを「異常が上」に並べ替えないこと**: どの位置に何があるかで覚えている画面で順番が入れ替わると、かえって読み違える。**(不具合修正)** 以前は気になることを`summarize_alerts`の要約行で先頭に出す方式にしていたが、この要約行自体が削除された(要望により)ため、現在はカード自体の色(赤・黄)だけで異常を示す。
-* 根拠: `def group_cards(cards) -> list[tuple[str | None, list[StatusCard]]]:` (行番号: 408)、削除は差分（`git diff`）で確認: 現在の`services/home_status_service.py`に`summarize_alerts`の定義は存在しない。
+* 根拠: `def group_cards(cards) -> list[tuple[str | None, list[StatusCard]]]:` (行番号: 441)、削除は差分（`git diff`）で確認: 現在の`services/home_status_service.py`に`summarize_alerts`の定義は存在しない。
 
 * **駐車場カメラの動体検知(`get_parking_status`)は在宅/外出中を断定しない**: 人の往来も拾うため、常に情報色(青)かグレーにする設計になっている。
-* 根拠: `def get_parking_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 695)
+* 根拠: `def get_parking_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:` (行番号: 745)
 
 * **駐車場カメラの特定は表示名(`name`)ではなく`id`で行うこと**: `name`(`config.CAMERAS`の`name`/`devices.json`)は運用者が自由に変更できる文字列で、変更するたびに`friendly_name`との完全一致が壊れ「⚪ データなし」に静かに戻ってしまう(過去に実際に起きた不具合)。`id`は変更されにくいため`PARKING_CAMERA_ID`で照合する。同じ理由から`weekly_analyze_report.py`の駐車場動体検知カウントも`device_id`照合にしてある。
-* 根拠: `PARKING_CAMERA_ID = "VIGI_C540_Parking"` (行番号: 491)、`def _parking_camera_motion(df_sensor: pd.DataFrame) -> pd.DataFrame:` (行番号: 687)
+* 根拠: `PARKING_CAMERA_ID = "VIGI_C540_Parking"` (行番号: 491)、`def _parking_camera_motion(df_sensor: pd.DataFrame) -> pd.DataFrame:` (行番号: 737)
 
 * **`security_logs`テーブルを直接読む処理を復活させないこと**: このテーブルへ書き込むコードはリポジトリ内のどこにも存在しない(`monitors/camera_monitor.py`が動体検知を記録するのは`device_records`のみ)。以前このモジュールは`analysis_service.load_generic_data("security_logs", ...)`で読んでおり、防犯ログが常に空になる不具合の原因だった。防犯ログの正のデータは`camera_motion_log`(`df_sensor`からの動体検知抽出)であり、書き込み先の無い`security_logs`を読む経路を新たに足さないこと。
-* 根拠: `def camera_motion_log(df_sensor: pd.DataFrame) -> pd.DataFrame:` (行番号: 824)
+* 根拠: `def camera_motion_log(df_sensor: pd.DataFrame) -> pd.DataFrame:` (行番号: 875)
 
 ## 9. 不明事項一覧
 

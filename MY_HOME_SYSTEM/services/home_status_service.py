@@ -83,6 +83,21 @@ STATUS_CACHE_TTL_SEC = 60
 MOBILE_SENSOR_ROW_LIMIT = 3000
 
 # カード1枚のCSS。ホームページと各サブページ(`services/dashboard_page_service.py`)が共有する。
+# === カードの色の意味(#1227。ここが唯一の定義) ===
+# 以前は青が「寒い」「外出中」「電気代」「手動で実行(入口)」、灰が「データなし」「判定が止まっている」
+# 「入口」などを兼ねていて、同じ色でも意味が画面ごとに違った。どのカードもこの意味で色を選ぶ。
+# (テーマのクラス, 色の名前, 意味)。「見方」ページ(#1230)もここから表を作る。
+CARD_THEME_MEANINGS: tuple[tuple[str, str, str], ...] = (
+    ("theme-green", "🟢 緑", "正常です"),
+    ("theme-yellow", "🟡 黄", "気にしておいてください(しばらく動きがない・寒い・更新や判定が止まっている等)。"
+                             "ホームの「確認が必要です」には数えません"),
+    ("theme-red", "🔴 赤", "確認が必要です。ホームやシステムの冒頭の「確認が必要です」に出ます"),
+    ("theme-blue", "🔵 青", "お知らせです。良い・悪いのない状態です(外出中・今月の電気代・最後に動きを検知した時刻等)"),
+    ("theme-gray", "⚪ 灰", "分かりません(データがない・確認中・確かめられない)"),
+)
+# 状態を持たない入口のカード(バックアップ・管理者向け)。状態の色(theme-*)を使わず、ナビの見た目にする。
+NAV_CARD_THEME = "card-nav"
+
 STATUS_CARD_CSS = """
     /* --- ステータスカード ---
        CSS Grid で「入るだけ並べて自動で折り返す」(スマホ幅では2列、PCでは4〜6列)。
@@ -144,11 +159,19 @@ STATUS_CARD_CSS = """
     .theme-red { background-color: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-bd); border-left: 5px solid var(--bad); }
     .theme-blue { background-color: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-bd); border-left: 5px solid var(--accent); }
     .theme-gray { background-color: var(--neutral-bg); color: var(--neutral); border: 1px solid var(--neutral-bd); border-left: 5px solid var(--faint); }
+    /* 別のアプリへ移るカード(#1229)。右上の「↗」で、ダッシュボード内の移動と見分ける。 */
+    .status-card-external { position: relative; padding-right: 20px; }
+    .status-card-external .external-mark { position: absolute; top: 4px; right: 6px; font-size: 0.85rem; font-weight: bold; line-height: 1; }
+    /* 状態を持たない入口(#1227 `NAV_CARD_THEME`)。左の帯を付けず、ナビのカードと同じく「›」で開けることを示す。 */
+    .card-nav { background-color: var(--surface); color: var(--text); border: 1px solid var(--accent-bd); position: relative; padding-right: 26px; }
+    .card-nav .status-title { color: var(--muted); }
+    .card-nav::after { content: "›"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 1.4rem; color: var(--accent); }
 
     /* 小さめのカード(`render_status_grid_html` の `variants`)。スマホでホーム・各ページの1画面目に
        必要なカードを収めるためのもので、色・帯・絵文字による状態の示し方は通常のカードと同じ。
        compact=背を低く / mini=さらに小さく / tiles=3列のタイル(補足は出さない)。
-       見出し・補足は1行に収め、はみ出す分は「…」にする(行数が増えて背が伸びないように)。 */
+       見出し・補足は1行に収め、はみ出す分は「…」にする(行数が増えて背が伸びないように)。
+       #1226: 文字は小さくても 0.75rem(12px)。以前は 0.68〜0.72rem でスマホでは読みにくかった。 */
     .status-grid-compact, .status-grid-mini { gap: 8px; }
     .status-grid-compact .status-card { min-height: 72px; padding: 8px 10px 8px 12px; }
     .status-grid-mini .status-card { min-height: 56px; padding: 6px 10px 6px 12px; }
@@ -158,13 +181,13 @@ STATUS_CARD_CSS = """
     }
     .status-grid-compact .status-title { margin-bottom: 2px; }
     .status-grid-compact .status-value { font-size: 1rem; }
-    .status-grid-compact .status-sub { font-size: 0.72rem; margin-top: 2px; }
-    .status-grid-mini .status-title { font-size: 0.72rem; margin-bottom: 1px; }
+    .status-grid-compact .status-sub { font-size: 0.75rem; margin-top: 2px; }
+    .status-grid-mini .status-title { font-size: 0.75rem; margin-bottom: 1px; }
     .status-grid-mini .status-value { font-size: 0.95rem; }
-    .status-grid-mini .status-sub { font-size: 0.68rem; margin-top: 1px; }
+    .status-grid-mini .status-sub { font-size: 0.75rem; margin-top: 1px; }
     .status-grid-tiles { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 6px; }
     .status-grid-tiles .status-card { min-height: 52px; padding: 6px 6px 6px 9px; border-left-width: 4px; }
-    .status-grid-tiles .status-title { font-size: 0.7rem; margin-bottom: 1px; }
+    .status-grid-tiles .status-title { font-size: 0.75rem; margin-bottom: 1px; }
     .status-grid-tiles .status-value { font-size: 0.82rem; white-space: nowrap; }
     /* ホームは見出しの上下を詰める(1画面に収めるため) */
     .home-status .group-title { margin: 12px 0 6px; }
@@ -357,7 +380,9 @@ def render_status_card_html(
     `unified_server` が返すページだけが呼び出し元で、ホームのカードが使う。
 
     `new_tab` は別アプリ(ファミクエ・あさノート等)へのリンク用。ダッシュボードを閉じないよう
-    新しいタブで開く(`rel=noopener` で `window.opener` を渡さない)。
+    新しいタブで開く(`rel=noopener` で `window.opener` を渡さない)。#1229: ダッシュボード内の移動と
+    見分けられるよう、右上に「↗」を付け、読み上げでは「(見出し)を別の画面で開く」と状態を伝える
+    (ホーム画面に追加した表示では、別のアプリ(ブラウザ)に切り替わるため)。
     """
     safe_title = html.escape(title)
     safe_value = value if value_is_html else html.escape(value)
@@ -369,8 +394,16 @@ def render_status_card_html(
         open_tag = f'<div class="status-card {theme}">'
         close_tag = "</div>"
     else:
-        target = ' target="_blank" rel="noopener"' if new_tab else ""
-        open_tag = f'<a class="status-card {theme}" href="{html.escape(href)}"{target}>'
+        if new_tab:
+            state = "" if value_is_html else f"(いまの状態: {value})"
+            label = html.escape(f"{title}を別の画面で開く{state}")
+            open_tag = (
+                f'<a class="status-card {theme} status-card-external" href="{html.escape(href)}"'
+                f' target="_blank" rel="noopener" aria-label="{label}">'
+                '<span class="external-mark" aria-hidden="true">↗</span>'
+            )
+        else:
+            open_tag = f'<a class="status-card {theme}" href="{html.escape(href)}">'
         close_tag = "</a>"
     sub_html = "" if not sub else f'<div class="status-sub">{html.escape(sub)}</div>'
     return (
@@ -493,6 +526,17 @@ def _takasago_activity(df_sensor: pd.DataFrame) -> pd.DataFrame:
     ]
 
 
+# 高砂(実家)の判定の基準(分)。最後の動きがこれ未満なら「元気」、次の値未満なら「静か」、それ以上は赤。
+# 「見方」ページ(#1230)もこの値から説明を作る。
+TAKASAGO_ACTIVE_MIN = 60
+TAKASAGO_QUIET_MIN = 180
+
+
+def _hours_text(minutes: float) -> str:
+    """分を「N時間」にする(#1228: 以前は「1h」と「5時間」が混在していた)。"""
+    return f"{int(minutes // 60)}時間"
+
+
 def get_takasago_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:
     val = "⚪ データなし"
     theme = "theme-gray"
@@ -501,11 +545,11 @@ def get_takasago_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, st
     if not df_taka.empty:
         last_active = df_taka.iloc[0]["timestamp"]
         diff_min = (now - last_active).total_seconds() / 60
-        if diff_min < 60:
-            val = "🟢 元気 (1h以内)"
+        if diff_min < TAKASAGO_ACTIVE_MIN:
+            val = f"🟢 元気({_hours_text(TAKASAGO_ACTIVE_MIN)}以内)"
             theme = "theme-green"
-        elif diff_min < 180:
-            val = "🟡 静か (3h以内)"
+        elif diff_min < TAKASAGO_QUIET_MIN:
+            val = f"🟡 静か({_hours_text(TAKASAGO_QUIET_MIN)}以内)"
             theme = "theme-yellow"
         else:
             val = f"🔴 {int(diff_min/60)}時間 動きなし"
@@ -552,6 +596,12 @@ def _itami_contact(df_sensor: pd.DataFrame) -> pd.DataFrame:
     ].sort_values("timestamp", ascending=False)
 
 
+# 伊丹(自宅)の判定の基準(分)。人感センサーの最後の検知がこれ未満なら「活動中 (今)」、次の値未満なら
+# 「活動中」、それ以上は「静か」。開閉センサーだけのときは `ITAMI_ACTIVE_MIN` 未満で「活動中」。
+ITAMI_NOW_MIN = 10
+ITAMI_ACTIVE_MIN = 60
+
+
 def get_itami_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:
     """伊丹（自宅）のステータス判定（修正版）"""
     val = "⚪ データなし"
@@ -561,23 +611,23 @@ def get_itami_status(df_sensor: pd.DataFrame, now: datetime) -> tuple[str, str]:
 
     if not df_motion.empty:
         diff_m = (now - df_motion.iloc[0]["timestamp"]).total_seconds() / 60
-        if diff_m < 10:
+        if diff_m < ITAMI_NOW_MIN:
             val = "🟢 活動中 (今)"
             theme = "theme-green"
-        elif diff_m < 60:
+        elif diff_m < ITAMI_ACTIVE_MIN:
             # 何分前かは補足(最終検知 HH:MM)に出る。値はスマホ幅で1行に収まる長さにする
             # (「活動中 (16分前)」は2行に折れ、隣のカードと高さが揃わなかった)。
             val = "🟢 活動中"
             theme = "theme-green"
         else:
-            val = f"🟡 静か ({int(diff_m/60)}h前)"
+            val = f"🟡 静か({_hours_text(diff_m)}前)"
             theme = "theme-yellow"
     else:
         # 開閉センサーのロジック
         df_contact = _itami_contact(df_sensor)
         if not df_contact.empty:
             diff_c = (now - df_contact.iloc[0]["timestamp"]).total_seconds() / 60
-            if diff_c < 60:
+            if diff_c < ITAMI_ACTIVE_MIN:
                 val = "🟢 活動中"
                 theme = "theme-green"
     return val, theme
@@ -733,13 +783,14 @@ car_is_stale = _car_is_stale  # #1182: ページ組み立て側(dashboard_page_s
 def get_car_status(car: "parking_record_service.CarSummary | None", now: datetime) -> tuple[str, str] | None:
     """車があるか(駐車中/外出中)。判定のデータが無ければ None(呼び出し元は動体検知の表示に戻す)。
 
-    駐車中・外出中はどちらもふだんの状態なので、赤・黄にはしない(ホームの「確認が必要です」に
-    数えない)。判定が止まっている・判定できないときはグレー。
+    駐車中・外出中はどちらもふだんの状態なので、赤にはしない(ホームの「確認が必要です」に
+    数えない)。判定が止まっているときは黄(#1227: 以前は灰で、ただの「判定できません」と見分けられなかった)、
+    判定できないときはグレー。
     """
     if car is None:
         return None
     if _car_is_stale(car, now):
-        return "⚪ 判定が止まっています", "theme-gray"
+        return "🟡 判定が止まっています", "theme-yellow"
     if car.state == parking_occupancy.STATE_PRESENT:
         return "🅿️ 駐車中", "theme-green"
     if car.state == parking_occupancy.STATE_ABSENT:
@@ -862,7 +913,7 @@ def get_cost_status(monthly_cost: int | None) -> tuple[str, str]:
     """今月の電気代。取得に失敗したとき(None)は「0 円」と区別できるよう灰色の「取得できません」にする。"""
     if monthly_cost is None:
         return "⚪ 取得できません", "theme-gray"
-    return f"{monthly_cost:,} 円", "theme-blue"
+    return f"{monthly_cost:,}円", "theme-blue"  # #1228: 金額は全ページ「数字+円」(空白なし)
 
 
 def describe_cost(monthly_cost: int | None, last_month_cost: int | None) -> str | None:
@@ -945,8 +996,10 @@ def get_climate_status(df_sensor: pd.DataFrame, location: str, now: datetime) ->
     """拠点の今の温度・湿度(例: `19.3℃ / 43%`)と色。
 
     - 記録が無い・`CLIMATE_MAX_AGE_MIN`(24時間)より古い → `⚪ データなし`(灰色)
-    - `CLIMATE_STALE_MIN`(30分)より古い → 値は出すが灰色(補足で「更新が止まっています」)
-    - それ以外は温度で色分け: 30℃以上=赤、15℃未満=青、その間=緑
+    - `CLIMATE_STALE_MIN`(30分)より古い → 値は出すが黄(補足で「更新が止まっています」。#1227: ただの
+      「データなし」(灰)と見分けられるようにした)
+    - それ以外は温度で色分け: 30℃以上=赤、15℃未満=黄(#1227: 以前は青。青は良し悪しのない「お知らせ」に
+      統一した)、その間=緑。暑い・寒いは補足にも文字で出す(`describe_climate`)
     - 湿度が欠損(0以下)なら `--%`(前の記録の湿度は混ぜない。何分前の値かがずれるため)
     """
     found = _climate_latest(df_sensor, location, now)
@@ -957,16 +1010,17 @@ def get_climate_status(df_sensor: pd.DataFrame, location: str, now: datetime) ->
     humidity = _valid_humidity(latest.get("humidity_percent"))
     value = f"{temp:.1f}℃ / " + ("--%" if humidity is None else f"{humidity:.0f}%")
     if age_min > CLIMATE_STALE_MIN:
-        return value, "theme-gray"
+        return value, "theme-yellow"
     if temp >= CLIMATE_HOT_C:
         return value, "theme-red"
     if temp < CLIMATE_COLD_C:
-        return value, "theme-blue"
+        return value, "theme-yellow"
     return value, "theme-green"
 
 
 def describe_climate(df_sensor: pd.DataFrame, location: str, now: datetime) -> str | None:
-    """何分前の値か。古いときは「更新が止まっています」、乾燥しているときは「乾燥」を添える。"""
+    """何分前の値か。古いときは「更新が止まっています」、暑い・寒い・乾燥しているときはそれを添える
+    (#1227: 色だけでなく文字でも分かるように)。"""
     found = _climate_latest(df_sensor, location, now)
     if found is None:
         return None
@@ -974,10 +1028,16 @@ def describe_climate(df_sensor: pd.DataFrame, location: str, now: datetime) -> s
     at = format_relative_time(latest["timestamp"], now)
     if age_min > CLIMATE_STALE_MIN:
         return f"{at}の値(更新が止まっています)"
+    notes = []
+    temp = float(latest["temperature_celsius"])
+    if temp >= CLIMATE_HOT_C:
+        notes.append("暑い")
+    elif temp < CLIMATE_COLD_C:
+        notes.append("寒い")
     humidity = _valid_humidity(latest.get("humidity_percent"))
     if humidity is not None and humidity < CLIMATE_DRY_PCT:
-        return f"{at}・乾燥"
-    return at
+        notes.append("乾燥")
+    return "・".join([at, *notes])
 
 
 def build_climate_cards(df_sensor: pd.DataFrame, now: datetime) -> list[StatusCard]:
@@ -1632,7 +1692,7 @@ HEALTH_CHECK_LABELS: dict[str, str] = {
     "app_logs": "アプリのログのエラー",
     "disk": "ディスクの空き",
     "memory": "メモリ不足",
-    "nas": "保存装置(NAS)の接続",
+    "nas": "NASの接続",  # #1228: カード・最終更新と同じ「NAS」に揃えた
     "recording": "カメラの録画",
     "deploy_config": "実機の設定の差分",
     "quest_master": "クエスト定義の差分",

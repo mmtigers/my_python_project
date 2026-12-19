@@ -169,10 +169,13 @@ def _render_external_link(href: str, label: str, healthy: bool | None) -> str:
         css, state = "external-card external-up", '<span class="link-state">● 稼働中</span>'
     else:
         css, state = "external-card external-down", '<span class="link-state">● 停止中</span>'
-    # 別アプリへの遷移なのでダッシュボードを閉じないよう新しいタブで開く(rel=noopenerでwindow.openerを渡さない)
+    # 別アプリへの遷移なのでダッシュボードを閉じないよう新しいタブで開く(rel=noopenerでwindow.openerを渡さない)。
+    # #1229: ダッシュボード内の移動(「›」)と見分けられるよう「↗ 開く」を付け、読み上げでも別の画面で開くと伝える。
+    plain = re.sub(r"<[^>]+>", "", label + state).strip()
     return (
-        f'<a class="{css}" href="{html.escape(href)}" target="_blank" rel="noopener">'
-        f"<span>{label}{state}</span><span>›</span></a>"
+        f'<a class="{css}" href="{html.escape(href)}" target="_blank" rel="noopener"'
+        f' aria-label="{html.escape(plain)}・別の画面で開く">'
+        f'<span>{label}{state}</span><span class="external-open" aria-hidden="true">開く ↗</span></a>'
     )
 
 
@@ -1915,7 +1918,7 @@ def build_freshness_rows(
                 nas_at = None
         except (KeyError, TypeError):
             nas_at = None
-    _add("🗄️ 保存装置(NAS)", nas_at, 15)
+    _add("🗄️ NAS", nas_at, 15)  # #1228: カード・定期チェックと同じ呼び名
 
     if car is not None:
         label = "🚗 駐車場の在否判定"
@@ -2421,11 +2424,12 @@ def build_sys_cards(
         server._replace(group="sys", tab="sys", anchor="/server"),
         nas._replace(group="sys", tab="sys", anchor="/nas"),
         card("🩺 定期チェック", health_val, health_theme, tab="sys", group="sys", sub=health_sub, anchor="/health"),
-        card("📦 バックアップ", "手動で実行", "theme-blue", tab="sys", group="sys",
+        # #1227: バックアップ・管理者向けは状態を持たない入口なので、状態の色ではなくナビの見た目にする。
+        card("📦 バックアップ", "手動で実行", home_status_service.NAV_CARD_THEME, tab="sys", group="sys",
              sub="最新の確認もここから", anchor="/backup"),
         card("⚡ データの更新", data_val, data_theme, tab="sys", group="sys", sub=data_sub, anchor="/data"),
         card("📱 アプリ", apps_val, apps_theme, tab="sys", group="sys", sub=apps_sub, anchor="/apps"),
-        card("🛠️ 管理者向け", "更新・再起動", "theme-gray", tab="sys", group="sys",
+        card("🛠️ 管理者向け", "更新・再起動", home_status_service.NAV_CARD_THEME, tab="sys", group="sys",
              sub="ログ・アップデート履歴", anchor="/admin"),
     ]
 
@@ -2450,8 +2454,106 @@ def render_sys_page(
         "<h1>🔧 システム</h1>"
         f"{_render_overall_summary(rows, _health_red_count(health))}"
         f"{home_status_service.render_status_grid_html(sys_cards, dashboard_path=dashboard_path, show_group_titles=False, variants=_SYS_GRID_VARIANTS)}"
+        f"{_render_help_link(dashboard_path)}"
     )
     return _page_shell("システム - おうちの様子", body, dashboard_path=dashboard_path, current="sys")
+
+
+# === カードの見方(#1230) ===
+
+def _render_help_link(dashboard_path: str) -> str:
+    """システム一覧の下に置く「見方」ページへの入口(下部ナビは増やさない)。ホームから2タップで開ける。"""
+    href = html.escape(f"{dashboard_path.rstrip('/')}/help")
+    return (
+        f'<div class="link-grid"><a class="nav-card" href="{href}">📖 カードの色と見方'
+        '<span class="nav-card-sub">色の意味・「静か」等になる基準</span></a></div>'
+    )
+
+
+def _help_rows() -> list[tuple[str, list[tuple[str, str]]]]:
+    """カードごとの(見出し, [(表示, いつそうなるか)])。基準の数値はすべて判定に使っている定数から作る
+    (定数を変えると説明も変わる。文書と実装がずれないように)。"""
+    h = home_status_service
+
+    def hours(minutes: float) -> str:
+        return f"{minutes / 60:g}時間"
+
+    return [
+        ("👵 高砂 (実家)", [
+            ("🟢 元気", f"最後に動きがあってから{hours(h.TAKASAGO_ACTIVE_MIN)}以内"),
+            ("🟡 静か", f"{hours(h.TAKASAGO_ACTIVE_MIN)}〜{hours(h.TAKASAGO_QUIET_MIN)}、動きがない"),
+            ("🔴 N時間 動きなし", f"{hours(h.TAKASAGO_QUIET_MIN)}以上、動きがない"),
+        ]),
+        ("🏠 伊丹 (自宅)", [
+            ("🟢 活動中 (今)", f"人感センサーが{h.ITAMI_NOW_MIN}分以内に動きを検知"),
+            ("🟢 活動中", f"{h.ITAMI_ACTIVE_MIN}分以内に動きを検知(人感センサーの記録が無いときはドアの開閉)"),
+            ("🟡 静か", f"{h.ITAMI_ACTIVE_MIN}分以上、動きがない"),
+        ]),
+        ("🚗 駐車場", [
+            ("🅿️ 駐車中 / 🚙 外出中", "駐車場カメラの録画から、車があるかを10分ごとに判定(外出中は青=お知らせ)"),
+            ("🟡 判定が止まっています", f"最後の判定から{h.CAR_STATE_STALE_MINUTES}分以上たっている"),
+            ("⚪ 判定できません", "判定の結果が分からない"),
+        ]),
+        ("🎥 カメラ", [
+            ("🟢 録画中", "すべてのカメラが録画できている"),
+            ("🔴 録画停止", "1台でも録画が止まっている(止まったカメラの名前が出ます)"),
+            ("🔵 N分前に検知", "録画の状態が分からないときは、最後に動きを検知した時刻をお知らせ"),
+            ("⚪ 24時間 検知なし", "録画の状態が分からず、24時間動きを検知していない"),
+        ]),
+        ("🌡️ 室温", [
+            ("🔴 (補足に「暑い」)", f"{h.CLIMATE_HOT_C:g}℃以上"),
+            ("🟡 (補足に「寒い」)", f"{h.CLIMATE_COLD_C:g}℃未満"),
+            ("🟢", f"{h.CLIMATE_COLD_C:g}℃以上{h.CLIMATE_HOT_C:g}℃未満"),
+            ("補足に「乾燥」", f"湿度{h.CLIMATE_DRY_PCT:g}%未満"),
+            ("🟡 (補足に「更新が止まっています」)", f"最後の記録から{h.CLIMATE_STALE_MIN}分以上たっている"),
+            ("⚪ データなし", f"{hours(h.CLIMATE_MAX_AGE_MIN)}以上、記録がない"),
+        ]),
+        ("🖥️ サーバー", [
+            ("🔴 メモリ不足", f"メモリの使用率が{h.SERVER_MEMORY_ALERT_PERCENT}%以上"),
+            ("⚪ 取得できません", "状態を読み取れなかった"),
+        ]),
+        ("🗄️ NAS(録画や写真を保存している装置)", [
+            ("🔴 応答なし", "NASが応答しない"),
+            ("⚪ データなし", "状態の記録がない"),
+        ]),
+        ("🩺 定期チェック", [
+            ("🔴 N件の異常", "1時間ごとのチェックで異常が見つかった"),
+            ("🔴 止まっています", f"チェックの結果が{hours(h.HEALTH_RESULT_STALE_MIN)}以上更新されていない(チェック自体が止まっている)"),
+        ]),
+        ("📱 アプリ(ファミクエ・あさノート・よるノート)", [
+            ("🔴 停止中", "アプリに接続でき、エラーが返ってきた"),
+            ("⚪ 確認できません", "アプリに接続できなかった・時間切れ(家のインターネットの不調でもこうなります)"),
+        ]),
+    ]
+
+
+def render_help_page(*, dashboard_path: str) -> str:
+    """「📖 カードの色と見方」(#1230)。色の意味(`home_status_service.CARD_THEME_MEANINGS`)と、
+    カードごとに「静か」「判定が止まっています」等になる基準を1ページで示す。
+
+    以前は基準がコードの中にしか無く、「🟡 静か」が異常なのか、「⚪」が何かを家族が確かめられなかった。
+    """
+    colors = "".join(
+        f'<tr><td class="help-color"><span class="help-swatch {html.escape(theme)}"></span>{html.escape(name)}</td>'
+        f"<td>{html.escape(meaning)}</td></tr>"
+        for theme, name, meaning in home_status_service.CARD_THEME_MEANINGS
+    )
+    sections = "".join(
+        f'<h2>{html.escape(title)}</h2><table class="simple-table help-table"><tbody>'
+        + "".join(f"<tr><td>{html.escape(label)}</td><td>{html.escape(rule)}</td></tr>" for label, rule in rows)
+        + "</tbody></table>"
+        for title, rows in _help_rows()
+    )
+    body = (
+        f"{_back_link(dashboard_path, 'sys', 'システム')}"
+        "<h1>📖 カードの色と見方</h1>"
+        '<h2>色の意味</h2><table class="simple-table help-table"><tbody>'
+        f"{colors}</tbody></table>"
+        '<p class="meta">色だけでなく、先頭の記号(🟢🟡🔴⚪)や文字でも分かるようにしています。'
+        "「📦 バックアップ」「🛠️ 管理者向け」のように色の帯が無いカードは、状態ではなく画面への入口です。</p>"
+        f"{sections}"
+    )
+    return _page_shell("カードの見方 - おうちの様子", body, dashboard_path=dashboard_path, current="sys")
 
 
 def _render_server_info(memory: dict[str, float] | None, disk: dict[str, float] | None) -> str:
