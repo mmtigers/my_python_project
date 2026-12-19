@@ -101,11 +101,27 @@ class TestPage:
         assert '<span class="nas-period-current">30日</span>' in html and "13か月分" in html
 
     def test_monthly_section_summary_and_comparison(self):
+        """#1235: 今月の金額と先月比は「🧾 今月のまとめ」だけに出し、月ごとの推移は去年との比較だけにする
+        (以前は数え方の違う今月の金額と先月比が、同じ画面に2組並んでいた)。"""
         html = _render()
-        assert "今月(昨日までの9日間)" in html and "¥2,694" in html and "86.9kWh" in html
-        assert "先月の同じ日数: ¥2,732(-1%)" in html
-        assert "去年の同じ月の同じ日数: 記録がそろっていないため比べられません" in html
+        monthly = html.split("📈 月ごとの推移", 1)[1]
+        assert "今月(昨日までの9日間)" not in html and "先月の同じ日数" not in html
+        assert "¥2,694" not in monthly and "¥2,732" not in monthly
+        assert "去年の同じ月の記録がそろっていないため、去年とは比べられません" in monthly
         assert html.count('class="bar"') + html.count("bar bar-faded") >= 10
+
+    def test_monthly_section_compares_with_last_year_only(self):
+        cmp_ = {"span_days": 9, "this": {"kwh": 86.9, "yen": 2694},
+                "last_month": {"kwh": 88.0, "yen": 2732}, "last_year": {"kwh": 80.0, "yen": 2450}}
+        monthly = _render(_report(comparison=cmp_)).split("📈 月ごとの推移", 1)[1].split("📅", 1)[0]
+        assert "去年の同じ月と比べて: <b>+10%</b>" in monthly
+        assert "昨日までの9日間どうし" in monthly and "¥2,450" in monthly
+        assert "¥2,694" not in monthly and "先月" not in monthly
+
+    def test_this_month_amount_matches_the_life_card(self):
+        """くらしの「💰 今月の電気代」カードと同じ材料(monthly_cost)を、今月のまとめにだけ出す。"""
+        html = ps.render_power_page(_report(), dashboard_path="/dashboard/", monthly_cost=3210, last_month_cost=3000)
+        assert html.count("¥3,210") == 1
 
     def test_monthly_without_comparison_explains_when_it_appears(self):
         assert "月が始まって2日目から" in _render(_report(comparison=None))
@@ -129,9 +145,12 @@ class TestPage:
         assert "気温との関係" in html and "15〜20℃" in html and "12日" in html
         assert "2026-10-10" in html and "伊丹" in html
 
-    def test_temperature_section_tells_how_to_backfill_when_empty(self):
+    def test_temperature_section_without_data_has_no_developer_words(self):
+        """#1234: 家族向けの画面にコマンドを出さない(手順は「🛠️ 管理者向け」へ移した)。"""
         html = _render(_report(weather={"has_data": False, "latest_date": None, "location": "伊丹"}))
-        assert "weather_monitor.py --backfill-days 400" in html
+        assert "weather_monitor.py" not in html and "<code>" not in html
+        assert "気温のデータはまだありません" in html and "何もしなくて大丈夫です" in html
+        assert 'href="/dashboard/sys/admin#power-setup"' in html
 
     def test_temperature_section_when_no_overlap(self):
         bands = [{"label": "x", "days": 0, "avg_kwh": 0.0, "avg_yen": 0}] * 7
@@ -147,11 +166,21 @@ class TestPage:
         assert "日別の数字を見る" in html and "・休" in html
 
     def test_tv_not_configured(self):
-        assert "TV_PLUG_DEVICE_ID" in _render(_report(tv={"configured": False, "has_data": False}))
+        html = _render(_report(tv={"configured": False, "has_data": False}))
+        assert "TV_PLUG_DEVICE_ID" not in html and "まだ登録されていません" in html
 
-    def test_tv_without_records_points_to_devices_json(self):
+    def test_tv_without_records(self):
         html = _render(_report(tv={"configured": True, "has_data": False, "threshold": 10.0}))
-        assert "devices.json" in html
+        assert "devices.json" not in html and "記録はまだありません" in html and "何もしなくて大丈夫です" in html
+
+    def test_admin_page_keeps_the_setup_steps(self):
+        """家族向けの画面から外したコマンド・設定名は、管理者向けの画面で確かめられる。"""
+        from services import dashboard_page_service
+
+        html = dashboard_page_service._render_admin_section("/dashboard/", [])
+        assert 'id="power-setup"' in html
+        for word in ("weather_monitor.py --backfill-days 400", "TV_PLUG_DEVICE_ID", "devices.json"):
+            assert word in html
 
     def test_tv_optional_values_missing_do_not_crash(self):
         html = _render(_report(tv=_tv(share_percent=None, avg_on_watts=None, standby_watts=None, longest_at=None, longest_minutes=20.0)))
