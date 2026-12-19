@@ -16,6 +16,8 @@ from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 # プロジェクトルートの解決
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -580,10 +582,21 @@ async def cross_site_request_guard_middleware(request: Request, call_next: Calla
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     logger.error(f"🔥 Global Exception: {exc}", exc_info=True)
+    # #1225: ダッシュボードの画面(ブラウザがHTMLを求める要求)だけは、英語のJSONではなく日本語の案内画面にする。
+    if dashboard_router.wants_dashboard_page(request.url.path, request.headers.get("accept")):
+        return dashboard_router.render_error_response(request.url.path, 500)
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal Server Error"}
     )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def dashboard_aware_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    """HTTPException(404・400等)。ダッシュボードの画面だけ案内画面にし、それ以外はFastAPI既定(JSON)のまま(#1225)。"""
+    if dashboard_router.wants_dashboard_page(request.url.path, request.headers.get("accept")):
+        return dashboard_router.render_error_response(request.url.path, exc.status_code, exc.detail)
+    return await http_exception_handler(request, exc)
 
 # --- Router Registration ---
 app.include_router(webhook_router.router)

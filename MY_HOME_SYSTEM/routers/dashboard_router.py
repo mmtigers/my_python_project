@@ -349,6 +349,58 @@ def dashboard_sys(nas_days: str | None = None) -> Response:
     )
 
 
+# --- エラーの案内画面(#1225) ---
+
+# ログのダウンロード(`/sys/logs`)の入力エラーの文言。案内画面には `detail` をそのまま出すので日本語にする。
+_LOGS_NOT_SELECTED = "ダウンロードするログを選んでください"
+_LOGS_NOT_FOUND = "選んだログが見つかりませんでした。一覧が古くなっている可能性があります。画面を読み込み直してから選び直してください"
+# ダッシュボードの中でも、画面ではなくデータを返すパス(案内画面にしない)。
+_NON_PAGE_PREFIXES = (
+    f"{_BASE_PATH}/static/", f"{_BASE_PATH}/snapshot/", f"{_BASE_PATH}/sw.js",
+    f"{_BASE_PATH}/app.webmanifest", f"{_BASE_PATH}/icon-", _STATUS_PATH,
+)
+
+
+def wants_dashboard_page(path: str, accept: str | None) -> bool:
+    """エラーを案内画面(HTML)で返すべき要求か: ダッシュボードの画面のパスで、ブラウザがHTMLを求めている。
+
+    `fetch()`(自動更新・ボタンの操作)は既定で `Accept: */*` なので対象外のまま(従来どおりJSON)。
+    `/api/` 配下はダッシュボードのパスではないので、常に従来どおり。
+    """
+    if not config.DASHBOARD_ENABLED:
+        return False
+    if not (path == _BASE_PATH or path.startswith(f"{_BASE_PATH}/")):
+        return False
+    if path.startswith(_NON_PAGE_PREFIXES):
+        return False
+    return "text/html" in (accept or "")
+
+
+def render_error_response(path: str, status_code: int, detail: object = None) -> HTMLResponse:
+    """ダッシュボードの画面で起きたエラーを、日本語の案内画面にして返す(`unified_server` の例外ハンドラーが呼ぶ)。
+
+    ログのダウンロードの入力エラー(未選択・上限超過・見つからない)は理由をそのまま出し、管理者向けの
+    画面のログの欄へ戻るリンクを付ける。それ以外は番号・英語を出さない決まった文言にする。
+    """
+    dashboard_path = f"{_BASE_PATH}/"
+    if path == f"{_BASE_PATH}/sys/logs" and isinstance(detail, str) and status_code in (400, 404, 413):
+        page = dashboard_page_service.render_error_page(
+            dashboard_path=dashboard_path, heading="ログをダウンロードできませんでした", message=detail,
+            back_href=f"{_BASE_PATH}/sys/admin#log-download", back_label="管理者向け",
+        )
+    elif status_code == 404:
+        page = dashboard_page_service.render_error_page(
+            dashboard_path=dashboard_path, heading="ページが見つかりませんでした",
+            message="開こうとしたページはありません。ホームから開き直してください。",
+        )
+    else:
+        page = dashboard_page_service.render_error_page(
+            dashboard_path=dashboard_path, heading="表示できませんでした",
+            message="少し待ってから、もう一度お試しください。続くときは、システムの「🛠️ 管理者向け」でログを確認してください。",
+        )
+    return HTMLResponse(page, status_code=status_code)
+
+
 @router.get(f"{_BASE_PATH}/sys/logs", include_in_schema=False)
 def dashboard_download_logs(group: list[str] = Query(default=[])) -> Response:
     """システムページで選んだログ(複数可)を、機密情報を伏せて1つのテキストにしてダウンロードさせる。
@@ -357,10 +409,10 @@ def dashboard_download_logs(group: list[str] = Query(default=[])) -> Response:
     解決しない(パス・`..` は一覧に無いので404)。未選択は400、合計サイズが上限を超える選択は413。
     """
     if not group:
-        raise HTTPException(status_code=400, detail="ダウンロードするログを選択してください")
+        raise HTTPException(status_code=400, detail=_LOGS_NOT_SELECTED)
     groups = log_download_service.resolve_log_groups(group)
     if groups is None:
-        raise HTTPException(status_code=404, detail="log file not found")
+        raise HTTPException(status_code=404, detail=_LOGS_NOT_FOUND)
     if log_download_service.estimated_download_bytes(groups) > log_download_service.max_total_bytes():
         raise HTTPException(
             status_code=413,
@@ -370,7 +422,7 @@ def dashboard_download_logs(group: list[str] = Query(default=[])) -> Response:
         text = log_download_service.read_groups_for_download(groups)
     except OSError:
         # 一覧の取得後にlogrotate等でファイルが消えた場合
-        raise HTTPException(status_code=404, detail="log file not found")
+        raise HTTPException(status_code=404, detail=_LOGS_NOT_FOUND)
     filename = log_download_service.download_filename(groups, home_status_service.get_now_jst())
     return Response(
         content=text,
