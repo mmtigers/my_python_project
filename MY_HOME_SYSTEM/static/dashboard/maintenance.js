@@ -236,7 +236,11 @@ function logDownloadUpdate() {
             total += parseInt(boxes[i].getAttribute("data-bytes"), 10) || 0;
         }
     }
-    var mb = function (bytes) { return (bytes / 1048576).toFixed(1) + "MB"; };
+    // 0.1MB未満を「0.0MB」と出すと、何も選んでいないように読めるため「0.1MB未満」にする。
+    var mb = function (bytes) {
+        if (bytes > 0 && bytes < 104858) { return "0.1MB未満"; }
+        return (bytes / 1048576).toFixed(1) + "MB";
+    };
     if (count === 0) {
         btn.disabled = true;
         out.textContent = "ダウンロードするログを選んでください(合計の上限 " + mb(max) + ")";

@@ -174,3 +174,28 @@ class TestLogDownloadSelection:
 def test_updates_page_goes_back_to_the_admin_page():
     html = dashboard_page_service.render_updates_page([], {}, dashboard_path=f"{BASE}/")
     assert f'class="back-link" href="{BASE}/sys/admin"' in html and "← 管理者向けへ戻る" in html
+
+
+# === 実画面相当の確認(jsdom)で見つかった細部 ===
+
+def test_small_log_totals_are_not_shown_as_zero():
+    """1KBのログを選んで「合計 0.0MB」と出ると、何も選んでいないように読める。"""
+    js = _read_static("maintenance.js")
+    assert "0.1MB未満" in js and "bytes < 104858" in js
+
+
+def test_app_health_log_names_the_checked_url(monkeypatch, caplog):
+    """あさノート・よるノートの両方で同じ関数を使うので、ログにどちらを確かめたかを出す。"""
+    import logging
+
+    import requests
+
+    def boom(*args, **kwargs):
+        raise requests.exceptions.ConnectionError("down")
+
+    monkeypatch.setattr(home_status_service.requests, "get", boom)
+    with caplog.at_level(logging.WARNING):
+        result = home_status_service.check_asa_note_health("https://yoru.example.invalid/")
+    assert result == home_status_service.LINK_UNREACHABLE
+    assert "https://yoru.example.invalid/" in caplog.text
+    assert "あさノートの稼働チェック" not in caplog.text
