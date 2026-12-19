@@ -160,7 +160,6 @@ def _home_status_parts(cards) -> dict:
     service_cards = home_status_service.build_service_cards(
         cards,
         link_health=home_status_service.collect_link_health(config.ASA_NOTE_URL, config.YORU_NOTE_URL),
-        recording=home_status_service.get_camera_recording_states(),
         quest_path=_QUEST_APP_PATH,
         asa_note_url=config.ASA_NOTE_URL,
         yoru_note_url=config.YORU_NOTE_URL,

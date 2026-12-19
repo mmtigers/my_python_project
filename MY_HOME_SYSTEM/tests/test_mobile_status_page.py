@@ -33,9 +33,9 @@ NOW = datetime.fromisoformat("2026-09-19T12:00:00+09:00")
 # サマリーに並ぶカードの枚数。`home_status_service.build_status_cards` の
 # 戻り値と対になっているので、カードを増減させるときは一緒に直す。
 EXPECTED_CARD_COUNT = 11
-# ホームに並ぶカードの枚数: 見守り4枚 + 室温4枚 + システム・サービスのタイル6枚
-# (サーバー・NAS・録画・ファミクエ・あさノート・よるノート)。電気代・システムページ用のカードは出さない。
-HOME_CARD_COUNT = 14
+# ホームに並ぶカードの枚数: 見守り4枚 + 室温4枚 + システム・サービスのタイル5枚
+# (サーバー・NAS・ファミクエ・あさノート・よるノート。#1233で録画のタイルをやめた)。電気代・システムページ用のカードは出さない。
+HOME_CARD_COUNT = 13
 
 
 @pytest.fixture(autouse=True)
@@ -1061,12 +1061,18 @@ class TestCheckAsaNoteHealth:
         monkeypatch.setattr(home_status_service.requests, "get", lambda url, **kw: self._Resp(status))
         assert _REAL_CHECK_ASA_NOTE("https://x.example/") is expected
 
-    def test_connection_error_is_down(self, monkeypatch):
+    @pytest.mark.parametrize("exc", [
+        home_status_service.requests.exceptions.ConnectionError("no route"),
+        home_status_service.requests.exceptions.Timeout("slow"),
+    ])
+    def test_connection_error_or_timeout_is_unreachable_not_down(self, monkeypatch, exc):
+        """#1240: 以前は接続できない・時間切れも False(停止中)で、自宅の回線が切れただけでも
+        外のアプリが「停止中」(赤)になっていた。相手が答えていないので「確認できません」にする。"""
         def boom(url, **kw):
-            raise home_status_service.requests.exceptions.ConnectionError("no route")
+            raise exc
 
         monkeypatch.setattr(home_status_service.requests, "get", boom)
-        assert _REAL_CHECK_ASA_NOTE("https://x.example/") is False
+        assert _REAL_CHECK_ASA_NOTE("https://x.example/") == home_status_service.LINK_UNREACHABLE
 
     def test_uses_short_timeout(self, monkeypatch):
         seen = {}
