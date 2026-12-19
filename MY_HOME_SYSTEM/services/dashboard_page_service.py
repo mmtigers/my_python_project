@@ -25,7 +25,7 @@ from urllib.parse import quote, urlencode
 import config
 import pandas as pd
 
-from services import home_status_service, system_info_service, timelapse_service
+from services import home_status_service, log_download_service, system_info_service, timelapse_service
 from services import parking_occupancy_service as parking_occupancy
 
 # === ページ共通のシェル ===
@@ -117,6 +117,11 @@ _THEME_BOOT_SCRIPT = (
 )
 
 
+# 画面に戻ったときの取り直し(#1224)をしないページ(`_page_shell` の `current`)。ホームはカードだけを
+# 差し替える自前の自動更新(`_status_refresh_script`)があり、カメラは再生中の映像を止め直さないため。
+_NO_AUTO_RELOAD_PAGES = frozenset({"home", "camera"})
+
+
 def _page_shell(
     title: str,
     body_html: str,
@@ -124,13 +129,24 @@ def _page_shell(
     extra_head: str = "",
     dashboard_path: str | None = None,
     current: str | None = None,
+    auto_reload: bool | None = None,
 ) -> str:
     """`dashboard_path`を渡すと、画面下にフッターナビを付ける(`current`が現在地)。
 
     全ページ共通で、右上に表示テーマの切替ボタン(自動→暗い→明るい。端末ごとに保存)を置き、
     `app.js`(テーマ切替・オフライン画面用のService Worker登録)を読み込む。
+
+    `auto_reload`(#1224): 真なら `<body data-auto-reload-sec>` を付け、`app.js` が「表示から
+    `MOBILE_PAGE_REFRESH_SEC` 秒以上たって画面に戻ったとき」にページを取り直す(取れなければ
+    ホームと同じ文言で古い表示であることを出す)。既定(None)は、下部ナビのあるページのうち
+    ホーム(カードだけを差し替える自前の自動更新がある)とカメラ(再生中の映像を止め直さない)以外。
     """
     footer = _render_bottom_nav(dashboard_path, current) if dashboard_path is not None else ""
+    if auto_reload is None:
+        auto_reload = dashboard_path is not None and current not in _NO_AUTO_RELOAD_PAGES
+    body_attr = (
+        f' data-auto-reload-sec="{int(home_status_service.MOBILE_PAGE_REFRESH_SEC)}"' if auto_reload else ""
+    )
     return (
         "<!DOCTYPE html>"
         '<html lang="ja"><head>'
@@ -142,7 +158,7 @@ def _page_shell(
         f"<style>{home_status_service.STATUS_CARD_CSS}</style>"
         f'<script src="{_static_url("app.js")}" data-base="{html.escape(config.DASHBOARD_BASE_PATH)}" defer></script>'
         f"{extra_head}"
-        "</head><body>"
+        f"</head><body{body_attr}>"
         '<button type="button" class="theme-toggle" id="themeToggle" aria-label="表示の明るさを切り替える">'
         '表示: <span class="theme-toggle-label" id="themeToggleLabel">自動</span></button>'
         f"{body_html}"
@@ -156,6 +172,35 @@ def _back_link(dashboard_path: str, key: str, label: str) -> str:
     下部ナビにあるページ(見守り・くらし・システム・カメラ)には置かない(ナビと重複するため)。"""
     href = html.escape(f"{dashboard_path.rstrip('/')}/{key}")
     return f'<div class="page-head"><a class="back-link" href="{href}">← {html.escape(label)}へ戻る</a></div>'
+
+
+# === エラーの案内画面(#1225) ===
+
+def render_error_page(
+    *,
+    dashboard_path: str,
+    heading: str,
+    message: str,
+    back_href: str | None = None,
+    back_label: str | None = None,
+) -> str:
+    """ダッシュボードのページでエラーが起きたときの案内画面(HTML)。
+
+    #1225: 以前は `{"detail": "Internal Server Error"}` 等の英語のJSONだけが出て、下部ナビも戻るリンクも
+    無かった(ホーム画面に追加した表示ではブラウザの戻るボタンも無い)。家族向けの言葉で何が起きたかを伝え、
+    下部ナビ・元の画面(またはホーム)へ戻るリンク・「もう一度読み込む」ボタンを置く。HTTPの番号・
+    例外名は出さない。`back_href` はルート相対のURL(呼び出し側が組み立てる)。
+    """
+    base = dashboard_path.rstrip("/")
+    href = back_href or f"{base}/"
+    label = back_label or "ホーム"
+    body = (
+        f'<div class="page-head"><a class="back-link" href="{html.escape(href)}">← {html.escape(label)}へ戻る</a></div>'
+        f"<h1>⚠️ {html.escape(heading)}</h1>"
+        f'<p class="alerts alerts-warn error-message">{html.escape(message)}</p>'
+        '<p><button type="button" class="primary" onclick="location.reload()">もう一度読み込む</button></p>'
+    )
+    return _page_shell(f"{heading} - おうちの様子", body, dashboard_path=dashboard_path, auto_reload=False)
 
 
 # === ホームページ ===
@@ -2241,8 +2286,9 @@ def render_updates_page(
             else ""
         )
         cards = head + more
+    # #1236: 開いた元は「🛠️ 管理者向け」(`/sys/admin` のリンク)なので、そこへ戻す(以前はシステム一覧へ戻っていた)。
     body = (
-        f"{_back_link(dashboard_path, 'sys', 'システム')}"
+        f"{_back_link(dashboard_path, 'sys/admin', '管理者向け')}"
         "<h1>📜 アップデート</h1>"
         '<p class="meta">ダッシュボード・ファミクエ・あさノート・よるノートの更新履歴を、新しい順にまとめています。</p>'
         f'<div class="release-filter">{"".join(chips)}</div>'
@@ -2314,6 +2360,11 @@ def _render_log_download_box(log_groups: list[Any], *, sys_path: str) -> str:
 
     `x.log` と、logrotateで退避された `x.log.1` は1つのチェックボックスにまとめる(古い順に連結される)。
     機密情報は伏せて返る。
+
+    #1237: 合計の上限(`LOG_DOWNLOAD_MAX_TOTAL_MB`)を画面に書き、各チェックボックスに返却サイズの見積もり
+    (`data-bytes`。サーバーの413判定と同じ `estimated_download_bytes`)を持たせる。`maintenance.js` が
+    選んだ合計を表示し、1つも選んでいない・上限を超えたときはボタンを押せなくして理由を出す。
+    JSが無いときはボタンは押せたままで、サーバー側の入力エラーは日本語の案内画面になる(#1225)。
     """
     if not log_groups:
         body = '<p class="meta">ダウンロードできるログはありません。</p>'
@@ -2324,23 +2375,27 @@ def _render_log_download_box(log_groups: list[Any], *, sys_path: str) -> str:
                 f'{"1つ前" if f.name.endswith(".log.1") else "最新"} {f.size / 1024:.0f}KB・{f.mtime.strftime("%m/%d %H:%M")}'
                 for f in g.files
             )
+            size = log_download_service.estimated_download_bytes([g])
             rows.append(
                 '<li><label class="log-row">'
-                f'<input type="checkbox" name="group" value="{html.escape(g.key)}">'
+                f'<input type="checkbox" name="group" value="{html.escape(g.key)}" data-bytes="{int(size)}">'
                 f'<span>{html.escape(g.key)}<span class="meta"> {html.escape(detail)}</span></span>'
                 "</label></li>"
             )
         body = (
-            f'<form method="get" action="{html.escape(sys_path)}/logs">'
+            f'<form method="get" action="{html.escape(sys_path)}/logs" id="logDownloadForm"'
+            f' data-max-bytes="{int(log_download_service.max_total_bytes())}">'
             f'<ul class="log-list">{"".join(rows)}</ul>'
-            '<button type="submit" class="primary log-submit">選択したログをダウンロード</button>'
+            '<p class="meta" id="logDownloadTotal" role="status" aria-live="polite"></p>'
+            '<button type="submit" class="primary log-submit" id="logDownloadBtn">選択したログをダウンロード</button>'
             "</form>"
         )
     return (
         '<div class="info-box" id="log-download">'
         "<h2>📄 ログのダウンロード</h2>"
         '<p class="meta">チェックしたログを1つのテキストにまとめて保存します。トークン等は伏せて返しますが、'
-        "氏名やIPアドレスは伏せません。</p>"
+        "氏名やIPアドレスは伏せません。"
+        f"一度に保存できるのは合計 {int(config.LOG_DOWNLOAD_MAX_TOTAL_MB)}MB までです。</p>"
         f"{body}"
         "</div>"
     )

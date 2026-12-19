@@ -879,7 +879,8 @@ class TestRenderUpdatesPage:
 
     def test_has_a_back_link_to_the_system_page(self):
         html = self._render([])
-        assert 'class="back-link" href="/dashboard/sys"' in html and "システムへ戻る" in html
+        # #1236: 開いた元の「🛠️ 管理者向け」へ戻る
+        assert 'class="back-link" href="/dashboard/sys/admin"' in html and "管理者向けへ戻る" in html
         # 下部ナビでは親の「システム」を現在地にする
         assert 'href="/dashboard/sys" aria-current="page"' in html
 

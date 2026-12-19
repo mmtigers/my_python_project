@@ -299,13 +299,13 @@
 
 * **役割**: **(新機能)** ⚡電気ページ。`power_analysis_service.build_power_report(days)`の結果を`power_page_service.render_power_page`で描く(月ごとの推移・日別の電気代・気温との関係・テレビの使い方)。分析は10分キャッシュされる。`async def`にしない(DB取得とpandasの計算が同期のため、イベントループを止めない)。
 * **引数/リクエスト**: クエリ`days`(30/60/90。それ以外の値・数値でない値は既定の30。`str | None`で受けて自前で変換するので422にならない)。日別・気温・テレビの対象期間を切り替える。
-* 根拠: `def dashboard_power(days: str | None = None) -> HTMLResponse:` (行番号: 424)
+* 根拠: `def dashboard_power(days: str | None = None) -> HTMLResponse:` (行番号: 476)
 
 ### `GET {DASHBOARD_BASE_PATH}/updates` (`dashboard_updates`)
 
 * **役割**: **(新機能)** アップデートページを返す。`release_history_service.get_release_history()`でダッシュボード・ファミクエ・あさノート・よるノートの更新履歴を集め、`dashboard_page_service.render_updates_page`に渡す。あさノート・よるノートは外部から取得する(タイムアウト・キャッシュ付き。失敗しても残りのアプリは表示する)。`async def`にしない(外部取得が同期のため、イベントループを止めない)。
 * **引数/リクエスト**: クエリ`app`(`dashboard`/`quest`/`asa`/`yoru`、任意)で1アプリに絞る。未知の値は無視して全件。
-* 根拠: `def dashboard_updates(app: str | None = None) -> HTMLResponse:` (行番号: 445)
+* 根拠: `def dashboard_updates(app: str | None = None) -> HTMLResponse:` (行番号: 497)
 
 ### `GET {DASHBOARD_BASE_PATH}/sys` (`dashboard_sys`)
 
@@ -342,8 +342,13 @@
 
 ### `GET {DASHBOARD_BASE_PATH}/sys/logs` (`dashboard_download_logs`)
 
+* **(2026-12-19 #1225)** エラーの `detail` を日本語にした(未選択=「ダウンロードするログを選んでください」、一覧に無い・読み取り中に消えた=`_LOGS_NOT_FOUND`)。ブラウザで開いた場合は `render_error_response` がこの文言を案内画面に出し、「← 管理者向けへ戻る」(`/sys/admin#log-download`)を付ける。
+* 根拠: `_LOGS_NOT_SELECTED = "ダウンロードするログを選んでください"` (行番号: 349)
+* **(2026-12-19 #1225 新設) `wants_dashboard_page(path, accept)` / `render_error_response(path, status_code, detail=None)`**: `unified_server` の例外ハンドラーが使う。`wants_dashboard_page` は `config.DASHBOARD_ENABLED` が真で、パスがベースパス配下(`static/`・`snapshot/`・`sw.js`・マニフェスト・アイコン・自動更新の `/status` を除く)、かつ `Accept` に `text/html` を含むとき真。`render_error_response` は `/sys/logs` の 400/404/413 なら理由と管理者向けへの戻りを、その他の404は「ページが見つかりませんでした」、それ以外は「表示できませんでした」を、`dashboard_page_service.render_error_page` で同じステータスのまま返す。
+* 根拠: [関数定義] (行番号: 365 / 抜粋: "def wants_dashboard_page(path: str, accept: str | None) -> bool:")、[関数定義] (行番号: 380 / 抜粋: "def render_error_response(path: str, status_code: int, detail: object = None) -> HTMLResponse:")
+
 * **役割**: システムページの「ログのダウンロード」でチェックしたログ(複数可)を、機密情報を伏せて1つのテキストにしてダウンロードさせる。`group`クエリ(複数指定可)は一覧のチェックボックスの値(ローテーション分をまとめたグループ名)で、`log_download_service.resolve_log_groups`が列挙した一覧との完全一致でしか解決しない(パス・`..`・`.log.1`の名前は一覧に無いので404)。選択した内容の見積もり合計が`config.LOG_DOWNLOAD_MAX_TOTAL_MB`を超える場合は413。本文は`read_groups_for_download`のマスク済みテキストで、`Content-Disposition: attachment`(保存名は`download_filename`)・`Cache-Control: no-store`・`text/plain; charset=utf-8`で返す。認証は設けず、既存のダッシュボードと同じネットワーク制御(LAN/Tailscale限定のFW、外部はCloudflare Access)に委ねる。
-* 根拠: [関数定義] (行番号: 354〜380 / 抜粋: "def dashboard_download_logs(group: list[str] = Query(default=[])) -> Response:")
+* 根拠: [関数定義] (行番号: 406〜432 / 抜粋: "def dashboard_download_logs(group: list[str] = Query(default=[])) -> Response:")
 
 * **引数/リクエスト**: クエリパラメータ`group: list[str]`(ページのフォームがチェックされた分だけ送る)
 * **戻り値/レスポンス**: 200で添付ファイル(`Response`)。未選択は400、一覧に無い名前は404、合計サイズ超過は413(いずれも`HTTPException`)
@@ -357,7 +362,7 @@
 * **戻り値/レスポンス**: `HTMLResponse`または`RedirectResponse`(302)
 * **副作用**: DBの読み取り(TTLキャッシュ付き)、外部リンクの稼働チェック(キャッシュ付き)、ログ一覧の列挙(admin)
 * **エラーハンドリング**: 不正な`nas_days`は既定の30日
-* 根拠: [関数定義] (行番号: 384 / 抜粋: "def dashboard_sys_detail(section: str, nas_days: str | None = None) -> Response:")
+* 根拠: [関数定義] (行番号: 436 / 抜粋: "def dashboard_sys_detail(section: str, nas_days: str | None = None) -> Response:")
 
 ### `GET {DASHBOARD_BASE_PATH}/static/{filename}` (`dashboard_static`)
 
