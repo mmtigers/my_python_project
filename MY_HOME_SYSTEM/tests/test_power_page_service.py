@@ -106,7 +106,7 @@ class TestPage:
         html = _render()
         monthly = html.split("📈 月ごとの推移", 1)[1]
         assert "今月(昨日までの9日間)" not in html and "先月の同じ日数" not in html
-        assert "¥2,694" not in monthly and "¥2,732" not in monthly
+        assert "2,694円" not in monthly and "2,732円" not in monthly
         assert "去年の同じ月の記録がそろっていないため、去年とは比べられません" in monthly
         assert html.count('class="bar"') + html.count("bar bar-faded") >= 10
 
@@ -115,13 +115,13 @@ class TestPage:
                 "last_month": {"kwh": 88.0, "yen": 2732}, "last_year": {"kwh": 80.0, "yen": 2450}}
         monthly = _render(_report(comparison=cmp_)).split("📈 月ごとの推移", 1)[1].split("📅", 1)[0]
         assert "去年の同じ月と比べて: <b>+10%</b>" in monthly
-        assert "昨日までの9日間どうし" in monthly and "¥2,450" in monthly
-        assert "¥2,694" not in monthly and "先月" not in monthly
+        assert "昨日までの9日間どうし" in monthly and "2,450円" in monthly
+        assert "2,694円" not in monthly and "先月" not in monthly
 
     def test_this_month_amount_matches_the_life_card(self):
         """くらしの「💰 今月の電気代」カードと同じ材料(monthly_cost)を、今月のまとめにだけ出す。"""
         html = ps.render_power_page(_report(), dashboard_path="/dashboard/", monthly_cost=3210, last_month_cost=3000)
-        assert html.count("¥3,210") == 1
+        assert html.count("3,210円") == 1
 
     def test_monthly_without_comparison_explains_when_it_appears(self):
         assert "月が始まって2日目から" in _render(_report(comparison=None))
@@ -160,7 +160,7 @@ class TestPage:
         html = _render()
         assert "テレビの使い方" in html
         assert "1日あたりの点灯時間(30日平均)" in html and "2.0時間" in html  # 2.0h×30日÷30日
-        assert "¥381" in html and "5.9%" in html and "40回" in html
+        assert "381円" in html and "5.9%" in html and "40回" in html
         assert "3時間5分" in html and "97W" in html and "0.8W" in html
         assert "平日(21日)" in html and "休日(9日)" in html and "bar bar-alt" in html
         assert "日別の数字を見る" in html and "・休" in html

@@ -33,9 +33,9 @@ NOW = datetime.fromisoformat("2026-09-19T12:00:00+09:00")
 # サマリーに並ぶカードの枚数。`home_status_service.build_status_cards` の
 # 戻り値と対になっているので、カードを増減させるときは一緒に直す。
 EXPECTED_CARD_COUNT = 11
-# ホームに並ぶカードの枚数: 見守り4枚 + 室温4枚 + システム・サービスのタイル6枚
-# (サーバー・NAS・録画・ファミクエ・あさノート・よるノート)。電気代・システムページ用のカードは出さない。
-HOME_CARD_COUNT = 14
+# ホームに並ぶカードの枚数: 見守り4枚 + 室温4枚 + システム・サービスのタイル5枚
+# (サーバー・NAS・ファミクエ・あさノート・よるノート。#1233で録画のタイルをやめた)。電気代・システムページ用のカードは出さない。
+HOME_CARD_COUNT = 13
 
 
 @pytest.fixture(autouse=True)
@@ -315,7 +315,7 @@ class TestSubPages:
             res = self._get("power")
         text = res.text
         assert text.index("🧾 今月のまとめ") < text.index("📈 月ごとの推移")
-        assert "¥1,234" in text and "¥1,000" in text and "+234円(+23%)" in text
+        assert "1,234円" in text and "1,000円" in text and "+234円(+23%)" in text
         assert "今月の日別を見る(1日)" in text and "cost-history" in text and "123円" in text
 
     def test_sys_page_shows_overall_summary_and_maintenance_actions(self):
@@ -941,7 +941,7 @@ class TestExternalLinkHealth:
         res = self._home("/")
         for title in ("⚔️ ファミクエ", "📝 あさノート", "🌙 よるノート"):
             assert "theme-green" in self._tile(res.text, title), title
-        assert res.text.count("🟢 稼働中") == 3
+        assert res.text.count('<div class="status-value">🟢 稼働中</div>') == 3
 
     def test_down_app_is_red_and_other_stays_green(self, monkeypatch):
         monkeypatch.setattr(home_status_service, "check_asa_note_health", lambda url: False)
@@ -954,7 +954,7 @@ class TestExternalLinkHealth:
         monkeypatch.setattr(home_status_service, "check_quest_app_health", lambda: False)
         res = self._home("/")
         tile = self._tile(res.text, "⚔️ ファミクエ")
-        assert 'class="status-card theme-red" href="/quest"' in tile
+        assert 'class="status-card theme-red status-card-external" href="/quest"' in tile
 
     def test_app_tiles_open_in_a_new_tab_but_the_others_do_not(self):
         res = self._home("/")
@@ -1061,12 +1061,18 @@ class TestCheckAsaNoteHealth:
         monkeypatch.setattr(home_status_service.requests, "get", lambda url, **kw: self._Resp(status))
         assert _REAL_CHECK_ASA_NOTE("https://x.example/") is expected
 
-    def test_connection_error_is_down(self, monkeypatch):
+    @pytest.mark.parametrize("exc", [
+        home_status_service.requests.exceptions.ConnectionError("no route"),
+        home_status_service.requests.exceptions.Timeout("slow"),
+    ])
+    def test_connection_error_or_timeout_is_unreachable_not_down(self, monkeypatch, exc):
+        """#1240: 以前は接続できない・時間切れも False(停止中)で、自宅の回線が切れただけでも
+        外のアプリが「停止中」(赤)になっていた。相手が答えていないので「確認できません」にする。"""
         def boom(url, **kw):
-            raise home_status_service.requests.exceptions.ConnectionError("no route")
+            raise exc
 
         monkeypatch.setattr(home_status_service.requests, "get", boom)
-        assert _REAL_CHECK_ASA_NOTE("https://x.example/") is False
+        assert _REAL_CHECK_ASA_NOTE("https://x.example/") == home_status_service.LINK_UNREACHABLE
 
     def test_uses_short_timeout(self, monkeypatch):
         seen = {}
