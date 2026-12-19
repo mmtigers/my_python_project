@@ -982,6 +982,23 @@ class TestExternalLinkHealth:
         assert "theme-red" in self._tile(res.text, "📝 あさノート")
         assert 'href="/quest"' in res.text
 
+    def test_stopped_app_counts_in_the_home_summary(self, monkeypatch):
+        """#1246: アプリの「停止中」をホームのサマリーに数える(以前は「すべて正常です」のままだった)。"""
+        monkeypatch.setattr(home_status_service, "check_quest_app_health", lambda: False)
+        for path in ("/", "/status"):  # 自動更新のフラグメントでも同じ
+            text = self._home(path).text
+            assert "✅ すべて正常です" not in text, path
+            assert "ファミクエ: 停止中" in text, path
+            assert 'href="/dashboard/sys/apps"' in text, path
+
+    def test_unreachable_app_does_not_count_in_the_home_summary(self, monkeypatch):
+        """#1246: 「確認できません」(接続できなかっただけ。#1240)は数えない。"""
+        monkeypatch.setattr(home_status_service, "check_asa_note_health",
+                            lambda url: home_status_service.LINK_UNREACHABLE)
+        text = self._home("/").text
+        assert "確認できません" in text
+        assert "あさノート: " not in text.split("🖥️ システム・サービス", 1)[0]
+
     def test_tiles_are_inside_the_refreshed_section(self):
         res = self._home("/")
         section = res.text.split(f'id="{home_status_service.STATUS_SECTION_ID}"', 1)[1]

@@ -383,7 +383,7 @@
 * **(2026-12-19 #1240)** `get_app_tile_status(healthy)`は`LINK_UNREACHABLE`(接続できない・時間切れ)のとき灰「⚪ 確認できません」を返す。赤「🔴 停止中」は相手が答えてエラー(4xx/5xx)だったとき(False)だけ。
 * 根拠: [関数定義] (行番号: 1125 / 抜粋: "def get_app_tile_status(healthy: bool | str | None) -> tuple[str, str]:")
 * **(2026-12-19 追記)** `check_asa_note_health(url)` は接続に失敗したとき、ログに「外部アプリ(確認先のURL)の稼働チェックに失敗しました」と出す。あさノート・よるノートの両方で使うため、以前の「あさノートの…」ではどちらか分からなかった。
-* 根拠: [関数定義] (行番号: 1445 / 抜粋: "def check_asa_note_health(url: str) -> bool | str:")
+* 根拠: [関数定義] (行番号: 1446 / 抜粋: "def check_asa_note_health(url: str) -> bool | str:")
 
 * **役割**: **(2026-11-24 新設。以下のうち「🎥 録画」タイルと `get_recording_tile_status` の記述は #1233 で削除する前のもの)** ホームで、家の様子と一緒にシステムとアプリの稼働を一目で見るためのタイル。`build_service_cards`は`[🖥️ サーバー, 🗄️ NAS, 🎥 録画, ⚔️ ファミクエ, 📝 あさノート, (🌙 よるノート)]`を返す(すべて`group="service"`)。サーバー・NASは`build_status_cards`のカードを`_replace(group="service")`で流用する(判定を食い違わせないため)。録画は`get_recording_tile_status(recording)`(全台`ok`=緑「🟢 録画中」、1台でも`ok`以外=赤「🔴 N台停止」、`recording`が空/None=灰「⚪ 不明」)で、行き先は`tab="watch", anchor="/live"`。アプリは`get_app_tile_status(link_health[キー])`(True=緑「🟢 稼働中」、False=赤「🔴 停止中」、None=灰「⚪ 確認中」)で、`href`=各URL・`new_tab=True`。よるノートは`yoru_note_url`があるときだけ。
 * 根拠: (`get_recording_tile_status` は #1233 で削除済み)、[関数定義] (行番号: 1125 / 抜粋: "def get_app_tile_status(healthy: bool | None) -> tuple[str, str]:")、[関数定義] (行番号: 1137 / 抜粋: "def build_service_cards(")
@@ -421,11 +421,11 @@
 ### ホームを待たせない取得(`HOME_RENDER_BUDGET_SEC` / `STALE_SERVE_MAX_SEC` / `RenderBudget` / `render_within_budget` / `_start_refresh` / `_resolve_in_budget`)
 
 * **役割**: **(2026-11-23 新設)** ホームをスマートフォンのホーム画面から開くと、最初の描画までPWAの起動画面が出続ける。以前は材料(DB・外部リンクの稼働チェック・NASの一覧)を1つずつ順番に取得しており、キャッシュが切れていると外部サイト・NASの待ちが足し算になって起動画面が長く続いていた。`render_within_budget(build, budget_sec=None)`は`build`を2回呼ぶ: 1回目(`RenderBudget(prefetch=True)`)は`_cached`・`cached_with_timeout`が取得を裏で始めるだけで待たずに値(キャッシュか None)を返し、結果は捨てる。始まった取得を最大`budget_sec`(省略時`HOME_RENDER_BUDGET_SEC`=1.0秒)だけまとめて待ったあと、2回目で組み立てる。戻り値は`(build の結果, pending)`。
-* 根拠: `HOME_RENDER_BUDGET_SEC = 1.0` (行番号: 981)、`STALE_SERVE_MAX_SEC = 15 * 60` (行番号: 982)、`class RenderBudget:` (行番号: 1201)、`def render_within_budget(build: Callable[[], Any], budget_sec: float | None = None) -> tuple[Any, bool]:` (行番号: 1283)
+* 根拠: `HOME_RENDER_BUDGET_SEC = 1.0` (行番号: 981)、`STALE_SERVE_MAX_SEC = 15 * 60` (行番号: 982)、`class RenderBudget:` (行番号: 1202)、`def render_within_budget(build: Callable[[], Any], budget_sec: float | None = None) -> tuple[Any, bool]:` (行番号: 1284)
 * **2回目での値の決め方**(`_resolve_in_budget`): `optional=False`(DB由来の材料)は取得が終わるまで必ず待つ(古い家の状態や空の値を出さないため)。`optional=True`(外部サイトの稼働チェック)と`cached_with_timeout`(NASの一覧)は期限までに終わらなければ待たず、`RenderBudget.pending`を True にして、取得から`STALE_SERVE_MAX_SEC`(15分)以内のキャッシュがあればその値、無ければ None を返す。
 * 根拠: `return _result_or_none(future)  # DB由来の材料は必ず待つ` (行番号: 1058)、`budget.pending = True` (行番号: 1065)
 * **同時に1本だけ(single-flight)**: `_start_refresh(key, loader, pool)`は同じキーの取得が実行中ならその Future を返し、新たには始めない(モジュールレベルの`_inflight`で管理)。結果は`(成功したか, 値)`で、成功時だけ`_cache`へ書く。`clear_status_cache()`が`_inflight`も空にするため、その前に始まった取得は結果を書き戻さない(識別子が外れる)。DB・外部チェックは`_refresh_pool`(ワーカー8)、NASの読み取りは`_nas_read_pool`(ワーカー2)で実行する。
-* 根拠: `def _start_refresh(key: str, loader: Callable[[], Any], pool: ThreadPoolExecutor) -> tuple[Future, float]:` (行番号: 1224)、`_refresh_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="dash-refresh")` (行番号: 983)、`_inflight.clear()` (行番号: 1132)
+* 根拠: `def _start_refresh(key: str, loader: Callable[[], Any], pool: ThreadPoolExecutor) -> tuple[Future, float]:` (行番号: 1225)、`_refresh_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="dash-refresh")` (行番号: 983)、`_inflight.clear()` (行番号: 1132)
 * **引数/リクエスト**: `build: Callable[[], Any]`(材料が None でも組み立てられること)、`budget_sec: float | None`
 * **戻り値/レスポンス**: `(Any, bool)`
 * **副作用**: スレッドプールでの取得、`_cache`・`_inflight`の更新。現在の`RenderBudget`は`contextvars.ContextVar`(`_render_budget`)で`_cached`へ渡す。
@@ -434,14 +434,14 @@
 ### `_cached` / `clear_status_cache`
 
 * **(2026-11-23)** キーワード専用引数`optional: bool = False`を追加した。`render_within_budget()`の中で呼ばれたとき(`_render_budget`が設定されているとき)は自分で`loader`を実行せず、`_start_refresh`で裏の取得に回して`_resolve_in_budget`で値を決める(上の節を参照)。それ以外では従来どおり同期で`loader`を実行する。
-* 根拠: `def _cached(key: str, loader: Callable[[], Any], ttl: float | None = None, *, optional: bool = False) -> Any:` (行番号: 1309)
+* 根拠: `def _cached(key: str, loader: Callable[[], Any], ttl: float | None = None, *, optional: bool = False) -> Any:` (行番号: 1310)
 
 * **(新機能)** `get_hourly_activity(build)`: 過去`CLIMATE_DAYS`日の動きを、`analysis_service.load_activity_events`の結果を`build`(呼び出し側の`dashboard_page_service.activity_hourly_grids`。循環importを避けるため引数で受け取る)で集計した軽い辞書として10分キャッシュして返す。DataFrameは保持しない。
 
 * **(新機能)** `_cached`に任意の`ttl`(秒。省略時は`STATUS_CACHE_TTL_SEC`)を追加した。温湿度ヒートマップの集計(`get_hourly_climate`。`CLIMATE_CACHE_TTL_SEC`=600秒、対象は`CLIMATE_DAYS`=30日)が、ホームの自動更新(60秒)より長く保持するために使う。
 
 * **役割**: `unified_server`には`st.cache_data`が無いため、同じTTL（60秒）の小さなメモを自前で持つ。`_cached(key, loader)`はTTL内なら前回値を返し、`loader`が例外を送出した場合は例外を伝播させず`None`を返す。**失敗はキャッシュしない**。`clear_status_cache()`はTTLを待たずに捨てる。
-* 根拠: `def _cached(key: str, loader: Callable[[], Any]) -> Any:` (行番号: 1309〜1336)、`def clear_status_cache() -> None:` (行番号: 1339〜1344)
+* 根拠: `def _cached(key: str, loader: Callable[[], Any]) -> Any:` (行番号: 1310〜1337)、`def clear_status_cache() -> None:` (行番号: 1340〜1345)
 
 
 * **引数/リクエスト**: `key` (str), `loader` (引数なしの呼び出し可能オブジェクト)
@@ -489,7 +489,7 @@
 * **(2026-11-12 UX改善)** `monthly_cost`は`int | None`。取得失敗(None)を0に丸めなくなった。
 
 * **役割**: **(#829で新設)** ホーム・見守り・くらし・システムの各ページが共有する材料(`df_sensor`/`nas_data`/`nas_history`/`memory`/`disk`/`monthly_cost`/`last_month_cost`/`daily_cost_rows`)をまとめた型と、それを`_cached`経由でTTLキャッシュしつつ集める関数。同じリクエストで複数ページぶんの材料を集めてもDB・スクレイピングの回数は増えない(`_cached`のキーはページに関わらず共通)。**(不具合修正で削除)** 以前は`df_security_log`(`security_logs`テーブルから`load_generic_data`で取得)も持っていたが、このテーブルへ書き込むコードがリポジトリ内のどこにも存在せず常に空だった(防犯ログが恒常的に「表示できるデータがありません」になる不具合の原因)。見守りページの防犯ログは`df_sensor`から`camera_motion_log`で抽出したカメラの動体検知を使うよう切り替えたため、この材料自体が不要になり削除された。**(不具合修正で追加)** NASカードのタップ先(容量履歴グラフ)用に`nas_history`(`analysis_service.load_nas_history`)、電気代カードのタップ先(日別推移)用に`daily_cost_rows`(`analysis_service.calculate_daily_cost_series`)をそれぞれ追加した。
-* 根拠: `class DashboardMaterials(NamedTuple):` (行番号: 1356〜1369)、`def get_cached_materials() -> DashboardMaterials:` (行番号: 1372〜1395)
+* 根拠: `class DashboardMaterials(NamedTuple):` (行番号: 1357〜1370)、`def get_cached_materials() -> DashboardMaterials:` (行番号: 1373〜1396)
 * **（Issue #1178 で変更）`daily_cost_rows` を共通の材料から外した**: 日別の電気代(`analysis_service.calculate_daily_cost_series(DAILY_COST_HISTORY_DAYS)`。1日ごとにスマートメーターを読むので最大31回の集計)を使うのは電気ページ(`/power`)の「今月のまとめ」だけだが、以前は `get_cached_materials()` が毎回集めていたため、キャッシュ(60秒)が切れるたびにホーム・見守り・システムの各ページとホームの60秒ごとの自動更新でも集計が走っていた。電気ページを開いたときだけ `get_daily_cost_rows()`(`_cached("daily_cost_rows", …, ttl=DAILY_COST_CACHE_TTL_SEC)`、電気ページの分析と同じ10分。失敗時は空のリスト)で取る。31回の集計を1回の読み取りにまとめる案は、電気ページでしか走らなくなり頻度が十分下がったため見送った。
 * 根拠: `def get_daily_cost_rows() -> list[tuple[Any, int]]:` (参照: get_daily_cost_rows)
 
@@ -514,13 +514,13 @@
 ### `ASA_NOTE_HEALTH_TIMEOUT_SEC` / `check_quest_app_health` / `check_asa_note_health` / `collect_link_health`
 
 * **(2026-12-19 #1240)** 「確かめられなかった」と「止まっている」を分けた。`check_asa_note_health`は接続失敗・タイムアウト等の`RequestException`で`LINK_UNREACHABLE`(`"unreachable"`)を返し、False は4xx/5xxのときだけ。`_health_flag`は`render_within_budget()`の外の None(チェック自体の例外)も`LINK_UNREACHABLE`にする(以前は False=停止中)。`collect_link_health`の値は`True / False / LINK_UNREACHABLE / None(確認中)`。自宅の回線が切れただけで外のアプリが赤「停止中」になっていたため。
-* 根拠: `LINK_UNREACHABLE = "unreachable"` (行番号: 1355)、[関数定義] (行番号: 1445 / 抜粋: "def check_asa_note_health(url: str) -> bool | str:")、[関数定義] (行番号: 1476 / 抜粋: "def _health_flag(value: Any) -> bool | str | None:")
+* 根拠: `LINK_UNREACHABLE = "unreachable"` (行番号: 1355)、[関数定義] (行番号: 1446 / 抜粋: "def check_asa_note_health(url: str) -> bool | str:")、[関数定義] (行番号: 1477 / 抜粋: "def _health_flag(value: Any) -> bool | str | None:")
 
 * **役割**: **(新機能)** ホームの外部リンク(ファミクエ・あさノート)の稼働状況を判定する。`check_quest_app_health`は`config.QUEST_DIST_DIR/index.html`が存在し、かつ`quest_users`を読み取り専用接続(`get_ro_connection`)で読めるとき True(`/quest`が404になる状態と、DB異常で`/api/quest/data`が500になる状態の両方を異常とする。ファミクエは`unified_server`自身が配信するため自分自身へのHTTPは使わない)。`check_asa_note_health`は外部URLへ`requests.get`(`stream=True`で本文は読まない、タイムアウト`ASA_NOTE_HEALTH_TIMEOUT_SEC`=3秒)を送り、最終ステータスが200〜399なら True(接続失敗・タイムアウト・4xx/5xxは False)。`collect_link_health(asa_note_url, yoru_note_url=None)`は両者を`_cached`(TTL60秒、**(2026-11-23)** `optional=True`)経由で呼び`{"quest": bool, "asa_note": bool}`を返す。**(新機能)** `yoru_note_url`を渡すとよるノートも同じ`check_asa_note_health`で判定し`"yoru_note"`キーを追加する。
-* 根拠: `ASA_NOTE_HEALTH_TIMEOUT_SEC = 3` (行番号: 805)、`def check_quest_app_health() -> bool:` (行番号: 1424)、`def check_asa_note_health(url: str) -> bool:` (行番号: 1445)、`def collect_link_health(asa_note_url: str) -> dict[str, bool]:` (行番号: 1458)
+* 根拠: `ASA_NOTE_HEALTH_TIMEOUT_SEC = 3` (行番号: 805)、`def check_quest_app_health() -> bool:` (行番号: 1425)、`def check_asa_note_health(url: str) -> bool:` (行番号: 1446)、`def collect_link_health(asa_note_url: str) -> dict[str, bool]:` (行番号: 1459)
 * **引数/リクエスト**: `check_asa_note_health(url: str)`、`collect_link_health(asa_note_url: str)`。他は引数なし。
 * **戻り値/レスポンス**: `bool`(`collect_link_health`は`dict[str, bool | None]`。`_cached`が`None`を返した場合、`render_within_budget()`の外では異常(False)として扱い、中では確認中として None(状態表示なし)のまま返す。`_health_flag`)
-* 根拠: `def collect_link_health(asa_note_url: str, yoru_note_url: str | None = None) -> dict[str, bool | None]:` (行番号: 1458)、`def _health_flag(value: Any) -> bool | None:` (行番号: 1476)
+* 根拠: `def collect_link_health(asa_note_url: str, yoru_note_url: str | None = None) -> dict[str, bool | None]:` (行番号: 1459)、`def _health_flag(value: Any) -> bool | None:` (行番号: 1477)
 * **副作用**: DBの読み取り、ファイルの存在確認、あさノートへのHTTP GET。書き込みは行わない。
 * **エラーハンドリング**: どのチェックも例外を送出せず、失敗は警告ログを出して False(=異常)にする。**(2026-11-23)** ホームでは`render_within_budget()`の中で呼ばれるため、あさノートが遅い・不達でもページは`HOME_RENDER_BUDGET_SEC`以内に返る(以前はタイムアウトの3秒×サイト数を待っていた)。
 
@@ -528,7 +528,7 @@
 ### `get_nas_history`
 
 * **役割**: **(新機能)** システムページのNAS容量グラフ用に、直近`days`日の履歴を`analysis_service.load_nas_history(days=days)`から返す。期間ごとのキー(`nas_history:{days}`)の`_cached`(TTL付き)経由。期間は呼び出し側(`dashboard_router`)が7/30/90に絞るのでキーは3種類に収まる。
-* 根拠: `def get_nas_history(days: int) -> pd.DataFrame:` (行番号: 1488)
+* 根拠: `def get_nas_history(days: int) -> pd.DataFrame:` (行番号: 1489)
 * **引数/リクエスト**: `days: int`
 * **戻り値/レスポンス**: `pd.DataFrame`(取得失敗時は空)
 * **副作用**: DBの読み取りのみ(TTLキャッシュ)。
@@ -541,7 +541,7 @@
 ### `get_sensor_data_for_day`
 
 * **役割**: **(新機能)** 見守りページのログの日付フィルタ用に、指定日(JST)のセンサーデータを全件返す。`get_cached_materials()`の`df_sensor`は直近`MOBILE_SENSOR_ROW_LIMIT`件までで、それより古い日は含まれないため、日付指定時だけ`analysis_service.load_sensor_data(day=day)`でDBから範囲取得する。日付ごとにキーが増えて`_cache`が肥大しないよう、このデータはキャッシュしない。
-* 根拠: `def get_sensor_data_for_day(day: date) -> pd.DataFrame:` (行番号: 1496)
+* 根拠: `def get_sensor_data_for_day(day: date) -> pd.DataFrame:` (行番号: 1497)
 * **引数/リクエスト**: `day` (`date`)
 * **戻り値/レスポンス**: `pd.DataFrame`(失敗時は空)
 * **副作用**: DBの読み取りのみ。
@@ -552,7 +552,7 @@
 ### NAS上のファイルを読む取得(`NAS_READ_TIMEOUT_SEC` / `cached_with_timeout` / `get_camera_recording_states`)
 
 * **役割**: **(2026-11-12 新設)** 録画の状態・カメラの写真はNAS上のファイル一覧から作る。NASが応答しないまま待たされるとホームごと固まるため、`cached_with_timeout`は`loader`を専用のスレッドプール(`_nas_read_pool`、ワーカー2)で実行し、`timeout`(既定`NAS_READ_TIMEOUT_SEC`=3秒)で打ち切る。間に合わなければ`None`(失敗はキャッシュしない)。成功した値は`ttl`(既定`NAS_READ_CACHE_TTL_SEC`=120秒)の間キャッシュする。**(2026-11-23)** 同じキーの読み取りは`_start_refresh`で同時に1本だけにし、2回目以降の要求は**最初の読み取りの開始から**`timeout`秒までしか待たない(以前は時間切れをキャッシュしなかったため、NASが固まっている間は要求のたびに3秒ずつ待たされていた)。`render_within_budget()`の中では`optional=True`の材料として扱う。`get_camera_recording_states`は`recording_status_service.camera_recording_states`をこれで包んだもの。
-* 根拠: [関数定義] (行番号: 1566 / 抜粋: "def cached_with_timeout(")、[関数定義] (行番号: 1590 / 抜粋: "def get_camera_recording_states() -> list[dict[str, Any]] | None:")
+* 根拠: [関数定義] (行番号: 1567 / 抜粋: "def cached_with_timeout(")、[関数定義] (行番号: 1591 / 抜粋: "def get_camera_recording_states() -> list[dict[str, Any]] | None:")
 
 
 * **引数/リクエスト**: `key: str`、`loader: Callable[[], Any]`、`ttl: float`、`timeout: float`(後ろ2つはキーワード専用)
@@ -563,14 +563,16 @@
 
 ### ホーム最上部の「いまの状態」(`HomeAlert` / `build_home_alerts` / `_strip_leading_emoji` / `render_home_alerts_html`)
 
+* **(2026-12-19 #1246)** `build_home_alerts(cards, *, dashboard_path, health=None, app_tiles=())`。`app_tiles`(ルーターが`build_service_cards`のうち`new_tab`のもの=アプリのタイルを渡す)のうち赤(`theme-red`=「🔴 停止中」)を「ファミクエ: 停止中」の形で1件ずつ足し、行き先は`/sys/apps`。灰「⚪ 確認できません」(#1240)は数えない。以前はアプリのタイルを数えず、ファミクエが停止中でも「✅ すべて正常です」と出ていた(利用者の判断で数えることにした)。黄・灰のカードを数えない方針は変えない。
+* 根拠: `def build_home_alerts(` (行番号: 1674)
 * **(2026-12-19 #1223)** 数え方を`build_attention_alerts(cards, *, dashboard_path, health=None, health_keys=None)`の1か所にまとめ、ホーム(`build_home_alerts`=`health_keys=HEALTH_HOME_KEYS`で呼ぶ)とシステム冒頭(`dashboard_page_service.render_sys_summary`=システムの一覧のカードを`health`なしで渡す)が同じ関数を使う。`health`の`stale`が真なら`HEALTH_STALE_ALERT_TEXT`(「定期チェックが止まっています」、行き先`{dashboard_path}/sys/health`)を1件出す(以前のホームは何も出さず、監視が止まっていても「✅ すべて正常です」のままだった)。黄・灰を数えない方針は変えない。
-* 根拠: `HEALTH_STALE_ALERT_TEXT = "定期チェックが止まっています"` (行番号: 1572)、[関数定義] (行番号: 1634 / 抜粋: "def build_attention_alerts(")
+* 根拠: `HEALTH_STALE_ALERT_TEXT = "定期チェックが止まっています"` (行番号: 1572)、[関数定義] (行番号: 1635 / 抜粋: "def build_attention_alerts(")
 
 * **(2026-11-24)** 定期チェックの異常の行き先を`{dashboard_path}/sys/health`(システムの「🩺 定期チェック」の詳細画面)にした(以前は`/sys#health-check`)。数え方は変わらない(赤のカード+`HEALTH_HOME_KEYS`の異常。ホームのアプリのタイルが赤でも数えない)。
-* 根拠: `def build_home_alerts(` (行番号: 1673)
+* 根拠: `def build_home_alerts(` (行番号: 1674)
 
 * **役割**: **(2026-11-12 新設)** ホームを開いてすぐ「大丈夫か」が分かるよう、確認が必要なことを1か所にまとめる。`build_home_alerts`は (1) `theme-red`のカードをカードの並び順のまま1件ずつ(文言は「タイトル: 値」から先頭の絵文字を除いたもの。リンク先は`card_detail_href`)、(2) `health`(`read_health_result()`の結果)が古くなく、`HEALTH_HOME_KEYS`(service/api/disk/memory/nas/recording)に含まれる異常があれば「定期チェック: …」を1件(リンク先は`{dashboard_path}/sys#health-check`)、を返す。黄・灰・青のカード、管理者向けの異常(更新の遅れ・構成の差分等)は数えない。`render_home_alerts_html`は空なら「✅ すべて正常です」、あれば「⚠️ N件、確認が必要です」と各項目のリスト(文言・URLは`html.escape`)。
-* 根拠: [関数定義] (行番号: 1673 / 抜粋: "def build_home_alerts(")、[関数定義] (行番号: 1696 / 抜粋: "def render_home_alerts_html(alerts: list[HomeAlert]) -> str:")、[関数定義] (行番号: 1688 / 抜粋: "def _strip_leading_emoji(text: str) -> str:")
+* 根拠: [関数定義] (行番号: 1674 / 抜粋: "def build_home_alerts(")、[関数定義] (行番号: 1708 / 抜粋: "def render_home_alerts_html(alerts: list[HomeAlert]) -> str:")、[関数定義] (行番号: 1700 / 抜粋: "def _strip_leading_emoji(text: str) -> str:")
 
 
 * **引数/リクエスト**: `cards`、`dashboard_path: str`、`health: dict[str, Any] | None = None`(後ろ2つはキーワード専用)
@@ -585,7 +587,7 @@
 
 * **役割**: **(2026-11-12 新設)** `monitors/health_watch.py`(毎時)が`{config.LOG_DIR}/.health_watch_last_result`へ書いた検知結果を読む。戻り値は`{"checked_at": datetime, "stale": bool, "anomalies": [{"key", "label", "text"}], "history": [{"at": datetime, "labels": [str]}]}`。`label`はチェック名を`HEALTH_CHECK_LABELS`で画面用の短い名前にしたもの(表に無いチェック名はそのまま)。`stale`は最後のチェックから`HEALTH_RESULT_STALE_MIN`(150分)以上経っていること。時刻は`_as_jst`でJSTのawareに揃える(naiveはJSTとみなす)。
 * **（チェック15の追加で更新）** `HEALTH_CHECK_LABELS`に`tv_lock`(表示名「テレビのロック」)を追加した。`monitors/health_watch.py`の`check_tv_ungraceful_cut`が「TVプラグを切るときにテレビを消せたか確認できなかった」ことを検知するチェックで、`HEALTH_HOME_KEYS`には**含めない**ため、家族が見るホームのサマリーには出ずシステムページ(`/sys`・`/sys/health`)にだけ出る。`run_checks`が実行する全チェックのキーがこの表に載っていることは`tests/test_health_watch.py`の`TestEveryCheckHasADashboardLabel`が固定する(表に無いキーは`tv_lock`のような内部名のまま画面に出てしまうため)。
-* 根拠: [関数定義] (行番号: 1751 / 抜粋: "def read_health_result(now: datetime | None = None) -> dict[str, Any] | None:")、[関数定義] (行番号: 1747 / 抜粋: "def health_result_path() -> str:")、[関数定義] (行番号: 1742 / 抜粋: "def _as_jst(value: datetime) -> datetime:")
+* 根拠: [関数定義] (行番号: 1763 / 抜粋: "def read_health_result(now: datetime | None = None) -> dict[str, Any] | None:")、[関数定義] (行番号: 1759 / 抜粋: "def health_result_path() -> str:")、[関数定義] (行番号: 1754 / 抜粋: "def _as_jst(value: datetime) -> datetime:")
 
 
 * **引数/リクエスト**: `now: datetime | None = None`
@@ -612,7 +614,7 @@
 * **(2026-11-12 UX改善)** `build_status_cards`に`recording=get_camera_recording_states()`を渡す。
 
 * **役割**: `get_cached_materials`で材料を集め、`build_status_cards`に渡して`(カード一覧, 取得時刻)`を返す。ホームページ用。
-* 根拠: `def collect_status_cards(now: datetime | None = None) -> tuple[list[StatusCard], datetime]:` (行番号: 1792〜1808)
+* 根拠: `def collect_status_cards(now: datetime | None = None) -> tuple[list[StatusCard], datetime]:` (行番号: 1804〜1820)
 
 
 * **引数/リクエスト**: `now` (`datetime | None`。省略時は `core.utils.get_now_jst()`)
@@ -671,7 +673,7 @@
 * **役割**: **(#1117 で新設)** 「🚗 駐車場」カードを、駐車場カメラの録画から判定した車の在否で示す。`get_car_status` は「🅿️ 駐車中」(緑)・「🚙 外出中」(青)・「⚪ 判定できません」(灰)を返す。どちらもふだんの状態なので赤・黄にはしない(ホームの「確認が必要です」に数えない)。最後の判定が `CAR_STATE_STALE_MINUTES`(45分)より古ければ「⚪ 判定が止まっています」(灰)にする。判定は書き終わった録画(10分)を10分ごとに解析して積み上がるので、ふだんでも10〜20分遅れる。`describe_car` は「09:30 に帰宅」「昨日 18:05 に出発」と今日の外出回数(「今日 2回外出」)を「・」でつなぎ、判定が止まっていれば「最終判定 …」を返す。`get_car_summary` は `parking_record_service.get_car_summary` を `_cached`(60秒)で包み、録画ファイル名と同じホストのローカル時刻(`datetime.now()`)で読む。カードの `now` はタイムゾーン付きなので、比べるときは `tzinfo` を外す。
 * 根拠: `def get_car_status(car: "parking_record_service.CarSummary | None", now: datetime) -> tuple[str, str] | None:` (行番号: 783 / 抜粋: "def get_car_status(")
 * 根拠: `def describe_car(car: "parking_record_service.CarSummary | None", now: datetime) -> str | None:` (行番号: 801 / 抜粋: "def describe_car(")
-* 根拠: `def get_car_summary() -> "parking_record_service.CarSummary | None":` (行番号: 1596 / 抜粋: "def get_car_summary(")
+* 根拠: `def get_car_summary() -> "parking_record_service.CarSummary | None":` (行番号: 1597 / 抜粋: "def get_car_summary(")
 
 * **引数/リクエスト**: `car`(`CarSummary` または None)、`now`
 * 根拠: [関数定義] (行番号: 684)
