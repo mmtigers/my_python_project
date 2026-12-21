@@ -42,9 +42,9 @@ h11==0.16.0
     #   httpcore
 httpcore==1.0.9
     # via httpx
-httpx==0.28.1
+httpx==0.29.0
     # via -r requirements-dev.in
-hypothesis==6.170.41
+hypothesis==6.177.1
     # via -r requirements-dev.in
 idna==3.18
     # via
@@ -115,7 +115,7 @@ rich==15.0.0
     # via
     #   bandit
     #   pip-audit
-ruff==0.17.7
+ruff==0.17.8
     # via -r requirements-dev.in
 six==1.17.0
     # via
@@ -140,7 +140,7 @@ tzdata==2026.6
     # via
     #   -c requirements.txt
     #   python-dateutil
-urllib3==2.8.0
+urllib3==2.8.1
     # via
     #   -c requirements.txt
     #   requests
