@@ -27,6 +27,7 @@ from urllib.parse import urlencode
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from pydantic import BaseModel, Field
 
 import config
 from services import (
@@ -39,6 +40,7 @@ from services import (
     release_history_service,
     system_info_service,
     timelapse_service,
+    web_push_service,
 )
 
 router = APIRouter()
@@ -79,6 +81,16 @@ def dashboard_icon(size: int) -> Response:
         content=dashboard_pwa_service.render_dashboard_icon_png(size),
         media_type="image/png",
         # 内容はコードから決まり、実質変わらない。実機の再取得を減らす。
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@router.get(f"{_BASE_PATH}/badge.png", include_in_schema=False)
+def dashboard_badge() -> Response:
+    """通知のステータスバーに出す小さいアイコン(Androidは透明度だけを使う)。"""
+    return Response(
+        content=dashboard_pwa_service.render_dashboard_badge_png(),
+        media_type="image/png",
         headers={"Cache-Control": "public, max-age=86400"},
     )
 
@@ -136,8 +148,6 @@ def dashboard_home(
             cards,
             fetched_at,
             status_path=_STATUS_PATH,
-            manifest_path=f"{_BASE_PATH}/app.webmanifest",
-            icon_path=f"{_BASE_PATH}/icon-180.png",
             pending=pending,
             **parts,
         )
@@ -154,20 +164,7 @@ def _collect_home_status():
 def _home_status_parts(cards) -> dict:
     """ホームページ本体と自動更新フラグメントが共有する材料(同じ並び・同じ内容にするため1か所で作る)。"""
     dashboard_path = f"{_BASE_PATH}/"
-    service_cards = home_status_service.build_service_cards(
-        cards,
-        link_health=home_status_service.collect_link_health(config.ASA_NOTE_URL, config.YORU_NOTE_URL),
-        quest_path=_QUEST_APP_PATH,
-        asa_note_url=config.ASA_NOTE_URL,
-        yoru_note_url=config.YORU_NOTE_URL,
-    )
-    # #1246: アプリのタイル(別のアプリを開くもの)の「停止中」もサマリーに数える。
-    alerts = home_status_service.build_home_alerts(
-        cards,
-        dashboard_path=dashboard_path,
-        health=home_status_service.read_health_result(),
-        app_tiles=[tile for tile in service_cards if tile.new_tab],
-    )
+    service_cards, alerts = home_status_service.collect_home_alerts(cards, dashboard_path=dashboard_path)
     return {
         "dashboard_path": dashboard_path,
         "refresh_sec": home_status_service.MOBILE_PAGE_REFRESH_SEC,
@@ -362,6 +359,7 @@ _LOGS_NOT_FOUND = "選んだログが見つかりませんでした。一覧が�
 _NON_PAGE_PREFIXES = (
     f"{_BASE_PATH}/static/", f"{_BASE_PATH}/snapshot/", f"{_BASE_PATH}/sw.js",
     f"{_BASE_PATH}/app.webmanifest", f"{_BASE_PATH}/icon-", _STATUS_PATH,
+    f"{_BASE_PATH}/badge.png", f"{_BASE_PATH}/push/",
 )
 
 
@@ -515,6 +513,58 @@ def dashboard_updates(app: str | None = None) -> HTMLResponse:
 def dashboard_help() -> HTMLResponse:
     """「📖 カードの色と見方」(#1230)。システム一覧の下のリンクから開く。基準は判定の定数から作る。"""
     return HTMLResponse(dashboard_page_service.render_help_page(dashboard_path=f"{_BASE_PATH}/"))
+
+
+# --- アプリと通知 ---
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(pattern=r"^[A-Za-z0-9_+/=-]{20,200}$")
+    auth: str = Field(pattern=r"^[A-Za-z0-9_+/=-]{10,100}$")
+
+
+class PushSubscription(BaseModel):
+    endpoint: str = Field(max_length=1000)
+    keys: PushKeys
+
+
+class PushEndpoint(BaseModel):
+    endpoint: str = Field(max_length=1000)
+
+
+@router.get(f"{_BASE_PATH}/app", include_in_schema=False)
+def dashboard_app_page() -> HTMLResponse:
+    """「📲 アプリと通知」。ホーム画面への追加と、この端末の通知のオン/オフ。"""
+    return HTMLResponse(dashboard_page_service.render_app_page(dashboard_path=f"{_BASE_PATH}/"))
+
+
+@router.get(f"{_BASE_PATH}/push/key", include_in_schema=False)
+def dashboard_push_key() -> dict:
+    return {"key": web_push_service.public_key()}
+
+
+@router.post(f"{_BASE_PATH}/push/subscribe", include_in_schema=False)
+def dashboard_push_subscribe(body: PushSubscription) -> dict:
+    if not web_push_service.is_allowed_endpoint(body.endpoint):
+        raise HTTPException(status_code=400, detail="この端末の通知の送り先には対応していません")
+    web_push_service.save_subscription(body.endpoint, body.keys.p256dh, body.keys.auth)
+    return {"status": "ok"}
+
+
+@router.post(f"{_BASE_PATH}/push/unsubscribe", include_in_schema=False)
+def dashboard_push_unsubscribe(body: PushEndpoint) -> dict:
+    web_push_service.delete_subscription(body.endpoint)
+    return {"status": "ok"}
+
+
+@router.post(f"{_BASE_PATH}/push/test", include_in_schema=False)
+def dashboard_push_test(body: PushEndpoint) -> dict:
+    sent = web_push_service.send_notification(
+        "🏠 テスト通知", "通知は届いています。", f"{_BASE_PATH}/app", endpoint=body.endpoint
+    )
+    if not sent:
+        raise HTTPException(status_code=502, detail="テスト通知を送れませんでした")
+    return {"status": "ok"}
 
 
 @router.get(f"{_BASE_PATH}/static/{{filename}}", include_in_schema=False)

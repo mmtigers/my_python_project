@@ -1697,6 +1697,28 @@ def build_home_alerts(
     return alerts
 
 
+def collect_home_alerts(cards, *, dashboard_path: str) -> tuple[list[StatusCard], list[HomeAlert]]:
+    """アプリの稼働チェックと定期チェックを集めて、(システム・サービスのタイル, サマリーの項目)を返す。
+
+    ホームの画面と、アプリの通知(`monitors/dashboard_push_monitor.py`)が共通で使う。
+    """
+    service_cards = build_service_cards(
+        cards,
+        link_health=collect_link_health(config.ASA_NOTE_URL, config.YORU_NOTE_URL),
+        quest_path=QUEST_APP_PATH,
+        asa_note_url=config.ASA_NOTE_URL,
+        yoru_note_url=config.YORU_NOTE_URL,
+    )
+    # #1246: アプリのタイル(別のアプリを開くもの)の「停止中」もサマリーに数える。
+    alerts = build_home_alerts(
+        cards,
+        dashboard_path=dashboard_path,
+        health=read_health_result(),
+        app_tiles=[tile for tile in service_cards if tile.new_tab],
+    )
+    return service_cards, alerts
+
+
 def _strip_leading_emoji(text: str) -> str:
     """先頭の絵文字・記号(🟢/🔴/👵 等)と空白を落とす。サマリーは文字だけで読めるようにするため。"""
     i = 0

@@ -26,6 +26,8 @@ aiofiles
 requests
 urllib3
 line-bot-sdk
+# ダッシュボードのアプリ通知(Web Push)の暗号化と VAPID 署名(services/web_push_service.py)
+pywebpush
 google-genai
 ask-sdk-core
 ask-sdk-model

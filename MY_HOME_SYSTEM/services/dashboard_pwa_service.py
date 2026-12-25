@@ -32,7 +32,21 @@ def build_dashboard_manifest() -> dict:
     (`/quest` のPWAとは別アイコン・別スコープになる)。
     """
     base = config.DASHBOARD_BASE_PATH
+    icons = [
+        {
+            "src": f"{base}/icon-{size}.png",
+            "sizes": f"{size}x{size}",
+            "type": "image/png",
+            "purpose": purpose,
+        }
+        for size in DASHBOARD_ICON_SIZES
+        # 図形が中央の安全領域に収まっているので、同じ画像を maskable にも使う
+        # (Androidが丸や角丸に切り抜いても欠けず、白い台座が付かない)。
+        for purpose in ("any", "maskable")
+    ]
+    shortcut_icons = [{"src": f"{base}/icon-192.png", "sizes": "192x192", "type": "image/png"}]
     return {
+        "id": f"{base}/",
         "name": DASHBOARD_APP_NAME,
         "short_name": DASHBOARD_APP_SHORT_NAME,
         "lang": "ja",
@@ -42,14 +56,11 @@ def build_dashboard_manifest() -> dict:
         "orientation": "portrait",
         "background_color": DASHBOARD_BACKGROUND_COLOR,
         "theme_color": DASHBOARD_THEME_COLOR,
-        "icons": [
-            {
-                "src": f"{base}/icon-{size}.png",
-                "sizes": f"{size}x{size}",
-                "type": "image/png",
-                "purpose": "any",
-            }
-            for size in DASHBOARD_ICON_SIZES
+        "icons": icons,
+        # アイコンの長押しで開ける近道。
+        "shortcuts": [
+            {"name": name, "url": f"{base}/{path}", "icons": shortcut_icons}
+            for name, path in (("カメラ", "watch/live"), ("見守り", "watch"), ("システム", "sys"))
         ],
     }
 
@@ -76,6 +87,23 @@ def render_dashboard_icon_png(size: int) -> bytes:
     draw.rectangle([unit * 4, unit * 8, unit * 12, unit * 13], fill="#ffffff")
     # 窓(本体をくり抜いて見せる)
     draw.rectangle([unit * 7, unit * 10, unit * 9, unit * 13], fill=DASHBOARD_THEME_COLOR)
+
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+@lru_cache(maxsize=1)
+def render_dashboard_badge_png(size: int = 96) -> bytes:
+    """通知のステータスバー用アイコン(透明の地に白い家)。"""
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    unit = size / 16
+    draw.polygon([(unit * 8, unit * 1), (unit * 15, unit * 8), (unit * 1, unit * 8)], fill="#ffffff")
+    draw.rectangle([unit * 3, unit * 8, unit * 13, unit * 15], fill="#ffffff")
+    draw.rectangle([unit * 7, unit * 11, unit * 9, unit * 15], fill=(0, 0, 0, 0))
 
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")

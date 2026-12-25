@@ -85,11 +85,11 @@
 ### `render_dashboard_icon_png`
 
 * **役割**: ホーム画面アイコンのPNGをサイズごとに1回だけ描画し、`lru_cache`でキャッシュする。絵文字やシステムフォントに依存すると実機で崩れうるため、屋根(三角)・本体(四角)・窓(本体をくり抜いた四角)の3つの図形だけで家のアイコンを描く。
-* 根拠: [関数定義] (行番号: 58〜82 / 抜粋: "def render_dashboard_icon_png(size: int) -> bytes:")、[キャッシュ] (行番号: 57 / 抜粋: "@lru_cache(maxsize=len(DASHBOARD_ICON_SIZES))")
+* 根拠: [関数定義] (行番号: 69〜93 / 抜粋: "def render_dashboard_icon_png(size: int) -> bytes:")、[キャッシュ] (行番号: 68 / 抜粋: "@lru_cache(maxsize=len(DASHBOARD_ICON_SIZES))")
 
 
 * **引数/リクエスト**: `size: int`(生成するアイコンの一辺のピクセル数)
-* 根拠: [関数定義] (行番号: 58 / 抜粋: "def render_dashboard_icon_png(size: int) -> bytes:")
+* 根拠: [関数定義] (行番号: 69 / 抜粋: "def render_dashboard_icon_png(size: int) -> bytes:")
 
 
 * **戻り値/レスポンス**: `bytes`(PNG形式の画像データ)
@@ -171,3 +171,9 @@ graph TD
 * [x] 完了: 不明事項を漏れなく列挙した
 
 完了
+
+## 追補: アプリ化と通知(Web Push)
+
+* マニフェストに`id`(=`start_url`)、長押しの近道`shortcuts`(カメラ・見守り・システム)、192/512等の`maskable`アイコンを追加した。
+* `render_dashboard_badge_png`: 通知のステータスバー用の、透明の地に白い家のPNG。
+* 根拠: [関数定義] (参照: render_dashboard_badge_png / 抜粋: "def render_dashboard_badge_png(size: int = 96) -> bytes:")

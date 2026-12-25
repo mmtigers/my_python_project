@@ -1020,6 +1020,13 @@ DASHBOARD_ENABLED: bool = os.getenv("DASHBOARD_ENABLED", "true").strip().lower()
 # 公開パス。先頭のスラッシュを保証し、末尾のスラッシュは落とす("/dashboard" 形式に正規化)。
 DASHBOARD_BASE_PATH: str = "/" + os.getenv("DASHBOARD_BASE_PATH", "dashboard").strip().strip("/")
 
+# アプリの通知(Web Push)。署名鍵は初めて使うときに自動生成する(services/web_push_service.py)。
+DASHBOARD_VAPID_KEY_PATH: str = os.getenv("DASHBOARD_VAPID_KEY_PATH") or os.path.join(
+    BASE_DIR, "dashboard_vapid_private.pem"
+)
+# 配信サービスが送信元に連絡するための宛先(mailto: か https:)。
+DASHBOARD_PUSH_CONTACT: str = os.getenv("DASHBOARD_PUSH_CONTACT", "mailto:admin@example.com")
+
 # ホーム画面のリンクカードから開く外部サービス。ダッシュボード内に機能・表示は持たず、
 # リンクのみを置く方針(#829)。
 ASA_NOTE_URL: str = os.getenv("ASA_NOTE_URL", "https://asa-note.vercel.app/")
