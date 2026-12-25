@@ -45,6 +45,9 @@ TASKS: List[Task] = [
     # #1116: 駐車場カメラの録画(10分ごとに1本)を解析して、自家用車の在否の特徴量を DB に保存する。
     {"script": "monitors/parking_occupancy_monitor.py", "interval": 600, "last_run": 0, "args": []},
 
+    # ダッシュボードの「確認が必要なこと」が新しく出たらアプリ(Web Push)へ通知する。
+    {"script": "monitors/dashboard_push_monitor.py",  "interval": 300,  "last_run": 0, "args": []},
+
     # 頻度: 高 (60秒) — 休日のテレビ解除を14:00ちょうど(13:59スロット)に効かせるため。
     # 300秒間隔だと起動位相次第でスロットの実行が最大5分遅れる(実例: 14:04)。
     {"script": "monitors/tv_lock_monitor.py",         "interval": 60,   "last_run": 0, "args": []},

@@ -43,6 +43,7 @@ STATIC_ASSET_FILES: dict[str, str] = {
     # iOS以外ではライブを見られなかった。版を固定して同梱する(`static/dashboard/README.md`)。
     "hls.light.min.js": "text/javascript; charset=utf-8",
     "hls.LICENSE.txt": "text/plain; charset=utf-8",
+    "push.js": "text/javascript; charset=utf-8",
     "sw.js": "text/javascript; charset=utf-8",
     "README.md": "text/markdown; charset=utf-8",
     "git_status.js": "text/javascript; charset=utf-8",
@@ -155,6 +156,7 @@ def _page_shell(
         '<meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
         f"<title>{html.escape(title)}</title>"
+        f"{_home_screen_install_head()}"
         f"{_THEME_BOOT_SCRIPT}"
         f'<link rel="stylesheet" href="{_static_url("dashboard.css")}">'
         f"<style>{home_status_service.STATUS_CARD_CSS}</style>"
@@ -271,8 +273,6 @@ def render_home_page(
     status_path: str,
     refresh_sec: int,
     service_cards=None,
-    manifest_path: str | None = None,
-    icon_path: str | None = None,
     alerts_html: str = "",
     pending: bool = False,
 ) -> str:
@@ -293,17 +293,18 @@ def render_home_page(
         f"{_render_status_section(cards, fetched_at, dashboard_path=dashboard_path, service_cards=service_cards, alerts_html=alerts_html, pending=pending)}"
     )
     extra_head = _status_refresh_script(status_path, refresh_sec)
-    if manifest_path is not None and icon_path is not None:
-        extra_head = _home_screen_install_head(manifest_path, icon_path) + extra_head
     return _page_shell("おうちの様子", body, extra_head=extra_head, dashboard_path=dashboard_path, current="home")
 
 
-def _home_screen_install_head(manifest_path: str, icon_path: str) -> str:
+def _home_screen_install_head() -> str:
     """ホーム画面に追加したときアドレスバー無し(standalone)で開くための`<head>`断片。
 
     マニフェストの取得は既定で認証情報を送らない。このパスは Cloudflare Access の
     内側にあるため `use-credentials` を付けないとホーム画面追加が効かない。
+    どのページを開いていてもインストールできるよう、全ページに入れる。
     """
+    manifest_path = f"{config.DASHBOARD_BASE_PATH}/app.webmanifest"
+    icon_path = f"{config.DASHBOARD_BASE_PATH}/icon-180.png"
     return (
         f'<link rel="manifest" href="{html.escape(manifest_path)}" crossorigin="use-credentials">'
         f'<link rel="apple-touch-icon" href="{html.escape(icon_path)}">'
@@ -2577,9 +2578,44 @@ def render_sys_page(
         "<h1>🔧 システム</h1>"
         f"{render_sys_summary(sys_cards, dashboard_path=dashboard_path)}"
         f"{home_status_service.render_status_grid_html(sys_cards, dashboard_path=dashboard_path, show_group_titles=False, variants=_SYS_GRID_VARIANTS)}"
+        f"{_render_app_link(dashboard_path)}"
         f"{_render_help_link(dashboard_path)}"
     )
     return _page_shell("システム - おうちの様子", body, dashboard_path=dashboard_path, current="sys")
+
+
+# === アプリと通知 ===
+
+def _render_app_link(dashboard_path: str) -> str:
+    """システム一覧の下に置く「アプリと通知」への入口。"""
+    href = html.escape(f"{dashboard_path.rstrip('/')}/app")
+    return (
+        f'<div class="link-grid"><a class="nav-card" href="{href}">📲 アプリと通知'
+        '<span class="nav-card-sub">ホーム画面への追加・このスマホへの通知</span></a></div>'
+    )
+
+
+def render_app_page(*, dashboard_path: str) -> str:
+    """「📲 アプリと通知」。端末ごとの状態はブラウザにしか分からないので、ボタンと文言は
+    `static/dashboard/push.js` が切り替える(読み込めるまでは押せない)。"""
+    base = html.escape(config.DASHBOARD_BASE_PATH)
+    body = (
+        _back_link(dashboard_path, "sys", "システム")
+        + "<h1>📲 アプリと通知</h1>"
+        "<h2>ホーム画面に追加</h2>"
+        '<p id="installState">ブラウザのメニュー(︙)の「アプリをインストール」または'
+        "「ホーム画面に追加」で追加できます。</p>"
+        '<div class="app-actions"><button type="button" class="primary" id="installButton" hidden>アプリをインストール</button></div>'
+        "<h2>このスマホへの通知</h2>"
+        "<p>ホームの「いまの状態」に出る「確認が必要なこと」が新しく増えたら知らせます(5分ごとに確認)。</p>"
+        '<p id="pushState" role="status">確認しています…</p>'
+        '<div class="app-actions"><button type="button" class="primary" id="pushOn" hidden>通知をオンにする</button> '
+        '<button type="button" class="primary" id="pushTest" hidden>テスト通知を送る</button> '
+        '<button type="button" class="primary" id="pushOff" hidden>通知をオフにする</button></div>'
+        f'<script src="{_static_url("push.js")}" data-base="{base}" defer></script>'
+    )
+    return _page_shell("アプリと通知 - おうちの様子", body, dashboard_path=dashboard_path, current="sys",
+                       auto_reload=False)
 
 
 # === カードの見方(#1230) ===

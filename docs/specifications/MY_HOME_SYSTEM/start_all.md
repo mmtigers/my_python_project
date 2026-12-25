@@ -392,3 +392,6 @@ graph TD
 * [x] 不明事項を漏れなく列挙した
 
 完了
+## 追補: アプリ化と通知(Web Push)
+
+* 監視スクリプトの停止パターンに`dashboard_push_monitor`を追加した。

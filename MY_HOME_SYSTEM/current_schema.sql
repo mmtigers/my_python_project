@@ -470,3 +470,9 @@ CREATE TABLE parking_observations (
 );
 CREATE INDEX idx_parking_observations_observed_at
     ON parking_observations(observed_at);
+CREATE TABLE dashboard_push_subscriptions (
+    endpoint TEXT PRIMARY KEY,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);

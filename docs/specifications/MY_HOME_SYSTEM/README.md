@@ -1,6 +1,6 @@
 # MY_HOME_SYSTEM 仕様書一覧
 
-IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全126件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
+IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全128件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
 
 ## A. コアサーバー・ルーティング機構
 
@@ -20,6 +20,7 @@ IoT機器の制御、環境データの収集・分析、各種API・Webhookの�
 | [webhook_router.md](./webhook_router.md) | 外部システム（LINE Bot・SwitchBot等）からのWebhookリクエストを受け取り、適切なハンドラ・サービスへルーティングする。 |
 | [camera_router.md](./camera_router.md) | カメラのライブ配信（HLS）・録画プレイリストと録画MP4の配信APIを提供する（`camera_service.py`・`record_playlist_service.py`に処理を委譲）。 |
 | [dashboard_router.md](./dashboard_router.md) | ダッシュボード(かんたん表示)を`config.DASHBOARD_BASE_PATH`（既定`/dashboard`）配下でHTMLとして直接配信するルーター（ホーム/見守り/くらし/システムの4ページ）。Issue #829でStreamlit版の詳細表示・逆プロキシ構成を廃止した。 |
+| [web_push_service.md](./web_push_service.md) | アプリ通知(Web Push)の端末登録と送信 |
 | [dashboard_page_service.md](./dashboard_page_service.md) | ダッシュボード(かんたん表示)のホーム/見守り/くらし/システム各ページのHTML組み立てを担うモジュール（Issue #829で新設）。 |
 | [dashboard_pwa_service.md](./dashboard_pwa_service.md) | ダッシュボードをスマートフォンのホーム画面に追加するためのPWAマニフェスト・アイコン生成（Issue #829で`dashboard_proxy_service.py`から分離）。 |
 | [dashboard_proxy_service.md](./dashboard_proxy_service.md) | **廃止(Issue #829)**: localhost束縛のStreamlitダッシュボード(8501)へHTTPとWebSocketの双方を中継していたリバースプロキシ。Streamlit版ダッシュボード廃止に伴い撤去され、マニフェスト・アイコン生成部分のみ[dashboard_pwa_service.md](./dashboard_pwa_service.md)へ引き継がれた。 |
@@ -141,6 +142,7 @@ IoT機器の制御、環境データの収集・分析、各種API・Webhookの�
 | [nas_utils.md](./nas_utils.md) | NASディレクトリへのアクセス状態確認、再マウント試行、ローカルへのフォールバック、復旧時の同期機能を提供するユーティリティ。 |
 | [run_task.md](./run_task.md) | 指定されたPythonスクリプトを所定のディレクトリ・仮想環境下で実行し、実行結果をログファイルに記録する。 |
 | [scheduler_boot.md](./scheduler_boot.md) | 指定間隔でプロジェクト内のPythonスクリプトを定期的にサブプロセスとして実行・管理する無限ループのスケジューラ。 |
+| [dashboard_push_monitor.md](./dashboard_push_monitor.md) | 「確認が必要なこと」が新しく出たらアプリへ通知する定期実行 |
 | [routine_deadline_job.md](./routine_deadline_job.md) | デイリールーティンの締切(チェックポイント時刻)超過処理を60秒間隔で起動する、スケジューラの定期タスク。DBは触らず `POST /api/routine/deadlines/process` を叩くだけのHTTPクライアント(Issue #738 / AUDIT-008)。 |
 | [security_posture.md](./security_posture.md) | 未設定のせいで保護が黙って無効になっている設定(フェイルオープン)だけを1か所で列挙する判定モジュール。意図的に未設定の設定は対象にしない。結果は post_boot_health_check が起動レポート(Discord)に載せる(Issue #799)。 |
 | [smart_timelapse_generator.md](./smart_timelapse_generator.md) | OpenCVの背景差分で動画中の動きのある領域を検出し、FFmpegで該当部分を結合したタイムラプス動画を生成、Discordへアップロードする。 |

@@ -572,7 +572,7 @@
 * 根拠: `def build_home_alerts(` (行番号: 1674)
 
 * **役割**: **(2026-11-12 新設)** ホームを開いてすぐ「大丈夫か」が分かるよう、確認が必要なことを1か所にまとめる。`build_home_alerts`は (1) `theme-red`のカードをカードの並び順のまま1件ずつ(文言は「タイトル: 値」から先頭の絵文字を除いたもの。リンク先は`card_detail_href`)、(2) `health`(`read_health_result()`の結果)が古くなく、`HEALTH_HOME_KEYS`(service/api/disk/memory/nas/recording)に含まれる異常があれば「定期チェック: …」を1件(リンク先は`{dashboard_path}/sys#health-check`)、を返す。黄・灰・青のカード、管理者向けの異常(更新の遅れ・構成の差分等)は数えない。`render_home_alerts_html`は空なら「✅ すべて正常です」、あれば「⚠️ N件、確認が必要です」と各項目のリスト(文言・URLは`html.escape`)。
-* 根拠: [関数定義] (行番号: 1674 / 抜粋: "def build_home_alerts(")、[関数定義] (行番号: 1708 / 抜粋: "def render_home_alerts_html(alerts: list[HomeAlert]) -> str:")、[関数定義] (行番号: 1700 / 抜粋: "def _strip_leading_emoji(text: str) -> str:")
+* 根拠: [関数定義] (行番号: 1674 / 抜粋: "def build_home_alerts(")、[関数定義] (行番号: 1730 / 抜粋: "def render_home_alerts_html(alerts: list[HomeAlert]) -> str:")、[関数定義] (行番号: 1722 / 抜粋: "def _strip_leading_emoji(text: str) -> str:")
 
 
 * **引数/リクエスト**: `cards`、`dashboard_path: str`、`health: dict[str, Any] | None = None`(後ろ2つはキーワード専用)
@@ -587,7 +587,7 @@
 
 * **役割**: **(2026-11-12 新設)** `monitors/health_watch.py`(毎時)が`{config.LOG_DIR}/.health_watch_last_result`へ書いた検知結果を読む。戻り値は`{"checked_at": datetime, "stale": bool, "anomalies": [{"key", "label", "text"}], "history": [{"at": datetime, "labels": [str]}]}`。`label`はチェック名を`HEALTH_CHECK_LABELS`で画面用の短い名前にしたもの(表に無いチェック名はそのまま)。`stale`は最後のチェックから`HEALTH_RESULT_STALE_MIN`(150分)以上経っていること。時刻は`_as_jst`でJSTのawareに揃える(naiveはJSTとみなす)。
 * **（チェック15の追加で更新）** `HEALTH_CHECK_LABELS`に`tv_lock`(表示名「テレビのロック」)を追加した。`monitors/health_watch.py`の`check_tv_ungraceful_cut`が「TVプラグを切るときにテレビを消せたか確認できなかった」ことを検知するチェックで、`HEALTH_HOME_KEYS`には**含めない**ため、家族が見るホームのサマリーには出ずシステムページ(`/sys`・`/sys/health`)にだけ出る。`run_checks`が実行する全チェックのキーがこの表に載っていることは`tests/test_health_watch.py`の`TestEveryCheckHasADashboardLabel`が固定する(表に無いキーは`tv_lock`のような内部名のまま画面に出てしまうため)。
-* 根拠: [関数定義] (行番号: 1763 / 抜粋: "def read_health_result(now: datetime | None = None) -> dict[str, Any] | None:")、[関数定義] (行番号: 1759 / 抜粋: "def health_result_path() -> str:")、[関数定義] (行番号: 1754 / 抜粋: "def _as_jst(value: datetime) -> datetime:")
+* 根拠: [関数定義] (行番号: 1785 / 抜粋: "def read_health_result(now: datetime | None = None) -> dict[str, Any] | None:")、[関数定義] (行番号: 1781 / 抜粋: "def health_result_path() -> str:")、[関数定義] (行番号: 1776 / 抜粋: "def _as_jst(value: datetime) -> datetime:")
 
 
 * **引数/リクエスト**: `now: datetime | None = None`
@@ -614,7 +614,7 @@
 * **(2026-11-12 UX改善)** `build_status_cards`に`recording=get_camera_recording_states()`を渡す。
 
 * **役割**: `get_cached_materials`で材料を集め、`build_status_cards`に渡して`(カード一覧, 取得時刻)`を返す。ホームページ用。
-* 根拠: `def collect_status_cards(now: datetime | None = None) -> tuple[list[StatusCard], datetime]:` (行番号: 1804〜1820)
+* 根拠: `def collect_status_cards(now: datetime | None = None) -> tuple[list[StatusCard], datetime]:` (行番号: 1826〜1842)
 
 
 * **引数/リクエスト**: `now` (`datetime | None`。省略時は `core.utils.get_now_jst()`)
@@ -872,3 +872,8 @@ graph TD
 
 * **`get_car_usage_trends()`**: `parking_record_service.get_usage_trends(datetime.now())` を `_cached`（`CAR_USAGE_TRENDS_TTL_SEC`=600秒）で包む。8週間分の集計で数分では変わらないため `get_car_summary`（60秒）より長くキャッシュする。データが無い・取得失敗は `None` で、くらしページは節ごと出さない。
 * **`get_hourly_car_away()`**: `parking_record_service.get_hourly_away(now, CLIMATE_DAYS)` を `_cached`（TTL=`CAR_USAGE_TRENDS_TTL_SEC`）で返す。データ無し・失敗は `None`。
+
+## 追補: アプリ化と通知(Web Push)
+
+* `collect_home_alerts(cards, *, dashboard_path)`: アプリの稼働チェックと定期チェックを集め、(システム・サービスのタイル, サマリーの項目)を返す。ホームの画面と`monitors/dashboard_push_monitor.py`が共通で使う。
+* 根拠: [関数定義] (参照: collect_home_alerts / 抜粋: "def collect_home_alerts(cards, *, dashboard_path: str)")

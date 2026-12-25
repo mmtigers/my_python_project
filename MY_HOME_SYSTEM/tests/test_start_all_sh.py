@@ -74,7 +74,7 @@ class TestStartAllShCleanupTargets:
             (
                 "python.*monitors/(switchbot_power_monitor|nature_remo_monitor|switchbot_hub_monitor"
                 "|server_watchdog|tv_lock_monitor|memory_monitor|nas_monitor|routine_deadline_job"
-                "|weather_monitor|parking_occupancy_monitor)\\.py"
+                "|weather_monitor|parking_occupancy_monitor|dashboard_push_monitor)\\.py"
             ),
             "ffmpeg.*hls_streams",
         }

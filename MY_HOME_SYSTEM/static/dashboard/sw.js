@@ -1,5 +1,6 @@
-// ダッシュボードのService Worker。役割は1つだけ:
-// ページの読み込み(ナビゲーション)でサーバーに繋がらなかったとき、ブラウザのエラー画面の代わりに
+// ダッシュボードのService Worker。役割は2つ:
+// 1. アプリの通知(Web Push)を受けて表示し、タップでその画面を開く(ファイル末尾)。
+// 2. ページの読み込み(ナビゲーション)でサーバーに繋がらなかったとき、ブラウザのエラー画面の代わりに
 // 「接続できません」の案内を返す。ページやデータはキャッシュしない(古い家の状態を見せないため)。
 // ナビゲーション以外(CSS・JS・画像・API・映像)には一切関与しない。
 // ページの取得は Navigation Preload(activate で有効化)の結果を優先して使う。
@@ -57,4 +58,32 @@ self.addEventListener("fetch", function (event) {
             });
         })
     );
+});
+
+self.addEventListener("push", function (event) {
+    var data = {};
+    try { data = event.data.json(); } catch (e) {}
+    var base = self.registration.scope;
+    event.waitUntil(self.registration.showNotification(data.title || "おうちの様子", {
+        body: data.body || "",
+        icon: new URL("icon-192.png", base).href,
+        badge: new URL("badge.png", base).href,
+        data: { url: data.url || base },
+    }));
+});
+
+self.addEventListener("notificationclick", function (event) {
+    event.notification.close();
+    var scope = self.registration.scope;
+    var url = new URL((event.notification.data || {}).url || scope, scope);
+    // ダッシュボードの外は開かない。
+    var target = url.href.indexOf(scope) === 0 ? url.href : scope;
+    event.waitUntil(self.clients.matchAll({ type: "window" }).then(function (windows) {
+        for (var i = 0; i < windows.length; i++) {
+            if (windows[i].url.indexOf(scope) === 0 && "navigate" in windows[i]) {
+                return windows[i].navigate(target).then(function (w) { return w && w.focus(); });
+            }
+        }
+        return self.clients.openWindow(target);
+    }));
 });

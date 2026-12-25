@@ -7,7 +7,8 @@
 | --- | --- |
 | `dashboard.css` | 全ページ共通のCSS(デザイントークン・ダークモード) |
 | `app.js` | 全ページ共通。表示テーマの切替、折りたたみ内の `#id` を開く、Service Worker の登録 |
-| `sw.js` | サーバーに繋がらないときの案内画面を返す Service Worker(`/dashboard/sw.js` で配信) |
+| `sw.js` | アプリの通知の受信と、サーバーに繋がらないときの案内画面を担う Service Worker(`/dashboard/sw.js` で配信) |
+| `push.js` | 「📲 アプリと通知」ページ(インストール・通知のオン/オフ) |
 | `camera.js` | 見守りページのライブ映像(タップしたカメラだけ再生・接続できないときの表示) |
 | `maintenance.js` / `git_status.js` | システムページ |
 | `heatmap.js` | くらしのヒートマップ(タップしたマスの日時と値を出す。#1231) |
