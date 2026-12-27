@@ -225,5 +225,5 @@ yarl==1.25.1
     # via aiohttp
 yt-dlp==2026.12.12
     # via -r requirements.in
-zeep==4.3.3
+zeep==5.0.0
     # via onvif-zeep
