@@ -1,9 +1,12 @@
 # MY_HOME_SYSTEM/services/quest/gear_service.py
-"""「はぐるまで あそぶ」(family-quest/public/gear/)の可否の判定と、とくべつガチャ。
+"""子どもの遊び(歯車・ぬいぐるみ)の可否の判定と、とくべつガチャ。
+
+智矢は「はぐるまで あそぶ」(family-quest/public/gear/)、涼花は「ぬいぐるみの おへや」
+(family-quest/public/nui/)で、ルールは同じ。ガチャから出るものだけが人ごとに違う。
 
 遊んだ時間・コイン・コインのガチャで出たギアは端末の localStorage に人ごとに保存され、
 サーバーは「いま遊べるか」と「1日に何秒遊べるか」だけを決める。DBに保存するのは
-とくべつガチャ(すごろくの「宿題」が終わった日に1回)で引いたギアだけで、
+とくべつガチャ(すごろくの「宿題」が終わった日に1回)で引いたものだけで、
 ゴールド・券・経験値には一切触らない。
 """
 import datetime
@@ -24,10 +27,19 @@ SPECIAL_GEAR_KINDS = (
     "pizza", "suika", "donut", "earth", "snow", "sunf",
     "train", "egg", "record", "mikan", "ball", "candy",
 )
+# 涼花のガチャの中身(ぬいぐるみと服)。public/nui/index.html の GACHA と揃えること(同上)。
+PLUSH_KINDS = (
+    "neko", "inu", "panda", "hiyoko", "zou",
+    "crown", "ichigo", "hana", "hoshi", "muffler", "hane",
+)
+# ここに無い人は SPECIAL_GEAR_KINDS。
+SPECIAL_KINDS_BY_USER = {"daughter": PLUSH_KINDS}
 # 帰ってから寝るまでのすごろく(routine_data.py)。
 PM_FLOW_KEY = "pm"
 # とくべつガチャを引けるようになるステップ。
 SPECIAL_GEAR_STEP_KEY = "homework"
+# 夜のチェックリストのほかに、終わっていないと遊べないステップ(その人のすごろくにあるものだけ見る)。
+PLAY_REQUIRED_STEP_KEYS = (SPECIAL_GEAR_STEP_KEY, "piano")
 # 宿題をした日に引き忘れても、この日数のあいだは引ける。
 SPECIAL_GEAR_KEEP_DAYS = 7
 
@@ -54,6 +66,10 @@ def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[s
     ]
 
 
+def _special_kinds_for(user_id: str) -> tuple[str, ...]:
+    return SPECIAL_KINDS_BY_USER.get(user_id, SPECIAL_GEAR_KINDS)
+
+
 def _owned_special_kinds(cur, user_id: str) -> list[str]:
     rows = cur.execute(
         "SELECT kind FROM gear_special_draws WHERE user_id = ? ORDER BY id", (user_id,)
@@ -62,9 +78,9 @@ def _owned_special_kinds(cur, user_id: str) -> list[str]:
 
 
 def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:
-    """宿題と、夜のすごろく(晩ごはん〜明日の準備のチェックリスト)が全部終わっているか。
+    """宿題(智矢はピアノの練習も)と、夜のチェックリストが全部終わっているか。
 
-    宿題は締切を過ぎてから終えてもよい。繰り越しで最初から済みの日も終わった扱いにする。
+    宿題とピアノは締切を過ぎてから終えてもよい。繰り越しで最初から済みの日も終わった扱いにする。
 
     最後の「就寝」は布団に入るときに押すものなので、終わっていなくてもよい。
     """
@@ -72,7 +88,7 @@ def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:
     required = [
         step
         for step in flow.get("steps", [])
-        if step["is_checklist"] or step["key"] == SPECIAL_GEAR_STEP_KEY
+        if step["is_checklist"] or step["key"] in PLAY_REQUIRED_STEP_KEYS
     ]
     return bool(required) and all(step["status"] == "done" for step in required)
 
@@ -84,7 +100,7 @@ def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dic
     with _get_user_balance_lock(user_id):
         with get_db_cursor(commit=True) as cur:
             owned = _owned_special_kinds(cur, user_id)
-            remaining = [kind for kind in SPECIAL_GEAR_KINDS if kind not in owned]
+            remaining = [kind for kind in _special_kinds_for(user_id) if kind not in owned]
             dates = _undrawn_homework_dates(cur, user_id, now)
             if not remaining or not dates:
                 raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")
@@ -97,16 +113,16 @@ def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dic
 
 
 def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
-    """歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
+    """いま遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
 
-    遊べるのは、その日の宿題と夜のすごろくが全部終わってから(要件確認済み、2026-12-30。
-    子ども全員同じ)。とくべつガチャは別枠で、宿題が終わればその場で引ける。
+    遊べるのは、その日の宿題(智矢はピアノの練習も)と夜のすごろくが全部終わってから
+    (要件確認済み、2026-12-30)。とくべつガチャは別枠で、宿題が終わればその場で引ける。
     """
     if now is None:
         now = datetime.datetime.now(JST)
     with get_db_cursor() as cur:
         owned = _owned_special_kinds(cur, user_id)
-        remaining = sum(kind not in owned for kind in SPECIAL_GEAR_KINDS)
+        remaining = sum(kind not in owned for kind in _special_kinds_for(user_id))
         special_draws_left = min(remaining, len(_undrawn_homework_dates(cur, user_id, now)))
     return {
         "date": now.strftime("%Y-%m-%d"),

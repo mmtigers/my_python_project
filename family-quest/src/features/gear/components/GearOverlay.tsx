@@ -3,6 +3,7 @@ import { User } from '@/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/apiClient';
 import { useGearState } from '@/hooks/useGearState';
+import { getPlayApp } from '@/lib/playApp';
 
 interface GearOverlayProps {
     user: User;
@@ -11,7 +12,6 @@ interface GearOverlayProps {
     onTimeUp: () => void;
 }
 
-const GEAR_URL = `${import.meta.env.BASE_URL}gear/index.html`;
 // 歯車アプリから「ほぞんした」の返事が来ないときに、待たずに閉じるまでの時間。
 const CLOSE_FALLBACK_MS = 1000;
 
@@ -20,13 +20,14 @@ const isGearMessage = (data: unknown, type: string): boolean =>
     (data as { gear?: unknown }).gear === 1 && (data as { t?: unknown }).t === type;
 
 /**
- * 歯車アプリ(public/gear/index.html)を全画面の iframe で開く。
+ * 遊びのアプリ(歯車は public/gear/、ぬいぐるみは public/nui/)を全画面の iframe で開く。
  * 設定は iframe の name で渡す。URLのクエリにすると Service Worker のプリキャッシュに
  * 一致せず、代わりにファミクエ本体の index.html が返ってしまうため使わない。
  */
 const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) => {
     const frameRef = useRef<HTMLIFrameElement>(null);
     const gear = useGearState(user.user_id);
+    const app = getPlayApp(user);
 
     // 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。
     const [frame, setFrame] = useState<{ name: string; canPlay: boolean } | null>(null);
@@ -74,13 +75,13 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) =>
     }, [isTimeUp, onTimeUp, requestClose]);
 
     return (
-        <div role="dialog" aria-modal="true" aria-label="はぐるまで あそぶ" className="fixed inset-0 z-50 bg-[#1f4fd1]">
+        <div role="dialog" aria-modal="true" aria-label={app.title} className="fixed inset-0 z-50 bg-[#1f4fd1]">
             {frame !== null && (
                 <iframe
                     ref={frameRef}
-                    title="ぐるぐるギア"
+                    title={app.title}
                     name={frame.name}
-                    src={GEAR_URL}
+                    src={`${import.meta.env.BASE_URL}${app.path}`}
                     allow="autoplay"
                     className="block w-full h-full border-0"
                 />

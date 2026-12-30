@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from freezegun import freeze_time
 
 from core.database import get_db_cursor
-from services.quest.gear_service import SPECIAL_GEAR_KINDS, draw_special_gear, get_gear_state
+from services.quest.gear_service import PLUSH_KINDS, SPECIAL_GEAR_KINDS, draw_special_gear, get_gear_state
 from services.quest.locks import JST
 from services.routine_service import routine_service
 
@@ -76,9 +76,10 @@ def test_can_play_after_the_whole_night_checklist(son):
     for step in steps:
         assert get_gear_state("son", night)["can_play"] is False
         routine_service.complete_step("son", "pm", step, now=night)
-    # 宿題が残っていれば遊べない。遅れて終えれば、その場で遊べるようになる。
-    assert get_gear_state("son", night)["can_play"] is False
-    routine_service.complete_step("son", "pm", "homework", now=night)
+    # 宿題かピアノが残っていれば遊べない。遅れて終えれば、その場で遊べるようになる。
+    for step in ("homework", "piano"):
+        assert get_gear_state("son", night)["can_play"] is False
+        routine_service.complete_step("son", "pm", step, now=night)
     assert get_gear_state("son", night)["can_play"] is True
 
     routine_service.complete_step("son", "pm", "sleep", now=night)
@@ -165,3 +166,29 @@ def test_draw_endpoint_does_not_touch_gold(son, api_client):
 def test_kinds_match_the_gear_app():
     html = (Path(__file__).resolve().parents[2] / "family-quest/public/gear/index.html").read_text(encoding="utf-8")
     assert re.findall(r"\{id:'(\w+)',name:'[^']+',r:4,", html) == list(SPECIAL_GEAR_KINDS)
+
+
+# --- 涼花は歯車のかわりに、ぬいぐるみと服(要件確認済み、2026-12-30) ---
+def test_daughter_draws_plush_and_plays_after_the_four_night_steps(isolated_db):
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO quest_users (user_id, name, job_class, level, exp, gold, role) "
+            "VALUES ('daughter', 'daughter', 'Novice', 1, 0, 100, 'role_child')"
+        )
+    for step in ("handwash", "snack", "homework"):
+        routine_service.complete_step("daughter", "pm", step, now=AFTERNOON)
+    assert draw_special_gear("daughter", AFTERNOON)["kind"] in PLUSH_KINDS
+
+    night = AFTERNOON.replace(hour=18)
+    routine_service.process_deadlines(night)
+    for step in ("dinner", "bath", "nightclothes", "nightteeth"):
+        assert get_gear_state("daughter", night)["can_play"] is False
+        routine_service.complete_step("daughter", "pm", step, now=night)
+    assert get_gear_state("daughter", night)["can_play"] is True
+
+
+def test_plush_kinds_match_the_plush_app():
+    html = (Path(__file__).resolve().parents[2] / "family-quest/public/nui/index.html").read_text(encoding="utf-8")
+    listed = re.search(r"const GACHA=\[([^\]]+)\]", html)
+    assert listed is not None
+    assert re.findall(r"'(\w+)'", listed.group(1)) == list(PLUSH_KINDS)

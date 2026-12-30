@@ -356,8 +356,8 @@ class TestEveningFreeTimeTvUnlock:
     対象は智矢(user_id='son')に限定されるため、テストも'son'を使う
     (TV_UNLOCK_TARGET_USER_ID参照)。"""
 
-    def test_completing_homework_triggers_tv_unlock(self, isolated_db, monkeypatch):
-        """一本道(手洗い→おやつ→宿題)の最後を終えた瞬間に自由時間が始まる。
+    def test_completing_the_path_triggers_tv_unlock(self, isolated_db, monkeypatch):
+        """一本道(手洗い→持ち物を出す→宿題→ピアノ)の最後を終えた瞬間に自由時間が始まる。
 
         明日の準備は寝る準備チェックリストへ移したため、自由時間の条件から外れている。
         """
@@ -366,11 +366,11 @@ class TestEveningFreeTimeTvUnlock:
         monkeypatch.setattr(switchbot_service, "trigger_tv_unlock", mock_trigger)
         _seed_user(user_id='son', role='role_child')
 
-        for key in ('handwash', 'unpack'):
+        for key in ('handwash', 'unpack', 'homework'):
             routine_service.complete_step('son', 'pm', key, now=_at(14, 0))
-        mock_trigger.assert_not_called()  # 宿題がまだなので発火しない
+        mock_trigger.assert_not_called()  # ピアノがまだなので発火しない
 
-        state = routine_service.complete_step('son', 'pm', 'homework', now=_at(14, 0))
+        state = routine_service.complete_step('son', 'pm', 'piano', now=_at(14, 0))
         mock_trigger.assert_called_once_with("夕方の自由時間開始(宿題・明日の準備完了)")
         assert state['in_free_time'] is True
 
@@ -435,9 +435,9 @@ class TestEveningFreeTimeTvUnlock:
         monkeypatch.setattr(switchbot_service, "trigger_tv_unlock", mock_trigger)
         _seed_user(user_id='son', role='role_child')
 
-        for key in ('handwash', 'unpack', 'homework'):
+        for key in ('handwash', 'unpack', 'homework', 'piano'):
             routine_service.complete_step('son', 'pm', key, now=_at(14, 0))
-        assert mock_trigger.call_count == 1  # 'homework'完了で自由時間開始トリガーが発火
+        assert mock_trigger.call_count == 1  # 'piano'完了で自由時間開始トリガーが発火
 
         _state_after_deadlines('son', now=_at(18, 1))  # チェックポイント通過
         for key in ('dinner', 'bath', 'nightclothes', 'nightteeth'):
@@ -735,16 +735,17 @@ class TestWeekendPmSkipAndCarryover:
 class TestPmEveningSplit:
     """夜の切り替え(自由時間→寝る準備)を18:00にし、寝る準備を晩ごはん・お風呂・
     着替え・歯磨きの4項目(順不同チェックリスト)に分割し、宿題の次に「明日の準備」を
-    追加した機能(要件確認済み)のテスト。"""
+    追加した機能(要件確認済み)のテスト。智矢・涼花は専用のフローなので、標準の子ども用フロー
+    (user_id固有の定義が無い子ども)で確かめる。"""
 
     def _finish_pre_checkpoint_steps(self, now):
         for key in ('handwash', 'snack', 'homework'):
-            routine_service.complete_step('daughter', 'pm', key, now=now)
+            routine_service.complete_step('child', 'pm', key, now=now)
 
     def test_step_order_includes_tomorrow_prep_and_night_checklist(self, isolated_db):
         """明日の準備は一本道ではなく寝る準備チェックリストの一員になった。"""
-        _seed_user()
-        state = routine_service.get_today_state('daughter', now=_at(14, 0))
+        _seed_user('child')
+        state = routine_service.get_today_state('child', now=_at(14, 0))
         pm = state['flows']['pm']
         assert [s['key'] for s in pm['steps']] == [
             'handwash', 'snack', 'homework', 'free',
@@ -762,20 +763,20 @@ class TestPmEveningSplit:
         """寝る準備4項目は、自由時間→寝る準備のチェックポイント(18:00)を通過する
         までは'locked'で、トグルしようとすると400になる(要件外の事故防止)。"""
         from fastapi import HTTPException
-        _seed_user()
+        _seed_user('child')
         self._finish_pre_checkpoint_steps(now=_at(14, 0))
-        state = routine_service.get_today_state('daughter', now=_at(17, 0))
+        state = routine_service.get_today_state('child', now=_at(17, 0))
         statuses = {s['key']: s['status'] for s in state['flows']['pm']['steps']}
         assert statuses['dinner'] == 'locked'
 
         with pytest.raises(HTTPException) as exc_info:
-            routine_service.complete_step('daughter', 'pm', 'dinner', now=_at(17, 1))
+            routine_service.complete_step('child', 'pm', 'dinner', now=_at(17, 1))
         assert exc_info.value.status_code == 400
 
     def test_night_checklist_activates_all_at_once_after_checkpoint(self, isolated_db):
-        _seed_user(gold=0, exp=0)
+        _seed_user('child', gold=0, exp=0)
         self._finish_pre_checkpoint_steps(now=_at(14, 0))
-        state = _state_after_deadlines('daughter', now=_at(18, 1))
+        state = _state_after_deadlines('child', now=_at(18, 1))
         pm = state['flows']['pm']
         statuses = {s['key']: s['status'] for s in pm['steps']}
         assert all(
@@ -788,61 +789,61 @@ class TestPmEveningSplit:
         assert pm['bonus_gold'] == 150  # 出発ボーナスは既に確定済み(寝る準備とは無関係)
 
     def test_completing_night_checklist_in_any_order(self, isolated_db):
-        _seed_user()
+        _seed_user('child')
         self._finish_pre_checkpoint_steps(now=_at(14, 0))
-        _state_after_deadlines('daughter', now=_at(18, 1))  # チェックポイント通過
+        _state_after_deadlines('child', now=_at(18, 1))  # チェックポイント通過
 
-        state = routine_service.complete_step('daughter', 'pm', 'nightteeth', now=_at(18, 5))
+        state = routine_service.complete_step('child', 'pm', 'nightteeth', now=_at(18, 5))
         statuses = {s['key']: s['status'] for s in state['steps']}
         assert statuses['nightteeth'] == 'done'
         assert statuses['dinner'] == 'current'  # 他の項目は引き続きチェック可能
         assert state['current_step_index'] == 4  # フェーズの目印は不変
 
     def test_all_night_checklist_done_advances_to_sleep(self, isolated_db):
-        _seed_user()
+        _seed_user('child')
         self._finish_pre_checkpoint_steps(now=_at(14, 0))
-        _state_after_deadlines('daughter', now=_at(18, 1))
+        _state_after_deadlines('child', now=_at(18, 1))
         state = None
         for key in ('dinner', 'bath', 'nightclothes', 'nightteeth', 'tomorrow_prep'):
-            state = routine_service.complete_step('daughter', 'pm', key, now=_at(18, 5))
+            state = routine_service.complete_step('child', 'pm', key, now=_at(18, 5))
         assert state['current_step_index'] == 9  # 'sleep'
         assert state['in_free_time'] is False  # 'sleep'にはcheckpoint_timeが無いため
         assert state['steps'][9]['status'] == 'current'
 
     def test_unchecking_after_all_night_items_done_reverts_to_checklist_phase(self, isolated_db):
-        _seed_user()
+        _seed_user('child')
         self._finish_pre_checkpoint_steps(now=_at(14, 0))
-        _state_after_deadlines('daughter', now=_at(18, 1))
+        _state_after_deadlines('child', now=_at(18, 1))
         for key in ('dinner', 'bath', 'nightclothes', 'nightteeth', 'tomorrow_prep'):
-            routine_service.complete_step('daughter', 'pm', key, now=_at(18, 5))
+            routine_service.complete_step('child', 'pm', key, now=_at(18, 5))
 
-        state = routine_service.complete_step('daughter', 'pm', 'bath', now=_at(18, 10))
+        state = routine_service.complete_step('child', 'pm', 'bath', now=_at(18, 10))
         assert state['current_step_index'] == 4  # 'dinner'に巻き戻る
         assert state['steps'][9]['status'] == 'locked'  # 'sleep'
 
     def test_wrong_step_key_returns_409_before_night_checklist_done(self, isolated_db):
         """寝る準備4項目が終わるまでは'sleep'を直接完了できない。"""
         from fastapi import HTTPException
-        _seed_user()
+        _seed_user('child')
         self._finish_pre_checkpoint_steps(now=_at(14, 0))
-        _state_after_deadlines('daughter', now=_at(18, 1))
+        _state_after_deadlines('child', now=_at(18, 1))
         with pytest.raises(HTTPException) as exc_info:
-            routine_service.complete_step('daughter', 'pm', 'sleep', now=_at(18, 5))
+            routine_service.complete_step('child', 'pm', 'sleep', now=_at(18, 5))
         assert exc_info.value.status_code == 409
 
     def test_toggling_night_checklist_after_sleep_completed_is_rejected(self, isolated_db):
         """就寝まで完了した後は、寝る準備のチェック変更もできない(その日のフローは
         完了しているため)。"""
         from fastapi import HTTPException
-        _seed_user()
+        _seed_user('child')
         self._finish_pre_checkpoint_steps(now=_at(14, 0))
-        _state_after_deadlines('daughter', now=_at(18, 1))
+        _state_after_deadlines('child', now=_at(18, 1))
         for key in ('dinner', 'bath', 'nightclothes', 'nightteeth', 'tomorrow_prep'):
-            routine_service.complete_step('daughter', 'pm', key, now=_at(18, 5))
-        routine_service.complete_step('daughter', 'pm', 'sleep', now=_at(18, 10))
+            routine_service.complete_step('child', 'pm', key, now=_at(18, 5))
+        routine_service.complete_step('child', 'pm', 'sleep', now=_at(18, 10))
 
         with pytest.raises(HTTPException) as exc_info:
-            routine_service.complete_step('daughter', 'pm', 'dinner', now=_at(18, 15))
+            routine_service.complete_step('child', 'pm', 'dinner', now=_at(18, 15))
         assert exc_info.value.status_code == 400
 
     def test_tomorrow_prep_done_friday_skips_saturday_but_returns_on_sunday(self, isolated_db):
@@ -851,17 +852,17 @@ class TestPmEveningSplit:
         寝る準備チェックリストへ移した後も繰越は効く。金曜はチェックポイントを
         通過させてからでないとチェックリストに手が届かないため、18:01まで進める。
         """
-        _seed_user()
+        _seed_user('child')
         for key in ('handwash', 'snack', 'homework'):
-            routine_service.complete_step('daughter', 'pm', key, now=_friday_at(14, 0))
-        _state_after_deadlines('daughter', now=_friday_at(18, 1))
-        routine_service.complete_step('daughter', 'pm', 'tomorrow_prep', now=_friday_at(18, 5))
+            routine_service.complete_step('child', 'pm', key, now=_friday_at(14, 0))
+        _state_after_deadlines('child', now=_friday_at(18, 1))
+        routine_service.complete_step('child', 'pm', 'tomorrow_prep', now=_friday_at(18, 5))
 
-        sat_state = routine_service.get_today_state('daughter', now=_saturday_at(14, 0))
+        sat_state = routine_service.get_today_state('child', now=_saturday_at(14, 0))
         statuses_sat = {s['key']: s['status'] for s in sat_state['flows']['pm']['steps']}
         assert statuses_sat['tomorrow_prep'] == 'done'
 
-        sun_state = routine_service.get_today_state('daughter', now=_sunday_at(14, 0))
+        sun_state = routine_service.get_today_state('child', now=_sunday_at(14, 0))
         statuses_sun = {s['key']: s['status'] for s in sun_state['flows']['pm']['steps']}
         assert statuses_sun['tomorrow_prep'] == 'locked'  # 自由時間が終わると着手できる
 
@@ -870,11 +871,11 @@ class TestPmEveningSplit:
 
         明日の準備を寝る準備チェックリストへ移したため、按分の母数は4→3へ戻った。
         """
-        _seed_user(gold=0, exp=0)
-        routine_service.complete_step('daughter', 'pm', 'handwash', now=_at(14, 0))
-        routine_service.complete_step('daughter', 'pm', 'snack', now=_at(14, 5))
+        _seed_user('child', gold=0, exp=0)
+        routine_service.complete_step('child', 'pm', 'handwash', now=_at(14, 0))
+        routine_service.complete_step('child', 'pm', 'snack', now=_at(14, 5))
 
-        state = _state_after_deadlines('daughter', now=_at(18, 1))
+        state = _state_after_deadlines('child', now=_at(18, 1))
         pm = state['flows']['pm']
         assert pm['bonus_gold'] == round(150 * (2 / 3))
         assert pm['bonus_exp'] == round(30 * (2 / 3))
@@ -1739,11 +1740,12 @@ class TestCatchUpAfterDeadline:
         _state_after_deadlines('son', now=_at(17, 31))  # 締切通過
         routine_service.complete_step('son', 'pm', 'handwash', now=_at(18, 0))
         routine_service.complete_step('son', 'pm', 'unpack', now=_at(18, 5))
-        mock_trigger.assert_not_called()  # 宿題が残っているうちは解錠しない
+        routine_service.complete_step('son', 'pm', 'homework', now=_at(18, 10))
+        mock_trigger.assert_not_called()  # ピアノが残っているうちは解錠しない
 
-        state = routine_service.complete_step('son', 'pm', 'homework', now=_at(18, 10))
+        state = routine_service.complete_step('son', 'pm', 'piano', now=_at(18, 20))
         statuses = {x['key']: x['status'] for x in state['steps']}
-        assert statuses['homework'] == 'done'
+        assert statuses['piano'] == 'done'
         assert statuses['free'] == 'done'
         mock_trigger.assert_called_once_with("夕方の一本道を締切後に完了(追いつき)")
 
@@ -1762,13 +1764,13 @@ class TestCatchUpAfterDeadline:
 
     def test_catch_up_is_possible_even_after_the_flow_is_finished(self, isolated_db):
         """就寝まで終えた後でも、残った「まだだよ」は完了報告できる。"""
-        _seed_user(gold=0, exp=0)
-        _state_after_deadlines('daughter', now=_at(17, 31))
+        _seed_user('child', gold=0, exp=0)
+        _state_after_deadlines('child', now=_at(17, 31))
         for key in ('dinner', 'bath', 'nightclothes', 'nightteeth', 'tomorrow_prep'):
-            routine_service.complete_step('daughter', 'pm', key, now=_at(18, 0))
-        routine_service.complete_step('daughter', 'pm', 'sleep', now=_at(20, 0))
+            routine_service.complete_step('child', 'pm', key, now=_at(18, 0))
+        routine_service.complete_step('child', 'pm', 'sleep', now=_at(20, 0))
 
-        state = routine_service.complete_step('daughter', 'pm', 'homework', now=_at(20, 30))
+        state = routine_service.complete_step('child', 'pm', 'homework', now=_at(20, 30))
         statuses = {x['key']: x['status'] for x in state['steps']}
         assert statuses['homework'] == 'done'
         assert statuses['free'] == 'remind'  # 手洗い・おやつがまだなので自由時間は未達成
@@ -1823,7 +1825,7 @@ class TestCatchUpAfterDeadline:
         with pytest.raises(HTTPException):
             routine_service.complete_step('son', 'pm', 'free', now=_at(18, 0))
 
-        for key in ('handwash', 'unpack', 'homework'):
+        for key in ('handwash', 'unpack', 'homework', 'piano'):
             state = routine_service.complete_step('son', 'pm', key, now=_at(18, 5))
         assert {x['key']: x['status'] for x in state['steps']}['free'] == 'done'
         mock_trigger.assert_called_once_with("夕方の一本道を締切後に完了(追いつき)")
@@ -1855,13 +1857,13 @@ class TestBedtimeMissionMovedToSleepStep:
             routine_service.complete_step(user_id, 'pm', key, now=_at(18, 0))
 
     def test_child_sleep_step_grants_the_retired_quest_reward(self, isolated_db):
-        _seed_user(gold=0, exp=0)
+        _seed_user('child', gold=0, exp=0)
         # 子ども用フローは明日の準備も寝る準備チェックリストの一員。
-        _state_after_deadlines('daughter', now=_at(17, 31))
+        _state_after_deadlines('child', now=_at(17, 31))
         for key in ('dinner', 'bath', 'nightclothes', 'nightteeth', 'tomorrow_prep'):
-            routine_service.complete_step('daughter', 'pm', key, now=_at(18, 0))
+            routine_service.complete_step('child', 'pm', key, now=_at(18, 0))
 
-        state = routine_service.complete_step('daughter', 'pm', 'sleep', now=_at(21, 0))
+        state = routine_service.complete_step('child', 'pm', 'sleep', now=_at(21, 0))
         assert state['granted_gold'] == 70
         assert state['granted_exp'] == 50
 
@@ -1947,15 +1949,15 @@ class TestTvUnlockFiresOnlyAfterCommit:
 
 
 class TestSonPmFlow:
-    """智矢(son)の午後は「手洗い→給食袋・体操服・連絡物を出す→宿題」。
-    涼花(daughter)は従来どおり「手洗い→おやつ休憩→宿題」のまま。"""
+    """智矢(son)の午後は「手洗い→給食袋・体操服・連絡物を出す→宿題→ピアノ」。
+    涼花(daughter)は「手洗い→おやつ休憩→なぞり書き」。"""
 
     def test_son_pm_path_replaces_snack_with_unpack(self, isolated_db):
         _seed_user(user_id='son', role='role_child')
         _seed_user(user_id='daughter', role='role_child')
         son = routine_service.get_today_state('son', now=_at(14, 0))['flows']['pm']
         daughter = routine_service.get_today_state('daughter', now=_at(14, 0))['flows']['pm']
-        assert [s['key'] for s in son['steps']][:4] == ['handwash', 'unpack', 'homework', 'free']
+        assert [s['key'] for s in son['steps']][:5] == ['handwash', 'unpack', 'homework', 'piano', 'free']
         assert [s['key'] for s in daughter['steps']][:4] == ['handwash', 'snack', 'homework', 'free']
 
     def test_son_unpack_is_skipped_on_offdays(self, isolated_db):
@@ -1963,3 +1965,67 @@ class TestSonPmFlow:
         sat = routine_service.get_today_state('son', now=_saturday_at(14, 0))['flows']['pm']
         statuses = {s['key']: s['status'] for s in sat['steps']}
         assert statuses['handwash'] == 'done' and statuses['unpack'] == 'done'
+
+    def test_son_piano_comes_every_day(self, isolated_db):
+        """宿題が繰り越しで不要な土曜でも、ピアノは毎日出る(要件確認済み、2026-12-30)。"""
+        _seed_user(user_id='son', role='role_child')
+        for key in ('handwash', 'unpack', 'homework', 'piano'):
+            routine_service.complete_step('son', 'pm', key, now=_friday_at(14, 0))
+        sat = routine_service.get_today_state('son', now=_saturday_at(14, 0))['flows']['pm']
+        statuses = {s['key']: s['status'] for s in sat['steps']}
+        assert (statuses['homework'], statuses['piano'], statuses['free']) == ('done', 'current', 'locked')
+
+
+class TestDaughterPmFlow:
+    def test_no_tomorrow_prep_and_homework_is_tracing(self, isolated_db):
+        _seed_user()
+        pm = routine_service.get_today_state('daughter', now=_at(14, 0))['flows']['pm']
+        assert [s['key'] for s in pm['steps']] == [
+            'handwash', 'snack', 'homework', 'free', 'dinner', 'bath', 'nightclothes', 'nightteeth', 'sleep',
+        ]
+        assert pm['steps'][2]['label'] == 'なぞり書き'
+
+
+class TestFlowChangedDuringTheDay:
+    """ステップを足し引きしてデプロイした日に、変更前の定義で作られた当日行が残っている場合。"""
+
+    OLD_SON = ['handwash', 'unpack', 'homework', 'free', 'dinner', 'bath', 'nightclothes', 'nightteeth',
+               'tomorrow_prep', 'sleep']
+    OLD_DAUGHTER = ['handwash', 'snack', *OLD_SON[2:]]
+
+    def _seed_row(self, user_id, keys, statuses, index, in_free_time=0, bonus=0):
+        _seed_user(user_id=user_id, role='role_child')
+        with get_db_cursor(commit=True) as cur:
+            cur.execute(
+                "INSERT INTO routine_progress (user_id, flow_key, progress_date, current_step_index, in_free_time, "
+                "steps_status, skipped_keys, bonus_gold, bonus_exp, created_at, updated_at) "
+                "VALUES (?, 'pm', '2024-01-15', ?, ?, ?, '[]', ?, 0, 'x', 'x')",
+                (user_id, index, in_free_time, json.dumps(dict(zip(keys, statuses, strict=True))), bonus),
+            )
+
+    def test_free_time_is_kept_and_the_new_step_is_not_required(self, isolated_db):
+        self._seed_row('son', self.OLD_SON, ['done'] * 3 + ['current'] + ['locked'] * 6, 3, in_free_time=1)
+        pm = routine_service.get_today_state('son', now=_at(16, 0))['flows']['pm']
+        assert pm['in_free_time'] is True
+        assert pm['steps'][pm['current_step_index']]['key'] == 'free'
+
+    def test_deadline_bonus_is_not_granted_twice(self, isolated_db):
+        self._seed_row('son', self.OLD_SON, ['done'] * 4 + ['current'] * 5 + ['locked'], 4, bonus=150)
+        pm = _state_after_deadlines('son', now=_at(18, 0))['flows']['pm']
+        assert _user_balance('son')[0] == 0  # 締切のボーナスは変更前に付与済み
+        assert pm['steps'][pm['current_step_index']]['key'] == 'dinner'
+
+    def test_before_homework_goes_on_without_the_new_step(self, isolated_db):
+        self._seed_row('son', self.OLD_SON, ['done', 'done', 'current'] + ['locked'] * 7, 2)
+        assert routine_service.complete_step('son', 'pm', 'homework', now=_at(16, 0))['in_free_time'] is True
+
+    def test_removed_step_does_not_block_sleep(self, isolated_db):
+        """残りが「明日の準備」だけだったら、そのまま就寝へ進める。"""
+        self._seed_row('daughter', self.OLD_DAUGHTER, ['done'] * 8 + ['current', 'locked'], 4, bonus=150)
+        assert routine_service.complete_step('daughter', 'pm', 'sleep', now=_at(20, 0))['is_complete'] is True
+
+    def test_finished_day_stays_finished(self, isolated_db):
+        self._seed_row('daughter', self.OLD_DAUGHTER, ['done'] * 10, 10, bonus=150)
+        assert routine_service.get_today_state('daughter', now=_at(21, 0))['flows']['pm']['is_complete'] is True
+
+

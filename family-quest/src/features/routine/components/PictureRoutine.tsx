@@ -1,0 +1,133 @@
+// 「きょうのすごろく」の、文字が読めない子用の画面。すすみ方は RoutineFlow と同じで、見せ方だけを
+// 「大きな絵を押すと、花丸が付いて声が出る」に変えている。
+import React, { useRef } from 'react';
+import { RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
+import { getStepPicture } from '@/lib/pictureUi';
+import { speak } from '@/lib/speech';
+import StepPictureIcon from './StepPictureIcon';
+
+interface PictureRoutineProps {
+    flow: RoutineFlowState;
+    onCompleteStep: (stepKey: string) => void;
+    isCompleting?: boolean;
+    // 横画面の4人パネル用に小さく表示する。
+    compact?: boolean;
+}
+
+// 続けて押したときに、付けたばかりの花丸を外したり、同じ場所に出た次の絵まで押したりしないための間隔。
+const REPEAT_TAP_MS = 800;
+
+const PictureTile: React.FC<{
+    step: RoutineStep;
+    size: 'normal' | 'compact' | 'hero';
+    disabled: boolean;
+    onTap: (step: RoutineStep) => void;
+}> = ({ step, size, disabled, onTap }) => {
+    const { emoji, word } = getStepPicture(step);
+    const isDone = step.status === 'done';
+    const sizeClass = {
+        hero: 'w-full py-6 text-[7rem]',
+        normal: 'aspect-square text-7xl',
+        compact: 'aspect-square text-5xl',
+    }[size];
+    return (
+        <button
+            type="button"
+            aria-label={word}
+            aria-pressed={isDone}
+            disabled={disabled}
+            onClick={() => onTap(step)}
+            className={`relative flex flex-col items-center justify-center gap-1 rounded-3xl border-4 transition-transform active:scale-95 ${sizeClass} ${isDone
+                ? 'bg-amber-200 border-yellow-400'
+                : 'bg-amber-50 border-white'}`}
+        >
+            <StepPictureIcon emoji={emoji} />
+            <span className="text-xs font-bold text-gray-600">{word}</span>
+            {isDone && (
+                <span aria-hidden="true" className={`absolute right-0 top-0 leading-none ${size === 'compact' ? 'text-4xl' : 'text-6xl'}`}>💮</span>
+            )}
+        </button>
+    );
+};
+
+/** 昼の道のり。どこまで来たかと、次に何があるかを小さな絵で見せる。 */
+const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> = ({ steps, compact }) => (
+    <div aria-hidden="true" className="flex items-center justify-center gap-1.5">
+        {steps.map((step, index) => (
+            <React.Fragment key={step.key}>
+                {index > 0 && <span className="h-1 w-2 rounded bg-gray-500" />}
+                <span
+                    className={`flex items-center justify-center rounded-full ${compact ? 'h-9 w-9 text-lg' : 'h-14 w-14 text-3xl'} ${{
+                        done: 'bg-amber-200',
+                        current: 'bg-white ring-4 ring-yellow-400',
+                        remind: 'bg-gray-700 opacity-60 grayscale',
+                        locked: 'bg-gray-700 opacity-60 grayscale',
+                    }[step.status]}`}
+                >
+                    <StepPictureIcon emoji={getStepPicture(step).emoji} />
+                </span>
+            </React.Fragment>
+        ))}
+    </div>
+);
+
+const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {
+    const done = `${getStepPicture(step).word}、できたね！`;
+    if (step.key === 'sleep') return 'おやすみなさい';
+    const rest = flow.steps.filter((s) => s.is_checklist && s.key !== step.key && s.status !== 'done');
+    if (step.is_checklist && rest.length === 0) return `${done} ぜんぶ できた！`;
+    return done;
+};
+
+const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, isCompleting, compact = false }) => {
+    const lastTapRef = useRef(0);
+    if (!flow.started || flow.is_complete) return null;
+
+    const steps = flow.steps.filter((step) => !step.hidden);
+    const checklist = steps.filter((step) => step.is_checklist);
+    const isChecklistOpen = checklist.some((step) => step.status !== 'locked');
+    const current = steps.find((step) => !step.is_checklist && step.status === 'current');
+    const checkpointIndex = steps.findIndex((step) => step.is_checkpoint);
+
+    const handleTap = (step: RoutineStep) => {
+        const now = Date.now();
+        if (now - lastTapRef.current < REPEAT_TAP_MS) return;
+        lastTapRef.current = now;
+        if (step.status !== 'done') speak(praise(flow, step));
+        onCompleteStep(step.key);
+    };
+    const hero = current && !current.is_checkpoint && (
+        <PictureTile key={current.key} step={current} size="hero" disabled={!!isCompleting} onTap={handleTap} />
+    );
+
+    // 昼は、道のりと「いま やるもの」を1つだけ。自由時間に入ったら道のりだけを残す。
+    if (!isChecklistOpen) {
+        return (
+            <div className="flex flex-col gap-3 rounded-2xl border border-purple-700 bg-purple-950/50 p-3">
+                <PictureRoad steps={steps.slice(0, checkpointIndex + 1)} compact={compact} />
+                {hero}
+            </div>
+        );
+    }
+
+    // 朝と夜は、順番のない絵を並べる。昼にやり残したもの(remind)も、ここで終わらせられる。
+    const leftovers = steps.filter((step) => !step.is_checklist && !step.is_checkpoint && step.status === 'remind');
+    return (
+        <div className="flex flex-col gap-3 rounded-2xl border border-yellow-700 bg-yellow-950/40 p-3">
+            {hero}
+            <div className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-3'}`}>
+                {[...checklist, ...leftovers].map((step) => (
+                    <PictureTile
+                        key={step.key}
+                        step={step}
+                        size={compact ? 'compact' : 'normal'}
+                        disabled={!!isCompleting}
+                        onTap={handleTap}
+                    />
+                ))}
+            </div>
+        </div>
+    );
+};
+
+export default PictureRoutine;

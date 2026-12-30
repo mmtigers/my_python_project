@@ -92,7 +92,7 @@ WEEKEND_DAYS = {5, 6}
 FULL_BONUS_GOLD = 150
 FULL_BONUS_EXP = 30
 
-# 子ども(智矢・涼花)用のフローセット。大人には別セットを出す(ROUTINE_FLOW_SETS・
+# 子ども用の標準のフローセット(智矢・涼花には、これを元にした専用のものを出す)。大人には別セットを出す(ROUTINE_FLOW_SETS・
 # get_flow_set参照)。get_flow_setのフォールバック先でもあるため名前は据え置く。
 ROUTINE_FLOWS: dict[str, RoutineFlow] = {
     'am': {
@@ -287,7 +287,9 @@ ADULT_DEFAULT_ROUTINE_FLOWS = _build_adult_flows([
 # - amの休日だけ出る朝のプリント: 表示名を「朝のプリント1枚で100点をとる」に変えた(要件)。
 #   key('print')・報酬按分・平日スキップは子ども用と同一で、変えるのは label だけ
 #   (進捗DBは key で保存しているため、既存の進捗はそのまま引き継がれる)。
-# 涼花は対象外で、従来どおり ROUTINE_FLOWS(おやつ休憩あり・「朝のプリント1枚」)のまま。
+# - pmの宿題のすぐ後に「ピアノの練習」を足した(要件確認済み、2026-12-30)。休日も毎日出し、
+#   歯車で遊ぶ条件にも入れる(services/quest/gear_service.py)。とくべつガチャは宿題だけで引ける。
+# 涼花は対象外(DAUGHTER_ROUTINE_FLOWS)。
 _SON_AM_STEPS: List[RoutineStep] = [
     {**step, 'label': '朝のプリント1枚で100点をとる'} if step['key'] == 'print' else step
     for step in ROUTINE_FLOWS['am']['steps']
@@ -298,17 +300,33 @@ _SON_AM_STEPS: List[RoutineStep] = [
 # 2026-11-21)。宿題などを終えてから自由時間に入る流れは他の平日と同じ。
 SON_ACCORDION_WEEKDAY = 4  # 金曜
 SON_ACCORDION_CHECKPOINT_TIME = '19:00'
+_SON_PIANO_STEP: RoutineStep = {'key': 'piano', 'label': 'ピアノの練習', 'icon_key': 'piano', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': False, 'checklist': False}
 _SON_PM_STEPS: List[RoutineStep] = [
     {'key': 'unpack', 'label': '給食袋・体操服・連絡物を出す', 'icon_key': 'unpack', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': True, 'weekend_carryover': False, 'checklist': False}
     if step['key'] == 'snack'
     else {**step, 'weekday_checkpoint_overrides': {SON_ACCORDION_WEEKDAY: SON_ACCORDION_CHECKPOINT_TIME}}
     if step['key'] == 'free'
     else step
-    for step in ROUTINE_FLOWS['pm']['steps']
+    for base_step in ROUTINE_FLOWS['pm']['steps']
+    for step in ([base_step, _SON_PIANO_STEP] if base_step['key'] == 'homework' else [base_step])
 ]
 SON_ROUTINE_FLOWS: dict[str, RoutineFlow] = {
     'am': {**ROUTINE_FLOWS['am'], 'steps': _SON_AM_STEPS},
     'pm': {**ROUTINE_FLOWS['pm'], 'steps': _SON_PM_STEPS},
+}
+
+# 涼花(daughter)用。画面は絵で操作する(family-quest の PictureRoutine.tsx)。子ども用フローとの
+# 違いはpmの2点だけ(要件確認済み、2026-12-30):
+# - 「宿題」の表示名を「なぞり書き」にした。keyは'homework'のままで、とくべつガチャの条件も同じ。
+# - 登校していないので「明日の準備」を無くした。
+_DAUGHTER_PM_STEPS: List[RoutineStep] = [
+    {**step, 'label': 'なぞり書き'} if step['key'] == 'homework' else step
+    for step in ROUTINE_FLOWS['pm']['steps']
+    if step['key'] != 'tomorrow_prep'
+]
+DAUGHTER_ROUTINE_FLOWS: dict[str, RoutineFlow] = {
+    'am': ROUTINE_FLOWS['am'],
+    'pm': {**ROUTINE_FLOWS['pm'], 'steps': _DAUGHTER_PM_STEPS},
 }
 
 # user_id → その人のフローセット。ここに無いユーザーは role で解決する(get_flow_set)。
@@ -316,6 +334,7 @@ ROUTINE_FLOW_SETS: dict[str, dict[str, RoutineFlow]] = {
     'dad': DAD_ROUTINE_FLOWS,
     'mom': MOM_ROUTINE_FLOWS,
     'son': SON_ROUTINE_FLOWS,
+    'daughter': DAUGHTER_ROUTINE_FLOWS,
 }
 
 ROLE_ADULT = 'role_adult'

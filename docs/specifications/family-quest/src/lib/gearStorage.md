@@ -13,8 +13,8 @@
 
 ## 2. ファイルの概要
 
-* 歯車アプリが localStorage に残す記録から、今日の残り時間だけを読む。書き込みはしない。
-* 根拠: `// 入口のカードに出す「きょうの残り時間」だけを読む。書き込みは歯車アプリ側だけが行う。` (行番号: 2 / 抜粋: "// 入口のカードに出す「きょうの残り時間」だけを読む。書き込みは歯車アプリ側だけが行う。")
+* 遊びのアプリ（歯車・ぬいぐるみ）が localStorage に残す記録から、今日の残り時間だけを読む。書き込みはしない。
+* 根拠: `// 入口のカードに出す「きょうの残り時間」だけを読む。書き込みはアプリ側だけが行う。` (行番号: 2 / 抜粋: "// 入口のカードに出す「きょうの残り時間」だけを読む。書き込みはアプリ側だけが行う。")
 
 ## 3. 外部依存関係
 
@@ -28,22 +28,22 @@
 
 | 名称 | 理由 | 根拠 |
 | --- | --- | --- |
-| `localStorage` の記録 | 歯車アプリ（`public/gear/index.html`）が書くため | 根拠: `const GEAR_SAVE_KEY_PREFIX = ` (行番号: 4 / 抜粋: "const GEAR_SAVE_KEY_PREFIX = ") |
+| `localStorage` の記録 | `public/gear/index.html`・`public/nui/index.html` が書くため | 根拠: `window.localStorage.getItem(`${saveKeyPrefix}${userId}`)` (行番号: 8 / 抜粋: "window.localStorage.getItem(`${saveKeyPrefix}${userId}`)") |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
 ### `readGearSecondsLeft`
 
 * **役割**: その人が今日あと何秒遊べるかを返す。
-* 根拠: `export function readGearSecondsLeft(` (行番号: 7 / 抜粋: "export function readGearSecondsLeft(")
-* **引数/リクエスト**: `userId`、`date`、`dailyLimitSeconds`
-* 根拠: `export function readGearSecondsLeft(` (行番号: 7 / 抜粋: "export function readGearSecondsLeft(")
+* 根拠: `export function readGearSecondsLeft(` (行番号: 6 / 抜粋: "export function readGearSecondsLeft(")
+* **引数/リクエスト**: `saveKeyPrefix`（アプリごとのキーの頭）、`userId`、`date`、`dailyLimitSeconds`
+* 根拠: `export function readGearSecondsLeft(` (行番号: 6 / 抜粋: "export function readGearSecondsLeft(")
 * **戻り値/レスポンス**: 残り秒数（0以上）。記録が無い・前の日のものなら `dailyLimitSeconds`
-* 根拠: `return Math.max(0, dailyLimitSeconds + extended - played);` (行番号: 14 / 抜粋: "return Math.max(0, dailyLimitSeconds + extended - played);")
+* 根拠: `return Math.max(0, dailyLimitSeconds + extended - played);` (行番号: 13 / 抜粋: "return Math.max(0, dailyLimitSeconds + extended - played);")
 * **副作用**: なし
-* 根拠: `export function readGearSecondsLeft(` (行番号: 7 / 抜粋: "export function readGearSecondsLeft(")
+* 根拠: `export function readGearSecondsLeft(` (行番号: 6 / 抜粋: "export function readGearSecondsLeft(")
 * **エラーハンドリング**: 読み取り・解析の失敗時は `dailyLimitSeconds` を返す
-* 根拠: `} catch {` (行番号: 15 / 抜粋: "} catch {")
+* 根拠: `} catch {` (行番号: 14 / 抜粋: "} catch {")
 
 ## 5. 処理フロー図
 
@@ -69,8 +69,8 @@ graph TD
 
 ## 8. 保守上の注意点
 
-* キーの形と `d`/`ps`/`ex` の意味は歯車アプリ側と揃える必要がある。
-* 根拠: `// キーの形と d/ps/ex の意味は public/gear/index.html の KEY・load() と揃えること。` (行番号: 3 / 抜粋: "// キーの形と d/ps/ex の意味は public/gear/index.html の KEY・load() と揃えること。")
+* キーの形と `d`/`ps`/`ex` の意味は各アプリ側と揃える必要がある。
+* 根拠: `// キーの形(lib/playApp.ts)と d/ps/ex の意味は、各アプリの KEY・load() と揃えること。` (行番号: 3 / 抜粋: "// キーの形(lib/playApp.ts)と d/ps/ex の意味は、各アプリの KEY・load() と揃えること。")
 
 ## 9. 不明事項一覧
 

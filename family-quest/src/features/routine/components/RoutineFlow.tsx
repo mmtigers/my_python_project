@@ -10,7 +10,7 @@ import { Bell, Check, Clock, Coins, LucideIcon } from 'lucide-react';
 import {
     Droplet, UtensilsCrossed, Shirt, Sparkles, Star,
     Waves, Cookie, Pencil, BedDouble, Bath, ShowerHead, Backpack,
-    CookingPot, Briefcase, Sofa, FileText, PackageOpen,
+    CookingPot, Briefcase, Sofa, FileText, PackageOpen, Music,
 } from 'lucide-react';
 import { RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
 
@@ -42,6 +42,8 @@ const ICONS: Record<string, LucideIcon> = {
     print: FileText,
     // 智矢の午後の「給食袋・体操服・連絡物を出す」(routine_data.py SON_ROUTINE_FLOWS)。
     unpack: PackageOpen,
+    // 智矢の宿題の後の「ピアノの練習」(同上)。
+    piano: Music,
 };
 
 const THEME = {

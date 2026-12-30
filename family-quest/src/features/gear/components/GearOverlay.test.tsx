@@ -12,7 +12,7 @@ import GearOverlay from './GearOverlay';
 
 const SON = { user_id: 'son', name: 'son', role: 'role_child', level: 1, exp: 0, gold: 0 } as User;
 const OPEN: GearState = { date: '2026-11-10', can_play: true, daily_limit_seconds: 300, special_draws_left: 0, special_kinds: [] };
-const frame = () => screen.getByTitle('ぐるぐるギア') as HTMLIFrameElement;
+const frame = () => screen.getByTitle('はぐるまで あそぶ') as HTMLIFrameElement;
 const post = (init: MessageEventInit) => act(() => { window.dispatchEvent(new MessageEvent('message', init)); });
 
 beforeEach(() => { mocks.gear = OPEN; });

@@ -1,0 +1,127 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>ぬいぐるみの おへや</title>
+<!--
+  涼花の「ぬいぐるみの おへや」の中身。文字が読めなくても、絵を押すだけで着せ替えとガチャができる。
+  public/gear/index.html(はぐるまで あそぶ)と同じく React を使わない1ファイルで、GearOverlay.tsx が iframe で開く。
+  受け取り: window.name に JSON {u:人のID, day:今日(サーバーの日付), limit:1日に遊べる秒数, play:いま遊べるか,
+            sp:{left:ガチャを引ける回数, owned:これまでに引いた種類}}
+  やりとり: 親→子 {gear:1,t:'save'}(ほぞんして とじて) / 子→親 {gear:1,t:'close'}(とじてよい)
+            ガチャ: 子→親 {gear:1,t:'draw'} / 親→子 {gear:1,t:'drawn',k:種類}(だめなら k:null)。何が出るかはサーバーが決める
+  記録: localStorage の 'famiq-nui-v1-<人のID>' に、着せた服と遊んだ時間(d=日付 ps=遊んだ秒 ex=延ばした秒)。
+        持っているものは DB が正なので保存しない。残り時間は src/lib/gearStorage.ts も同じ記録から計算する。
+-->
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}body{font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#6b4a3a;background:#fbe3dc;margin:0;display:flex;flex-direction:column;overflow:hidden;position:relative;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:4px solid #3b82c4;outline-offset:2px}
+.room{flex:1;min-height:0;position:relative;background:linear-gradient(#cfe8e4 0 74%,#e9c9a3 74%)}
+.room:before{content:"";position:absolute;left:12%;right:12%;bottom:5%;height:21%;border-radius:50%;background:#f7a9a0;box-shadow:inset 0 0 0 9px #fbd0c6}
+#doll{position:absolute;inset:3% 0 7%;width:100%;height:90%;background:none;display:grid;place-items:center}#doll svg{height:100%;max-width:100%}
+.hop{animation:hop .55s}@keyframes hop{30%{transform:translateY(-7%) rotate(-3deg)}60%{transform:translateY(0) scale(1.04,.95)}80%{transform:rotate(2deg)}}
+#gb{position:absolute;right:10px;top:10px;width:92px;height:104px;background:none}#gb svg{width:100%;height:100%}#gb:not(.on){display:none}#gb.on{animation:wig 1.6s infinite}
+@keyframes wig{0%,60%,100%{transform:none}70%{transform:rotate(-7deg)}80%{transform:rotate(7deg)}90%{transform:rotate(-4deg)}}
+.shelf{background:#fffaf3;padding:10px 12px max(12px,env(safe-area-inset-bottom));border-top:6px solid #c98f63;display:flex;flex-direction:column;gap:12px}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;justify-items:center}
+.c{width:min(100%,9.6vh,96px);aspect-ratio:1;border-radius:20px;background:#fdeee4;border:4px solid transparent;display:grid;place-items:center;padding:0;overflow:hidden}.c svg{width:86%;height:86%}.c.on{border-color:#ef7d7d;background:#fff}
+.c.no{background:#f1e9e0;cursor:default}.c.no svg{filter:brightness(0);opacity:.13}
+#ov{position:absolute;inset:0;background:#f7a9a0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:5}#ov.on{display:flex}
+#ov svg{width:min(76%,42vh)}#ov p{font-weight:800;font-size:24px;color:#fff;text-shadow:0 2px 0 #c9665f}
+.big{width:128px;height:88px;border-radius:44px;background:#fff;font-size:46px;box-shadow:0 6px 0 #d9857d}.big:active{transform:translateY(4px);box-shadow:0 2px 0 #d9857d}
+.pop{animation:pop .5s}@keyframes pop{0%{transform:scale(.2)}70%{transform:scale(1.12)}}.spin{animation:shk .9s}@keyframes shk{20%,60%{transform:rotate(-5deg)}40%,80%{transform:rotate(5deg)}}
+#bk{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));width:72px;height:60px;border-radius:30px;background:#fff;font-size:34px;box-shadow:0 4px 0 #a9cdc7;z-index:2}
+#tb{position:absolute;left:96px;right:116px;top:max(30px,env(safe-area-inset-top));height:14px;border-radius:7px;background:#fff;overflow:hidden}#tb i{display:block;height:100%;background:#ef7d7d;border-radius:7px}
+#sl{position:absolute;inset:0;background:#2a3578;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:6;color:#fff}#sl.on{display:flex}#sl svg{height:46vh;max-width:80vw}#sl p{font-weight:800;font-size:22px}
+#sl .moon{font-size:64px;line-height:1}#pl2{min-height:44px;padding:8px 16px;border-radius:22px;background:#47529a;color:#e5e7ff;font-size:14px}
+@media(orientation:landscape){body{flex-direction:row}.shelf{width:46%;border-top:0;border-left:6px solid #c98f63;justify-content:center;overflow-y:auto}.c{width:min(100%,18vh,110px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div class="room"><button id="bk" aria-label="ファミクエに もどる">🏠</button><div id="tb" aria-hidden="true"><i></i></div><button id="doll" aria-label="ぬいぐるみ"></button><button id="gb" aria-label="ガチャ"></button></div>
+<div class="shelf"><div class="row" id="pl"></div><div class="row" id="cl"></div></div>
+<div id="ov" role="dialog" aria-label="ガチャ"><div id="ob" style="display:contents"></div></div>
+<div id="sl"><span class="moon" aria-hidden="true">🌙</span><div id="sd" style="display:contents"></div><p>きょうは ここまで。また あした</p><button class="big" id="sbk" aria-label="ファミクエに もどる">🏠</button><button id="pl2">おうちの人：3秒 長押しで 5分のばす</button></div>
+<script>
+let CFG={u:'guest',day:'',limit:300,play:true,sp:null};try{Object.assign(CFG,JSON.parse(window.name||'{}'))}catch(e){}
+const send=t=>{try{parent.postMessage({gear:1,t},location.origin)}catch(e){}};
+const $=i=>document.getElementById(i),L='stroke="#6b4a3a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
+const P={kuma:['くまさん','#d9a066','#f6dcb8'],usagi:['うさぎさん','#fbf3ee','#f8b9bd'],neko:['ねこさん','#f3c06b','#fff1d6'],inu:['わんちゃん','#f5e6d0','#fffaf0'],panda:['パンダさん','#fffdf8','#fff'],hiyoko:['ひよこさん','#ffd95a','#ffe99a'],zou:['ぞうさん','#a9c4de','#cfe0ef']};
+const ears={
+kuma:(a,b)=>[78,222].map(x=>`<circle cx="${x}" cy="62" r="30" fill="${a}" ${L}/><circle cx="${x}" cy="64" r="15" fill="${b}"/>`).join(''),
+usagi:(a,b)=>[[108,-9],[192,9]].map(([x,r])=>`<g transform="rotate(${r} ${x} 60)"><ellipse cx="${x}" cy="24" rx="23" ry="60" fill="${a}" ${L}/><ellipse cx="${x}" cy="26" rx="11" ry="42" fill="${b}"/></g>`).join(''),
+neko:(a,b)=>`<path d="M74 92 76 26 134 58Z M226 92 224 26 166 58Z" fill="${a}" ${L}/><path d="M86 72 87 46 112 60Z M214 72 213 46 188 60Z" fill="#f8b9bd"/>`,
+inu:()=>'',
+panda:()=>[78,222].map(x=>`<circle cx="${x}" cy="62" r="29" fill="#574a48" ${L}/>`).join(''),
+hiyoko:a=>`<path d="M138 48Q126 20 146 24 150 4 158 24 176 20 162 48Z" fill="${a}" ${L}/>`,
+zou:(a,b)=>[52,248].map(x=>`<ellipse cx="${x}" cy="118" rx="46" ry="54" fill="${a}" ${L}/><ellipse cx="${x}" cy="120" rx="27" ry="35" fill="#f5c3cb"/>`).join('')};
+const face={
+kuma:b=>`<ellipse cx="150" cy="148" rx="32" ry="25" fill="${b}"/>`,usagi:()=>'',neko:b=>`<ellipse cx="150" cy="150" rx="32" ry="21" fill="${b}"/><path d="M82 138 60 133M82 150 60 152M218 138 240 133M218 150 240 152" ${L}/>`,
+inu:b=>`<ellipse cx="150" cy="148" rx="34" ry="26" fill="${b}"/><path d="M72 76Q36 86 48 148 58 172 78 146 84 108 98 74Z M228 76Q264 86 252 148 242 172 222 146 216 108 202 74Z" fill="#b57b4f" ${L}/>`,
+panda:()=>`<ellipse cx="116" cy="122" rx="21" ry="25" fill="#574a48" transform="rotate(24 116 122)"/><ellipse cx="184" cy="122" rx="21" ry="25" fill="#574a48" transform="rotate(-24 184 122)"/>`,hiyoko:()=>'',zou:()=>''};
+const nose=k=>k==='hiyoko'?`<path d="M132 142Q150 128 168 142 150 162 132 142Z" fill="#f59a3c" ${L}/>`:k==='zou'?`<path d="M136 134Q132 186 158 192 176 193 174 180 160 182 162 134" fill="#a9c4de" ${L}/>`:`<ellipse cx="150" cy="138" rx="10" ry="7" fill="${k==='usagi'||k==='neko'?'#ef8f97':'#5a3d33'}"/><path d="M150 146V153M136 154Q143 164 150 154 157 164 164 154" fill="none" ${L}/>`;
+// 服: [なまえ, ばしょ, うしろ, からだ/あたま]
+const C={
+ribbon:['リボン','head','',`<path d="M150 50 104 26Q92 52 106 76ZM150 50 196 26Q208 52 194 76Z" fill="#ef6b7b" ${L}/><circle cx="150" cy="51" r="13" fill="#ff98a4" ${L}/>`],
+crown:['かんむり','head','',`<path d="M102 62 96 14 126 36 150 4 174 36 204 14 198 62Z" fill="#ffd34d" ${L}/><circle cx="150" cy="45" r="8" fill="#ef6b7b"/><circle cx="122" cy="49" r="5" fill="#59b7c9"/><circle cx="178" cy="49" r="5" fill="#59b7c9"/>`],
+ichigo:['いちごの ぼうし','head','',`<path d="M82 74Q84 4 150 2 216 4 218 74 150 52 82 74Z" fill="#ef5a5f" ${L}/><path d="M150 14Q124 30 112 10 134 12 150-10 166 12 188 10 176 30 150 14Z" fill="#6fb96a" ${L}/><g fill="#ffe9a8"><circle cx="112" cy="42" r="4"/><circle cx="138" cy="46" r="4"/><circle cx="166" cy="42" r="4"/><circle cx="190" cy="48" r="4"/></g>`],
+hana:['おはなの かんむり','head','',`<path d="M88 70Q150 30 212 70" fill="none" stroke="#6fb96a" stroke-width="9"/>`+[[90,68,'#fff'],[118,53,'#f8a5c0'],[150,48,'#ffd34d'],[182,53,'#f8a5c0'],[210,68,'#fff']].map(([x,y,c])=>`<g fill="${c}" stroke="#6b4a3a" stroke-width="2">${[0,72,144,216,288].map(r=>`<circle cx="${x}" cy="${y-9}" r="8" transform="rotate(${r} ${x} ${y})"/>`).join('')}<circle cx="${x}" cy="${y}" r="5" fill="#f59a3c"/></g>`).join('')],
+dress:['ピンクの ドレス','body','',`<path d="M112 206Q150 222 188 206L198 250 232 304Q150 332 68 304L102 250Z" fill="#f79ab3" ${L}/><path d="M102 250Q150 266 198 250" fill="none" stroke="#fff" stroke-width="8"/><path d="M74 300Q88 288 100 304 114 292 126 309 138 298 150 311 162 298 174 309 186 292 200 304 212 288 226 300" fill="none" stroke="#fff" stroke-width="6"/>`],
+hoshi:['ほしの ふく','body','',`<path d="M108 208Q150 224 192 208L212 290Q150 312 88 290Z" fill="#5f8fc9" ${L}/><path d="M150 234 157 250 175 252 161 263 166 281 150 271 134 281 139 263 125 252 143 250Z" fill="#ffe07a"/>`],
+muffler:['マフラー','neck','',`<path d="M94 196Q150 226 206 196L210 216Q150 246 90 216Z" fill="#6fb96a" ${L}/><path d="M176 222 202 214 214 276 186 282Z" fill="#6fb96a" ${L}/><path d="M184 246 207 241M188 264 211 259" stroke="#fff" stroke-width="6"/>`],
+hane:['ようせいの はね','back',`<g fill="#cdeef5" fill-opacity=".95" ${L}><path d="M118 236Q28 150 10 218 8 262 112 254Z"/><path d="M182 236Q272 150 290 218 292 262 188 254Z"/><path d="M114 252Q30 262 48 304 74 324 124 268Z"/><path d="M186 252Q270 262 252 304 226 324 176 268Z"/></g>`,'']};
+const doll=(k,w={})=>{const [,a,b]=P[k],dk=k==='panda'?'#574a48':a,g=s=>w[s]?C[w[s]]:0;
+return `<svg viewBox="0 -44 300 396" aria-hidden="true">${g('back')?g('back')[2]:''}
+<ellipse cx="112" cy="316" rx="29" ry="25" fill="${dk}" ${L}/><ellipse cx="188" cy="316" rx="29" ry="25" fill="${dk}" ${L}/>
+<ellipse cx="150" cy="258" rx="62" ry="64" fill="${a}" ${L}/><ellipse cx="150" cy="268" rx="37" ry="40" fill="${b}"/>
+${g('body')?g('body')[3]:''}
+<ellipse cx="86" cy="244" rx="19" ry="36" fill="${dk}" ${L} transform="rotate(32 86 244)"/><ellipse cx="214" cy="244" rx="19" ry="36" fill="${dk}" ${L} transform="rotate(-32 214 244)"/>
+${ears[k](a,b)}<ellipse cx="150" cy="122" rx="88" ry="78" fill="${a}" ${L}/>${face[k](b)}
+<g fill="${k==='panda'?'#fff':'none'}"><circle cx="118" cy="122" r="11"/><circle cx="182" cy="122" r="11"/></g><g fill="#3d2a24"><circle cx="118" cy="122" r="8.5"/><circle cx="182" cy="122" r="8.5"/></g><g fill="#fff"><circle cx="121" cy="119" r="3"/><circle cx="185" cy="119" r="3"/></g>
+<g fill="#f59a96" opacity=".65"><ellipse cx="92" cy="148" rx="13" ry="8"/><ellipse cx="208" cy="148" rx="13" ry="8"/></g>${nose(k)}
+${g('neck')?g('neck')[3]:''}${g('head')?g('head')[3]:''}</svg>`};
+const vb={head:'70 -24 160 112',body:'56 192 188 140',neck:'78 180 146 114',back:'0 166 300 160'};
+const cloth=k=>`<svg viewBox="${vb[C[k][1]]}" aria-hidden="true">${C[k][2]}${C[k][3]}</svg>`;
+const mach=o=>`<svg viewBox="0 0 200 226" aria-hidden="true"><rect x="28" y="112" width="144" height="100" rx="22" fill="#ef7d7d" ${L}/><circle cx="100" cy="72" r="64" fill="#e8f6f6" ${L}/><g ${L} stroke-width="3"><circle cx="70" cy="98" r="17" fill="#ffd95a"/><circle cx="104" cy="106" r="17" fill="#f79ab3"/><circle cx="134" cy="92" r="17" fill="#8cc7d9"/><circle cx="88" cy="68" r="17" fill="#9ad08f"/><circle cx="120" cy="62" r="17" fill="#ffb27a"/></g><circle cx="76" cy="164" r="22" fill="#fff" ${L}/><path d="M60 164H92" ${L} stroke-width="8"/><rect x="112" y="150" width="42" height="40" rx="10" fill="#8a3f3c" ${L}/></svg>`;
+const heart=`<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M20 100A80 80 0 0 1 180 100Z" fill="#ffd95a" ${L}/><path d="M20 100A80 80 0 0 0 180 100Z" fill="#fff" ${L}/><path d="M100 146 76 122A15 15 0 0 1 100 106 15 15 0 0 1 124 122Z" fill="#ef6b7b"/></svg>`;
+const START=['kuma','usagi','ribbon','dress'];
+const GACHA=['neko','inu','panda','hiyoko','zou','crown','ichigo','hana','hoshi','muffler','hane'];// サーバーの PLUSH_KINDS と同じ
+const own=new Set(START.concat((CFG.sp&&CFG.sp.owned||[]).filter(k=>GACHA.includes(k))));
+let left=CFG.sp&&CFG.sp.left|0;
+const KEY='famiq-nui-v1-'+CFG.u;
+const S=(()=>{let s=null;try{s=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+ s=s&&typeof s==='object'?s:{};const o={cur:P[s.cur]&&own.has(s.cur)?s.cur:'kuma',wear:{},d:String(s.d||''),ps:Math.max(0,+s.ps||0),ex:Math.max(0,+s.ex||0)};
+ for(const p in P){const w=s.wear&&s.wear[p];o.wear[p]={};if(w&&typeof w==='object')for(const k of Object.values(w))if(C[k]&&own.has(k))o.wear[p][C[k][1]]=k}
+ if(!s.wear)o.wear.kuma={head:'ribbon'};
+ if(CFG.day>o.d){o.d=CFG.day;o.ps=o.ex=0}return o})();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.pitch=1.2;speechSynthesis.speak(u)}catch(e){}};
+function hop(){const s=$('doll').firstElementChild;s.classList.remove('hop');void s.getBoundingClientRect();s.classList.add('hop')}
+const sort=o=>Object.keys(o).sort((a,b)=>own.has(b)-own.has(a));
+function draw(){const w=S.wear[S.cur];$('doll').innerHTML=doll(S.cur,w);$('gb').innerHTML=mach();$('gb').classList.toggle('on',left>0);
+$('pl').innerHTML=sort(P).map(k=>own.has(k)?`<button class="c ${k===S.cur?'on':''}" data-p="${k}" aria-pressed="${k===S.cur}" aria-label="${P[k][0]}">${doll(k,S.wear[k])}</button>`:`<div class="c no">${doll(k)}</div>`).join('');
+$('cl').innerHTML=sort(C).map(k=>own.has(k)?`<button class="c ${w[C[k][1]]===k?'on':''}" data-c="${k}" aria-pressed="${w[C[k][1]]===k}" aria-label="${C[k][0]}">${cloth(k)}</button>`:`<div class="c no">${cloth(k)}</div>`).join('')}
+$('pl').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.cur=b.dataset.p;save();draw();hop();say(P[S.cur][0])};
+$('cl').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c,s=C[k][1],w=S.wear[S.cur];if(w[s]===k)delete w[s];else{w[s]=k;say(C[k][0]+'、かわいいね！')}save();draw();hop()};
+$('doll').onclick=()=>{hop();say(['ぎゅー！','だいすき！','あそぼう！'][Math.random()*3|0])};
+/* ---------- ガチャ ---------- */
+let step='',waitT=0,spinT=0,got;const big=(e,l)=>`<button class="big" aria-label="${l}">${e}</button>`;
+const once=!CFG.play;// 遊べない時間は ガチャだけ ひいて もどる
+function openG(){step='m';$('ob').innerHTML=mach()+'<p>ガチャを まわそう</p>'+big('👆','まわす');$('ov').classList.add('on')}
+$('gb').onclick=()=>{openG();say('ガチャを まわそう')};
+function drawn(k){if(step!=='w')return;clearTimeout(waitT);
+ if(!GACHA.includes(k)){step='m';$('ob').innerHTML=mach()+'<p>いまは ひけなかったよ。もういちど</p>'+big('👆','もういちど');say('いまは ひけなかったよ。もういちど やってみてね');return}
+ got=k;setTimeout(()=>{step='c';$('ob').innerHTML=heart+'<p>なにが でるかな？</p>'+big('👆','あける');$('ob').firstElementChild.classList.add('pop')},Math.max(0,900-(performance.now()-spinT)))}
+$('ov').onclick=e=>{
+ if(step==='m'){step='w';spinT=performance.now();$('ob').firstElementChild.classList.add('spin');waitT=setTimeout(()=>drawn(null),12000);send('draw')}
+ else if(step==='c'){step='r';left--;own.add(got);const n=P[got]?P[got][0]:C[got][0];$('ob').innerHTML=(P[got]?doll(got):cloth(got))+`<p>${n}が きたよ！</p>`+big('🏠',once?'ファミクエに もどる':'おへやへ');$('ob').firstElementChild.classList.add('pop');say(n+'が きたよ！');if(P[got])S.cur=got;else S.wear[S.cur][C[got][1]]=got;save();draw()}
+ else if(step==='r'&&e.target.closest('.big')){step='';if(once&&left<=0)return leave();if(once)return openG();$('ov').classList.remove('on');hop();if(leftSec()<=0)sleep()}};
+/* ---------- 1日に遊べる時間 ---------- */
+const leftSec=()=>Math.max(0,CFG.limit+S.ex-S.ps),bar=()=>{$('tb').firstElementChild.style.width=leftSec()/(CFG.limit+S.ex)*100+'%'};
+let sleeping=false,warned=false,acc=0,last=performance.now();
+function sleep(){sleeping=true;save();$('sd').innerHTML=doll(S.cur,S.wear[S.cur]);$('sl').classList.add('on');say('きょうは ここまで。また あした あそぼうね')}
+setInterval(()=>{const now=performance.now(),dt=Math.min(2,(now-last)/1000);last=now;if(sleeping||document.hidden||once||step)return;
+ S.ps+=dt;acc+=dt;bar();if(acc>=5){acc=0;save()}const l=leftSec();if(l<=60&&!warned){warned=true;say('もうすぐ おしまいだよ')}if(l<=0)sleep()},500);
+let pt=0;const pb=$('pl2'),stop=()=>clearTimeout(pt);pb.onpointerdown=()=>{stop();pt=setTimeout(()=>{S.ex+=300;warned=sleeping=false;$('sl').classList.remove('on');bar();save()},3000)};pb.onpointerup=pb.onpointerleave=pb.onpointercancel=stop;pb.oncontextmenu=e=>e.preventDefault();
+/* ---------- ファミクエに もどる ---------- */
+function leave(){save();try{speechSynthesis.cancel()}catch(e){}send('close')}
+$('bk').onclick=$('sbk').onclick=leave;
+addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin||!e.data||e.data.gear!==1)return;if(e.data.t==='save')leave();if(e.data.t==='drawn')drawn(e.data.k)});
+save();draw();bar();if(left>0)openG();else if(leftSec()<=0)sleep();
+</script></body></html>

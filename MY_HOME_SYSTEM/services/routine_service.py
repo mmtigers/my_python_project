@@ -189,8 +189,30 @@ class RoutineService:
             if statuses.get(key) != 'done':
                 statuses[key] = 'current'
 
-    def _row_to_progress(self, row) -> Dict[str, Any]:
-        return {
+    def _adapt_to_flow(self, flow: RoutineFlow, progress: dict[str, Any]) -> None:
+        """ステップ構成が変わる前に作られた当日行を、いまの定義に読み替える(DBには書かない)。
+
+        `current_step_index` は位置で保存しているため、途中でステップを足し引きしてデプロイすると
+        現在地がずれ、締切のボーナスが二重に付いたり先へ進めなくなったりする。状態(key単位)を
+        正として位置を求め直す。その日に足されたステップは、行ができたときには無かったので
+        スキップ扱いにする(できなかったことにしない)。
+        """
+        old = progress['steps_status']
+        keys = [step['key'] for step in flow['steps']]
+        if set(keys) == set(old):
+            return
+        added = {key for key in keys if key not in old}
+        statuses = {key: old.get(key, 'done') for key in keys}
+        # 締切を過ぎたステップは'remind'のまま残るので、現在地の候補から外す。
+        index = next((i for i, key in enumerate(keys) if statuses[key] not in ('done', 'remind')), len(keys))
+        self._activate_block(flow, statuses, index)
+        progress['steps_status'] = statuses
+        progress['skipped_keys'] |= added
+        progress['current_step_index'] = index
+        progress['in_free_time'] = index < len(keys) and bool(flow['steps'][index]['checkpoint_time'])
+
+    def _row_to_progress(self, row, flow: RoutineFlow) -> Dict[str, Any]:
+        progress: dict[str, Any] = {
             'id': row['id'],
             # routine_step_events への記録(_record_step_events)に必要な識別子。
             # 呼び出し側も同じ値を持っているが、progressだけを引き回せば記録できる
@@ -211,6 +233,8 @@ class RoutineService:
             # dictオブジェクトである必要があるため、同じJSONを2回パースする。
             '_saved_steps_status': json.loads(row['steps_status']),
         }
+        self._adapt_to_flow(flow, progress)
+        return progress
 
     def _insert_step_events(
         self, cur, progress: Dict[str, Any], changes: List[Tuple[str, Optional[str], str]],
@@ -297,7 +321,7 @@ class RoutineService:
         """
         row = self._fetch_progress_row(cur, user_id, flow_key, date_str)
         if row:
-            return self._row_to_progress(row)
+            return self._row_to_progress(row, flow)
         return self._build_initial_progress(cur, user_id, flow_key, flow, date_str, now)
 
     def _get_or_create_progress(
@@ -305,7 +329,7 @@ class RoutineService:
     ) -> Dict[str, Any]:
         row = self._fetch_progress_row(cur, user_id, flow_key, date_str)
         if row:
-            return self._row_to_progress(row)
+            return self._row_to_progress(row, flow)
 
         initial = self._build_initial_progress(cur, user_id, flow_key, flow, date_str, now)
         skip_keys = initial['skipped_keys']
@@ -328,7 +352,7 @@ class RoutineService:
             "SELECT * FROM routine_progress WHERE user_id=? AND flow_key=? AND progress_date=?",
             (user_id, flow_key, date_str),
         ).fetchone()
-        progress = self._row_to_progress(row)
+        progress = self._row_to_progress(row, flow)
 
         # 土日スキップ/繰越により「当日は実施していないのに done 扱い」で始まった
         # ステップを記録しておく(migrations/0011)。これを残さないと、集計側が
@@ -899,7 +923,7 @@ class RoutineService:
             row = self._fetch_progress_row(cur, user_id, flow_key, date_str)
             if row is None:
                 return True
-            if self._is_forced_transition_due(flow, self._row_to_progress(row), now):
+            if self._is_forced_transition_due(flow, self._row_to_progress(row, flow), now):
                 return True
         return False
 
