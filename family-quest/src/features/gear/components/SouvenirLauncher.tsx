@@ -12,8 +12,8 @@ interface SouvenirLauncherProps {
 
 // 引けるようになるところ。判定はサーバー(gear_service.py の SOUVENIR_STEP_KEYS_BY_USER)が行う。
 const DRAW_RULES: Record<string, string> = {
-    dad: '朝が全部、「お仕事」（休日は「リビングリセット」）、夜が全部できたら1回ずつ',
-    mom: '朝が全部、「夕食を作る」、夜が全部できたら1回ずつ',
+    dad: '朝の全部・「お仕事」（休日は「リビングリセット」）・夜の全部で、1回ずつ',
+    mom: '朝の全部・「夕食を作る」・夜の全部で、1回ずつ',
 };
 
 /** 大人の「おみやげガチャ」の入口。引けない時も、集めたおみやげを見るために開ける。 */
