@@ -92,12 +92,12 @@ React Queryを用いて、「きょうのすごろく」機能のデータ取得
 * 根拠: `useQuery`のオプション (行番号: 30〜39 / 抜粋: "const { data, isLoading, error } = useQuery<RoutineTodayResponse>({\n        queryKey: ['routineToday', userId],\n        enabled: !!userId,\n        queryFn: async () => {\n            const raw = await apiClient.get<unknown>(`/api/routine/today?user_id=${encodeURIComponent(userId!)}`);\n            return routineTodayResponseSchema.parse(raw);\n        },\n        staleTime: 1000 * 10,\n        refetchInterval: POLL_INTERVAL_MS,\n    });")
 * 根拠: `onSuccess`でのキャッシュ無効化・`onLevelUp`呼び出し (行番号: 67〜75)
 * 根拠: ポーリング検知用`useEffect` (行番号: 57〜62 / 抜粋: "const announcedLevelUpsRef = useRef<Set<string>>(new Set());\n    useEffect(() => {\n        if (!data || !onLevelUp) return;\n        for (const flowKey of ['am', 'pm'] as const) {\n            const flow = data.flows[flowKey];\n            if (flow.started && flow.leveled_up && flow.new_level != null) {")
-* 根拠: `completeStep`内の`onError`呼び出し (行番号: 100〜109 / 抜粋: "const completeStep = async (flowKey: 'am' | 'pm', stepKey: string) => {\n        try {\n            await completeStepMutation.mutateAsync({ flowKey, stepKey });\n            return { success: true };\n        } catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }\n    };")
+* 根拠: `completeStep`内の`onError`呼び出し (行番号: 107〜116 / 抜粋: "const completeStep = async (flowKey: 'am' | 'pm', stepKey: string) => {\n        try {\n            await completeStepMutation.mutateAsync({ flowKey, stepKey });\n            return { success: true };\n        } catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }\n    };")
 
 * **エラーハンドリング**: `gameData`/`gameDataResponseSchema`と同様、`queryFn`内で`routineTodayResponseSchema.parse(raw)`が失敗した場合`ZodError`が送出され、これは`useQuery`の`error`としてそのまま戻り値の`error`に伝播する（本ファイル自体はこれを握りつぶしたり変換したりしない。`useGameData.ts`の`describeGameDataError`のような表示用文字列への変換関数はここには存在しない）。`completeStepMutation`の`mutationFn`内で`routineActiveFlowSchema.parse(raw)`が失敗した場合も同様に`ZodError`が送出され、`completeStep`の`try/catch`で捕捉される。`completeStep`は成功時`{ success: true }`、失敗時`{ success: false, detail: (エラーメッセージ) }`を返す（例外を再スローしない）。**（追加修正）** 失敗時は戻り値を返す前に`onError?.(detail)`も呼ぶため、呼び出し元は戻り値の`success`を見て自前でトーストを出す必要がなくなった。
 * 根拠: `queryFn`内の`.parse()`呼び出し (行番号: 38 / 抜粋: "return routineTodayResponseSchema.parse(raw);")
 * 根拠: `mutationFn`内の`.parse()`呼び出し (行番号: 79 / 抜粋: "return routineActiveFlowSchema.parse(raw);")
-* 根拠: `completeStep`の`try/catch` (行番号: 100〜109 / 抜粋: "const completeStep = async (flowKey: 'am' | 'pm', stepKey: string) => {\n        try {\n            await completeStepMutation.mutateAsync({ flowKey, stepKey });\n            return { success: true };\n        } catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }\n    };")
+* 根拠: `completeStep`の`try/catch` (行番号: 107〜116 / 抜粋: "const completeStep = async (flowKey: 'am' | 'pm', stepKey: string) => {\n        try {\n            await completeStepMutation.mutateAsync({ flowKey, stepKey });\n            return { success: true };\n        } catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }\n    };")
 
 ### 受動的レベルアップ検知の`useEffect`（再度のコードレビューで発覚した欠落を追加修正）
 
@@ -125,8 +125,8 @@ React Queryを用いて、「きょうのすごろく」機能のデータ取得
 
 * **役割**: `completeStepMutation`は`{ flowKey: 'am' | 'pm'; stepKey: string }`を受け取り、`POST /api/routine/complete`へ`{ user_id: userId, flow_key: flowKey, step_key: stepKey }`をボディとして送信し、レスポンスを`routineActiveFlowSchema.parse(raw)`でランタイム検証する`mutationFn`を持つ。**（コードレビューで発覚した欠落を修正）** 以前はこのレスポンスを無検証・無視していたが、検証結果(`res`)を`onSuccess`で受け取れるようになった。成功時(`onSuccess`)、`queryClient.invalidateQueries({ queryKey: ['routineToday', userId] })`で当該ユーザーの`routineToday`キャッシュを無効化し、**（大人用フロー分離で追加）**`res.granted_gold`または`res.granted_exp`が非0であれば`queryClient.invalidateQueries({ queryKey: ['gameData'] })`も行ったうえで`onStepReward?.({ gold: res.granted_gold, exp: res.granted_exp })`を呼び、さらに`res.leveled_up`が真かつ`res.new_level`が非nullかつ`onLevelUp`が渡されていれば`onLevelUp({ newLevel: res.new_level })`を呼ぶ。`completeStep`はこの`useMutation`を`mutateAsync`経由で呼び出す薄いラッパー関数で、呼び出し元（`RoutineFlow`コンポーネント）には`Promise<{ success: boolean; detail?: string }>`という単純な形で結果を返す。**（さらに別のコードレビューで発覚した重複を追加修正）** `completeStep`は失敗時、戻り値を返す前に`onError?.(detail)`も呼ぶようになった。以前は呼び出し元(`App.tsx`/`FamilyDashboard.tsx`)がそれぞれ`res.success`を見て自前でトーストを出す同一のラッパー関数(`handleRoutineStepComplete`)を重複して持っていた。
 * 根拠: [`useMutation`定義] (行番号: 64〜72 / 抜粋: "const completeStepMutation = useMutation({\n        mutationFn: async ({ flowKey, stepKey }: { flowKey: 'am' | 'pm'; stepKey: string }) => {\n            const raw = await apiClient.post('/api/routine/complete', {\n                user_id: userId,\n                flow_key: flowKey,\n                step_key: stepKey,\n            });\n            return routineActiveFlowSchema.parse(raw);\n        },")
-* 根拠: [`onSuccess`のステップ個別報酬通知（大人用フロー分離で追加）] (行番号: 73〜81 / 抜粋: "onSuccess: (res) => {\n            queryClient.invalidateQueries({ queryKey: ['routineToday', userId] });\n            // ステップ個別報酬はquest_users.gold/expを直接動かすため、ステータス\n            // カード(useGameData)側のキャッシュも無効化しないと所持ゴールドの表示が\n            // 次のリフェッチまで古いままになる。\n            if (res.granted_gold || res.granted_exp) {\n                queryClient.invalidateQueries({ queryKey: ['gameData'] });\n                onStepReward?.({ gold: res.granted_gold, exp: res.granted_exp });\n            }")、[`onSuccess`のonLevelUp呼び出し] (行番号: 90〜96 / 抜粋: "// #(コードレビューで発覚): 以前はレスポンスを無条件に破棄しており、\n            // チェックポイント通過ボーナスでレベルアップしても(サーバー側では\n            // quest_users.levelが更新されているのに)LEVEL UP演出が一切出なかった。\n            if (res.leveled_up && res.new_level != null && onLevelUp) {\n                onLevelUp({ newLevel: res.new_level });\n            }\n        },")
-* 根拠: [`completeStep`ラッパー定義とonError呼び出し] (行番号: 100〜109 / 抜粋: "const completeStep = async (flowKey: 'am' | 'pm', stepKey: string) => {\n        try {\n            await completeStepMutation.mutateAsync({ flowKey, stepKey });\n            return { success: true };\n        } catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }\n    };")
+* 根拠: [`onSuccess`のステップ個別報酬通知（大人用フロー分離で追加）] (行番号: 73〜81 / 抜粋: "onSuccess: (res) => {\n            queryClient.invalidateQueries({ queryKey: ['routineToday', userId] });\n            // ステップ個別報酬はquest_users.gold/expを直接動かすため、ステータス\n            // カード(useGameData)側のキャッシュも無効化しないと所持ゴールドの表示が\n            // 次のリフェッチまで古いままになる。\n            if (res.granted_gold || res.granted_exp) {\n                queryClient.invalidateQueries({ queryKey: ['gameData'] });\n                onStepReward?.({ gold: res.granted_gold, exp: res.granted_exp });\n            }")、[`onSuccess`のonLevelUp呼び出し] (行番号: 101〜107 / 抜粋: "// #(コードレビューで発覚): 以前はレスポンスを無条件に破棄しており、\n            // チェックポイント通過ボーナスでレベルアップしても(サーバー側では\n            // quest_users.levelが更新されているのに)LEVEL UP演出が一切出なかった。\n            if (res.leveled_up && res.new_level != null && onLevelUp) {\n                onLevelUp({ newLevel: res.new_level });\n            }\n        },")
+* 根拠: [`completeStep`ラッパー定義とonError呼び出し] (行番号: 107〜116 / 抜粋: "const completeStep = async (flowKey: 'am' | 'pm', stepKey: string) => {\n        try {\n            await completeStepMutation.mutateAsync({ flowKey, stepKey });\n            return { success: true };\n        } catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }\n    };")
 
 * **引数/リクエスト**: `completeStep(flowKey: 'am' | 'pm', stepKey: string)`。内部の`mutationFn`は`{ flowKey, stepKey }`を受け取り、リクエストボディとして`user_id`（フック引数の`userId`をそのまま使用、`null`/`undefined`チェックは行わない）・`flow_key`・`step_key`を送信する。
 * 根拠: (行番号: 73〜78 / 抜粋: "mutationFn: async ({ flowKey, stepKey }: { flowKey: 'am' | 'pm'; stepKey: string }) => {\n            const raw = await apiClient.post('/api/routine/complete', {\n                user_id: userId,\n                flow_key: flowKey,\n                step_key: stepKey,\n            });")
@@ -138,7 +138,7 @@ React Queryを用いて、「きょうのすごろく」機能のデータ取得
 * 根拠: (行番号: 67〜75)
 
 * **エラーハンドリング**: `completeStep`内の`try/catch`で`completeStepMutation.mutateAsync`が投げた例外（`apiClient.post`自体の通信エラー、または`routineActiveFlowSchema.parse(raw)`の`ZodError`のいずれも含む）を捕捉し、`e instanceof Error`なら`e.message`、そうでなければ`String(e)`を`detail`として、**追加修正**: `onError?.(detail)`を呼んでから`{ success: false, detail }`を返す。例外を呼び出し元へ再スローすることはない。`mutationFn`自体（および`apiClient.post`）に固有のエラーハンドリング（リトライ等）は本ファイルには実装されていない。
-* 根拠: (行番号: 109〜113 / 抜粋: "} catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }")
+* 根拠: (行番号: 120〜124 / 抜粋: "} catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }")
 
 ### 戻り値オブジェクト
 
@@ -148,7 +148,7 @@ React Queryを用いて、「きょうのすごろく」機能のデータ取得
 ### 追加・変更（2026-11-16: すごろくの達成を冒険の記録に表示）
 
 * `completeStepMutation.onSuccess` で `['routineToday', userId]` に加えて `['chronicle']` も無条件に無効化する。すごろくの達成が冒険の記録(区間まとめ行)にも載るようになったため、チェック直後に記録画面へ反映させる目的。
-* 根拠: `queryClient.invalidateQueries({ queryKey: ['chronicle'] });` (行番号: 87 / 抜粋: "queryClient.invalidateQueries({ queryKey: ['chronicle'] });")
+* 根拠: `queryClient.invalidateQueries({ queryKey: ['chronicle'] });` (行番号: 96 / 抜粋: "queryClient.invalidateQueries({ queryKey: ['chronicle'] });")
 
 ## 5. 処理フロー図
 
@@ -271,10 +271,20 @@ graph TD
 * **（大人用フロー分離で新規追加）** `onStepReward`は`completeStepMutation`の`onSuccess`（`POST /api/routine/complete`経路）からのみ呼ばれ、`onLevelUp`のようなポーリング検知用の`useEffect`側の経路は持たない。これはバックエンドの`granted_gold`/`granted_exp`が付与を行ったレスポンスでのみ非0になり、`GET /api/routine/today`では常に0だからである（`routineDataSchema.md`参照）。したがって「本人の完了操作なしにステップ個別報酬が入る」経路は存在しない。
 * 根拠: (行番号: 73〜81)
 
+* `undoStep(flowKey, stepKey)` は完了と同じミューテーションで `POST /api/routine/undo` を呼び、応答の反映とキャッシュの無効化も同じに行う。
+* 根拠: `const undoStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey, true);` (行番号: 132 / 抜粋: "const undoStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey, true);")
+
+* 失敗したときは今日の状態を取り直し、画面を実際の状態へ合わせる。
+* 根拠: `onError: () => queryClient.invalidateQueries({ queryKey: ['routineToday', userId] }),` (行番号: 82 / 抜粋: "onError: () => queryClient.invalidateQueries({ queryKey: ['routineToday', userId] }),")
+* 取り消しでは報酬が減ることがあるため、`gameData` も取り直す。
+* 根拠: `if (undo) queryClient.invalidateQueries({ queryKey: ['gameData'] });` (行番号: 101 / 抜粋: "if (undo) queryClient.invalidateQueries({ queryKey: ['gameData'] });")
+
 ### 追加・変更（2026-12-30: とくべつガチャ）
 
 * ステップの完了時に `gearState` も取り直し、歯車のカードの表示をすぐ変える。
-* 根拠: `queryClient.invalidateQueries({ queryKey: ['gearState', userId] });` (行番号: 84 / 抜粋: "queryClient.invalidateQueries({ queryKey: ['gearState', userId] });")
+* 根拠: `queryClient.invalidateQueries({ queryKey: ['gearState', userId] });` (行番号: 93 / 抜粋: "queryClient.invalidateQueries({ queryKey: ['gearState', userId] });")
+* `completeStepMutation.onSuccess` は最初に、応答のフロー状態を `['routineToday', userId]` のキャッシュへ書き込む。取り直しが届くまで古い表示が残ると、もう一度押されてチェックが外れるため。`leveled_up` と報酬の額は `onSuccess` 側で通知するので、書き込む値からは外して二重の通知を防ぐ。
+* 根拠: `queryClient.setQueryData<RoutineTodayResponse>(['routineToday', userId], (old) => old && {` (行番号: 87 / 抜粋: "queryClient.setQueryData<RoutineTodayResponse>(['routineToday', userId], (old) => old && {")
 
 ## 9. 不明事項一覧
 

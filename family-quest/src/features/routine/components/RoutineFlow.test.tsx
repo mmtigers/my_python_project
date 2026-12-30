@@ -1,7 +1,7 @@
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import RoutineFlow, { RoutineFreeTimeBanner } from './RoutineFlow';
-import { RoutineActiveFlow } from '@/lib/routineDataSchema';
+import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from './RoutineFlow';
+import { RoutineActiveFlow, RoutineStep } from '@/lib/routineDataSchema';
 
 const amFlow: RoutineActiveFlow = {
     started: true,
@@ -271,5 +271,37 @@ describe('RoutineFlow step rewards (adult flows)', () => {
         // isAdult を省略したときに子ども向けの挙動が既定であること(退行防止)。
         render(<RoutineFlow flowKey="pm" flow={catchUpFlow} onCompleteStep={vi.fn()} />);
         expect(screen.getAllByText('まだだよ')).toHaveLength(2);
+    });
+});
+
+describe('押し間違いを戻す', () => {
+    const step = (key: string, over: Partial<RoutineStep>): RoutineStep => ({
+        key, label: key, icon_key: key, is_checkpoint: false, is_checklist: false, status: 'done', gold: 0, exp: 0, ...over,
+    });
+
+    it('終えたステップの「もどす」と、自由時間中の「もどす」(最後の1つ)から戻せる', () => {
+        const onUndoStep = vi.fn();
+        const steps = [
+            step('handwash', { can_undo: true }), step('homework', { can_undo: true }), step('snack', { can_undo: false }),
+            step('piano', { status: 'current' }), step('free', { is_checkpoint: true, status: 'locked' }),
+        ];
+        const { rerender } = render(<RoutineFlow flowKey="pm" flow={{ ...amFlow, steps }} onCompleteStep={vi.fn()} onUndoStep={onUndoStep} />);
+        expect(screen.getAllByRole('button', { name: /もどす$/ })).toHaveLength(2);
+        fireEvent.click(screen.getByRole('button', { name: 'handwashを もどす' }));
+        rerender(<RoutineFreeTimeBanner flowKey="pm" flow={{ ...amFlow, steps, in_free_time: true }} onUndoStep={onUndoStep} />);
+        fireEvent.click(screen.getByRole('button', { name: 'homeworkを もどす' }));
+        expect(onUndoStep.mock.calls).toEqual([['handwash'], ['homework']]);
+    });
+
+    it('「就寝」の後は、やり残しを添えて「もどす」を出す(大人には、やり残しを出さない)', () => {
+        const onUndoStep = vi.fn();
+        const steps = [step('homework', { label: '宿題', status: 'remind' }), step('sleep', { label: '就寝', can_undo: true })];
+        const flow = { ...amFlow, steps, is_complete: true };
+        const { rerender } = render(<RoutineDoneBanner flow={flow} onUndoStep={onUndoStep} />);
+        expect(screen.getByText(/まだ：宿題/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: '就寝を もどす' }));
+        expect(onUndoStep).toHaveBeenCalledWith('sleep');
+        rerender(<RoutineDoneBanner flow={flow} onUndoStep={onUndoStep} isAdult />);
+        expect(screen.queryByText(/まだ：/)).not.toBeInTheDocument();
     });
 });

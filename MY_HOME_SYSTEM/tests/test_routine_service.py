@@ -80,6 +80,13 @@ def _finish_friday_pm():
         routine_service.complete_step('daughter', 'pm', key, now=_friday_at(14, 0))
 
 
+def _finish_pm_with_night(user_id, at):
+    """登校日の午後を、宿題から「明日の準備」まで終える。"""
+    for key in ('handwash', 'unpack', 'homework', 'piano'):
+        routine_service.complete_step(user_id, 'pm', key, now=at(14, 30))
+    routine_service.complete_step(user_id, 'pm', 'tomorrow_prep', now=at(19, 5))
+
+
 class TestFlowStartGating:
     def test_am_flow_not_started_before_5am(self, isolated_db):
         _seed_user()
@@ -846,6 +853,25 @@ class TestPmEveningSplit:
             routine_service.complete_step('child', 'pm', 'dinner', now=_at(18, 15))
         assert exc_info.value.status_code == 400
 
+    def test_carried_over_night_item_cannot_be_unchecked_before_night(self, isolated_db):
+        """繰り越しで済みの「明日の準備」は、昼のうちは外せない。
+
+        外せると現在地が自由時間を飛び越え、ピアノの練習が終えられず、締切のボーナスも付かない。
+        """
+        from fastapi import HTTPException
+        _seed_user('son')
+        _finish_pm_with_night(user_id='son', at=_friday_at)
+        state = routine_service.get_today_state('son', now=_saturday_at(14, 5))
+        assert {s['key']: s['status'] for s in state['flows']['pm']['steps']}['tomorrow_prep'] == 'done'
+
+        with pytest.raises(HTTPException) as exc_info:
+            routine_service.complete_step('son', 'pm', 'tomorrow_prep', now=_saturday_at(14, 6))
+        assert exc_info.value.status_code == 400
+
+        flow = routine_service.complete_step('son', 'pm', 'piano', now=_saturday_at(14, 7))
+        assert flow['in_free_time'] is True
+        assert _state_after_deadlines('son', _saturday_at(18, 1))['flows']['pm']['bonus_gold'] > 0
+
     def test_tomorrow_prep_done_friday_skips_saturday_but_returns_on_sunday(self, isolated_db):
         """金曜に終えた明日の準備は土曜は不要、登校前日の日曜には出る(要件確認済み)。
 
@@ -1098,6 +1124,127 @@ class TestProcessDeadlinesJstBoundary:
         result = routine_service.process_deadlines()
         assert result['date'] == '2026-09-28'
         assert _progress_rows('daughter') == []
+
+
+class TestUndoStep:
+    """押し間違えた完了を戻せること。"""
+
+    @staticmethod
+    def _statuses(flow):
+        return {s['key']: s['status'] for s in flow['steps']}
+
+    @staticmethod
+    def _undoable(flow):
+        return [s['key'] for s in flow['steps'] if s['can_undo']]
+
+    def test_undo_brings_back_the_step(self, isolated_db):
+        _seed_user('daughter')
+        flow = routine_service.complete_step('daughter', 'pm', 'handwash', now=_at(14, 5))
+        assert self._undoable(flow) == ['handwash']
+        flow = routine_service.undo_step('daughter', 'pm', 'handwash', now=_at(14, 6))
+        assert flow['current_step_index'] == 0
+        assert self._statuses(flow)['handwash'] == 'current'
+        assert self._statuses(flow)['snack'] == 'locked'
+
+    def test_undo_out_of_order_keeps_the_other_done_steps(self, isolated_db):
+        _seed_user('daughter')
+        for key in ('handwash', 'snack', 'homework'):
+            routine_service.complete_step('daughter', 'pm', key, now=_at(14, 5))
+        flow = routine_service.undo_step('daughter', 'pm', 'handwash', now=_at(14, 6))
+        assert flow['in_free_time'] is False
+        flow = routine_service.undo_step('daughter', 'pm', 'homework', now=_at(14, 7))
+        assert self._statuses(flow)['homework'] == 'locked'
+        flow = routine_service.complete_step('daughter', 'pm', 'handwash', now=_at(14, 8))
+        assert self._statuses(flow)['snack'] == 'done'
+        assert self._statuses(flow)['homework'] == 'current'
+        flow = routine_service.complete_step('daughter', 'pm', 'homework', now=_at(14, 9))
+        assert flow['in_free_time'] is True
+
+    def test_undo_after_deadline_becomes_remind_without_touching_gold(self, isolated_db):
+        _seed_user('daughter', gold=0)
+        for key in ('handwash', 'snack', 'homework'):
+            routine_service.complete_step('daughter', 'pm', key, now=_at(14, 5))
+        _state_after_deadlines('daughter', _at(18, 1))
+        balance = _user_balance('daughter')
+        flow = routine_service.undo_step('daughter', 'pm', 'homework', now=_at(18, 2))
+        assert (self._statuses(flow)['homework'], self._statuses(flow)['free']) == ('remind', 'remind')
+        assert self._statuses(flow)['dinner'] == 'current'
+        flow = routine_service.complete_step('daughter', 'pm', 'homework', now=_at(18, 3))
+        assert self._statuses(flow)['free'] == 'done'
+        assert _user_balance('daughter') == balance
+
+    def test_undo_reopens_the_finished_morning_checklist(self, isolated_db):
+        _seed_user('daughter')
+        for key in ('meal', 'clothes', 'wash', 'teeth', 'toilet'):
+            flow = routine_service.complete_step('daughter', 'am', key, now=_at(7, 0))
+        assert flow['in_free_time'] is True
+        flow = routine_service.undo_step('daughter', 'am', 'toilet', now=_at(7, 1))
+        assert flow['in_free_time'] is False
+        assert self._statuses(flow)['toilet'] == 'current'
+
+    def test_skipped_steps_cannot_be_undone(self, isolated_db):
+        from fastapi import HTTPException
+        _seed_user('daughter')
+        flow = routine_service.get_today_state('daughter', now=_saturday_at(14, 5))['flows']['pm']
+        assert self._statuses(flow)['handwash'] == 'done' and self._undoable(flow) == []
+        with pytest.raises(HTTPException) as exc_info:
+            routine_service.undo_step('daughter', 'pm', 'handwash', now=_saturday_at(14, 6))
+        assert exc_info.value.status_code == 409
+
+    def _sleep_with_homework_left(self, user_id):
+        flow = _state_after_deadlines(user_id, _at(18, 1))['flows']['pm']
+        for key in [s['key'] for s in flow['steps'] if s['is_checklist']]:
+            routine_service.complete_step(user_id, 'pm', key, now=_at(19, 0))
+        before = _user_balance(user_id)
+        flow = routine_service.complete_step(user_id, 'pm', 'sleep', now=_at(20, 0))
+        assert flow['is_complete'] is True and flow['granted_gold'] == 70
+        return before
+
+    def test_undo_sleep_returns_the_reward_and_reopens_the_rest(self, isolated_db):
+        _seed_user('daughter', gold=0)
+        before = self._sleep_with_homework_left('daughter')
+        after = _user_balance('daughter')
+        flow = routine_service.undo_step('daughter', 'pm', 'sleep', now=_at(20, 1))
+        assert _user_balance('daughter') == before
+        assert flow['is_complete'] is False and self._statuses(flow)['sleep'] == 'current'
+        routine_service.complete_step('daughter', 'pm', 'homework', now=_at(20, 2))
+        routine_service.undo_step('daughter', 'pm', 'nightteeth', now=_at(20, 3))
+        routine_service.complete_step('daughter', 'pm', 'nightteeth', now=_at(20, 4))
+        flow = routine_service.complete_step('daughter', 'pm', 'sleep', now=_at(20, 5))
+        assert flow['is_complete'] is True
+        assert _user_balance('daughter') == after
+
+    def test_undo_sleep_is_refused_when_the_gold_is_already_spent(self, isolated_db):
+        from fastapi import HTTPException
+        _seed_user('daughter', gold=0)
+        self._sleep_with_homework_left('daughter')
+        with get_db_cursor(commit=True) as cur:
+            cur.execute("UPDATE quest_users SET gold = 69 WHERE user_id = 'daughter'")
+        spent = _user_balance('daughter')
+        with pytest.raises(HTTPException) as exc_info:
+            routine_service.undo_step('daughter', 'pm', 'sleep', now=_at(20, 1))
+        assert exc_info.value.status_code == 409
+        assert _user_balance('daughter') == spent
+        flow = routine_service.get_today_state('daughter', now=_at(20, 2))['flows']['pm']
+        assert flow['is_complete'] is True
+
+    def test_undo_rewarded_step_keeps_level_and_gold_consistent(self, isolated_db):
+        _seed_user('mom', role='role_adult', gold=0)
+        for key in ('handwash', 'snack'):
+            routine_service.complete_step('mom', 'pm', key, now=_at(14, 5))
+        before = _user_balance('mom')
+        flow = routine_service.complete_step('mom', 'pm', 'cook_dinner', now=_at(14, 6))
+        assert flow['leveled_up'] is True
+        after = _user_balance('mom')
+        routine_service.undo_step('mom', 'pm', 'cook_dinner', now=_at(14, 7))
+        assert _user_balance('mom') == before
+        routine_service.complete_step('mom', 'pm', 'cook_dinner', now=_at(14, 8))
+        assert _user_balance('mom') == after
+
+    def test_undo_endpoint_rejects_a_step_that_is_not_done(self, api_client):
+        _seed_user('daughter')
+        body = {"user_id": "daughter", "flow_key": "am", "step_key": "nope"}
+        assert api_client.post("/api/routine/undo", json=body).status_code in (400, 404)
 
 
 class TestRouterHttp:

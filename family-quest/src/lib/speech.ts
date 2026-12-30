@@ -11,3 +11,6 @@ export function speak(text: string): void {
         // 読み上げに失敗しても、操作は続けられるようにする。
     }
 }
+
+/** 通信を待ってから話したいときに、押したその場で呼ぶ。押した直後でないと最初の声が出ない端末(iPad等)があるため。 */
+export const prepareSpeech = (): void => speak('');

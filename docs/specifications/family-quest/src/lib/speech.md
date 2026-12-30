@@ -72,6 +72,9 @@ graph TD
 * 続けて呼ぶと、前の声は途中で切れる。
 * 根拠: `synth.cancel();` (行番号: 6 / 抜粋: "synth.cancel();")
 
+* `prepareSpeech` は、通信を待ってから話すために、押したその場で空の声を出しておく。
+* 根拠: `export const prepareSpeech = (): void => speak('');` (行番号: 16 / 抜粋: "export const prepareSpeech = (): void => speak('');")
+
 ## 9. 不明事項一覧
 
 | 項目 | 理由 | 必要なファイル |

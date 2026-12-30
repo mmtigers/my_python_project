@@ -39,3 +39,9 @@ def process_deadlines() -> dict[str, Any]:
 @router.post("/complete")
 def complete_step(action: RoutineCompleteAction) -> Dict[str, Any]:
     return routine_service.complete_step(action.user_id, action.flow_key, action.step_key)
+
+
+@router.post("/undo")
+def undo_step(action: RoutineCompleteAction) -> dict[str, Any]:
+    """押し間違えた完了を取り消す。"""
+    return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)

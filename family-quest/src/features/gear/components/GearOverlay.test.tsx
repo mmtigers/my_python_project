@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@/types';
 import type { GearState } from '@/lib/gameDataSchema';
@@ -20,7 +20,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('GearOverlay', () => {
     it('設定を name で渡し、日付が変わっても遊びの途中では作り直さない', () => {
-        const props = { user: SON, onClose: vi.fn(), onTimeUp: vi.fn() };
+        const props = { user: SON, onClose: vi.fn(), onLoadError: vi.fn(), onTimeUp: vi.fn() };
         const { rerender } = render(<GearOverlay {...props} />);
         expect(JSON.parse(frame().name)).toEqual({
             u: 'son', day: '2026-11-10', limit: 300, play: true, sp: { left: 0, owned: [] },
@@ -37,7 +37,7 @@ describe('GearOverlay', () => {
 
     it('歯車アプリからの「とじて」だけで閉じる', () => {
         const onClose = vi.fn();
-        render(<GearOverlay user={SON} onClose={onClose} onTimeUp={vi.fn()} />);
+        render(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
         const data = { gear: 1, t: 'close' };
         const source = frame().contentWindow;
         post({ data, origin: 'https://example.com', source });
@@ -52,11 +52,11 @@ describe('GearOverlay', () => {
         vi.useFakeTimers();
         const onClose = vi.fn();
         const onTimeUp = vi.fn();
-        const { rerender } = render(<GearOverlay user={SON} onClose={onClose} onTimeUp={onTimeUp} />);
+        const { rerender } = render(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={onTimeUp} />);
         const send = vi.spyOn(frame().contentWindow!, 'postMessage').mockImplementation(() => {});
 
         mocks.gear = { ...OPEN, can_play: false };
-        rerender(<GearOverlay user={SON} onClose={onClose} onTimeUp={onTimeUp} />);
+        rerender(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={onTimeUp} />);
         expect(onTimeUp).toHaveBeenCalledTimes(1);
         expect(send).toHaveBeenCalledWith({ gear: 1, t: 'save' }, window.location.origin);
         expect(onClose).not.toHaveBeenCalled();
@@ -64,8 +64,23 @@ describe('GearOverlay', () => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    it('中身が開けなかったときは閉じる(もどるボタンが中身の側にしか無いため)', () => {
+        const onClose = vi.fn();
+        const onLoadError = vi.fn();
+        render(<GearOverlay user={SON} onClose={onClose} onLoadError={onLoadError} onTimeUp={vi.fn()} />);
+        const content = document.implementation.createHTMLDocument();
+        content.body.innerHTML = '<button id="bk"></button>';
+        vi.spyOn(frame(), 'contentDocument', 'get').mockImplementation(() => content);
+        fireEvent.load(frame());
+        expect(onClose).not.toHaveBeenCalled();
+        content.body.innerHTML = '';
+        fireEvent.load(frame());
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(onLoadError).toHaveBeenCalledTimes(1);
+    });
+
     it('とくべつガチャを引き、結果(だめなら null)を歯車アプリへ返す', async () => {
-        render(<GearOverlay user={SON} onClose={vi.fn()} onTimeUp={vi.fn()} />);
+        render(<GearOverlay user={SON} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
         const source = frame().contentWindow!;
         const send = vi.spyOn(source, 'postMessage').mockImplementation(() => {});
         const draw = () => act(async () => {
@@ -86,7 +101,7 @@ describe('GearOverlay', () => {
     it('遊べない時間にガチャだけ引きに来たときは、時間切れで閉じない', () => {
         mocks.gear = { ...OPEN, can_play: false, special_draws_left: 1 };
         const onTimeUp = vi.fn();
-        render(<GearOverlay user={SON} onClose={vi.fn()} onTimeUp={onTimeUp} />);
+        render(<GearOverlay user={SON} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={onTimeUp} />);
         expect(JSON.parse(frame().name).play).toBe(false);
         expect(onTimeUp).not.toHaveBeenCalled();
     });

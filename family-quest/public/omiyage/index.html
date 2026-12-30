@@ -187,9 +187,10 @@ let step='',waitT=0,spinT=0,got;
 const open=h=>{$('ov').innerHTML=h;$('ov').classList.add('on');const x=$('ov').querySelector('.go');if(x)x.focus({preventScroll:true})};
 const btn=l=>`<button class="go">${l}</button>`;
 function show(k,l){const f=find(k);step='r';open(`<div class="pl pop ${f.r}">${pic(f.it)}</div><span class="rar ${f.r}">${RAR[f.r]}</span><h2>${f.it[0]}</h2><p>${ITEMS[f.i][2]}<br>${f.it[1]}</p>${btn(l)}`)}
-function drawn(k){if(step!=='w')return;clearTimeout(waitT);
- if(!find(k)){step='m';open(mach+'<p>いまは 引けませんでした。もう一度ためしてください</p>'+btn('もう一度')+'<button class="x">やめる</button>');return}
- got=k;setTimeout(()=>{step='c';open(`<div class="pop">${cap}</div>`+btn('あける'))},Math.max(0,900-(performance.now()-spinT)))}
+/* 待ちきれずにあきらめた後で届いたら、画面が空いていれば見せ、ふさがっていれば黙って図鑑に足す */
+function drawn(k){const ok=!!find(k);if(step!=='w'&&!(ok&&step==='m')){if(ok&&!own.has(k)&&k!==got){left--;own.add(k);draw()}return}clearTimeout(waitT);
+ if(!ok){step='m';open(mach+'<p>いまは 引けませんでした。もう一度ためしてください</p>'+btn('もう一度')+'<button class="x">やめる</button>');return}
+ got=k;step='o';setTimeout(()=>{step='c';open(`<div class="pop">${cap}</div>`+btn('あける'))},Math.max(0,900-(performance.now()-spinT)))}
 const spin=()=>{step='w';spinT=performance.now();open(`<div class="spin">${mach}</div>`);waitT=setTimeout(()=>drawn(null),12000);send('draw')};
 const close=()=>{step='';$('ov').classList.remove('on');draw()};
 $('gb').onclick=()=>{if(left>0&&!step)spin()};

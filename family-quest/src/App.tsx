@@ -5,7 +5,7 @@ import { WifiOff, AlertTriangle } from 'lucide-react';
 import { INITIAL_USERS } from './lib/masterData';
 import { useGameData, LevelUpInfo } from './hooks/useGameData';
 import { useRoutineData } from './hooks/useRoutineData';
-import RoutineFlow, { RoutineFreeTimeBanner } from './features/routine/components/RoutineFlow';
+import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from './features/routine/components/RoutineFlow';
 import PictureRoutine from './features/routine/components/PictureRoutine';
 import PlayLauncher from './features/gear/components/PlayLauncher';
 import GearOverlay from './features/gear/components/GearOverlay';
@@ -119,6 +119,9 @@ function App() {
   const handleGearTimeUp = useCallback(() => {
     if (gearUser) showToast({ ...getPlayApp(gearUser).closedToast, text: 'つづきは また こんど あそぼうね' });
   }, [showToast, gearUser]);
+  const handleGearLoadError = useCallback(() => {
+    showToast({ title: 'ひらけませんでした', text: 'すこし まってから、もういちど おしてね', icon: '🔄' });
+  }, [showToast]);
   const openGear = (user: User) => { setGearUser(user); play('tap'); };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -149,7 +152,7 @@ function App() {
   // #(コードレビューで発覚): 完了報告失敗時のエラートースト表示(旧handleRoutineStepComplete)
   // がFamilyDashboard.tsx側と一字一句重複していたため、useRoutineData自体のonErrorへ集約した。
   // runQuestActionInner(通常クエスト)と同様にエラーをトーストで示す。
-  const { flows: routineFlows, completeStep: completeRoutineStep, isCompleting: isCompletingRoutine } = useRoutineData(
+  const { flows: routineFlows, completeStep: completeRoutineStep, undoStep: undoRoutineStep, isCompleting: isCompletingRoutine } = useRoutineData(
     currentUser.user_id,
     (info) => handleLevelUp({ user: currentUser.name, level: info.newLevel, job: currentUser.job_class || '無職' }),
     (detail) => {
@@ -633,6 +636,7 @@ function App() {
                 <PictureRoutine
                   flow={routineFlows[activeRoutineKey]}
                   onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}
+                  onUndoStep={(stepKey) => undoRoutineStep(activeRoutineKey, stepKey)}
                   isCompleting={isCompletingRoutine}
                 />
               ) : (
@@ -640,6 +644,7 @@ function App() {
                   flowKey={activeRoutineKey}
                   flow={routineFlows[activeRoutineKey]}
                   onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}
+                  onUndoStep={(stepKey) => undoRoutineStep(activeRoutineKey, stepKey)}
                   isCompleting={isCompletingRoutine}
                   isAdult={isParentUser(currentUser)}
                 />
@@ -659,9 +664,35 @@ function App() {
                         <PictureRoutine
                           flow={routineFlows.pm}
                           onCompleteStep={(stepKey) => completeRoutineStep('pm', stepKey)}
+                          onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
+                          isCompleting={isCompletingRoutine}
                         />
                       ) : (
-                        <RoutineFreeTimeBanner flowKey={freeTimeRoutineKey} flow={routineFlows[freeTimeRoutineKey]} />
+                        <RoutineFreeTimeBanner
+                          flowKey={freeTimeRoutineKey}
+                          flow={routineFlows[freeTimeRoutineKey]}
+                          onUndoStep={(stepKey) => undoRoutineStep(freeTimeRoutineKey, stepKey)}
+                          isCompleting={isCompletingRoutine}
+                        />
+                      )}
+                    </div>
+                  )}
+                  {!freeTimeRoutineKey && routineFlows?.pm?.started && routineFlows.pm.is_complete && (
+                    <div className="empty:hidden mb-3">
+                      {isPictureUser(currentUser) ? (
+                        <PictureRoutine
+                          flow={routineFlows.pm}
+                          onCompleteStep={(stepKey) => completeRoutineStep('pm', stepKey)}
+                          onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
+                          isCompleting={isCompletingRoutine}
+                        />
+                      ) : (
+                        <RoutineDoneBanner
+                          flow={routineFlows.pm}
+                          onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
+                          isCompleting={isCompletingRoutine}
+                          isAdult={isParentUser(currentUser)}
+                        />
                       )}
                     </div>
                   )}
@@ -729,7 +760,7 @@ function App() {
         />
       )}
 
-      {gearUser && <GearOverlay user={gearUser} onClose={closeGear} onTimeUp={handleGearTimeUp} />}
+      {gearUser && <GearOverlay user={gearUser} onClose={closeGear} onLoadError={handleGearLoadError} onTimeUp={handleGearTimeUp} />}
 
       {/* #362: SW更新で旧チャンクがprecacheから消えた後に lazy() の import() が404すると、
           ErrorBoundaryが無い場合はルートごとアンマウントされ白画面になる。

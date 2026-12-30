@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRoutineData } from './useRoutineData';
@@ -196,5 +196,30 @@ describe('useRoutineData reports step rewards granted by POST /complete', () => 
         await result.current.completeStep('am', 'wash');
 
         expect(onStepReward).not.toHaveBeenCalled();
+    });
+});
+
+describe('useRoutineData applies the completion response right away', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('取り直しが返る前でも、押した結果が画面に出る(もう一度押されてチェックが外れるのを防ぐ)', async () => {
+        const steps = (status: string) => [{ key: 'meal', label: 'ごはん', icon_key: 'meal', is_checkpoint: false, is_checklist: true, status, gold: 0, exp: 0 }];
+        vi.mocked(apiClient.get)
+            .mockResolvedValueOnce(makeTodayResponse({ steps: steps('current') }))
+            .mockReturnValue(new Promise(() => {})); // 取り直しは返ってこない
+        vi.mocked(apiClient.post).mockResolvedValue(makeFlow({ steps: steps('done'), leveled_up: true, new_level: 3 }));
+
+        const onLevelUp = vi.fn();
+        const { result } = renderHook(() => useRoutineData('daughter', onLevelUp), { wrapper: createWrapper() });
+        await waitFor(() => expect(result.current.flows?.am).toBeDefined());
+        await act(async () => { await result.current.completeStep('am', 'meal'); });
+
+        await waitFor(() => {
+            const am = result.current.flows?.am;
+            expect(am?.started && am.steps[0].status).toBe('done');
+        });
+        expect(onLevelUp).toHaveBeenCalledTimes(1);
     });
 });

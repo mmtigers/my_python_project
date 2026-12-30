@@ -12,7 +12,7 @@ import { THEME_BORDER_CLASSES, THEME_RING_CLASSES } from '@/context/settingsShar
 import { getQuestLockState } from '../../quest/hooks/useQuestStatus';
 import { isQuestVisibleToUser } from '@/lib/questTargeting';
 import { useRoutineData } from '@/hooks/useRoutineData';
-import RoutineFlow, { RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
+import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
 import PictureRoutine from '../../routine/components/PictureRoutine';
 import PlayLauncher from '../../gear/components/PlayLauncher';
 import { selectRoutineFlow } from '@/lib/routineDataSchema';
@@ -147,7 +147,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
     // 個別に進行する想定、CLAUDE.md参照)。誘導中はクエスト一覧より優先表示する。
     // #(コードレビューで発覚): 完了報告失敗時のエラートースト表示(旧handleRoutineStepComplete)
     // がApp.tsx側と一字一句重複していたため、useRoutineData自体のonErrorへ集約した。
-    const { flows: routineFlows, completeStep: completeRoutineStep, isCompleting: isCompletingRoutine } = useRoutineData(
+    const { flows: routineFlows, completeStep: completeRoutineStep, undoStep: undoRoutineStep, isCompleting: isCompletingRoutine } = useRoutineData(
         user.user_id,
         (info) => {
             play('levelUp');
@@ -225,6 +225,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                     <PictureRoutine
                         flow={routineFlows[activeRoutineKey]}
                         onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}
+                        onUndoStep={(stepKey) => undoRoutineStep(activeRoutineKey, stepKey)}
                         isCompleting={isCompletingRoutine}
                         compact
                     />
@@ -233,6 +234,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                         flowKey={activeRoutineKey}
                         flow={routineFlows[activeRoutineKey]}
                         onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}
+                        onUndoStep={(stepKey) => undoRoutineStep(activeRoutineKey, stepKey)}
                         isCompleting={isCompletingRoutine}
                         compact
                         isAdult={isParentUser(user)}
@@ -253,12 +255,39 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                                     <PictureRoutine
                                         flow={routineFlows.pm}
                                         onCompleteStep={(stepKey) => completeRoutineStep('pm', stepKey)}
+                                        onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
+                                        isCompleting={isCompletingRoutine}
                                         compact
                                     />
                                 ) : (
-                                    <RoutineFreeTimeBanner flowKey={freeTimeRoutineKey} flow={routineFlows[freeTimeRoutineKey]} />
+                                    <RoutineFreeTimeBanner
+                                      flowKey={freeTimeRoutineKey}
+                                      flow={routineFlows[freeTimeRoutineKey]}
+                                      onUndoStep={(stepKey) => undoRoutineStep(freeTimeRoutineKey, stepKey)}
+                                      isCompleting={isCompletingRoutine}
+                                    />
                                 )}
                             </div>
+                        )}
+                        {!freeTimeRoutineKey && routineFlows?.pm?.started && routineFlows.pm.is_complete && (
+                          <div className="empty:hidden mb-2">
+                            {isPictureUser(user) ? (
+                              <PictureRoutine
+                                flow={routineFlows.pm}
+                                onCompleteStep={(stepKey) => completeRoutineStep('pm', stepKey)}
+                                onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
+                                isCompleting={isCompletingRoutine}
+                                compact
+                              />
+                            ) : (
+                              <RoutineDoneBanner
+                                flow={routineFlows.pm}
+                                onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
+                                isCompleting={isCompletingRoutine}
+                                isAdult={isParentUser(user)}
+                              />
+                            )}
+                          </div>
                         )}
                         <QuestList
                             quests={quests}

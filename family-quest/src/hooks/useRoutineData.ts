@@ -70,15 +70,24 @@ export const useRoutineData = (
     }, [data, onLevelUp]);
 
     const completeStepMutation = useMutation({
-        mutationFn: async ({ flowKey, stepKey }: { flowKey: 'am' | 'pm'; stepKey: string }) => {
-            const raw = await apiClient.post('/api/routine/complete', {
+        mutationFn: async ({ flowKey, stepKey, undo }: { flowKey: 'am' | 'pm'; stepKey: string; undo?: boolean }) => {
+            const raw = await apiClient.post(undo ? '/api/routine/undo' : '/api/routine/complete', {
                 user_id: userId,
                 flow_key: flowKey,
                 step_key: stepKey,
             });
             return routineActiveFlowSchema.parse(raw);
         },
-        onSuccess: (res) => {
+        // 他の端末で先に押されていた・返事だけ届かなかったときに、画面を実際の状態へ合わせる。
+        onError: () => queryClient.invalidateQueries({ queryKey: ['routineToday', userId] }),
+        onSuccess: (res, { flowKey, undo }) => {
+            // 取り直しが届くまで古い表示のままだと、押した項目が「まだ」に見えてもう一度押され、
+            // チェックが外れてしまう。応答をそのまま画面に反映する。レベルアップと報酬は
+            // 下で通知するので、上の useEffect と二重にならないよう外しておく。
+            queryClient.setQueryData<RoutineTodayResponse>(['routineToday', userId], (old) => old && {
+                ...old,
+                flows: { ...old.flows, [flowKey]: { ...res, leveled_up: false, new_level: null, granted_gold: 0, granted_exp: 0 } },
+            });
             queryClient.invalidateQueries({ queryKey: ['routineToday', userId] });
             // 「宿題」や夜の最後のひとつを押した直後に、歯車のカードの表示を変えるため。
             queryClient.invalidateQueries({ queryKey: ['gearState', userId] });
@@ -88,6 +97,8 @@ export const useRoutineData = (
             // ステップ個別報酬はquest_users.gold/expを直接動かすため、ステータス
             // カード(useGameData)側のキャッシュも無効化しないと所持ゴールドの表示が
             // 次のリフェッチまで古いままになる。
+            // 取り消しでは、もらった報酬が減ることがある。
+            if (undo) queryClient.invalidateQueries({ queryKey: ['gameData'] });
             if (res.granted_gold || res.granted_exp) {
                 queryClient.invalidateQueries({ queryKey: ['gameData'] });
                 onStepReward?.({ gold: res.granted_gold, exp: res.granted_exp });
@@ -105,9 +116,9 @@ export const useRoutineData = (
     // App.tsx・FamilyDashboard.tsxの両方に一字一句同じ形で重複していた
     // (handleRoutineStepComplete)。onLevelUpと同じ「呼び出し元のコールバックを
     // 受け取る」形にし、ここへ集約する。
-    const completeStep = async (flowKey: 'am' | 'pm', stepKey: string) => {
+    const sendStep = async (flowKey: 'am' | 'pm', stepKey: string, undo?: boolean) => {
         try {
-            await completeStepMutation.mutateAsync({ flowKey, stepKey });
+            await completeStepMutation.mutateAsync({ flowKey, stepKey, undo });
             return { success: true };
         } catch (e) {
             const detail = e instanceof Error ? e.message : String(e);
@@ -116,12 +127,17 @@ export const useRoutineData = (
         }
     };
 
+    const completeStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey);
+    // 押し間違えた完了を取り消す。
+    const undoStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey, true);
+
     return {
         flows: data?.flows,
         date: data?.date,
         isLoading,
         error,
         completeStep,
+        undoStep,
         isCompleting: completeStepMutation.isPending,
     };
 };
