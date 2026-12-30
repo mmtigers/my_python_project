@@ -2,6 +2,9 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from './RoutineFlow';
 import { RoutineActiveFlow, RoutineStep } from '@/lib/routineDataSchema';
+import { getStepArt } from '../routineArt';
+
+vi.mock('../routineArt', () => ({ getStepArt: vi.fn() }));
 
 const amFlow: RoutineActiveFlow = {
     started: true,
@@ -382,11 +385,78 @@ describe('RoutineFlow (road: 昼の道のり)', () => {
         expect(screen.getByText('150')).toBeInTheDocument();
     });
 
-    it('夜と朝は、今までどおりのチェックリスト', () => {
-        render(<RoutineFlow road flowKey="pm" flow={pmFlow} onCompleteStep={vi.fn()} />);
-        expect(screen.getByRole('button', { name: /晩ごはん/ })).toBeInTheDocument();
-        cleanup();
+    it('朝は、今までどおりのチェックリスト', () => {
         render(<RoutineFlow road flowKey="am" flow={amFlow} onCompleteStep={vi.fn()} />);
-        expect(screen.getByRole('button', { name: /朝ごはん/ })).toBeInTheDocument();
+        expect(screen.getByText(/できたらチェック/)).toBeInTheDocument();
+    });
+});
+
+describe('RoutineFlow (road: 夜のタイル)', () => {
+    afterEach(() => cleanup());
+
+    // 宿題はやり残し、おやつ休憩は昼に終えたもの、手洗いは今日は出番の無いもの。
+    const nightSteps = (patch: Record<string, Partial<RoutineStep>> = {}): RoutineStep[] => pmFlow.steps.map((s) => ({
+        ...s,
+        ...{ snack: { can_undo: true }, homework: { status: 'remind' as const }, bath: { can_undo: true } }[s.key],
+        ...patch[s.key],
+    }));
+    const night: RoutineActiveFlow = { ...pmFlow, steps: nightSteps() };
+    const names = () => screen.getAllByRole('button').map((b) => b.textContent);
+
+    it('寝る準備と昼のやり残しを同じ並びで出し、押すと完了・済みは押すと戻る', () => {
+        const onCompleteStep = vi.fn();
+        const onUndoStep = vi.fn();
+        render(<RoutineFlow road flowKey="pm" flow={night} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} artOwner="son" />);
+
+        expect(names()).toEqual(['晩ごはん', 'お風呂', '着替え', '歯磨き', 'おやつ休憩', '宿題']);
+        expect(screen.queryByText(/まだだよ/)).toBeNull();
+        expect(screen.queryByText('自由時間')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: /宿題/ }));
+        expect(onCompleteStep).toHaveBeenCalledWith('homework');
+        const bath = screen.getByRole('button', { name: /お風呂/ });
+        expect(bath).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(bath);
+        expect(onUndoStep).toHaveBeenCalledWith('bath');
+        expect(onCompleteStep).toHaveBeenCalledTimes(1);
+    });
+
+    it('寝る準備が終わると「就寝」がいちばん上に出る。並びがずれた直後の2度押しは受け付けない', () => {
+        let now = 10_000;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+        const onCompleteStep = vi.fn();
+        const onUndoStep = vi.fn();
+        const done = { status: 'done' as const, can_undo: true };
+        const ready: RoutineActiveFlow = {
+            ...night,
+            steps: nightSteps({ dinner: done, nightclothes: done, nightteeth: done, sleep: { status: 'current', gold: 70 } }),
+        };
+        const view = (flow: RoutineActiveFlow) => <RoutineFlow road flowKey="pm" flow={flow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} />;
+        const tap = (name: RegExp) => {
+            const event = new MouseEvent('click', { bubbles: true });
+            Object.defineProperty(event, 'timeStamp', { value: now });
+            fireEvent(screen.getByRole('button', { name }), event);
+        };
+        const { rerender } = render(view(night));
+        rerender(view(ready));
+        expect(names()[0]).toBe('就寝70');
+        now += 400;
+        tap(/就寝/);
+        tap(/着替え/);
+        expect(onCompleteStep).not.toHaveBeenCalled();
+        expect(onUndoStep).not.toHaveBeenCalled();
+        now += 800;
+        tap(/就寝/);
+        expect(onCompleteStep).toHaveBeenCalledWith('sleep');
+        clock.mockRestore();
+    });
+
+    it('その人の絵のファイルがあるステップだけ、マークの代わりに絵を出す', () => {
+        vi.mocked(getStepArt).mockImplementation((name, owner) => (owner === 'son' && name === 'dinner' ? '/son-dinner.webp' : undefined));
+        const { container } = render(<RoutineFlow road flowKey="pm" flow={night} onCompleteStep={vi.fn()} artOwner="son" />);
+        const images = [...container.querySelectorAll('img')];
+        expect(images.map((img) => img.getAttribute('src'))).toEqual(['/son-dinner.webp']);
+        expect(screen.getByRole('button', { name: /晩ごはん/ })).toContainElement(images[0]);
+        vi.mocked(getStepArt).mockReset();
     });
 });

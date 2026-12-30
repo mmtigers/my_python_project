@@ -648,6 +648,7 @@ function App() {
                   isCompleting={isCompletingRoutine}
                   isAdult={isParentUser(currentUser)}
                   road={isRoadUser(currentUser)}
+                  artOwner={currentUser.user_id}
                 />
               ))}
 

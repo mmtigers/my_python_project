@@ -47,42 +47,42 @@
 
 ### `isRoadUser`
 
-* **役割**: 昼のすごろくを「道のりと、いまやること1つ」で見せる人か（`son`・`dad`・`mom`）。
-* 根拠: `export const isRoadUser =` (行番号: 13 / 抜粋: "export const isRoadUser =")
+* **役割**: 昼のすごろくを「道のりと、いまやること1つ」、夜を大きなタイルで見せる人か（`son`・`dad`・`mom`）。
+* 根拠: `export const isRoadUser =` (行番号: 14 / 抜粋: "export const isRoadUser =")
 * **引数/リクエスト**: `user_id` を持つオブジェクト
-* 根拠: `export const isRoadUser =` (行番号: 13 / 抜粋: "export const isRoadUser =")
+* 根拠: `export const isRoadUser =` (行番号: 14 / 抜粋: "export const isRoadUser =")
 * **戻り値/レスポンス**: `boolean`
-* 根拠: `export const isRoadUser =` (行番号: 13 / 抜粋: "export const isRoadUser =")
+* 根拠: `export const isRoadUser =` (行番号: 14 / 抜粋: "export const isRoadUser =")
 * **副作用**: なし
-* 根拠: `export const isRoadUser =` (行番号: 13 / 抜粋: "export const isRoadUser =")
+* 根拠: `export const isRoadUser =` (行番号: 14 / 抜粋: "export const isRoadUser =")
 * **エラーハンドリング**: なし
-* 根拠: `export const isRoadUser =` (行番号: 13 / 抜粋: "export const isRoadUser =")
+* 根拠: `export const isRoadUser =` (行番号: 14 / 抜粋: "export const isRoadUser =")
 
 ### `StepPicture`
 
 * **役割**: 絵と言葉の組の型。
-* 根拠: `export interface StepPicture {` (行番号: 15 / 抜粋: "export interface StepPicture {")
+* 根拠: `export interface StepPicture {` (行番号: 16 / 抜粋: "export interface StepPicture {")
 * **引数/リクエスト**: 該当なし
-* 根拠: `export interface StepPicture {` (行番号: 15 / 抜粋: "export interface StepPicture {")
+* 根拠: `export interface StepPicture {` (行番号: 16 / 抜粋: "export interface StepPicture {")
 * **戻り値/レスポンス**: `art`（`StepArt` の絵の名前）と `word`
-* 根拠: `    art: string;` (行番号: 17 / 抜粋: "    art: string;")
+* 根拠: `    art: string;` (行番号: 18 / 抜粋: "    art: string;")
 * **副作用**: なし
-* 根拠: `export interface StepPicture {` (行番号: 15 / 抜粋: "export interface StepPicture {")
+* 根拠: `export interface StepPicture {` (行番号: 16 / 抜粋: "export interface StepPicture {")
 * **エラーハンドリング**: なし
-* 根拠: `export interface StepPicture {` (行番号: 15 / 抜粋: "export interface StepPicture {")
+* 根拠: `export interface StepPicture {` (行番号: 16 / 抜粋: "export interface StepPicture {")
 
 ### `getStepPicture`
 
 * **役割**: ステップの絵と言葉を返す。
-* 根拠: `export const getStepPicture =` (行番号: 41 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 42 / 抜粋: "export const getStepPicture =")
 * **引数/リクエスト**: `step`（`key` と `label`）
-* 根拠: `export const getStepPicture =` (行番号: 41 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 42 / 抜粋: "export const getStepPicture =")
 * **戻り値/レスポンス**: `StepPicture`。登録の無いステップは元の名前
-* 根拠: `({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });` (行番号: 42 / 抜粋: "({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });")
+* 根拠: `({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });` (行番号: 43 / 抜粋: "({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });")
 * **副作用**: なし
-* 根拠: `export const getStepPicture =` (行番号: 41 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 42 / 抜粋: "export const getStepPicture =")
 * **エラーハンドリング**: なし
-* 根拠: `export const getStepPicture =` (行番号: 41 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 42 / 抜粋: "export const getStepPicture =")
 
 ## 5. 処理フロー図
 
@@ -109,7 +109,7 @@ graph TD
 ## 8. 保守上の注意点
 
 * ステップを足したら、ここの言葉と `StepArt` の絵も足す。足さなくても星で表示され、操作はできる。
-* 根拠: `const STEP_WORDS: Record<string, string> = {` (行番号: 22 / 抜粋: "const STEP_WORDS: Record<string, string> = {")
+* 根拠: `const STEP_WORDS: Record<string, string> = {` (行番号: 23 / 抜粋: "const STEP_WORDS: Record<string, string> = {")
 
 ## 9. 不明事項一覧
 

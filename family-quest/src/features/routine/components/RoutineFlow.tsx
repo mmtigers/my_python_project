@@ -13,6 +13,7 @@ import {
     CookingPot, Briefcase, Sofa, FileText, PackageOpen, Music,
 } from 'lucide-react';
 import { RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
+import { getStepArt } from '../routineArt';
 
 const ICONS: Record<string, LucideIcon> = {
     wash: Droplet,
@@ -91,8 +92,11 @@ interface RoutineFlowProps {
      * 「帰宅後に『いまやった！』を押す」経路ごと壊れ、ママの「夕食を作る」の
      * 個別報酬(150G/150EXP)も受け取れなくなる。 */
     isAdult?: boolean;
-    /** 昼(自由時間が終わるまで)を、道のりと「いまやること1つ」だけで見せる(lib/pictureUi.ts の isRoadUser)。 */
+    /** 昼(自由時間が終わるまで)を、道のりと「いまやること1つ」だけで、夜を大きなタイルで見せる
+     * (lib/pictureUi.ts の isRoadUser)。 */
     road?: boolean;
+    /** 夜のタイルに、この人(user_id)の絵を使う。絵の無いステップはマークで出す(../routineArt.ts)。 */
+    artOwner?: string;
 }
 
 // 自由時間中は別画面(既存のクエスト選択UI)に任せ、ここでは現在地バナーだけを表示する。
@@ -195,6 +199,100 @@ const RoutineRoad: React.FC<{
     );
 };
 
+/** 順番の無い項目を押したときの動き。押すと完了、済みのものは押すと戻る。
+ *
+ * 続けて2回押したとき、付けたばかりのチェックを外さない(返事が届いてからも同じ間隔だけ待つ)。
+ * `layout` が変わったとき(「就寝」のタイルが出入りして並びがずれたとき)は、ずれて同じ場所に来た
+ * 別の項目を押さないよう、どの項目も同じ間隔だけ受け付けない。 */
+const useChecklistTap = (
+    isCompleting: boolean,
+    onCompleteStep: (stepKey: string) => void,
+    onUndoStep: ((stepKey: string) => void) | undefined,
+    layout = '',
+) => {
+    const lastTapRef = useRef<{ key: string | null; at: number; layout: string }>({ key: '', at: 0, layout });
+    useEffect(() => {
+        const last = lastTapRef.current;
+        if (last.layout !== layout) lastTapRef.current = { key: null, at: performance.now(), layout };
+        else if (!isCompleting) last.at = performance.now();
+    }, [isCompleting, layout]);
+
+    return (event: React.MouseEvent, step: RoutineStep) => {
+        const last = lastTapRef.current;
+        if ((last.key === null || last.key === step.key) && event.timeStamp - last.at < REPEAT_TAP_MS) return;
+        lastTapRef.current = { ...last, key: step.key, at: event.timeStamp };
+        if (step.status !== 'done') onCompleteStep(step.key);
+        else if (step.can_undo) onUndoStep?.(step.key);
+    };
+};
+
+const NightTile: React.FC<{
+    step: RoutineStep;
+    artOwner?: string;
+    hero?: boolean;
+    disabled: boolean;
+    compact: boolean;
+    onTap: (event: React.MouseEvent, step: RoutineStep) => void;
+}> = ({ step, artOwner, hero, disabled, compact, onTap }) => {
+    const isDone = step.status === 'done';
+    const art = artOwner && getStepArt(step.key, artOwner);
+    const minHeight = hero ? 'min-h-32' : 'min-h-24';
+    const iconSize = hero ? 'h-14 w-14' : 'h-10 w-10';
+    return (
+        <button
+            type="button"
+            aria-pressed={isDone}
+            disabled={disabled}
+            onClick={(event) => onTap(event, step)}
+            className={`relative flex flex-col items-center justify-center gap-1.5 rounded-3xl border-[3px] p-1.5 text-white transition-transform active:scale-95 ${hero ? 'mx-auto w-3/5' : 'w-full'} ${compact ? 'min-h-16' : minHeight} ${isDone
+                ? 'border-purple-500 bg-purple-800'
+                : `bg-gray-800 ${hero ? 'border-yellow-400' : 'border-gray-600'}`}`}
+        >
+            {art
+                ? <img src={art} alt="" draggable={false} className="block aspect-square w-full rounded-2xl object-cover" />
+                : <StepIcon iconKey={step.icon_key} className={`${compact ? 'h-6 w-6' : iconSize} ${isDone ? 'text-white' : 'text-yellow-400'}`} />}
+            <span className={`flex flex-wrap items-center justify-center gap-x-1.5 font-bold leading-tight ${compact ? 'text-xs' : hero ? 'text-xl' : 'text-base'}`}>
+                {step.label}
+                <RoutineStepRewardChip flowKey="pm" step={step} />
+            </span>
+            {isDone && (
+                <span className={`absolute -right-1.5 -top-2 flex items-center justify-center rounded-full bg-green-500 ${compact ? 'h-5 w-5' : 'h-8 w-8'}`}>
+                    <Check aria-hidden="true" size={compact ? 14 : 22} />
+                </span>
+            )}
+        </button>
+    );
+};
+
+/** 夜の、順番のない大きなタイル(PictureRoutine の夜の画面と同じ形)。昼のやり残しも同じ並びで終わらせられる。
+ * 昼に終えたものも、押し間違いに気づいたときに戻せるよう、済みのタイルで残す。 */
+const RoutineNight: React.FC<{
+    flow: RoutineActiveFlow;
+    onCompleteStep: (stepKey: string) => void;
+    onUndoStep?: (stepKey: string) => void;
+    isCompleting: boolean;
+    compact: boolean;
+    artOwner?: string;
+}> = ({ flow, onCompleteStep, onUndoStep, isCompleting, compact, artOwner }) => {
+    const steps = flow.steps.filter((step) => !step.hidden);
+    const daytime = steps.slice(0, steps.findIndex((step) => step.is_checkpoint))
+        .filter((step) => step.status === 'remind' || step.can_undo);
+    // 寝る準備がぜんぶ終わると出る「就寝」。
+    const last = steps.find((step) => !step.is_checklist && step.status === 'current');
+    const tap = useChecklistTap(isCompleting, onCompleteStep, onUndoStep, last?.key);
+    const tile = (step: RoutineStep, hero = false) => (
+        <NightTile key={step.key} step={step} artOwner={artOwner} hero={hero} disabled={isCompleting} compact={compact} onTap={tap} />
+    );
+    return (
+        <div className={`flex flex-col rounded-2xl border border-purple-700 bg-purple-950/50 ${compact ? 'gap-2 p-2' : 'gap-3 p-3'}`}>
+            {last && tile(last, true)}
+            <div className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-3'}`}>
+                {[...steps.filter((step) => step.is_checklist), ...daytime].map((step) => tile(step))}
+            </div>
+        </div>
+    );
+};
+
 export const RoutineFreeTimeBanner: React.FC<{
     flowKey: 'am' | 'pm';
     flow: RoutineFlowState;
@@ -248,7 +346,7 @@ export const RoutineDoneBanner: React.FC<{
     );
 };
 
-const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep, onUndoStep, isCompleting, compact, isAdult, road }) => {
+const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep, onUndoStep, isCompleting, compact, isAdult, road, artOwner }) => {
     if (!flow.started) return null;
     const theme = THEME[flowKey];
 
@@ -267,6 +365,10 @@ const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep
 
     if (road && isDaytimePm(flowKey, flow)) {
         return <RoutineRoad flow={flow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} isCompleting={!!isCompleting} compact={!!compact} />;
+    }
+
+    if (road && flowKey === 'pm') {
+        return <RoutineNight flow={flow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} isCompleting={!!isCompleting} compact={!!compact} artOwner={artOwner} />;
     }
 
     // チェックリスト項目(順不同でチェックできる、例: 朝の準備5項目・寝る準備4項目)は
@@ -352,19 +454,7 @@ const RoutineChecklistBlock: React.FC<{
     isAdult: boolean;
 }> = ({ flowKey, steps, previewBonusGold, fullBonusGold, onCompleteStep, onUndoStep, isCompleting, compact, isAdult }) => {
     const theme = THEME[flowKey];
-    // 続けて2回押したとき、付けたばかりのチェックを外さない。返事が届いてからも同じ間隔だけ待つ。
-    const lastTapRef = useRef({ key: '', at: 0 });
-    useEffect(() => {
-        if (!isCompleting) lastTapRef.current.at = performance.now();
-    }, [isCompleting]);
-
-    const tap = (event: React.MouseEvent, step: RoutineStep) => {
-        const last = lastTapRef.current;
-        if (last.key === step.key && event.timeStamp - last.at < REPEAT_TAP_MS) return;
-        lastTapRef.current = { key: step.key, at: event.timeStamp };
-        if (step.status !== 'done') onCompleteStep(step.key);
-        else if (step.can_undo) onUndoStep?.(step.key);
-    };
+    const tap = useChecklistTap(isCompleting, onCompleteStep, onUndoStep);
 
     return (
         <div className={`rounded-2xl border p-4 mb-4 ${theme.spotlight}`}>
