@@ -96,7 +96,7 @@ class TestRoutineInChronicle:
         by_title = {ev["title"]: ev for ev in entries}
 
         assert set(by_title) == {'帰ってからのじゅんび', '寝るまえのじゅんび'}
-        assert by_title['帰ってからのじゅんび']["detail"] == '手洗い・うがい・おやつ休憩・宿題'
+        assert by_title['帰ってからのじゅんび']["detail"] == '手洗い・うがい・おやつ休憩・なぞり書き'
         assert by_title['寝るまえのじゅんび']["detail"] == 'お風呂'
         # 自由時間(チェックポイント)自身は項目として数えない
         assert '自由時間' not in by_title['帰ってからのじゅんび']["detail"]
@@ -106,7 +106,7 @@ class TestRoutineInChronicle:
         for key in ('handwash', 'snack', 'homework'):
             routine_service.complete_step('daughter', 'pm', key, now=_at(15, 0))
         routine_service.process_deadlines(now=_at(17, 31))
-        for key in ('dinner', 'bath', 'nightclothes', 'nightteeth', 'tomorrow_prep'):
+        for key in ('dinner', 'bath', 'nightclothes', 'nightteeth'):
             routine_service.complete_step('daughter', 'pm', key, now=_at(19, 0))
         routine_service.complete_step('daughter', 'pm', 'sleep', now=_at(21, 0))
 

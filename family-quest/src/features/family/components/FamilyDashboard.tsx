@@ -13,8 +13,10 @@ import { getQuestLockState } from '../../quest/hooks/useQuestStatus';
 import { isQuestVisibleToUser } from '@/lib/questTargeting';
 import { useRoutineData } from '@/hooks/useRoutineData';
 import RoutineFlow, { RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
-import GearLauncher from '../../gear/components/GearLauncher';
-import { isHomeworkPending, selectRoutineFlow } from '@/lib/routineDataSchema';
+import PictureRoutine from '../../routine/components/PictureRoutine';
+import PlayLauncher from '../../gear/components/PlayLauncher';
+import { selectRoutineFlow } from '@/lib/routineDataSchema';
+import { isPictureUser } from '@/lib/pictureUi';
 import { useSound } from '@/hooks/useSound';
 import { useToast } from '@/context/useToast';
 import { useQuestActivity } from '../../quest/context/useQuestActivity';
@@ -219,7 +221,14 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
 
             {/* パネルごとに独立スクロール(要件5) */}
             <div className="p-2 overflow-y-auto max-h-[60vh]">
-                {tab === 'quest' && activeRoutineKey && routineFlows && (
+                {tab === 'quest' && activeRoutineKey && routineFlows && (isPictureUser(user) ? (
+                    <PictureRoutine
+                        flow={routineFlows[activeRoutineKey]}
+                        onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}
+                        isCompleting={isCompletingRoutine}
+                        compact
+                    />
+                ) : (
                     <RoutineFlow
                         flowKey={activeRoutineKey}
                         flow={routineFlows[activeRoutineKey]}
@@ -228,16 +237,11 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                         compact
                         isAdult={isParentUser(user)}
                     />
-                )}
+                ))}
 
                 {tab === 'quest' && (
                     <div className={`empty:hidden ${activeRoutineKey ? 'mt-2' : 'mb-2'}`}>
-                        <GearLauncher
-                            user={user}
-                            onOpen={onOpenGear}
-                            homeworkPending={isHomeworkPending(routineFlows?.pm)}
-                            compact
-                        />
+                        <PlayLauncher user={user} onOpen={onOpenGear} pmFlow={routineFlows?.pm} compact />
                     </div>
                 )}
 
@@ -245,7 +249,15 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                     <>
                         {freeTimeRoutineKey && routineFlows && (
                             <div className="mb-2">
-                                <RoutineFreeTimeBanner flowKey={freeTimeRoutineKey} flow={routineFlows[freeTimeRoutineKey]} />
+                                {isPictureUser(user) && freeTimeRoutineKey === 'pm' ? (
+                                    <PictureRoutine
+                                        flow={routineFlows.pm}
+                                        onCompleteStep={(stepKey) => completeRoutineStep('pm', stepKey)}
+                                        compact
+                                    />
+                                ) : (
+                                    <RoutineFreeTimeBanner flowKey={freeTimeRoutineKey} flow={routineFlows[freeTimeRoutineKey]} />
+                                )}
                             </div>
                         )}
                         <QuestList

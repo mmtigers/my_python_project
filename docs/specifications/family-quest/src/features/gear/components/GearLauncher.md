@@ -16,7 +16,7 @@
 ## 2. ファイルの概要
 
 * 「はぐるまで あそぶ」の入口のカード。子どもの画面にだけ出す。
-* 根拠: `/** 「はぐるまで あそぶ」の入口。子どもの画面にだけ出す。 */` (行番号: 20 / 抜粋: "/** 「はぐるまで あそぶ」の入口。子どもの画面にだけ出す。 */")
+* 根拠: `/** 「はぐるまで あそぶ」の入口。子どもの画面にだけ出す(涼花は PlushLauncher)。 */` (行番号: 21 / 抜粋: "/** 「はぐるまで あそぶ」の入口。子どもの画面にだけ出す(涼花は PlushLauncher)。 */")
 
 ## 3. 外部依存関係
 
@@ -30,53 +30,54 @@
 | `isParentUser` | 関数 | 大人の判定 | 根拠: `import { isParentUser } from '@/lib/userRole';` (行番号: 4 / 抜粋: "import { isParentUser } from '@/lib/userRole';") |
 | `useGearState` | フック | 状態取得 | 根拠: `import { useGearState } from '@/hooks/useGearState';` (行番号: 5 / 抜粋: "import { useGearState } from '@/hooks/useGearState';") |
 | `readGearSecondsLeft` | 関数 | 残り時間 | 根拠: `import { readGearSecondsLeft } from '@/lib/gearStorage';` (行番号: 6 / 抜粋: "import { readGearSecondsLeft } from '@/lib/gearStorage';") |
+| `getPlayApp` | 関数 | 記録のキー | 根拠: `import { getPlayApp } from '@/lib/playApp';` (行番号: 7 / 抜粋: "import { getPlayApp } from '@/lib/playApp';") |
 
 ### ブラックボックスとなる外部要素
 
 | 名称 | 理由 | 根拠 |
 | --- | --- | --- |
-| `useGearState` | 本ファイル外のため | 根拠: `const gear = useGearState(isParent ? undefined : user.user_id);` (行番号: 23 / 抜粋: "const gear = useGearState(isParent ? undefined : user.user_id);") |
+| `useGearState` | 本ファイル外のため | 根拠: `const gear = useGearState(isParent ? undefined : user.user_id);` (行番号: 24 / 抜粋: "const gear = useGearState(isParent ? undefined : user.user_id);") |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
 ### `GearLauncherProps`
 
 * **役割**: Props の型定義。
-* 根拠: `interface GearLauncherProps {` (行番号: 8 / 抜粋: "interface GearLauncherProps {")
+* 根拠: `interface GearLauncherProps {` (行番号: 9 / 抜粋: "interface GearLauncherProps {")
 * **引数/リクエスト**: `user`・`onOpen`・`homeworkPending`（任意）・`compact`（任意）
-* 根拠: `homeworkPending?: boolean;` (行番号: 12 / 抜粋: "homeworkPending?: boolean;")
+* 根拠: `homeworkPending?: boolean;` (行番号: 13 / 抜粋: "homeworkPending?: boolean;")
 * **戻り値/レスポンス**: 該当なし
-* 根拠: `interface GearLauncherProps {` (行番号: 8 / 抜粋: "interface GearLauncherProps {")
+* 根拠: `interface GearLauncherProps {` (行番号: 9 / 抜粋: "interface GearLauncherProps {")
 * **副作用**: なし
-* 根拠: `interface GearLauncherProps {` (行番号: 8 / 抜粋: "interface GearLauncherProps {")
+* 根拠: `interface GearLauncherProps {` (行番号: 9 / 抜粋: "interface GearLauncherProps {")
 * **エラーハンドリング**: なし
-* 根拠: `interface GearLauncherProps {` (行番号: 8 / 抜粋: "interface GearLauncherProps {")
+* 根拠: `interface GearLauncherProps {` (行番号: 9 / 抜粋: "interface GearLauncherProps {")
 
 ### `formatLeft`
 
 * **役割**: 残り秒数を「びょう」「ふん」の文字にする。
-* 根拠: `const formatLeft = (seconds: number) =>` (行番号: 17 / 抜粋: "const formatLeft = (seconds: number) =>")
+* 根拠: `const formatLeft = (seconds: number) =>` (行番号: 18 / 抜粋: "const formatLeft = (seconds: number) =>")
 * **引数/リクエスト**: `seconds: number`
-* 根拠: `const formatLeft = (seconds: number) =>` (行番号: 17 / 抜粋: "const formatLeft = (seconds: number) =>")
+* 根拠: `const formatLeft = (seconds: number) =>` (行番号: 18 / 抜粋: "const formatLeft = (seconds: number) =>")
 * **戻り値/レスポンス**: 文字列（1分未満は秒、それ以外は切り上げた分）
-* 根拠: `const formatLeft = (seconds: number) =>` (行番号: 17 / 抜粋: "const formatLeft = (seconds: number) =>")
+* 根拠: `const formatLeft = (seconds: number) =>` (行番号: 18 / 抜粋: "const formatLeft = (seconds: number) =>")
 * **副作用**: なし
-* 根拠: `const formatLeft = (seconds: number) =>` (行番号: 17 / 抜粋: "const formatLeft = (seconds: number) =>")
+* 根拠: `const formatLeft = (seconds: number) =>` (行番号: 18 / 抜粋: "const formatLeft = (seconds: number) =>")
 * **エラーハンドリング**: なし
-* 根拠: `const formatLeft = (seconds: number) =>` (行番号: 17 / 抜粋: "const formatLeft = (seconds: number) =>")
+* 根拠: `const formatLeft = (seconds: number) =>` (行番号: 18 / 抜粋: "const formatLeft = (seconds: number) =>")
 
 ### `GearLauncher`
 
 * **役割**: とくべつガチャが引けるときはその案内、遊べるときは残り時間、遊べないときは理由を出すボタン。
-* 根拠: `const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {` (行番号: 21 / 抜粋: "const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {")
+* 根拠: `const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {` (行番号: 22 / 抜粋: "const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {")
 * **引数/リクエスト**: `GearLauncherProps`
-* 根拠: `const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {` (行番号: 21 / 抜粋: "const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {")
+* 根拠: `const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {` (行番号: 22 / 抜粋: "const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {")
 * **戻り値/レスポンス**: ボタン。大人、または状態が取れないときは `null`
-* 根拠: `if (isParent || !gear) return null;` (行番号: 24 / 抜粋: "if (isParent || !gear) return null;")
+* 根拠: `if (isParent || !gear) return null;` (行番号: 25 / 抜粋: "if (isParent || !gear) return null;")
 * **副作用**: 押すと `onOpen(user)` を呼ぶ
-* 根拠: `onClick={() => onOpen(user)}` (行番号: 42 / 抜粋: "onClick={() => onOpen(user)}")
+* 根拠: `onClick={() => onOpen(user)}` (行番号: 43 / 抜粋: "onClick={() => onOpen(user)}")
 * **エラーハンドリング**: 遊べず、とくべつガチャも引けないときは押せない
-* 根拠: `disabled={!gear.can_play && !hasSpecialDraw}` (行番号: 41 / 抜粋: "disabled={!gear.can_play && !hasSpecialDraw}")
+* 根拠: `disabled={!gear.can_play && !hasSpecialDraw}` (行番号: 42 / 抜粋: "disabled={!gear.can_play && !hasSpecialDraw}")
 
 ## 5. 処理フロー図
 
@@ -107,7 +108,7 @@ graph TD
 ## 8. 保守上の注意点
 
 * 使いきった後も押せるのは意図的。終わりの画面から保護者が延長できる。
-* 根拠: `// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。` (行番号: 40 / 抜粋: "// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。")
+* 根拠: `// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。` (行番号: 41 / 抜粋: "// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。")
 
 ## 9. 不明事項一覧
 

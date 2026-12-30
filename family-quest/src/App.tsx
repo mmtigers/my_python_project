@@ -6,9 +6,12 @@ import { INITIAL_USERS } from './lib/masterData';
 import { useGameData, LevelUpInfo } from './hooks/useGameData';
 import { useRoutineData } from './hooks/useRoutineData';
 import RoutineFlow, { RoutineFreeTimeBanner } from './features/routine/components/RoutineFlow';
-import GearLauncher from './features/gear/components/GearLauncher';
+import PictureRoutine from './features/routine/components/PictureRoutine';
+import PlayLauncher from './features/gear/components/PlayLauncher';
 import GearOverlay from './features/gear/components/GearOverlay';
-import { isHomeworkPending, selectRoutineFlow } from './lib/routineDataSchema';
+import { selectRoutineFlow } from './lib/routineDataSchema';
+import { isPictureUser } from './lib/pictureUi';
+import { getPlayApp } from './lib/playApp';
 import { useSound } from './hooks/useSound';
 import { useLayoutMode } from './hooks/useLayoutMode';
 import { useTapLogger } from './hooks/useTapLogger';
@@ -114,8 +117,8 @@ function App() {
   const [gearUser, setGearUser] = useState<User | null>(null);
   const closeGear = useCallback(() => setGearUser(null), []);
   const handleGearTimeUp = useCallback(() => {
-    showToast({ title: 'はぐるまは ここまで', text: 'つづきは また こんど あそぼうね', icon: '⚙️' });
-  }, [showToast]);
+    if (gearUser) showToast({ ...getPlayApp(gearUser).closedToast, text: 'つづきは また こんど あそぼうね' });
+  }, [showToast, gearUser]);
   const openGear = (user: User) => { setGearUser(user); play('tap'); };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -626,7 +629,13 @@ function App() {
                 else if (info.offset.x > VIEW_SWIPE_THRESHOLD_PX && idx > 0) setActiveTab(order[idx - 1]);
               }}
             >
-              {activeTab === 'quest' && activeRoutineKey && routineFlows && (
+              {activeTab === 'quest' && activeRoutineKey && routineFlows && (isPictureUser(currentUser) ? (
+                <PictureRoutine
+                  flow={routineFlows[activeRoutineKey]}
+                  onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}
+                  isCompleting={isCompletingRoutine}
+                />
+              ) : (
                 <RoutineFlow
                   flowKey={activeRoutineKey}
                   flow={routineFlows[activeRoutineKey]}
@@ -634,15 +643,11 @@ function App() {
                   isCompleting={isCompletingRoutine}
                   isAdult={isParentUser(currentUser)}
                 />
-              )}
+              ))}
 
               {activeTab === 'quest' && (
                 <div className={`empty:hidden ${activeRoutineKey ? 'mt-3' : 'mb-3'}`}>
-                  <GearLauncher
-                    user={currentUser}
-                    onOpen={openGear}
-                    homeworkPending={isHomeworkPending(routineFlows?.pm)}
-                  />
+                  <PlayLauncher user={currentUser} onOpen={openGear} pmFlow={routineFlows?.pm} />
                 </div>
               )}
 
@@ -650,7 +655,14 @@ function App() {
                 <>
                   {freeTimeRoutineKey && routineFlows && (
                     <div className="mb-3">
-                      <RoutineFreeTimeBanner flowKey={freeTimeRoutineKey} flow={routineFlows[freeTimeRoutineKey]} />
+                      {isPictureUser(currentUser) && freeTimeRoutineKey === 'pm' ? (
+                        <PictureRoutine
+                          flow={routineFlows.pm}
+                          onCompleteStep={(stepKey) => completeRoutineStep('pm', stepKey)}
+                        />
+                      ) : (
+                        <RoutineFreeTimeBanner flowKey={freeTimeRoutineKey} flow={routineFlows[freeTimeRoutineKey]} />
+                      )}
                     </div>
                   )}
                   <QuestList

@@ -74,7 +74,7 @@ class TestSonFridayEvening:
         assert statuses['handwash'] == 'current'
         assert statuses['dinner'] != 'current'  # 寝る準備へは進んでいない
 
-        for key in ('handwash', 'unpack', 'homework'):
+        for key in ('handwash', 'unpack', 'homework', 'piano'):
             routine_service.complete_step('son', 'pm', key, now=_at(PLAIN_FRIDAY, 17, 50))
         state = routine_service.get_today_state('son', now=_at(PLAIN_FRIDAY, 18, 0))
         assert state['flows']['pm']['in_free_time'] is True
@@ -83,7 +83,7 @@ class TestSonFridayEvening:
 
     def test_forced_past_after_1900(self, isolated_db):
         _seed_user('son')
-        for key in ('handwash', 'unpack', 'homework'):
+        for key in ('handwash', 'unpack', 'homework', 'piano'):
             routine_service.complete_step('son', 'pm', key, now=_at(PLAIN_FRIDAY, 17, 50))
         routine_service.process_deadlines(now=_at(PLAIN_FRIDAY, 19, 1))
         state = routine_service.get_today_state('son', now=_at(PLAIN_FRIDAY, 19, 1))
@@ -91,7 +91,7 @@ class TestSonFridayEvening:
 
     def test_thursday_still_forced_after_1730(self, isolated_db):
         _seed_user('son')
-        for key in ('handwash', 'unpack', 'homework'):
+        for key in ('handwash', 'unpack', 'homework', 'piano'):
             routine_service.complete_step('son', 'pm', key, now=_at(PLAIN_THURSDAY, 16, 0))
         routine_service.process_deadlines(now=_at(PLAIN_THURSDAY, 17, 31))
         state = routine_service.get_today_state('son', now=_at(PLAIN_THURSDAY, 17, 31))

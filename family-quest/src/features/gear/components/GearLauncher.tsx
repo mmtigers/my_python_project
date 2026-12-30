@@ -4,6 +4,7 @@ import { User } from '@/types';
 import { isParentUser } from '@/lib/userRole';
 import { useGearState } from '@/hooks/useGearState';
 import { readGearSecondsLeft } from '@/lib/gearStorage';
+import { getPlayApp } from '@/lib/playApp';
 
 interface GearLauncherProps {
     user: User;
@@ -17,13 +18,13 @@ interface GearLauncherProps {
 const formatLeft = (seconds: number) =>
     seconds < 60 ? `${Math.ceil(seconds)}びょう` : `${Math.ceil(seconds / 60)}ふん`;
 
-/** 「はぐるまで あそぶ」の入口。子どもの画面にだけ出す。 */
+/** 「はぐるまで あそぶ」の入口。子どもの画面にだけ出す(涼花は PlushLauncher)。 */
 const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {
     const isParent = isParentUser(user);
     const gear = useGearState(isParent ? undefined : user.user_id);
     if (isParent || !gear) return null;
 
-    const secondsLeft = readGearSecondsLeft(user.user_id, gear.date, gear.daily_limit_seconds);
+    const secondsLeft = readGearSecondsLeft(getPlayApp(user).saveKeyPrefix, user.user_id, gear.date, gear.daily_limit_seconds);
     // とくべつガチャは遊べる時間とは別枠。遊べない時間に開いたら、ガチャだけ引いて閉じる。
     const hasSpecialDraw = gear.special_draws_left > 0;
     const isBright = hasSpecialDraw || (gear.can_play && secondsLeft > 0);

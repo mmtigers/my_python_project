@@ -1,0 +1,77 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RoutineActiveFlow, RoutineStep } from '@/lib/routineDataSchema';
+
+const mocks = vi.hoisted(() => ({ speak: vi.fn() }));
+vi.mock('@/lib/speech', () => ({ speak: mocks.speak }));
+
+import PictureRoutine from './PictureRoutine';
+
+const step = (key: string, status: RoutineStep['status'], extra: Partial<RoutineStep> = {}): RoutineStep => ({
+    key, label: key, icon_key: key, is_checkpoint: false, is_checklist: false, status, gold: 0, exp: 0, ...extra,
+});
+const flow = (steps: RoutineStep[]): RoutineActiveFlow => ({
+    started: true, title: '帰ってから寝るまで', checkpoint_time: '17:30', current_step_index: 0, in_free_time: false,
+    is_complete: false, bonus_gold: 0, bonus_exp: 0, preview_bonus_gold: 0, bonus_full_gold: 150,
+    leveled_up: false, new_level: null, granted_gold: 0, granted_exp: 0, steps,
+});
+const free = (status: RoutineStep['status']) => step('free', status, { is_checkpoint: true });
+const night = (...statuses: RoutineStep['status'][]) =>
+    ['dinner', 'bath', 'nightteeth'].map((key, i) => step(key, statuses[i], { is_checklist: true }));
+
+beforeEach(() => { vi.useFakeTimers(); mocks.speak.mockClear(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe('PictureRoutine', () => {
+    it('昼は今やるもの1つだけを押せて、押すと声でほめる', () => {
+        const onCompleteStep = vi.fn();
+        render(<PictureRoutine
+            flow={flow([step('handwash', 'done'), step('homework', 'current'), free('locked'), ...night('locked', 'locked', 'locked')])}
+            onCompleteStep={onCompleteStep}
+        />);
+        expect(screen.getAllByRole('button')).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: 'なぞりがき' }));
+        expect(onCompleteStep).toHaveBeenCalledWith('homework');
+        expect(mocks.speak).toHaveBeenCalledWith('なぞりがき、できたね！');
+    });
+
+    it('自由時間のあいだは道のりだけで、押すものは無い', () => {
+        render(<PictureRoutine flow={flow([step('homework', 'done'), free('current'), ...night('locked', 'locked', 'locked')])} onCompleteStep={vi.fn()} />);
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('夜は全部の絵を好きな順に押せて、昼にやり残したものも押せる', () => {
+        const onCompleteStep = vi.fn();
+        render(<PictureRoutine
+            flow={flow([step('homework', 'remind'), free('remind'), ...night('done', 'done', 'current'), step('sleep', 'locked')])}
+            onCompleteStep={onCompleteStep}
+        />);
+        expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+            .toEqual(['ばんごはん', 'おふろ', 'はみがき', 'なぞりがき']);
+        fireEvent.click(screen.getByRole('button', { name: 'はみがき' }));
+        expect(mocks.speak).toHaveBeenCalledWith('はみがき、できたね！ ぜんぶ できた！');
+        vi.advanceTimersByTime(1000);
+        fireEvent.click(screen.getByRole('button', { name: 'ばんごはん' })); // 花丸を外すときは、ほめない
+        expect(onCompleteStep.mock.calls).toEqual([['nightteeth'], ['dinner']]);
+        expect(mocks.speak).toHaveBeenCalledTimes(1);
+    });
+
+    it('連打しても1回だけ数える', () => {
+        const onCompleteStep = vi.fn();
+        const { rerender } = render(<PictureRoutine flow={flow([step('handwash', 'current'), step('snack', 'locked'), free('locked')])} onCompleteStep={onCompleteStep} />);
+        fireEvent.click(screen.getByRole('button'));
+        // 同じ場所に出た次の絵を、同じ勢いで押してしまわない
+        rerender(<PictureRoutine flow={flow([step('handwash', 'done'), step('snack', 'current'), free('locked')])} onCompleteStep={onCompleteStep} />);
+        fireEvent.click(screen.getByRole('button'));
+        expect(onCompleteStep).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(1000);
+        fireEvent.click(screen.getByRole('button'));
+        expect(onCompleteStep).toHaveBeenLastCalledWith('snack');
+    });
+
+    it('今日は出さないステップを隠す', () => {
+        const checklist = { is_checklist: true };
+        render(<PictureRoutine flow={flow([step('meal', 'current', checklist), step('print', 'done', { ...checklist, hidden: true }), free('locked')])} onCompleteStep={vi.fn()} compact />);
+        expect(screen.getAllByRole('button')).toHaveLength(1);
+    });
+});

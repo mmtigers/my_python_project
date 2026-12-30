@@ -215,14 +215,14 @@ class TestTomorrowPrepBeforeSchoolDay:
         monkeypatch.setattr(
             config, 'SCHOOL_BREAK_PERIODS', ((datetime.date(2026, 12, 30), datetime.date(2027, 1, 7)),)
         )
-        _seed_user()
+        _seed_user('child')
         routine_service.process_deadlines(_at(done_on, 18, 30))
-        routine_service.complete_step('daughter', 'pm', 'tomorrow_prep', now=_at(done_on, 18, 30))
+        routine_service.complete_step('child', 'pm', 'tomorrow_prep', now=_at(done_on, 18, 30))
 
         day = done_on + datetime.timedelta(days=1)
         while day <= last_day:
             routine_service.process_deadlines(_at(day, 18, 30))
-            state = routine_service.get_today_state('daughter', now=_at(day, 18, 30))
+            state = routine_service.get_today_state('child', now=_at(day, 18, 30))
             assert _statuses(state, 'pm')['tomorrow_prep'] == ('done' if day <= still_done else 'current'), day
             day += datetime.timedelta(days=1)
 
