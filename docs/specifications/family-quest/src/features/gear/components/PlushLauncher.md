@@ -84,8 +84,7 @@ flowchart TD
 
 ```mermaid
 graph TD
-    App --> PlushLauncher
-    FamilyDashboard --> PlushLauncher
+    PlayLauncher --> PlushLauncher
     PlushLauncher --> useGearState
     PlushLauncher --> readGearSecondsLeft
     PlushLauncher --> getPicturesBeforePlay

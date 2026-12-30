@@ -229,7 +229,7 @@ QUESTS = [
     # 導入(2026-09)から1回しか完了されていなかったため、このid=31へ統合し廃止した。
     # 九九の練習もここでカバーする想定で説明文に追記している。
     {'id': 31, 'title': 'プリント', 'type': 'infinite', 'required': False, 'target': 'son', 'category': 'study', 'difficulty': 'C', 'exp': 80, 'gold': 80, 'icon': '🧮', 'desc': '計算マスター。九九の練習もOK。1枚でもいいぞ'},
-    {'id': 45, 'title': 'ピアノの練習(10分)', 'type': 'special', 'required': False, 'target': 'son', 'category': 'study', 'difficulty': 'C', 'exp': 50, 'gold': 50, 'icon': '🎹', 'desc': '毎日少しずつ上手になろう'},
+    # 廃止(2026-12-30): id=45「ピアノの練習(10分)」。すごろくのステップにしたため(routine_data.py)。
     # {'id': 58, 'title': 'ピアノの練習(30分)', 'type': 'special', 'target': 'son', 'category': 'study', 'difficulty': 'C', 'exp': 100, 'gold': 500, 'icon': '🎹', 'desc': '30分1人で練習しよう'},
     # id=43「一人で30分間 本を読む」は、同じ「一人読書」で時間だけ違うid=44と選択肢が
     # 重複するため2026-09-23に廃止し、完了実績で優勢だったid=44(45分)に一本化した。

@@ -21,7 +21,7 @@
 * [../../../types/index.md](../../../types/index.md) - `User`/`Quest`/`QuestHistory`/`Reward`型の定義元
 * [../../../hooks/useRoutineData.md](../../../hooks/useRoutineData.md) - **（すごろく機能で新規追加）** `FamilyPanel`が`user.user_id`ごとに個別に呼び出す、「きょうのすごろく」の当日フロー状態取得・ステップ完了報告フック
 * [../../routine/components/RoutineFlow.md](../../routine/components/RoutineFlow.md) - **（すごろく機能で新規追加）** `FamilyPanel`の`quest`タブが`compact`付きで表示するすごろくUI本体（デフォルトエクスポート`RoutineFlow`と名前付きエクスポート`RoutineFreeTimeBanner`の両方）。**（Issue #718 で追加）** `RoutineFlow`へ`isAdult={isParentUser(user)}`を渡す。横画面はパネルごとに別ユーザーを描画するため、判定対象は`App.tsx`側の`currentUser`ではなく`FamilyPanel`が受け取る`user`になる
-  * 根拠: (行番号: 239 / 抜粋: "isAdult={isParentUser(user)}")
+  * 根拠: (行番号: 238 / 抜粋: "isAdult={isParentUser(user)}")
 * [../../../lib/userRole.md](../../../lib/userRole.md) - **（Issue #718 で新規追加）** `isParentUser`（`user.role === 'role_adult'`）の実装元。本ファイルは`isAdult` prop の算出にこれを使う
   * 根拠: [インポート宣言] (行番号: 4 / 抜粋: "import { isParentUser } from '@/lib/userRole';")
 * [../../../lib/routineDataSchema.md](../../../lib/routineDataSchema.md) - **（すごろく機能で新規追加、コードレビューでApp.tsx側との重複をselectRoutineFlowへ集約）** `selectRoutineFlow`（誘導中/自由時間中のフローキーをam優先で判定するヘルパー）の実装元
@@ -31,10 +31,10 @@
 
 横画面（Echo Show 15等の常設デバイス）用のメインレイアウトコンポーネント`FamilyDashboard`と、その内部で使われるユーザー単位のパネルコンポーネント`FamilyPanel`を定義する。パパ・ママ・兄・妹（**Issue #412 品質で修正**: 以前は`FAMILY_ORDER`というハードコードされた配列で固定していたが、サーバー側(`quest_service.py`の`GameSystem.get_all_view_data`)が既に`quest_data.USERS`の宣言順(同じdad→mom→son→daughter)でソート済みの`users`を返すため、クライアント側の再ソートは重複と判断し削除した。現在は受け取った`users`の順序をそのまま使う）を1行4列のグリッドで常時表示し、各パネル内でそのユーザーのステータスと、クエスト/ごほうび/もちものの3タブの内容が完結する（別画面への誘導をしない）。親向けの承認機能は独立画面を持たず、メイン画面上部に常時統合表示される。テーマカラーは`useSettings`から取得し、直前に操作したパネルのみリング（強調枠）でハイライトする。
 
-* 根拠: コンポーネント直前のコメント (行番号: 45〜48 / 抜粋: "// 横画面(Echo Show 15等の常設デバイス)用メインレイアウト。\n// パパ・ママ・兄・妹を1行4列で常時表示し、各パネル内でその人のステータスと\n// その日のクエスト一覧が完結する(別画面への誘導をしない)。親向けの承認機能は\n// 独立画面を持たず、このメイン画面上部に常時統合表示する。")
-* 根拠: `FamilyDashboard`関数定義 (行番号: 49 / 抜粋: "const FamilyDashboard: React.FC<FamilyDashboardProps> = ({")
-* 根拠: `FamilyPanel`関数定義およびタブ状態 (行番号: 137, 141 / 抜粋: "const FamilyPanel: React.FC<FamilyPanelProps> = ({", "const [tab, setTab] = useState<'quest' | 'shop' | 'inventory'>('quest');")
-* 根拠: バグ修正コメント（テーマカラーとリングの分離） (行番号: 169〜172 / 抜粋: "// ★バグ修正: 以前はテーマカラーを isActive(直前に操作したパネル)の時だけ適用していたため、\n    // 設定画面で色を選んでも、操作するまでメイン画面(横画面)に何も反映されなかった。\n    // パネルの縁取りは常にそのユーザーのテーマカラーを表示し、リング(強調枠)だけを\n    // 「直前に操作した」ことの一時的なハイライトとして使う。")
+* 根拠: コンポーネント直前のコメント (行番号: 44〜47 / 抜粋: "// 横画面(Echo Show 15等の常設デバイス)用メインレイアウト。\n// パパ・ママ・兄・妹を1行4列で常時表示し、各パネル内でその人のステータスと\n// その日のクエスト一覧が完結する(別画面への誘導をしない)。親向けの承認機能は\n// 独立画面を持たず、このメイン画面上部に常時統合表示する。")
+* 根拠: `FamilyDashboard`関数定義 (行番号: 48 / 抜粋: "const FamilyDashboard: React.FC<FamilyDashboardProps> = ({")
+* 根拠: `FamilyPanel`関数定義およびタブ状態 (行番号: 136, 140 / 抜粋: "const FamilyPanel: React.FC<FamilyPanelProps> = ({", "const [tab, setTab] = useState<'quest' | 'shop' | 'inventory'>('quest');")
+* 根拠: バグ修正コメント（テーマカラーとリングの分離） (行番号: 168〜171 / 抜粋: "// ★バグ修正: 以前はテーマカラーを isActive(直前に操作したパネル)の時だけ適用していたため、\n    // 設定画面で色を選んでも、操作するまでメイン画面(横画面)に何も反映されなかった。\n    // パネルの縁取りは常にそのユーザーのテーマカラーを表示し、リング(強調枠)だけを\n    // 「直前に操作した」ことの一時的なハイライトとして使う。")
 
 ## 3. 外部依存関係
 
@@ -84,21 +84,21 @@
 ### `FamilyDashboardProps` (型定義)
 
 * **役割**: `FamilyDashboard`コンポーネントが受け取るPropsの型定義。**（Issue #659）** 以前ここにあった`completedSignal`・`processingQuestKeys`・`busyHistoryIds`の3つは削除され、`QuestActivityContext`から読むようになった。ソース中のコメントによれば、これは「以前はここと`FamilyPanelProps`に素通しのpropsとして並んでおり、中継する2つのコンポーネントは値を使わないのに型と引数だけを持たされていた」ためである。承認バーの`isApprovingAll?: boolean`（一括承認中フラグ）はPropsに残っている。
-* 根拠: (行番号: 3, 33〜38, 90〜91 / 抜粋: "import { User, Quest, QuestHistory, Reward } from '@/types';", "    // #659: completedSignal / processingQuestKeys / busyHistoryIds は\n    // QuestActivityContext から読む。以前はここと FamilyPanelProps に素通しの\n    // props として並んでおり、中継する2つのコンポーネントは値を使わないのに\n    // 型と引数だけを持たされていた。\n    isApprovingAll?: boolean;", "busyHistoryIds={busyHistoryIds}\n                    isApprovingAll={isApprovingAll}")
-* 根拠: (行番号: 25 / 抜粋: "interface FamilyDashboardProps {")
+* 根拠: (行番号: 3, 33〜38, 89〜90 / 抜粋: "import { User, Quest, QuestHistory, Reward } from '@/types';", "    // #659: completedSignal / processingQuestKeys / busyHistoryIds は\n    // QuestActivityContext から読む。以前はここと FamilyPanelProps に素通しの\n    // props として並んでおり、中継する2つのコンポーネントは値を使わないのに\n    // 型と引数だけを持たされていた。\n    isApprovingAll?: boolean;", "busyHistoryIds={busyHistoryIds}\n                    isApprovingAll={isApprovingAll}")
+* 根拠: (行番号: 24 / 抜粋: "interface FamilyDashboardProps {")
 
 
 ### `FamilyDashboard`
 
 * **役割**: 代表の親（`role === 'role_adult'`、無ければ先頭）を`ApprovalList`の`currentUser`として渡して承認バーを表示したのち、`users`（**Issue #412 品質で修正**: サーバーが返す順のまま。以前の`sortByFamilyOrder`呼び出しは削除）の各ユーザーについて`FamilyPanel`をグリッド表示する。承認バーの記録名義は「親」で固定し、実際にどちらの親が画面をタップしたかは区別しない（要件5）。直前に操作したパネルのIDを`activeUserId`として保持し、各`FamilyPanel`へ渡す。各ユーザーについて`hasNothingToDo`で「今日やることが1件もないか」を判定し`isIdle`として渡す。**（Issue #659）** `completedSignal`と`processingQuestKeys`はここでは受け取らず、各`FamilyPanel`が自分で`useQuestActivity()`から読む。本コンポーネントが`useQuestActivity()`から読むのは`busyHistoryIds`だけで、上部の`ApprovalList`へPropsとして渡すために使う。
-* 根拠: (行番号: 49 / 抜粋: "const FamilyDashboard: React.FC<FamilyDashboardProps> = ({")
-* 根拠: 代表の親のコメント (行番号: 62〜64 / 抜粋: "// 承認バーの記録名義は「親」で固定し、実際に画面をタップしたのがどちらの親かは\n    // 区別しない(要件5: 現状も厳密なセキュリティ境界ではないための最もシンプルな方式)。\n    const representativeParent = orderedUsers.find(u => u.role === 'role_adult') || orderedUsers[0];")
-* 根拠: `activeUserId`のコメント (行番号: 66〜68 / 抜粋: "// 角度⑥: 直前に操作したパネルを枠でハイライトし、常時4人表示でも\n    // 「今どこを触っているか」が一目でわかるようにする。\n    const [activeUserId, setActiveUserId] = useState<string | null>(null);")
-* 根拠: `useQuestActivity`からの`busyHistoryIds`取得と`ApprovalList`への受け渡し (行番号: 55, 90 / 抜粋: "    const { busyHistoryIds } = useQuestActivity();", "busyHistoryIds={busyHistoryIds}")
+* 根拠: (行番号: 48 / 抜粋: "const FamilyDashboard: React.FC<FamilyDashboardProps> = ({")
+* 根拠: 代表の親のコメント (行番号: 61〜63 / 抜粋: "// 承認バーの記録名義は「親」で固定し、実際に画面をタップしたのがどちらの親かは\n    // 区別しない(要件5: 現状も厳密なセキュリティ境界ではないための最もシンプルな方式)。\n    const representativeParent = orderedUsers.find(u => u.role === 'role_adult') || orderedUsers[0];")
+* 根拠: `activeUserId`のコメント (行番号: 65〜67 / 抜粋: "// 角度⑥: 直前に操作したパネルを枠でハイライトし、常時4人表示でも\n    // 「今どこを触っているか」が一目でわかるようにする。\n    const [activeUserId, setActiveUserId] = useState<string | null>(null);")
+* 根拠: `useQuestActivity`からの`busyHistoryIds`取得と`ApprovalList`への受け渡し (行番号: 54, 89 / 抜粋: "    const { busyHistoryIds } = useQuestActivity();", "busyHistoryIds={busyHistoryIds}")
 
 
 * **引数/リクエスト**: `FamilyDashboardProps`
-* 根拠: (行番号: 49 / 抜粋: "const FamilyDashboard: React.FC<FamilyDashboardProps> = ({")
+* 根拠: (行番号: 48 / 抜粋: "const FamilyDashboard: React.FC<FamilyDashboardProps> = ({")
 
 
 * **戻り値/レスポンス**: JSX.Element
@@ -106,11 +106,11 @@
 
 
 * **副作用**: `activeUserId`ローカルステートの更新（`onInteract`経由）。それ以外は描画のみで、実際の副作用は`onQuestClick`/`onBuyReward`/`onApprove`/`onReject`/`onApproveAll`/`onAvatarClick`のコールバック経由で親コンポーネントに委譲される。
-* 根拠: (行番号: 68, 108 / 抜粋: "const [activeUserId, setActiveUserId] = useState<string | null>(null);", "onInteract={() => setActiveUserId(user.user_id)}")
+* 根拠: (行番号: 67, 107 / 抜粋: "const [activeUserId, setActiveUserId] = useState<string | null>(null);", "onInteract={() => setActiveUserId(user.user_id)}")
 
 
 * **エラーハンドリング**: `representativeParent`が存在する場合のみ`ApprovalList`を描画する（`orderedUsers`が空配列で`representativeParent`が`undefined`になった場合は`ApprovalList`を描画しない）。
-* 根拠: (行番号: 83 / 抜粋: "{representativeParent && (")
+* 根拠: (行番号: 82 / 抜粋: "{representativeParent && (")
 
 
 
@@ -129,25 +129,25 @@
 ### `FamilyPanelProps` (型定義)
 
 * **役割**: `FamilyPanel`コンポーネントが受け取るPropsの型定義。**（Issue #659）** 以前あった転送用の`completedSignal`・`processingQuestKeys`は削除され、`FamilyPanel`の本体が`useQuestActivity()`から直接読むようになった。
-* 根拠: (行番号: 143, 279〜280 / 抜粋: "    const { completedSignal, processingQuestKeys } = useQuestActivity();", "completedSignal={completedSignal}\n                            processingQuestKeys={processingQuestKeys}")
-* 根拠: (行番号: 120 / 抜粋: "interface FamilyPanelProps {")
+* 根拠: (行番号: 142, 269〜270 / 抜粋: "    const { completedSignal, processingQuestKeys } = useQuestActivity();", "completedSignal={completedSignal}\n                            processingQuestKeys={processingQuestKeys}")
+* 根拠: (行番号: 119 / 抜粋: "interface FamilyPanelProps {")
 
 
 ### `FamilyPanel`
 
 * **役割**: 1ユーザー分のパネルを描画する。パネルのボーダー色は常に`themeColorKey`（あれば`THEME_BORDER_CLASSES`、無ければ`isActive`時`border-yellow-400`／それ以外`border-gray-700`）を反映し、リング（強調枠）は`isActive`の時のみ付与する。`isIdle`の場合はパネル全体に`opacity-70`を適用する。パネル上部に`UserStatusCard`、その下にタブ切替（`quest`/`shop`/`inventory`、Echo Show 15でのタッチ操作を想定し44px以上のタップ領域を確保、アイコンのみ表示）、下部に選択中タブに応じたコンテンツを表示する。**（すごろく機能で変更）** `quest`タブの中身は単純な`QuestList`直接描画ではなくなり、`activeRoutineKey`（後述）が真であれば`QuestList`の代わりに`RoutineFlow`（`compact`付き）を表示し、`activeRoutineKey`が無ければ、`freeTimeRoutineKey`（後述）が真の場合のみ`RoutineFreeTimeBanner`を`QuestList`の直前に挟んだうえで、従来通りの`QuestList`（`panelMode`固定、`iconFirst`をPropsから、`completedSignal`と`processingQuestKeys`は**Issue #659以降`useQuestActivity()`から読んだ値**を渡す）を表示する。`shop`/`inventory`タブの中身（`RewardShop`/`InventoryList`（`panelMode`固定））はすごろく機能による変更を受けていない。コンテンツ領域はパネルごとに独立スクロール（`max-h-[60vh] overflow-y-auto`）を持つ。パネル内のどこかをクリックすると`onInteract`（`onClickCapture`）が発火する。
-* 根拠: (行番号: 137 / 抜粋: "const FamilyPanel: React.FC<FamilyPanelProps> = ({")
+* 根拠: (行番号: 136 / 抜粋: "const FamilyPanel: React.FC<FamilyPanelProps> = ({")
 * 根拠: ボーダー/リングのバグ修正コメント (行番号: 150〜153)
-* 根拠: 独立スクロールのコメント (行番号: 223 / 抜粋: "{/* パネルごとに独立スクロール(要件5) */}")
-* 根拠: タブ切替コメント (行番号: 193〜195 / 抜粋: "{/* タブ切替: Echo Show 15でのタッチ操作を想定し、タップ領域を大きめに確保。\n                ★バグ修正: ごほうび画面へのもちもの統合をやめ、クエスト/ごほうび/もちものの3タブに戻す。\n                テキストは不要のためアイコンのみ表示する(aria-labelで読み上げは維持) */}")
+* 根拠: 独立スクロールのコメント (行番号: 222 / 抜粋: "{/* パネルごとに独立スクロール(要件5) */}")
+* 根拠: タブ切替コメント (行番号: 192〜194 / 抜粋: "{/* タブ切替: Echo Show 15でのタッチ操作を想定し、タップ領域を大きめに確保。\n                ★バグ修正: ごほうび画面へのもちもの統合をやめ、クエスト/ごほうび/もちものの3タブに戻す。\n                テキストは不要のためアイコンのみ表示する(aria-labelで読み上げは維持) */}")
 * 根拠: `onClickCapture={onInteract}` (行番号: 161)
-* **（画面タップログで追加）** パネルのルート`<div>`は`data-tap-user={user.user_id}`と`data-tap-screen={tab}`を持つ。横画面は4人が同時に表示され、タップしたパネルの人・タブが`App`の選択中ユーザーとは限らないため、パネル自身が申告し、`lib/tapLogger.ts`の`record`がこれを優先して記録する。根拠: `data-tap-user={user.user_id}` (行番号: 185 / 抜粋: "data-tap-user={user.user_id}")、`data-tap-screen={tab}` (行番号: 186 / 抜粋: "data-tap-screen={tab}")
+* **（画面タップログで追加）** パネルのルート`<div>`は`data-tap-user={user.user_id}`と`data-tap-screen={tab}`を持つ。横画面は4人が同時に表示され、タップしたパネルの人・タブが`App`の選択中ユーザーとは限らないため、パネル自身が申告し、`lib/tapLogger.ts`の`record`がこれを優先して記録する。根拠: `data-tap-user={user.user_id}` (行番号: 184 / 抜粋: "data-tap-user={user.user_id}")、`data-tap-screen={tab}` (行番号: 185 / 抜粋: "data-tap-screen={tab}")
 * **（すごろく機能で追加）** 根拠: `quest`タブの`RoutineFlow`/`RoutineFreeTimeBanner`分岐 (行番号: 217〜234 / 抜粋: "{tab === 'quest' && activeRoutineKey && routineFlows && (\n                    <RoutineFlow\n                        flowKey={activeRoutineKey}\n                        flow={routineFlows[activeRoutineKey]}\n                        onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}\n                        isCompleting={isCompletingRoutine}\n                        compact\n                    />\n                )}\n\n                {tab === 'quest' && !activeRoutineKey && (\n                    <>\n                        {freeTimeRoutineKey && routineFlows && (\n                            <div className=\"mb-2\">\n                                <RoutineFreeTimeBanner flowKey={freeTimeRoutineKey} flow={routineFlows[freeTimeRoutineKey]} />\n                            </div>\n                        )}\n                        <QuestList")
-* 根拠: `QuestList`への`completedSignal`受け渡し (行番号: 279 / 抜粋: "completedSignal={completedSignal}")
+* 根拠: `QuestList`への`completedSignal`受け渡し (行番号: 269 / 抜粋: "completedSignal={completedSignal}")
 
 
 * **引数/リクエスト**: `FamilyPanelProps`
-* 根拠: (行番号: 137 / 抜粋: "const FamilyPanel: React.FC<FamilyPanelProps> = ({")
+* 根拠: (行番号: 136 / 抜粋: "const FamilyPanel: React.FC<FamilyPanelProps> = ({")
 
 
 * **戻り値/レスポンス**: JSX.Element
@@ -155,8 +155,8 @@
 
 
 * **副作用**: `tab`ローカルステート（`'quest' | 'shop' | 'inventory'`、初期値`'quest'`）の更新。`onInteract`の呼び出しによる親（`FamilyDashboard`）側の`activeUserId`更新。**（すごろく機能で追加）** `useRoutineData(user.user_id, onLevelUp, onError)`の呼び出しによる`GET /api/routine/today`の15秒間隔ポーリング（`user.user_id`ごとに独立したReact Queryの`queryKey`を持つため、4パネル分が個別に発火する）。チェックポイント通過ボーナスでレベルアップした場合は`onLevelUp`コールバック内で`play('levelUp')`と`showToast`によるLEVEL UP演出を行う。**（さらに別のコードレビューで発覚した重複を追加修正）** 完了報告失敗時のエラー通知（`showToast`＋`play('cancel')`）は`onError`コールバックとして`useRoutineData`へ渡され、`completeStep`内部の`catch`節から直接呼ばれる。**（大人用フロー分離で追加）** 第4引数`onStepReward`も渡すようになり、大人用フロー(パパ・ママ用のすごろく)でデイリークエストから移設されたステップを完了した際に`play('clear')`＋「クリア！ / {user.name}は {gold} G を手に入れた！」のトーストを出す(横画面は4人分のパネルが並ぶため、`App.tsx`側と異なり誰が獲得したかを文面に含める)。以前は本ファイル自前の`handleRoutineStepComplete`が`completeRoutineStep`の戻り値を見て同じ処理をしていたが（`App.tsx`にも一字一句同じ関数が重複していたため）、`useRoutineData.ts`の`onError`引数へ集約され、本ファイルからは削除された。
-* 根拠: (行番号: 141 / 抜粋: "const [tab, setTab] = useState<'quest' | 'shop' | 'inventory'>('quest');")
-* 根拠: `useSound`/`useToast`取得と`useRoutineData`呼び出し・`selectRoutineFlow` (行番号: 144〜145 / 抜粋: "const { play } = useSound();\n    const { showToast } = useToast();")
+* 根拠: (行番号: 140 / 抜粋: "const [tab, setTab] = useState<'quest' | 'shop' | 'inventory'>('quest');")
+* 根拠: `useSound`/`useToast`取得と`useRoutineData`呼び出し・`selectRoutineFlow` (行番号: 143〜144 / 抜粋: "const { play } = useSound();\n    const { showToast } = useToast();")
 
 
 * **エラーハンドリング**: なし
@@ -165,16 +165,16 @@
 
 ### 追加・変更（2026-12-30: はぐるまで あそぶ）
 
-* 各パネルのクエストタブに `GearLauncher` を `compact` で出す（大人のパネルでは何も出ない）。
-* 根拠: `<GearLauncher` (行番号: 248 / 抜粋: "<GearLauncher")
+* 各パネルのクエストタブに `PlayLauncher` を `compact` で出す（大人はおみやげガチャ）。
+* 根拠: `<PlayLauncher user={user}` (行番号: 244 / 抜粋: "<PlayLauncher user={user}")
 
 * 必須の Props `onOpenGear` を追加し、開く処理は親に任せる。
-* 根拠: `onOpenGear={onOpenGear}` (行番号: 112 / 抜粋: "onOpenGear={onOpenGear}")
+* 根拠: `onOpenGear={onOpenGear}` (行番号: 111 / 抜粋: "onOpenGear={onOpenGear}")
 
 ### 追加・変更（2026-12-30: 涼花の絵の画面と智矢のピアノ）
 
-* 涼花のパネルだけ、すごろくを `PictureRoutine`、遊びの入口を `PlushLauncher` で出す。
-* 根拠: `<PlushLauncher user={user} onOpen={onOpenGear} pmFlow={routineFlows?.pm} compact />` (行番号: 246 / 抜粋: "<PlushLauncher user={user} onOpen={onOpenGear} pmFlow={routineFlows?.pm} compact />")
+* 涼花のパネルだけ、すごろくを `PictureRoutine` で出す。遊び・ガチャの入口は `PlayLauncher` が人ごとに出し分ける。
+* 根拠: `<PlayLauncher user={user}` (行番号: 244 / 抜粋: "<PlayLauncher user={user}")
 
 ## 5. 処理フロー図
 
@@ -286,28 +286,28 @@ graph TD
 ## 8. 保守上の注意点
 
 * **[修正済み] `FAMILY_ORDER`のハードコードを削除（Issue #412 品質）**: 以前は表示順序を固定するために`user_id`（`'dad'`, `'mom'`, `'son'`, `'daughter'`）の配列を直接使用していたが、サーバー側が常に同じ順序でソート済みの`users`を返すことを確認し、この重複したクライアント側ロジックを削除した。
-* 根拠: (行番号: 56〜60 / 抜粋: "// #412(品質): 以前はここで FAMILY_ORDER=['dad','mom','son','daughter'] という\n    // ハードコードされた並び順に再ソートしていたが、サーバー側(quest_service.pyの\n    // GameSystem.get_all_view_data)が既に quest_data.USERS の宣言順(同じ dad→mom→\n    // son→daughter)を正としてソート済みの users を返すため、クライアント側での\n    // 再ソートは不要かつ重複していた。users をそのまま表示順として使う。")
+* 根拠: (行番号: 55〜59 / 抜粋: "// #412(品質): 以前はここで FAMILY_ORDER=['dad','mom','son','daughter'] という\n    // ハードコードされた並び順に再ソートしていたが、サーバー側(quest_service.pyの\n    // GameSystem.get_all_view_data)が既に quest_data.USERS の宣言順(同じ dad→mom→\n    // son→daughter)を正としてソート済みの users を返すため、クライアント側での\n    // 再ソートは不要かつ重複していた。users をそのまま表示順として使う。")
 * **アイコン優先表示の外部化**: 以前はモジュール定数`ICON_FIRST_USER_IDS`でハードコードされていたが、現在は`useSettings()`から取得する`iconFirstUserIds`に置き換えられ、設定画面側で管理される構成になっている。
-* 根拠: (行番号: 54, 104 / 抜粋: "const { iconFirstUserIds, userThemeColors } = useSettings();", "iconFirst={iconFirstUserIds.includes(user.user_id)}")
+* 根拠: (行番号: 53, 103 / 抜粋: "const { iconFirstUserIds, userThemeColors } = useSettings();", "iconFirst={iconFirstUserIds.includes(user.user_id)}")
 * **[修正済み] テーマカラーとハイライトリングの分離**: パネルのボーダー色は常にそのユーザーのテーマカラー（`themeColorKey`）を反映し、リング（強調枠）だけを「直前に操作した」ことの一時的なハイライトとして使う設計に変更された。以前はテーマカラーが`isActive`時のみ適用されていたため、設定画面で色を選んでも操作するまで反映されないという不具合があった。
 * 根拠: (行番号: 160〜169)
 * **[修正済み] タブ構成の再変更**: 一時的にごほうび画面へ「もちもの」を統合していたが、クエスト/ごほうび/もちものの3タブ構成に戻された。
-* 根拠: (行番号: 194 / 抜粋: "★バグ修正: ごほうび画面へのもちもの統合をやめ、クエスト/ごほうび/もちものの3タブに戻す。")
+* 根拠: (行番号: 193 / 抜粋: "★バグ修正: ごほうび画面へのもちもの統合をやめ、クエスト/ごほうび/もちものの3タブに戻す。")
 * **パネルごとに独立したタブ状態**: 各`FamilyPanel`は`tab`ステートを個別に持つため、あるユーザーのパネルで「ごほうび」タブを開いていても他ユーザーのパネルには影響しない。
-* 根拠: (行番号: 141 / 抜粋: "const [tab, setTab] = useState<'quest' | 'shop' | 'inventory'>('quest');")
+* 根拠: (行番号: 140 / 抜粋: "const [tab, setTab] = useState<'quest' | 'shop' | 'inventory'>('quest');")
 * **承認バーの代表親固定**: `ApprovalList`に渡す`currentUser`は常に`representativeParent`（`role_adult`の先頭、無ければ配列先頭）であり、実際にどちらの親が操作したかはUIレベルでは区別されない。
 * 根拠: (行番号: 54〜56)
 * **アイドル表示の視覚的優先度低下**: `hasNothingToDo`が`true`のユーザーのパネルには`opacity-70`が適用され、パネル自体は表示され続けるが視線誘導の優先度が下がる。
-* 根拠: (行番号: 70, 187 / 抜粋: "// 今日やることが1件もない人は、パネル自体は残しつつ視覚的な優先度を下げる", "${isIdle ? 'opacity-70' : ''}")
+* 根拠: (行番号: 69, 186 / 抜粋: "// 今日やることが1件もない人は、パネル自体は残しつつ視覚的な優先度を下げる", "${isIdle ? 'opacity-70' : ''}")
 * **[修正済み] 兄妹連携クエスト(`target_user === 'siblings'`)対応**: 以前は`target === 'siblings'`（兄妹連携クエスト）が`all`/`role_*`/`user_id`完全一致のいずれにも一致せず全ユーザーから除外されていた（画面に表示されず機能が起動不能だった）バグを修正済み。**（Issue #412 品質で修正）** この判定ロジック自体は`QuestList.tsx`にも重複していたため`lib/questTargeting.ts`の`isQuestVisibleToUser`に集約された（本ファイルは同関数を呼び出すのみ）。**（#291で修正）** 参照フィールド名は`q.target`から`q.target_user`（`quest_master`の実カラム名）に変更された。
 * 根拠: `../../../lib/questTargeting.md`（判定ロジック本体）
 * **`completedSignal`はContextから読むが、判定は依然として本ファイルの管轄外（Issue #102 → #659）**: `App.tsx`が完了APIの成功時にのみセットする値で、`FamilyDashboard`・`FamilyPanel`自身はこの値を判定・加工しない。Issue #659でPropsの素通しをやめ`useQuestActivity()`から読むようになったが、`QuestList`（さらにその内部の`QuestItem`）へPropsで渡す点と、実際の発火判定（無限クエストのクールダウン開始・完了音再生）が`App.tsx`の`runQuestAction`および`QuestList.tsx`の`QuestItem`内`useEffect`側の責務である点は変わっていない。
 * **`useQuestActivity()`はProvider未設置でもthrowしない。** `QuestActivityProvider`（`App.tsx`が設置）の外で本コンポーネントを描画すると、例外ではなく「何も進行中でない」既定値で黙って描画される。配線が切れてもクラッシュしないので、`FamilyDashboard.test.tsx`の「完了した本人のパネルだけがクールダウンに入る」等の組み上がりテストで担保している。
-* 根拠: (行番号: 143, 279 / 抜粋: "    const { completedSignal, processingQuestKeys } = useQuestActivity();", "completedSignal={completedSignal}")
+* 根拠: (行番号: 142, 269 / 抜粋: "    const { completedSignal, processingQuestKeys } = useQuestActivity();", "completedSignal={completedSignal}")
 * **（すごろく機能で追加）** `useRoutineData`は`FamilyDashboard`ではなく各`FamilyPanel`が個別に呼び出す: `App.tsx`（縦画面）は`currentUser`1人分のみ`useRoutineData`を呼び出すのに対し、本ファイルの横画面レイアウトでは`FamilyPanel`が4人ぶん並行してマウントされるため、`useRoutineData(user.user_id, onLevelUp, onError)`もユーザーごとに独立したインスタンス（独立したReact Queryの`queryKey`、独立した15秒ポーリング）として4回呼び出される。`FamilyDashboardProps`/`FamilyPanelProps`に`routineFlows`等を渡すためのProps追加は行われておらず、あくまで`FamilyPanel`内部で完結する。
 * 根拠: (行番号: 144〜153 / 抜粋: "const { flows: routineFlows, completeStep: completeRoutineStep, isCompleting: isCompletingRoutine } = useRoutineData(\n        user.user_id,\n        (info) => {\n            play('levelUp');\n            showToast({ title: 'LEVEL UP!', text: `${user.name}は Lv.${info.newLevel} になった！`, icon: '⚡' });\n        },\n        (detail) => {\n            showToast({ title: 'エラー', text: detail || '通信状態を確認し、もう一度お試しください', icon: '⚠️' });\n            play('cancel');\n        },")
 * **（すごろく機能で追加、コードレビューで重複解消）** `activeRoutineKey`/`freeTimeRoutineKey`の判定ロジックは、以前は`App.tsx`と本ファイルにそれぞれ同じ三項演算子の連鎖（`am`を`pm`より優先）が重複実装されていたが、`@/lib/routineDataSchema.ts`の`selectRoutineFlow(routineFlows)`ヘルパーに集約され、本ファイルはその戻り値`{ activeKey, freeTimeKey }`を分割代入で受け取るだけになった。判定内容自体（amがブロッキング中ならpm側は評価せず`'am'`を採用）は変わっていない。
-* 根拠: (行番号: 167 / 抜粋: "const { activeKey: activeRoutineKey, freeTimeKey: freeTimeRoutineKey } = selectRoutineFlow(routineFlows);")、判定ロジック本体は `../../../lib/routineDataSchema.md` を参照
+* 根拠: (行番号: 166 / 抜粋: "const { activeKey: activeRoutineKey, freeTimeKey: freeTimeRoutineKey } = selectRoutineFlow(routineFlows);")、判定ロジック本体は `../../../lib/routineDataSchema.md` を参照
 * **（さらに別のコードレビューで発覚した重複を追加修正）** 完了報告失敗時のエラートースト表示ロジック（`res.success`を見て`showToast`＋`play('cancel')`を呼ぶ`handleRoutineStepComplete`）は、以前は`App.tsx`にも一字一句同じ形で重複していた。`onLevelUp`と同じ設計方針に倣い、`useRoutineData`の第3引数`onError`へこのロジックを集約し、本ファイルからは`handleRoutineStepComplete`自体が削除された（`onCompleteStep`は`completeRoutineStep`を直接呼ぶだけになった）。
 * 根拠: (行番号: 147〜157, 216)
 

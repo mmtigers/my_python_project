@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { RoutineActiveFlow, RoutineStep } from './routineDataSchema';
 import { getPicturesBeforePlay, getStepPicture } from './pictureUi';
 import { getPlayApp } from './playApp';
+import type { User } from '@/types';
+
+const appOf = (user_id: string, role: string) => getPlayApp({ user_id, role } as User).path;
 
 const step = (key: string, status: RoutineStep['status'], is_checklist = false) => ({ key, label: key, status, is_checklist });
 const words = (...steps: ReturnType<typeof step>[]) =>
@@ -23,7 +26,8 @@ it('絵の無い新しいステップも、元の名前で出す', () => {
     expect(getStepPicture({ key: 'new_step', label: '新しいこと' })).toEqual({ emoji: '⭐', word: '新しいこと' });
 });
 
-it('涼花だけがぬいぐるみで、ほかは歯車', () => {
-    expect(getPlayApp({ user_id: 'daughter' }).path).toBe('nui/index.html');
-    expect(getPlayApp({ user_id: 'son' }).path).toBe('gear/index.html');
+it('遊びのアプリは、涼花がぬいぐるみ、智矢が歯車、大人がおみやげガチャ', () => {
+    expect(appOf('daughter', 'role_child')).toBe('nui/index.html');
+    expect(appOf('son', 'role_child')).toBe('gear/index.html');
+    expect(appOf('mom', 'role_adult')).toBe('omiyage/index.html');
 });

@@ -2,7 +2,9 @@
 """「はぐるまで あそぶ」の可否と1日の持ち時間の回帰テスト(要件確認済み、2026-12-30)。"""
 import datetime
 import json
+import random
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -10,7 +12,9 @@ from fastapi import HTTPException
 from freezegun import freeze_time
 
 from core.database import get_db_cursor
-from services.quest.gear_service import PLUSH_KINDS, SPECIAL_GEAR_KINDS, draw_special_gear, get_gear_state
+from services.quest.gear_service import (
+    PLUSH_KINDS, SOUVENIR_KINDS, SPECIAL_GEAR_KINDS, _choose_kind, draw_special_gear, get_gear_state,
+)
 from services.quest.locks import JST
 from services.routine_service import routine_service
 
@@ -192,3 +196,74 @@ def test_plush_kinds_match_the_plush_app():
     listed = re.search(r"const GACHA=\[([^\]]+)\]", html)
     assert listed is not None
     assert re.findall(r"'(\w+)'", listed.group(1)) == list(PLUSH_KINDS)
+
+
+# --- 大人のおみやげガチャ ---
+@pytest.fixture
+def adults():
+    with get_db_cursor(commit=True) as cur:
+        for user_id in ("dad", "mom"):
+            cur.execute(
+                "INSERT INTO quest_users (user_id, name, job_class, level, exp, gold, role) "
+                "VALUES (?, ?, 'Novice', 1, 0, 100, 'role_adult')",
+                (user_id, user_id),
+            )
+
+
+def _finish(user_id, *keys, now=AFTERNOON):
+    for key in keys:
+        routine_service.complete_step(user_id, "pm", key, now=now)
+
+
+def _draws(user_id, now=AFTERNOON):
+    return get_gear_state(user_id, now)["special_draws_left"]
+
+
+def test_mom_draws_after_cooking_and_can_always_open_the_book(adults):
+    assert get_gear_state("mom", AFTERNOON)["can_play"] is True
+    _finish("mom", "handwash", "snack")
+    assert _draws("mom") == 0
+    _finish("mom", "cook_dinner")
+    assert _draws("mom") == 1
+    kind = draw_special_gear("mom", AFTERNOON)["kind"]
+    assert kind in SOUVENIR_KINDS
+    assert _draws("mom") == 0
+    assert get_gear_state("mom", AFTERNOON)["special_kinds"] == [kind]
+
+
+def test_dad_draws_after_work_on_weekdays(adults):
+    _finish("dad", "work")
+    assert _draws("dad") == 1
+    draw_special_gear("dad", AFTERNOON)
+    assert _draws("dad") == 0  # 1日1回まで
+
+
+def test_dad_draws_after_living_reset_on_offdays(adults):
+    saturday = AFTERNOON.replace(day=14)
+    _finish("dad", "kitchen_reset", now=saturday)
+    assert _draws("dad", saturday) == 0  # 出ていない「お仕事」では引けない
+    _finish("dad", "living_reset", now=saturday)
+    assert _draws("dad", saturday) == 1
+
+
+def test_souvenirs_are_three_rarities_for_each_prefecture():
+    assert len(SOUVENIR_KINDS) == len(set(SOUVENIR_KINDS)) == 47 * 3
+    assert SOUVENIR_KINDS[:3] == ("01n", "01r", "01s")
+    assert SOUVENIR_KINDS[-1] == "47s"
+
+
+def test_rarity_changes_how_often_a_souvenir_comes():
+    random.seed(0)
+    counts = Counter(_choose_kind(list(SOUVENIR_KINDS))[-1] for _ in range(4000))
+    assert counts["n"] / 4000 == pytest.approx(0.70, abs=0.03)
+    assert counts["r"] / 4000 == pytest.approx(0.25, abs=0.03)
+    assert counts["s"] / 4000 == pytest.approx(0.05, abs=0.02)
+    assert _choose_kind(["13s"]) == "13s"  # ほかを集め終わったら、残りだけから出る
+
+
+def test_souvenir_book_has_every_prefecture():
+    html = (Path(__file__).parents[2] / "family-quest" / "public" / "omiyage" / "index.html").read_text(encoding="utf-8")
+    items = html.split("const ITEMS=[", 1)[1].split("\n];", 1)[0]
+    rows = [line for line in items.splitlines() if line.strip()]
+    assert len(rows) == 47
+    assert all(line.count("','") >= 6 and line.count("['") == 3 for line in rows)

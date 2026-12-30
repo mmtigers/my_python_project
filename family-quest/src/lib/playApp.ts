@@ -1,8 +1,9 @@
 import { User } from '@/types';
 import { isPictureUser } from './pictureUi';
+import { isParentUser } from './userRole';
 
-// すごろくのあとの遊び。どちらも public/ の1ファイルのアプリで、GearOverlay が iframe で開く。
-// 受け渡しの形(window.name・postMessage・記録の d/ps/ex)は同じ。
+// すごろくのあとの遊び。どれも public/ の1ファイルのアプリで、GearOverlay が iframe で開く。
+// 受け渡しの形(window.name・postMessage・記録の d/ps/ex)は同じ。大人のおみやげガチャは時間の制限が無く、端末に記録しない。
 export interface PlayApp {
     title: string;
     path: string;
@@ -25,4 +26,14 @@ const PLUSH_APP: PlayApp = {
     closedToast: { title: 'ぬいぐるみは ここまで', icon: '🧸' },
 };
 
-export const getPlayApp = (user: Pick<User, 'user_id'>): PlayApp => (isPictureUser(user) ? PLUSH_APP : GEAR_APP);
+const SOUVENIR_APP: PlayApp = {
+    title: 'おみやげガチャ',
+    path: 'omiyage/index.html',
+    saveKeyPrefix: 'famiq-omiyage-v1-',
+    closedToast: { title: 'おみやげガチャは ここまで', icon: '🎁' },
+};
+
+export const getPlayApp = (user: User): PlayApp => {
+    if (isParentUser(user)) return SOUVENIR_APP;
+    return isPictureUser(user) ? PLUSH_APP : GEAR_APP;
+};

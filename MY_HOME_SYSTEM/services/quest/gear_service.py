@@ -1,12 +1,13 @@
 # MY_HOME_SYSTEM/services/quest/gear_service.py
-"""子どもの遊び(歯車・ぬいぐるみ)の可否の判定と、とくべつガチャ。
+"""子どもの遊び(歯車・ぬいぐるみ)の可否の判定と、とくべつガチャ・大人のおみやげガチャ。
 
 智矢は「はぐるまで あそぶ」(family-quest/public/gear/)、涼花は「ぬいぐるみの おへや」
 (family-quest/public/nui/)で、ルールは同じ。ガチャから出るものだけが人ごとに違う。
+大人は「おみやげガチャ」(family-quest/public/omiyage/)だけで、遊ぶ時間の条件は無い。
 
 遊んだ時間・コイン・コインのガチャで出たギアは端末の localStorage に人ごとに保存され、
 サーバーは「いま遊べるか」と「1日に何秒遊べるか」だけを決める。DBに保存するのは
-とくべつガチャ(すごろくの「宿題」が終わった日に1回)で引いたものだけで、
+すごろくの決まったステップ(子どもは「宿題」)が終わった日に1回引けるガチャの中身だけで、
 ゴールド・券・経験値には一切触らない。
 """
 import datetime
@@ -32,20 +33,35 @@ PLUSH_KINDS = (
     "neko", "inu", "panda", "hiyoko", "zou",
     "crown", "ichigo", "hana", "hoshi", "muffler", "hane",
 )
+# 大人のおみやげガチャ。47都道府県×3種類で、id は「都道府県番号2けた+レア度」(例: "01n")。
+# 名前・絵・説明は public/omiyage/index.html だけが持つ。
+# 値は出やすさの重み(n=ノーマル、r=レア、s=スーパーレア)。
+SOUVENIR_RARITY_WEIGHTS = {"n": 70, "r": 25, "s": 5}
+SOUVENIR_KINDS = tuple(
+    f"{prefecture:02d}{rarity}" for prefecture in range(1, 48) for rarity in SOUVENIR_RARITY_WEIGHTS
+)
 # ここに無い人は SPECIAL_GEAR_KINDS。
-SPECIAL_KINDS_BY_USER = {"daughter": PLUSH_KINDS}
+SPECIAL_KINDS_BY_USER = {"daughter": PLUSH_KINDS, "dad": SOUVENIR_KINDS, "mom": SOUVENIR_KINDS}
 # 帰ってから寝るまでのすごろく(routine_data.py)。
 PM_FLOW_KEY = "pm"
 # とくべつガチャを引けるようになるステップ。
 SPECIAL_GEAR_STEP_KEY = "homework"
+# 大人が引けるようになるステップ。その日に出ないもの(パパの休日の「お仕事」)は飛ばし、次を見る。
+SOUVENIR_STEP_KEYS_BY_USER = {"dad": ("work", "living_reset"), "mom": ("cook_dinner",)}
 # 夜のチェックリストのほかに、終わっていないと遊べないステップ(その人のすごろくにあるものだけ見る)。
 PLAY_REQUIRED_STEP_KEYS = (SPECIAL_GEAR_STEP_KEY, "piano")
 # 宿題をした日に引き忘れても、この日数のあいだは引ける。
 SPECIAL_GEAR_KEEP_DAYS = 7
 
 
-def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:
-    """「宿題」が終わっていて、まだ引いていない日(古い順)。
+def _draw_step_key(user_id: str, skipped_keys: list[str]) -> str | None:
+    """その日に、終えるとガチャを引けるステップ。無い日は None。"""
+    candidates = SOUVENIR_STEP_KEYS_BY_USER.get(user_id, (SPECIAL_GEAR_STEP_KEY,))
+    return next((key for key in candidates if key not in skipped_keys), None)
+
+
+def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:
+    """ガチャを引けるステップが終わっていて、まだ引いていない日(古い順)。
 
     連休の繰り越しで最初から done になっていた日(skipped_keys)は、その日に宿題を
     していないので数えない。
@@ -61,13 +77,23 @@ def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[s
     return [
         row["progress_date"]
         for row in rows
-        if json.loads(row["steps_status"]).get(SPECIAL_GEAR_STEP_KEY) == "done"
-        and SPECIAL_GEAR_STEP_KEY not in json.loads(row["skipped_keys"])
+        if (key := _draw_step_key(user_id, json.loads(row["skipped_keys"])))
+        and json.loads(row["steps_status"]).get(key) == "done"
     ]
 
 
 def _special_kinds_for(user_id: str) -> tuple[str, ...]:
     return SPECIAL_KINDS_BY_USER.get(user_id, SPECIAL_GEAR_KINDS)
+
+
+def _choose_kind(remaining: list[str]) -> str:
+    """残っている中から1つ選ぶ。おみやげは先にレア度を選ぶので、集め具合で出やすさが変わらない。"""
+    if remaining[0] not in SOUVENIR_KINDS:
+        return random.choice(remaining)  # nosec B311
+    rarities = [r for r in SOUVENIR_RARITY_WEIGHTS if any(kind.endswith(r) for kind in remaining)]
+    weights = [SOUVENIR_RARITY_WEIGHTS[r] for r in rarities]
+    rarity = random.choices(rarities, weights)[0]  # nosec B311
+    return random.choice([kind for kind in remaining if kind.endswith(rarity)])  # nosec B311
 
 
 def _owned_special_kinds(cur, user_id: str) -> list[str]:
@@ -94,17 +120,17 @@ def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:
 
 
 def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
-    """とくべつガチャを1回引く。はずれは無く、全部そろうまで同じものは出ない。"""
+    """ガチャを1回引く。はずれは無く、全部そろうまで同じものは出ない。"""
     if now is None:
         now = datetime.datetime.now(JST)
     with _get_user_balance_lock(user_id):
         with get_db_cursor(commit=True) as cur:
             owned = _owned_special_kinds(cur, user_id)
             remaining = [kind for kind in _special_kinds_for(user_id) if kind not in owned]
-            dates = _undrawn_homework_dates(cur, user_id, now)
+            dates = _undrawn_dates(cur, user_id, now)
             if not remaining or not dates:
-                raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")
-            kind = random.choice(remaining)  # nosec B311
+                raise HTTPException(status_code=409, detail="いまは ガチャを ひけません")
+            kind = _choose_kind(remaining)
             cur.execute(
                 "INSERT INTO gear_special_draws (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",
                 (user_id, dates[0], kind, now.isoformat()),
@@ -117,16 +143,17 @@ def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[s
 
     遊べるのは、その日の宿題(智矢はピアノの練習も)と夜のすごろくが全部終わってから
     (要件確認済み、2026-12-30)。とくべつガチャは別枠で、宿題が終わればその場で引ける。
+    大人は遊ぶ時間が無く、集めたおみやげをいつでも見られるので、can_play は常に True。
     """
     if now is None:
         now = datetime.datetime.now(JST)
     with get_db_cursor() as cur:
         owned = _owned_special_kinds(cur, user_id)
         remaining = sum(kind not in owned for kind in _special_kinds_for(user_id))
-        special_draws_left = min(remaining, len(_undrawn_homework_dates(cur, user_id, now)))
+        special_draws_left = min(remaining, len(_undrawn_dates(cur, user_id, now)))
     return {
         "date": now.strftime("%Y-%m-%d"),
-        "can_play": _is_night_routine_cleared(user_id, now),
+        "can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or _is_night_routine_cleared(user_id, now),
         "daily_limit_seconds": (
             config.GEAR_DAILY_LIMIT_SECONDS_OFFDAY
             if is_offday(now)

@@ -14,9 +14,8 @@ import { isQuestVisibleToUser } from '@/lib/questTargeting';
 import { useRoutineData } from '@/hooks/useRoutineData';
 import RoutineFlow, { RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
 import PictureRoutine from '../../routine/components/PictureRoutine';
-import GearLauncher from '../../gear/components/GearLauncher';
-import PlushLauncher from '../../gear/components/PlushLauncher';
-import { isHomeworkPending, selectRoutineFlow } from '@/lib/routineDataSchema';
+import PlayLauncher from '../../gear/components/PlayLauncher';
+import { selectRoutineFlow } from '@/lib/routineDataSchema';
 import { isPictureUser } from '@/lib/pictureUi';
 import { useSound } from '@/hooks/useSound';
 import { useToast } from '@/context/useToast';
@@ -242,16 +241,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
 
                 {tab === 'quest' && (
                     <div className={`empty:hidden ${activeRoutineKey ? 'mt-2' : 'mb-2'}`}>
-                        {isPictureUser(user) ? (
-                            <PlushLauncher user={user} onOpen={onOpenGear} pmFlow={routineFlows?.pm} compact />
-                        ) : (
-                            <GearLauncher
-                                user={user}
-                                onOpen={onOpenGear}
-                                homeworkPending={isHomeworkPending(routineFlows?.pm)}
-                                compact
-                            />
-                        )}
+                        <PlayLauncher user={user} onOpen={onOpenGear} pmFlow={routineFlows?.pm} compact />
                     </div>
                 )}
 

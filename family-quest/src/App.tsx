@@ -7,10 +7,9 @@ import { useGameData, LevelUpInfo } from './hooks/useGameData';
 import { useRoutineData } from './hooks/useRoutineData';
 import RoutineFlow, { RoutineFreeTimeBanner } from './features/routine/components/RoutineFlow';
 import PictureRoutine from './features/routine/components/PictureRoutine';
-import GearLauncher from './features/gear/components/GearLauncher';
-import PlushLauncher from './features/gear/components/PlushLauncher';
+import PlayLauncher from './features/gear/components/PlayLauncher';
 import GearOverlay from './features/gear/components/GearOverlay';
-import { isHomeworkPending, selectRoutineFlow } from './lib/routineDataSchema';
+import { selectRoutineFlow } from './lib/routineDataSchema';
 import { isPictureUser } from './lib/pictureUi';
 import { getPlayApp } from './lib/playApp';
 import { useSound } from './hooks/useSound';
@@ -648,15 +647,7 @@ function App() {
 
               {activeTab === 'quest' && (
                 <div className={`empty:hidden ${activeRoutineKey ? 'mt-3' : 'mb-3'}`}>
-                  {isPictureUser(currentUser) ? (
-                    <PlushLauncher user={currentUser} onOpen={openGear} pmFlow={routineFlows?.pm} />
-                  ) : (
-                    <GearLauncher
-                      user={currentUser}
-                      onOpen={openGear}
-                      homeworkPending={isHomeworkPending(routineFlows?.pm)}
-                    />
-                  )}
+                  <PlayLauncher user={currentUser} onOpen={openGear} pmFlow={routineFlows?.pm} />
                 </div>
               )}
 

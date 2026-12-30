@@ -319,6 +319,11 @@ graph TD
 | `quest_users.local.json` の実際のスキーマ・内容 | 実体の`quest_users.local.json`はリポジトリ内に存在しない(`.gitignore`の`*.local.json`規則により追跡対象外)が、サンプルファイル`MY_HOME_SYSTEM/quest_users.local.json.example`(全6行)を直接確認した。内容は`{"dad": {"info": "35歳 / INTJ"}, "mom": {"info": "32歳"}, "son": {"info": "5歳"}, "daughter": {"info": "2歳"}}`という、`USERS`の`user_id`をキーとし値に上書き対象フィールドを持つ辞書を持つフラットな構造であることが判明した。この構造は`quest_data.py`64〜73行目の読み込みロジック(`_users_by_id[_user_id].update(_overrides)`)が期待する形式と一致し、`user_id`が一致すれば`info`等のキーのみが上書きされる設計であることを確認した。 | 直接ソース確認: `MY_HOME_SYSTEM/quest_users.local.json.example`, `MY_HOME_SYSTEM/quest_data.py:64-73` |
 | `target: 'siblings'` の実処理 | **（Issue #550で`services/quest/quest_service.py`へ移設）** `_get_sibling_partner_id(self, cur, user_id)`(308〜317行目)は`cur.execute("SELECT user_id FROM quest_users WHERE role = ?", (ROLE_CHILD,))`(313行目)により`role = 'role_child'`のユーザーがちょうど2人(315行目`len(child_ids) != 2`で検証、それ以外は`HTTPException(400)`)であることを前提に相方の`user_id`を解決する設計であることを確認した。`_process_coop_quest_completion(self, cur, user, quest, now_iso, total_exp, total_gold)`(319〜349行目)は、報告者本人の`quest_history`行(状態`pending`)を`INSERT`(327行目〜)した後、相方分の`quest_history`行を`linked_history_id`付きで`INSERT`(333行目〜)し、さらに報告者側の行にも相手の`id`を`UPDATE`で書き戻す(338行目)ことで双方向にリンクする設計であることを確認した。承認処理`process_approve_quest`(388〜396行目)とその本体`_process_approve_quest_locked`(397〜456行目)では`hist['linked_history_id'] is not None`の場合に`_approve_linked_history`(457〜478行目)で連結先も同一トランザクション内でカスケード承認することを確認した。 | 直接ソース確認: `MY_HOME_SYSTEM/services/quest/quest_service.py:308-349, 388-478`（参考: [quest_quest_service.md](./quest_quest_service.md)） |
 
+### 追加・変更（2026-12-30: ピアノの練習クエストの廃止）
+
+* 智矢のクエスト id=45「ピアノの練習(10分)」を削除した。過去の達成記録（`quest_history`）には触れない。
+* 根拠: `# 廃止(2026-12-30): id=45「ピアノの練習(10分)」。すごろくのステップにしたため(routine_data.py)。` (行番号: 232 / 抜粋: "# 廃止(2026-12-30): id=45「ピアノの練習(10分)」。すごろくのステップにしたため(routine_data.py)。")
+
 ## 10. 自己検証結果
 
 * [x] 完了: 推測・外部ファイルの仕様を一切含んでいない

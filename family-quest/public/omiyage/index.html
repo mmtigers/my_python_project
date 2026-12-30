@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>おみやげガチャ</title>
+<!--
+  大人の「おみやげガチャ」の中身。47都道府県×3種類(ノーマル・レア・スーパーレア)のご当地みやげを集める図鑑。
+  public/gear/index.html(はぐるまで あそぶ)と同じく React を使わない1ファイルで、GearOverlay.tsx が iframe で開く。
+  受け取り: window.name に JSON {u:人のID, sp:{left:ガチャを引ける回数, owned:これまでに引いた種類(引いた順)}}
+  やりとり: 親→子 {gear:1,t:'save'}(とじて) / 子→親 {gear:1,t:'close'}(とじてよい)
+            ガチャ: 子→親 {gear:1,t:'draw'} / 親→子 {gear:1,t:'drawn',k:種類}(だめなら k:null)。何が出るかはサーバーが決める
+  種類の id は「都道府県番号2けた + n/r/s」(例 01n)。サーバー(gear_service.py の SOUVENIR_KINDS)は id しか知らないので、
+  名前・絵・説明はこのファイルの ITEMS だけを直せばよい。集めたものは DB が正で、端末には何も保存しない。
+-->
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}body{font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#3b2f2a;background:#f3ead9;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0}
+button:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) 12px 8px}
+#bk{width:48px;height:48px;border-radius:50%;background:#fff;font-size:22px;flex:none}
+h1{font-size:18px}#cnt{font-size:13px;color:#6b5a50}
+#gb{margin-left:auto;min-height:48px;padding:0 18px;border-radius:24px;background:#c2410c;color:#fff;font-weight:700}
+#gb[disabled]{background:#d9cbb5;color:#6b5a50;cursor:default}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 10px max(10px,env(safe-area-inset-bottom));overflow-y:auto}
+#map{display:grid;grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(11,minmax(34px,1fr));gap:3px;flex:1;min-height:404px;max-width:560px;width:100%;margin:0 auto}
+#map button{border-radius:7px;background:#fff;font-size:11px;line-height:1.1;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap;letter-spacing:-.05em;overflow:hidden}
+@media(max-width:480px){#map .l{font-size:9px}}
+#map button.on{box-shadow:0 0 0 3px #1d4ed8}
+.d{display:flex;gap:2px}.d i{width:6px;height:6px;border-radius:50%;background:#e2d7c6}.d .n{background:#7c8794}.d .r{background:#2563eb}.d .s{background:#d99a00}
+#pn{background:#fffdf8;border-radius:18px;padding:8px 10px 12px;width:100%;max-width:560px;margin:0 auto;flex:none}
+#ph{display:flex;align-items:center;justify-content:space-between}#ph h2{font-size:18px}#ph button{width:48px;height:44px;font-size:20px;color:#6b5a50}
+#it{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card{border-radius:14px;padding:6px 4px 8px;border:3px solid #aeb6bf;background:#f4f6f8;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-width:0}
+.card.r{border-color:#5b8def;background:#e8f0ff}.card.s{border-color:#e0a800;background:#fff4cc}.card.no{border-style:dashed;background:#f6f1e7}
+.card svg{width:100%;max-width:120px;aspect-ratio:1}.card.no svg{filter:brightness(0);opacity:.13}
+.card b{font-size:13px;line-height:1.25;min-height:2.5em;display:grid;place-items:center}.rr{font-size:11px;font-weight:700;color:#59636e}.r .rr{color:#1d4ed8}.s .rr{color:#8a5a00}
+#ov{position:fixed;inset:0;background:rgba(40,28,20,.82);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;color:#fff;z-index:5}#ov.on{display:flex}
+#ov svg{width:min(62vw,42vh)}#ov p{max-width:24em;font-size:15px;line-height:1.6}#ov h2{font-size:26px}#ov .rar{padding:4px 16px;border-radius:14px;font-weight:700;background:#7c8794}#ov .rar.r{background:#2563eb}#ov .rar.s{background:#f5c02b;color:#3b2f2a}
+#ov .go{min-height:52px;padding:0 30px;border-radius:26px;background:#fff;color:#3b2f2a;font-weight:700;font-size:17px}
+.pl{border-radius:28px;background:#fffdf8;padding:8px;line-height:0}.pl.r{box-shadow:0 0 0 6px #5b8def}.pl.s{box-shadow:0 0 0 6px #f5c02b,0 0 50px 14px rgba(245,192,43,.7)}
+.pop{animation:pop .45s cubic-bezier(.3,1.6,.6,1)}.spin{animation:sh .22s linear infinite}
+@keyframes pop{from{transform:scale(.3);opacity:0}}@keyframes sh{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+@media(orientation:landscape){main{flex-direction:row;align-items:center;gap:16px}#map{height:100%;max-height:640px;min-height:0;grid-template-rows:repeat(11,minmax(0,1fr))}#ov svg{width:36vh}}
+@media(prefers-reduced-motion:reduce){.pop,.spin{animation:none}}
+</style>
+</head>
+<body>
+<header><button id="bk" aria-label="ファミクエに もどる">🏠</button><div><h1>おみやげガチャ</h1><div id="cnt"></div></div><button id="gb"></button></header>
+<main><div id="map"></div><section id="pn" aria-live="polite"><div id="ph"><button id="pv" aria-label="前の県">◀</button><h2></h2><button id="nx" aria-label="次の県">▶</button></div><div id="it"></div></section></main>
+<div id="ov" role="dialog" aria-modal="true" aria-label="ガチャ"></div>
+<script>
+const $=i=>document.getElementById(i);
+let CFG={u:'guest',sp:null};try{Object.assign(CFG,JSON.parse(window.name||'{}'))}catch(e){}
+const send=t=>{try{parent.postMessage({gear:1,t},location.origin)}catch(e){}};
+/* ---------- 絵。形ごとの関数に色を渡して描く(1枚 120x120) ---------- */
+const K='#5b4032',g=(s,w=3)=>`<g stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round">${s}</g>`;
+const p=(d,f='none',x='')=>`<path d="${d}" fill="${f}" ${x}/>`,c=(x,y,r,f,e='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`,e=(x,y,a,b,f,z='')=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${z}/>`,b=(x,y,w,h,r,f,z='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${z}/>`,t=(s,x,y,z,f=K)=>`<text x="${x}" y="${y}" font-size="${z}" font-weight="700" text-anchor="middle" fill="${f}" stroke="none">${s}</text>`;
+const N='stroke="none"',dish=()=>e(60,94,48,11,'#dfe7ec'),eye=(x,y,r=3)=>c(x,y,r,K,N);
+const D={
+bun:(a,m='',k='#fff')=>dish()+p('M22 88C16 52 40 34 60 34s44 18 38 54Q60 98 22 88z',a)+(m?t(m,60,76,24,k):p('M44 50q8-6 16-6','none','stroke="#fff" stroke-width="5"')),
+buns:(a,f)=>dish()+[[38,72],[82,72],[60,50]].map(([x,y])=>c(x,y,21,a)+(f?c(x,y,8,f,N):'')).join(''),
+half:(a,f)=>dish()+p('M12 82q0-38 32-38t32 38z',a)+p('M62 88q0-34 24-34t24 34z',a)+p('M69 83q2-22 17-22t17 22z',f),
+cracker:(a,m='',k='#fff')=>c(60,60,42,a)+c(60,60,33,'none','stroke-width="2" stroke-dasharray="3 6"')+(m?t(m,60,70,28,k):[[46,50],[72,46],[60,64],[44,74],[78,72]].map(([x,y])=>c(x,y,2.5,K,N)).join('')),
+square:(a,k)=>`<g transform="rotate(-8 60 60)">${b(20,34,44,52,6,a)}${b(56,30,44,52,6,a)}</g>`+(k?[[34,56],[46,70],[70,48],[84,62],[74,72]].map(([x,y])=>c(x,y,3.5,k,N)).join(''):''),
+slab:(a,f,d)=>dish()+b(16,50,60,36,5,a)+p('M76 50l12-9v36l-12 9zM16 50l12-9h60l-12 9z',f||a)+(d?[[30,66],[46,74],[60,62]].map(([x,y])=>e(x,y,5,4,d,N)).join(''):''),
+cake:(a,f)=>dish()+b(18,46,38,42,3,f)+b(18,46,38,9,3,a)+b(62,46,38,42,3,f)+b(62,46,38,9,3,a)+b(18,80,38,8,3,a)+b(62,80,38,8,3,a),
+dango:(a,f=a,h=a)=>p('M60 12v98','none','stroke-width="5"')+c(60,34,16,a)+c(60,62,16,f)+c(60,90,16,h),
+mochi:(a,z)=>dish()+p('M18 84q-4-30 22-30 6-16 24-16t22 16q22 2 16 30-42 12-84 0z',a)+(z?[[36,70],[52,56],[70,66],[84,74],[56,78]].map(([x,y])=>c(x,y,3,z,N)).join(''):''),
+sasa:(a='#5f9e4a')=>p('M60 14Q92 60 60 104 28 60 60 14z',a)+p('M60 22v76M46 50l14 10 14-10M44 72l16 8 16-8','none','stroke-width="2"')+p('M34 56q26 12 52 0M34 64q26 12 52 0','none','stroke="#e8d28a" stroke-width="5"'),
+noodle:(s,n,x)=>p('M14 52h92q-4 48-46 48T14 52z','#b9473b')+e(60,52,46,14,s)+p('M28 52q8-8 16 0t16 0 16 0 16 0M36 58q8-7 16 0t16 0 16 0','none',`stroke="${n}" stroke-width="5"`)+(x?c(76,47,7,x)+c(46,46,6,'#6da34d'):''),
+fish:(a,f='#fff')=>p('M12 60q26-32 62-14l24-14q-6 26 0 54L74 74Q38 92 12 60z',a)+p('M18 66q24 16 52 8','none',`stroke="${f}" stroke-width="6"`)+eye(32,54,4)+p('M46 46q8 14 0 30','none'),
+strip:(a,f)=>dish()+[[24,48,-8],[30,62,4],[26,76,-3]].map(([x,y,r])=>`<g transform="rotate(${r} 60 ${y})">${b(x,y,66,11,5,a)}${p(`M${x+8} ${y+5}h48`,'none',`stroke="${f}" stroke-width="3"`)}</g>`).join(''),
+slices:(a,f,k)=>dish()+[[34,74],[58,68],[84,74]].map(([x,y])=>e(x,y,17,20,a)+e(x,y,11,14,f)+(k?c(x-4,y-3,2.6,k,N)+c(x+5,y+3,2.6,k,N):'')).join(''),
+jar:(a,m)=>b(30,20,60,16,5,'#b98a52')+b(26,36,68,70,12,'#f3f8fa')+b(31,52,58,49,9,a,N)+b(36,62,48,26,4,'#fff')+t(m,60,81,18),
+bag:(a,m,k='#fff')=>p('M28 24h64l4 82H24z',a)+p('M28 24l8 9 8-9 8 9 8-9 8 9 8-9 8 9 8-9','#fff')+c(60,70,22,k)+t(m,60,79,24),
+can:(a,m)=>b(28,26,64,82,8,a)+b(26,16,68,16,6,a)+b(40,48,40,42,4,'#fff')+t(m,60,79,26),
+fruit:(a,l='#5f9e4a')=>c(60,66,38,a)+p('M60 30q0-10 6-16','none','stroke-width="4"')+p('M62 26q12-14 28-8-8 16-28 8z',l)+p('M36 58q4-12 14-16','none','stroke="#fff" stroke-width="6"'),
+cherry:()=>p('M40 74Q46 34 72 18 78 48 82 78','none','stroke-width="4"')+c(38,82,20,'#d7263d')+c(82,84,20,'#d7263d')+p('M72 18q18-10 30 4-16 12-30-4z','#5f9e4a')+c(31,76,4,'#fff',N)+c(75,78,4,'#fff',N),
+nuts:(a,f)=>[[38,46,-30],[78,52,24],[54,82,8]].map(([x,y,r])=>`<g transform="rotate(${r} ${x} ${y})">${p(`M${x-24} ${y}q0-15 14-14 10 5 20 0 14-1 14 14t-14 14q-10-5-20 0-14 1-14-14z`,a)}${c(x-11,y,3,f,N)}${c(x+13,y,3,f,N)}</g>`).join(''),
+root:(a,f)=>`<g transform="rotate(-24 60 60)">${p('M12 62q6-22 40-22 40 0 58 20-18 20-56 22-36 0-42-20z',a)}${p('M34 52h10M56 60h12M74 50h8M44 72h10','none',`stroke="${f}"`)}</g>`,
+sticks:(a,f)=>dish()+[[26,40,-20],[42,32,8],[58,30,-6],[74,36,16]].map(([x,y,r])=>`<g transform="rotate(${r} ${x+7} 86)">${b(x,y,13,52,4,a)}${p(`M${x+4} ${y+8}v34`,'none',`stroke="${f}"`)}</g>`).join(''),
+grains:(a,f)=>dish()+[[36,78],[52,82],[70,80],[86,78],[44,66],[62,66],[78,66],[54,52],[68,52]].map(([x,y],i)=>e(x,y,10,8,i%2?a:f)).join(''),
+meat:(a='#c8443c')=>dish()+p('M18 74q-4-34 30-38t52 22q6 26-22 32-52 8-60-16z',a)+p('M34 52q12 8 8 24M56 46q10 12 4 32M76 54q8 10 0 24','none','stroke="#fff" stroke-width="5"'),
+sheet:(a,m)=>b(24,20,72,84,5,a)+p('M32 34h56M32 90h56','none','stroke="#fff" stroke-width="2"')+t(m,60,72,30,'#fff'),
+gyoza:(a='#f7e3b5')=>dish()+[[42,58],[60,70],[78,58]].map(([x,y])=>p(`M${x-28} ${y+14}q28-42 56 0-28 12-56 0z`,a)+p(`M${x-12} ${y-3}l3 8M${x} ${y-7}v9M${x+12} ${y-3}l-3 8`)).join(''),
+shumai:()=>b(14,60,92,38,8,'#d2a565')+p('M14 78h92')+[34,60,86].map(x=>p(`M${x-13} 68l3-24q10-8 20 0l3 24z`,'#f7e3b5')+c(x,45,5,'#6da34d')).join(''),
+ball:(a,f)=>p('M12 72h96l-10 26H22z','#d2a565')+[34,60,86].map(x=>c(x,62,16,a)+p(`M${x-10} 54q10-8 20 0`,'none',`stroke="${f}" stroke-width="6"`)).join(''),
+sushi:(a,f)=>dish()+p('M60 26A34 34 0 0 1 94 60v14a34 14 0 0 1-68 0V60A34 34 0 0 1 60 26z','#fff')+e(60,58,34,22,a)+p('M60 58L60 36M60 58l28 10M60 58l-28 10','none',`stroke="${f}"`),
+pressed:(a,f)=>dish()+[[20,54],[64,54]].map(([x,y])=>b(x,y,36,32,5,'#fff')+b(x-2,y-10,40,18,6,a)+p(`M${x+4} ${y-3}h26`,'none',`stroke="${f}" stroke-width="3"`)).join(''),
+shell:(a,f)=>p('M60 100Q10 84 18 44q42-34 84 0 8 40-42 56z',a)+p('M60 96L32 42M60 96V30M60 96l28-54','none',`stroke="${f}"`),
+shrimp:(a)=>p('M26 40q40-26 64 4 16 34-16 52-20 8-24-6 24 0 20-22-6-20-30-12-12 4-14-16z',a)+p('M54 32l-4 22M72 36l-10 20M88 54l-16 8M88 76l-16-4M26 42Q10 28 14 12M30 38Q24 20 34 10','none')+eye(36,42,3.5),
+crab:(a)=>e(60,68,32,22,a)+p('M30 60Q8 54 14 30l10 10 8-10q6 16-6 22M90 60q22-6 16-30L96 40l-8-10q-6 16 6 22',a)+p('M34 82L18 96M44 88l-8 16M86 82l16 14M76 88l8 16')+eye(50,56)+eye(70,56),
+bug:(a)=>dish()+[[36,60,-20],[74,52,14],[58,80,4]].map(([x,y,r])=>`<g transform="rotate(${r} ${x} ${y})">${e(x,y,20,7,a)}${p(`M${x-10} ${y-6}v12M${x} ${y-7}v14M${x+10} ${y-6}v12M${x-12} ${y+6}l-4 7M${x} ${y+7}v7M${x+12} ${y+6}l4 7`)}</g>`).join(''),
+cup:(a,f)=>p('M24 38h72l-10 64H34z',a)+e(60,38,36,11,f)+p('M34 58h52','none','stroke="#fff" stroke-width="4"'),
+gold:()=>p('M20 34l74-12 8 62-74 14z','#f2c230')+p('M34 48l24-6M44 70l40-8M70 40l14-2','none','stroke="#fff3b0" stroke-width="5"')+p('M98 14l3 9 9 3-9 3-3 9-3-9-9-3 9-3z','#fff'),
+wood:()=>`${b(20,28,80,66,6,'#c98d4f')}${[0,1,2,3].map(i=>[0,1,2].map(j=>p(`M${26+i*18} ${36+j*18}l8-5 8 5-8 5z`,i+j&1?'#7a4524':'#f1d19a')+p(`M${26+i*18} ${36+j*18}v8l8 5v-8z`,'#a5652f')).join('')).join('')}`,
+kettle:()=>p('M30 46Q60 4 90 46','none','stroke-width="6"')+p('M22 60q4-22 38-22t38 22q2 38-38 40-40-2-38-40z','#3c4146')+p('M96 58l16-10-8 22z','#3c4146')+e(60,38,18,5,'#5b6268')+c(60,32,4,'#5b6268')+[36,48,60,72,84].map(x=>c(x,62,2.5,'#8b949b',N)+c(x,74,2.5,'#8b949b',N)).join(''),
+bear:()=>p('M22 92q-6-36 24-46 6-16 24-12l8-8 6 10q18 6 16 24l-14 8q-2 14 4 24H70l-4-14H46l-4 14z','#6b3f22')+eye(82,44)+p('M96 58l16-10-2 18z','#e8736a')+p('M34 62q10-10 22-8M36 74q10-6 20-4','none','stroke="#96602f"'),
+beko:()=>p('M16 88V62q2-18 28-18h30q22 2 22 20v24H82V76H32v12z','#d7263d')+c(88,44,19,'#d7263d')+p('M76 28l-4-10M100 28l4-10','none','stroke-width="6"')+eye(82,42)+eye(95,42)+e(89,54,8,5,'#fff')+c(42,60,6,'#f2c230')+c(60,58,6,'#f2c230'),
+daruma:(a='#d7263d',f='#f7e3b5')=>p('M60 12q44 2 44 52 0 40-44 40T16 64q0-50 44-52z',a)+e(60,52,28,22,f)+c(49,50,7,'#fff')+c(71,50,7,'#fff')+eye(49,50)+eye(71,50)+p('M36 36q10-8 18 0M84 36q-10-8-18 0M52 66q8 5 16 0','none','stroke-width="5"')+t('福',60,94,18,'#f2c230'),
+tri:()=>p('M60 10L100 100H20z','#d7263d')+p('M60 44q18 0 18 18t-18 18-18-18 18-18z','#f7e3b5')+eye(53,60)+eye(67,60)+p('M54 70h12M46 92h28','none'),
+bird:()=>p('M20 66q2-34 40-36 30 0 36 26l14 6-14 6q-6 26-38 26-36 0-38-28z','#f5c02b')+eye(80,54,4)+p('M36 62q14 18 34 4M20 62L8 48','none','stroke="#d7263d" stroke-width="6"'),
+tanuki:()=>p('M24 40Q60-8 96 40z','#c9a15a')+c(60,46,24,'#9b6b43')+e(60,54,14,10,'#f1dfc4')+eye(50,44)+eye(70,44)+c(60,51,3.5,K,N)+p('M34 104q-10-40 26-40t26 40z','#9b6b43')+e(60,88,18,16,'#f1dfc4'),
+saru:()=>p('M44 48L20 34l-6 12 28 20v14L26 100l12 8 22-18 22 18 12-8-16-20V66l28-20-6-12-24 14z','#d7263d')+c(60,34,22,'#e8505f')+p('M44 24q16-16 32 0-16 8-32 0z','#26364d')+b(46,56,28,24,5,'#26364d')+t('飛',60,74,15,'#fff'),
+momiji:()=>p('M60 8l10 22 18-10-2 22 24 0-16 18 14 14-24 4 0 14-20-6-4 20-4-20-20 6 0-14-24-4 14-14L10 42l24 0-2-22 18 10z','#c98142')+p('M60 34v42M60 60L40 48M60 60l20-12','none','stroke="#8d5426"'),
+doll:()=>[42,60,78].map((x,i)=>b(x-10,48+i%2*5,20,34,8,'#cf8e4f')+c(x,40+i%2*5,14,'#e3ac6c')+eye(x-4,40+i%2*5,2)+eye(x+4,40+i%2*5,2)).join('')+dish(),
+koma:()=>p('M60 8v26','none','stroke-width="8"')+p('M14 46q46-20 92 0-8 26-38 36l-8 24-8-24Q22 72 14 46z','#c98d4f')+e(60,45,46,13,'#d7263d')+e(60,44,28,7,'#f5c02b')+e(60,43,13,3.5,'#3d7ec2'),
+brush:()=>`<g transform="rotate(35 60 60)">${b(52,4,16,56,5,'#d7263d')}${b(50,56,20,16,3,'#e8c36a')}${p('M46 72h28q4 24-14 40-18-16-14-40z','#f3ddc4')}</g>`,
+box:(a,f,h)=>b(16,44,88,54,5,a)+p('M16 44h88l-8-20H24z',a)+[24,40,56,72,88].map((x,i)=>p(`M${x} 46v50`,'none',`stroke="${i%2?f:h}" stroke-width="7"`)).join('')+p('M60 60l12 12-12 12-12-12z','#fff'),
+cube:(a,f)=>dish()+p('M30 52l30-14 30 14v28L60 96 30 80z',a)+p('M30 52l30 14 30-14M60 66v30')+p('M36 48q24-14 48 0','none',`stroke="${f}" stroke-width="6"`),
+tube:(a,f)=>`<g transform="rotate(-18 60 60)">${b(14,44,84,34,16,a)}${e(96,61,10,17,'#fff')}${e(96,61,4.5,8,K,N)}${p('M30 52h48M30 66h48','none',`stroke="${f}" stroke-width="6"`)}</g>`,
+roll:(a,f)=>dish()+[[38,66],[82,66]].map(([x,y])=>c(x,y,24,a)+p(`M${x} ${y}q6-8 10 0t-10 12-16-12 16-19`,'none',`stroke="${f}" stroke-width="5"`)).join(''),
+hat:()=>e(60,80,50,14,'#e0a75e')+p('M26 78q0-44 34-44t34 44q-34 10-68 0z','#edbd78')+p('M42 56q6-10 16-12','none','stroke="#fff" stroke-width="5"')
+};
+/* ---------- 47都道府県×3。[地図の列,行,県名, ノーマル,レア,スーパーレア]、おみやげは [名前,説明,形,...色など] ---------- */
+const ITEMS=[
+[11,1,'北海道',['木彫りの熊','鮭をくわえた姿でおなじみ。昭和の家のテレビの上の定番。','bear'],['鮭とば','秋鮭を細く切って潮風で干した、かむほどおいしい珍味。','strip','#c4553c','#e99a7c'],['べこ餅','白と黒の生地を合わせて木の葉の形にした、節句のお餅。','sasa','#8a5a3a']],
+[11,2,'青森',['りんごのお菓子','日本一のりんごの産地。パイやゼリーなど種類も豊富。','fruit','#d7263d'],['南部せんべい','小麦粉の生地を丸い型で焼く。まわりの「みみ」もおいしい。','cracker','#e9cf9f'],['久慈良餅','くるみ入りのもちもちした蒸し菓子。浅虫温泉のおみやげ。','slab','#c9a184','#dbb99e','#7a5236']],
+[11,3,'岩手',['南部鉄器','400年つづく鋳物。鉄びんで沸かすお湯はまろやか。','kettle'],['盛岡冷麺','つるつるで強いコシ。すいかがのることも。','noodle','#e79a6a','#fff7dc','#d7263d'],['豆銀糖','青大豆のきな粉を固めた、盛岡に昔から伝わるお菓子。','square','#c9cf8a','#8b9a48']],
+[11,4,'宮城',['笹かまぼこ','笹の葉の形に焼いたかまぼこ。仙台の定番。','sasa','#f0d8a8'],['ずんだ餅','枝豆をすりつぶした、あざやかな緑のあんをからめる。','mochi','#a6c95c','#6f9a35'],['油麩','油で揚げたお麩。登米ではこれで丼も作る。','slices','#c98d4f','#f3ddb0']],
+[10,3,'秋田',['きりたんぽ','つぶしたごはんを杉の棒に巻いて焼く。鍋の主役。','tube','#f3e6c8','#c98d4f'],['いぶりがっこ','大根を煙でいぶしてから漬けた、香ばしいたくあん。','slices','#a86a2c','#e0a94f'],['諸越','小豆の粉を型で固めて焼いた、口どけのよいお菓子。','square','#a9745c','#7c4d3a']],
+[10,4,'山形',['さくらんぼ','生産量は日本一。初夏の宝石。','cherry'],['玉こんにゃく','しょうゆ味でじっくり煮た、串の丸いこんにゃく。','dango','#8a6a50'],['からからせんべい','中に小さなおもちゃが入った、鶴岡の三角のせんべい。','gyoza','#c98142']],
+[10,5,'福島',['赤べこ','首がゆらゆら動く会津の張り子。厄よけのお守り。','beko'],['喜多方ラーメン','太めの平打ちちぢれ麺。朝から食べる人もいる。','noodle','#d9a256','#ffe9a8','#e8a5a0'],['いかにんじん','するめと人参を細く切ってしょうゆで漬けた郷土の味。','sticks','#e98338','#fff']],
+[11,6,'茨城',['納豆','水戸の名物。わらに包んだものはおみやげの定番。','grains','#c98d4f','#a86a2c'],['干し芋','さつまいもを蒸して干すだけ。生産量はほぼ茨城。','strip','#e2b04a','#f6d98a'],['吉原殿中','あられを水あめで固め、きな粉をまぶした水戸の銘菓。','sticks','#dcb878','#a87c3c']],
+[11,5,'栃木',['宇都宮ぎょうざ','専門店がずらり。焼き・水・揚げ、どれも人気。','gyoza'],['日光のゆば','豆乳の膜を引き上げて巻く。お坊さんの食事から広まった。','roll','#f5e3a8','#d9b85c'],['黄ぶな','病気をはらうと伝わる、宇都宮の黄色い魚の張り子。','fish','#f5c02b','#d7263d']],
+[10,6,'群馬',['温泉まんじゅう','草津や伊香保の湯けむりの中でほおばる、茶色いまんじゅう。','bun','#8d5a3a','♨'],['高崎だるま','願いがかなったら目を入れる。だるま作りの本場。','daruma'],['磯部せんべい','温泉の鉱泉水で生地を練った、うすくて軽いせんべい。','square','#eccb8c']],
+[10,7,'埼玉',['草加せんべい','しょうゆが香ばしい、せんべいの代表選手。','cracker','#b86f36'],['狭山茶','寒い土地で育つ、味の濃いお茶。','can','#3f7d4e','茶'],['いがまんじゅう','まんじゅうを赤飯で包んだ、一つで二度うれしい郷土菓子。','grains','#c9707a','#b0525f']],
+[11,8,'千葉',['落花生','全国の生産量の大半が千葉。ゆでてもおいしい。','nuts','#d9ab68','#a87838'],['びわゼリー','南房総の特産、びわの実をまるごと。','cup','#f3a63c','#ffd08a'],['鯛せんべい','鯛が集まる海で知られる鴨川・小湊の、魚の形のせんべい。','fish','#e6b777','#b97d3f']],
+[10,8,'東京',['人形焼','七福神などの型で焼いた、あんこ入りのカステラ。','doll'],['雷おこし','浅草・雷門のおみやげ。「家を起こす」の縁起もの。','square','#f3dfae','#b97d3f'],['くさや','伊豆諸島の干物。においは強烈、味は絶品といわれる。','fish','#8f8468','#c9bd98']],
+[9,8,'神奈川',['シュウマイ','横浜のおみやげといえばこれ。冷めてもおいしい。','shumai'],['寄木細工','木の色だけで模様を作る、箱根の伝統工芸。','wood'],['大山こま','大山詣りのおみやげとして作られてきた木のこま。','koma']],
+[9,4,'新潟',['笹だんご','よもぎ団子を笹で包んだ、さわやかな香り。','sasa'],['柿の種','ぴりっと辛いあられ。新潟が発祥の地。','grains','#d2622a','#b8481a'],['三角だるま','阿賀野市に伝わる、三角の土人形。転んでも起き上がる。','tri']],
+[8,5,'富山',['ますのすし','笹をしいた丸い器の押しずし。駅弁でも有名。','sushi','#f08a72','#fff'],['白えびせんべい','富山湾の宝石、白えびの風味。','shrimp','#f7c6b6'],['細工かまぼこ','鯛や鶴の形をした、色あざやかなお祝いのかまぼこ。','fish','#f07f8f','#fff']],
+[7,5,'石川',['金箔','国産の金箔はほとんどが金沢産。カステラにもソフトにも。','gold'],['加賀棒茶','茶の茎を焙じた、香り高いお茶。','can','#a5662f','棒'],['ふぐの子のぬか漬け','猛毒の卵巣を数年漬けて食べられるようにした、奇跡の珍味。','slices','#d9a441','#f2cf6a']],
+[7,6,'福井',['羽二重餅','絹織物のようにやわらかな、甘いお餅。','cube','#fdf6ea','#fff'],['へしこ','さばのぬか漬け。少しあぶってお茶漬けに。','fish','#5f7f95','#c9a15a'],['けんけら','大豆の粉を水あめで練ってひねった、大野の歯ごたえ菓子。','sticks','#e0c07a','#fff7dc']],
+[9,7,'山梨',['ほうとう','平たい麺とかぼちゃをみそで煮こむ。','noodle','#d9973c','#fff2cc','#f2a22b'],['あわびの煮貝','海のない山梨の名物。運ぶ間に味がしみたのが始まりとか。','shell','#8f7a5c','#e8d8b8'],['月の雫','生のぶどうを砂糖の衣で包んだ、秋冬だけのお菓子。','buns','#f7f4f8','#8a5aa5']],
+[9,6,'長野',['信州そば','寒い高原の澄んだ水とそば粉で作る。','noodle','#8a5a3a','#c9b59a'],['おやき','野沢菜などの具を包んで焼いた、囲炉裏の味。','half','#ecd3a4','#6f8f3f'],['ざざむしの佃煮','天竜川の川虫を甘辛く煮た、伊那谷の冬の珍味。','bug','#7a4a24']],
+[8,6,'岐阜',['さるぼぼ','飛騨の赤い人形。顔がないのは、見る人の心を映すから。','saru'],['栗きんとん','栗と砂糖だけを茶巾でしぼる。秋の中津川の味。','bun','#dba64a'],['からすみ','東濃のひなまつりの米粉菓子。長崎の珍味とは別もの。','slab','#c39a78','#d8b698']],
+[8,8,'静岡',['静岡茶','日本を代表するお茶どころ。','can','#5f9e4a','茶'],['わさび漬け','わさびを酒かすで漬けた、鼻にツンとくる大人の味。','jar','#d5dfb0','山葵'],['潮かつお','西伊豆に伝わる、かつおの塩漬け。お正月の縁起もの。','fish','#46607c','#d8dde0']],
+[8,7,'愛知',['ういろう','米粉を蒸した、もっちりした名古屋の味。','slab','#f3dfe0','#fff'],['みそ煮込みうどん','豆みその濃いつゆと、とてもかたい麺。','noodle','#8a3f1f','#fff2cc','#fff'],['おこしもの','木型で起こした米粉の餅に色をつける、ひなまつりのお菓子。','mochi','#fbe3e8','#e8788c']],
+[6,9,'三重',['あんころ餅','お伊勢参りの楽しみ。こしあんでお餅を包む。','mochi','#7b4a48'],['はまぐりの時雨煮','桑名名物。しょうがをきかせて甘辛く煮る。','shell','#e6d3b4','#a87c58'],['さめのたれ','さめの干物。伊勢では神さまへのお供えにもなる。','strip','#b98a6a','#e6c9ae']],
+[7,7,'滋賀',['信楽焼のたぬき','「他を抜く」の縁起もの。町じゅうで出迎えてくれる。','tanuki'],['ふなずし','琵琶湖のふなをごはんで発酵させた、すしのご先祖さま。','slices','#a9a08a','#f2a65a'],['糸切り餅','多賀大社の門前の、赤と青の線が入ったお餅。糸で切る。','tube','#fffaf0','#d96a78']],
+[6,6,'京都',['八ツ橋','にっきの香り。焼いたものも生のものも人気。','half','#ecd9b0','#7b4a48'],['ちりめん山椒','ちりめんじゃこと実山椒。ごはんがすすむ。','grains','#d8c39a','#7d8f46'],['唐板','上御霊神社の門前に伝わる、厄よけのうすい焼き菓子。','square','#e9c98c']],
+[5,7,'大阪',['たこ焼き','粉もんの王さま。おみやげ用やお菓子もたくさん。','ball','#d99a4e','#8a3f1f'],['粟おこし','「身を起こす」の縁起もの。かたくて香ばしい。','square','#d9b06a','#a87838'],['くるみ餅','堺に伝わる、緑のあんで「くるむ」お餅。','mochi','#b9c877']],
+[5,6,'兵庫',['神戸牛','世界に名を知られた、とろける霜降り。','meat'],['炭酸せんべい','有馬温泉の炭酸泉で焼いた、軽いせんべい。','cracker','#f0d9a4','有馬',K],['麦わら細工','染めた麦わらを貼る、城崎温泉に300年つづく工芸。','box','#f0c96a','#d7263d','#3d7ec2']],
+[6,8,'奈良',['奈良漬','酒かすに何度も漬けかえる、あめ色の漬物。','slices','#7a5320','#a8782f'],['柿の葉ずし','鯖や鮭の小さなすしを柿の葉で包む。','sasa','#7a9a4a'],['蘇','牛乳をひたすら煮つめた、飛鳥時代のチーズ。','slab','#e3bd7c','#efd29c']],
+[5,8,'和歌山',['梅干し','みなべ・田辺の南高梅。皮がうすくて肉厚。','buns','#d2413f'],['金山寺みそ','野菜を漬けこんだ、おかずになるみそ。','jar','#b8793a','味噌'],['じゃばら','北山村に自生していた、すっぱくてほろ苦い柑橘。','fruit','#c3cf3c']],
+[4,6,'鳥取',['二十世紀梨','みずみずしい青梨。','fruit','#cfd873'],['らっきょう漬け','砂丘で育った、白くてしゃきしゃきのらっきょう。','jar','#f7f3df','砂丘'],['とうふちくわ','お城の倹約令から生まれたという、豆腐入りのちくわ。','tube','#fdf3dd','#e3c48c']],
+[3,6,'島根',['出雲そば','殻ごとひいた黒めのそばを、丸い器を重ねて食べる。','noodle','#6d4632','#9a8068'],['しじみ','宍道湖の黒い宝石。みそ汁に。','shell','#3d3a38','#7d756e'],['源氏巻','あんこを焼いた生地で巻いた、津和野の銘菓。','slab','#c98142','#dd9d5c']],
+[4,7,'岡山',['きびだんご','桃太郎でおなじみ。やわらかな求肥のお菓子。','buns','#f7ecd2'],['ままかり','ごはんを借りに行くほどおいしい小魚の酢漬け。','fish','#8fa9b8','#fff'],['柚べし','高梁に伝わる、ゆず香るもちもちのお菓子。','slab','#c08a3a','#d6a656','#e8d06a']],
+[3,7,'広島',['もみじ饅頭','宮島生まれ。揚げたものは現地のお楽しみ。','momiji'],['牡蠣','生産量は日本一。燻製やオイル漬けも人気。','shell','#8d8f96','#e9e4dc'],['がんす','魚のすり身にパン粉をつけて揚げた、呉生まれの庶民の味。','square','#c9843c','#8f531d']],
+[2,7,'山口',['ふぐ','下関では「ふく」。福を呼ぶ高級魚。','fish','#c8b98c','#fff'],['瓦そば','熱い瓦の上で茶そばを焼く、豪快な一品。','noodle','#4b5157','#8faa55','#f5d23b'],['夏みかんの丸漬','夏みかんの皮をまるごと砂糖漬けにし、ようかんを詰めた萩の銘菓。','half','#e9a83a','#c98a2a']],
+[4,10,'徳島',['すだち','さんまにも、うどんにも。香りの名わき役。','fruit','#5f9e4a'],['鳴門わかめ','渦潮にもまれた、コシのあるわかめ。','bag','#2f6b4f','海'],['フィッシュカツ','カレー味の魚のすり身のカツ。徳島の人はこれを「カツ」と呼ぶ。','cracker','#d58a34']],
+[4,9,'香川',['讃岐うどん','コシが命。県民のソウルフード。','noodle','#e3c48c','#fff','#f5d23b'],['和三盆','すっと溶ける、上品な砂糖の干菓子。','buns','#fbf1da','#f3c9d2'],['おいり','お嫁入りに配る、ふわっと軽い七色のあられ。','grains','#f7b6c6','#bfe0a8']],
+[3,9,'愛媛',['みかん','蛇口からみかんジュース、は半分本当。','fruit','#f28c28'],['じゃこ天','小魚を骨ごとすり身にして揚げる。宇和島の味。','slab','#a98560','#c29b72'],['しょうゆ餅','松山のひなまつりに作る、しょうが香る素朴なお餅。','mochi','#b98350']],
+[3,10,'高知',['かつおのたたき','わらの炎で一気にあぶる。塩でもどうぞ。','slices','#5b3a38','#c8363c'],['芋けんぴ','細切りのさつまいもを揚げて糖をまとわせる。止まらない。','sticks','#e6ae4c','#fff'],['東山','ゆでて干した、あめ色のねっとり干し芋。','strip','#a8622c','#d59a58']],
+[1,8,'福岡',['明太子','博多の定番。ごはんにもパスタにも。','strip','#e2483d','#f39a86'],['鶏卵素麺','卵の黄身を糖蜜で糸のように煮た、南蛮菓子。','roll','#f7c62f','#d99a1c'],['おきうと','海藻を煮て固めた、博多の朝ごはんのおとも。','square','#7d8a5a','#a9b482']],
+[0,8,'佐賀',['佐賀のり','有明海育ち。ぱりっとして口どけがよい。','sheet','#22362f','海苔'],['丸ぼうろ','ポルトガル生まれの、やさしい味の焼き菓子。','cracker','#e3a955'],['がん漬','小さなかにを殻ごとつぶして漬けた、有明海の辛い珍味。','crab','#8f3f2a']],
+[0,9,'長崎',['カステラ','底のざらめがうれしい、南蛮渡来のお菓子。','cake','#8d4f22','#f8d767'],['からすみ','ぼらの卵巣を塩漬けにして干した、日本三大珍味のひとつ。','strip','#d97f1e','#f3b04e'],['一口香','外はかたく、中は空っぽ。黒糖が香る不思議なお菓子。','half','#e6b777','#6b3f22']],
+[1,9,'熊本',['いきなり団子','さつまいもとあんこを生地で包んで蒸す。「いきなり」でも作れる。','half','#fbf3e2','#f0c24a'],['からし蓮根','れんこんの穴にからしみそ。お殿さまの滋養食だった。','slices','#f2b92b','#fff6e0','#c98a12'],['朝鮮飴','加藤清正ゆかりと伝わる、もち米と水あめのやわらかなお菓子。','cube','#f6eddc','#fff']],
+[2,8,'大分',['かぼす','すだちより大きい、まろやかな酸味。','fruit','#79ab3f'],['やせうま','平たい小麦の麺に、きな粉と砂糖をまぶすおやつ。','roll','#f3e4bd','#c9a052'],['臼杵せんべい','しょうがと砂糖をはけで塗る、木目のような模様のせんべい。','cracker','#f3e2bd']],
+[2,10,'宮崎',['マンゴー','樹で完熟するまで待つ、南国の太陽の味。','fruit','#ee6b3b'],['チーズまんじゅう','クリームチーズ入り。県内に専門店がたくさん。','half','#efc77e','#fff3c4'],['鯨ようかん','佐土原の、鯨に見立てた白黒のお餅。大きく育つ願いをこめて。','slab','#fbf7ee','#4a3a40']],
+[1,10,'鹿児島',['さつまあげ','地元では「つけあげ」。少し甘い。','cracker','#b9713a'],['かるかん','山芋と米粉で作る、真っ白でふわふわの蒸し菓子。','slab','#fdfcf7','#fff'],['げたんは','黒糖をたっぷり吸った、下駄の歯の形のお菓子。','cube','#5f3a22','#8a5a38']],
+[0,11,'沖縄',['ちんすこう','琉球王国から伝わる、さくさくの焼き菓子。','sticks','#eed29a','#c99f58'],['サーターアンダギー','「砂糖の揚げもの」という意味。割れ目は笑顔のしるし。','buns','#b87436','#e9c07c'],['きっぱん','柑橘を煮つめて砂糖衣で包む、琉球王朝の菓子。作る店はごくわずか。','bun','#fbf8ef']]
+];
+const RAR={n:'ノーマル',r:'レア',s:'スーパーレア'},R3=['n','r','s'],kid=(i,r)=>String(i+1).padStart(2,'0')+r;
+const find=k=>{const i=+String(k).slice(0,2)-1,r=String(k)[2];return ITEMS[i]&&RAR[r]&&String(k).length===3?{i,r,it:ITEMS[i][3+R3.indexOf(r)]}:null};
+const pic=it=>`<svg viewBox="0 0 120 120" aria-hidden="true">${g(D[it[2]](...it.slice(3)))}</svg>`;
+const mach=`<svg viewBox="0 0 120 120" aria-hidden="true">${g(b(26,58,68,54,8,'#c2410c')+c(60,38,34,'#eaf4fa')+c(46,46,11,'#7c8794')+c(68,50,11,'#5b8def')+c(60,30,11,'#f5c02b')+c(60,80,11,'#fff')+p('M54 80h12','none','stroke-width="5"')+b(44,98,32,14,4,'#5b2310'))}</svg>`;
+const cap=`<svg viewBox="0 0 120 120" aria-hidden="true">${g(c(60,60,40,'#fff')+p('M20 60a40 40 0 0 1 80 0z','#c2410c')+p('M20 60h80'))}</svg>`;
+/* ---------- 図鑑 ---------- */
+const list=(CFG.sp&&CFG.sp.owned||[]).filter(find),own=new Set(list);let left=CFG.sp&&CFG.sp.left|0;
+let cur=list.length?find(list[list.length-1]).i:12;
+function draw(){
+ $('cnt').textContent=`${own.size} / ${ITEMS.length*3} あつめた`;
+ const done=own.size>=ITEMS.length*3;$('gb').disabled=left<=0;$('gb').textContent=left>0?(left>1?`ガチャを引く（あと${left}回）`:'ガチャを引く'):done?'ぜんぶ そろった！':'きょうは 0回';
+ $('map').innerHTML=ITEMS.map((x,i)=>`<button data-i="${i}" class="${i===cur?'on':''}${x[2].length>2?' l':''}" aria-pressed="${i===cur}" aria-label="${x[2]} ${R3.filter(r=>own.has(kid(i,r))).length}/3" style="grid-area:${x[1]}/${x[0]+1}">${x[2]}<span class="d">${R3.map(r=>`<i class="${own.has(kid(i,r))?r:''}"></i>`).join('')}</span></button>`).join('');
+ $('ph').querySelector('h2').textContent=ITEMS[cur][2];
+ $('it').innerHTML=R3.map((r,j)=>{const it=ITEMS[cur][3+j];return own.has(kid(cur,r))?`<button class="card ${r}" data-k="${kid(cur,r)}">${pic(it)}<b>${it[0]}</b><span class="rr">${RAR[r]}</span></button>`:`<div class="card no">${pic(it)}<b>？？？</b><span class="rr">${RAR[r]}</span></div>`}).join('')}
+const go=i=>{cur=(i+ITEMS.length)%ITEMS.length;draw()};
+$('map').onclick=ev=>{const x=ev.target.closest('[data-i]');if(x){go(+x.dataset.i);$('map').children[cur].focus({preventScroll:true})}};
+$('pv').onclick=()=>go(cur-1);$('nx').onclick=()=>go(cur+1);
+$('it').onclick=ev=>{const x=ev.target.closest('[data-k]');if(x)show(x.dataset.k,'とじる')};
+/* ---------- ガチャ ---------- */
+let step='',waitT=0,spinT=0,got;
+const open=h=>{$('ov').innerHTML=h;$('ov').classList.add('on');const x=$('ov').querySelector('.go');if(x)x.focus({preventScroll:true})};
+const btn=l=>`<button class="go">${l}</button>`;
+function show(k,l){const f=find(k);step='r';open(`<div class="pl pop ${f.r}">${pic(f.it)}</div><span class="rar ${f.r}">${RAR[f.r]}</span><h2>${f.it[0]}</h2><p>${ITEMS[f.i][2]}<br>${f.it[1]}</p>${btn(l)}`)}
+function drawn(k){if(step!=='w')return;clearTimeout(waitT);
+ if(!find(k)){step='m';open(mach+'<p>いまは 引けませんでした。もう一度ためしてください</p>'+btn('もう一度')+'<button class="x">やめる</button>');return}
+ got=k;setTimeout(()=>{step='c';open(`<div class="pop">${cap}</div>`+btn('あける'))},Math.max(0,900-(performance.now()-spinT)))}
+const spin=()=>{step='w';spinT=performance.now();open(`<div class="spin">${mach}</div>`);waitT=setTimeout(()=>drawn(null),12000);send('draw')};
+const close=()=>{step='';$('ov').classList.remove('on');draw()};
+$('gb').onclick=()=>{if(left>0&&!step)spin()};
+$('ov').onclick=ev=>{if(ev.target.closest('.x'))return close();
+ if(step==='c'){left--;own.add(got);cur=find(got).i;draw();show(got,'図鑑を見る')}
+ else if(step==='m'){if(ev.target.closest('.go'))spin()}
+ else if(step==='r')close()};
+/* ---------- ファミクエに もどる ---------- */
+const leave=()=>send('close');$('bk').onclick=leave;
+addEventListener('message',ev=>{if(ev.source!==parent||ev.origin!==location.origin||!ev.data||ev.data.gear!==1)return;if(ev.data.t==='save')leave();if(ev.data.t==='drawn')drawn(ev.data.k)});
+draw();
+</script></body></html>

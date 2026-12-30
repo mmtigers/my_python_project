@@ -140,12 +140,12 @@ def get_tv_block():
 
 @router.get("/gear/{user_id}", response_model=GearStateResponse)
 def get_gear(user_id: str):
-    """「はぐるまで あそぶ」を今遊べるかと、今日の持ち時間。読み取り専用。"""
+    """すごろくのあとの遊びとガチャの状態。読み取り専用。"""
     return get_gear_state(user_id)
 
 @router.post("/gear/{user_id}/draw", response_model=GearDrawResponse)
 def draw_gear(user_id: str):
-    """とくべつガチャを1回引く。引ける分が無ければ409。"""
+    """ガチャを1回引く。引ける分が無ければ409。"""
     return draw_special_gear(user_id)
 
 @router.post("/inventory/use", response_model=UseItemResponse)
