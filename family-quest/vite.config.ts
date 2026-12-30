@@ -18,7 +18,8 @@ export default defineConfig({
       // (public/*.mp3、計6ファイル 約190KB)がプリキャッシュから漏れていた。
       // オフライン・初回タップ時に音が鳴らない/遅れる原因になるため明示的に含める。
       // woff2 は public/gear/(はぐるまで あそぶ)の文字。無いと初回に文字の形が切り替わって見える。
-      globPatterns: ['**/*.{js,css,html,ico,png,svg,mp3,woff2}'],
+      // webp は涼花のすごろくの絵(src/features/routine/art/)。無いと絵が遅れて出る。
+      globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,mp3,woff2}'],
     },
     manifest: {
       // #660: 既定では manifest.lang が "en" になるが、UI もコンテンツも日本語のため ja とする
