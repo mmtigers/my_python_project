@@ -33,6 +33,9 @@ SPECIAL_GEAR_KINDS = (
 PLUSH_KINDS = (
     "neko", "inu", "panda", "hiyoko", "zou",
     "crown", "ichigo", "hana", "hoshi", "muffler", "hane",
+    "risu", "hitsuji", "penguin", "koala", "kitsune", "hamster", "buta", "lion", "unicorn",
+    "mizuiro", "kimono", "pajama", "overall", "raincoat",
+    "mugiwara", "beret", "pearl", "bowtie", "randoseru", "cape",
 )
 # 大人のおみやげガチャ。47都道府県×3種類で、id は「都道府県番号2けた+レア度」(例: "01n")。
 # 名前・絵・説明は public/omiyage/index.html だけが持つ。
