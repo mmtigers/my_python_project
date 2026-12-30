@@ -175,6 +175,18 @@ export const tvBlockStateSchema = z.object({
     windows: z.array(z.object({ start: z.string(), end: z.string().nullable() })),
 });
 
+// GET /api/quest/gear/{user_id}(models/quest.py の GearStateResponse)。
+export const gearStateSchema = z.object({
+    // サーバーの今日(JST、"YYYY-MM-DD")。1日の持ち時間の区切りに使う。
+    date: z.string(),
+    can_play: z.boolean(),
+    // お昼寝の時間帯のときだけ終了時刻("HH:MM")。それ以外はnull。
+    nap_block_ends_at: z.string().nullable(),
+    daily_limit_seconds: z.number(),
+});
+
+export type GearState = z.infer<typeof gearStateSchema>;
+
 export const inventoryResponseSchema = z.object({
     items: z.array(inventoryItemSchema),
     youtube_cooldown_remaining_seconds: z.number(),

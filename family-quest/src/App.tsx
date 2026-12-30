@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, lazy, Suspense } from 'react';
+import { useCallback, useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { VIEW_SWIPE_THRESHOLD_PX } from './lib/uiConstants';
 import { motion } from 'framer-motion';
 import { WifiOff, AlertTriangle } from 'lucide-react';
@@ -6,7 +6,9 @@ import { INITIAL_USERS } from './lib/masterData';
 import { useGameData, LevelUpInfo } from './hooks/useGameData';
 import { useRoutineData } from './hooks/useRoutineData';
 import RoutineFlow, { RoutineFreeTimeBanner } from './features/routine/components/RoutineFlow';
-import { selectRoutineFlow } from './lib/routineDataSchema';
+import GearLauncher from './features/gear/components/GearLauncher';
+import GearOverlay from './features/gear/components/GearOverlay';
+import { isHomeworkPending, selectRoutineFlow } from './lib/routineDataSchema';
 import { useSound } from './hooks/useSound';
 import { useLayoutMode } from './hooks/useLayoutMode';
 import { useTapLogger } from './hooks/useTapLogger';
@@ -107,6 +109,14 @@ function App() {
 
   // アバターアップロード対象(nullなら非表示)
   const [avatarUser, setAvatarUser] = useState<User | null>(null);
+  // 「はぐるまで あそぶ」を開いている人(nullなら閉じている)。縦横の切替や、すごろくの
+  // 進行で入口のカードが作り直されても遊びが途切れないよう、ここで持つ。
+  const [gearUser, setGearUser] = useState<User | null>(null);
+  const closeGear = useCallback(() => setGearUser(null), []);
+  const handleGearTimeUp = useCallback(() => {
+    showToast({ title: 'はぐるまは ここまで', text: 'つづきは また こんど あそぼうね', icon: '⚙️' });
+  }, [showToast]);
+  const openGear = (user: User) => { setGearUser(user); play('tap'); };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   // 見ていないアップデートがあるときだけ、履歴ボタンのバッジと画面上部の帯を出す。
@@ -573,6 +583,7 @@ function App() {
             onApproveAll={handleApproveAll}
             isApprovingAll={isApprovingAll}
             onAvatarClick={(user) => setAvatarUser(user)}
+            onOpenGear={openGear}
           />
         )}
 
@@ -623,6 +634,16 @@ function App() {
                   isCompleting={isCompletingRoutine}
                   isAdult={isParentUser(currentUser)}
                 />
+              )}
+
+              {activeTab === 'quest' && (
+                <div className={`empty:hidden ${activeRoutineKey ? 'mt-3' : 'mb-3'}`}>
+                  <GearLauncher
+                    user={currentUser}
+                    onOpen={openGear}
+                    homeworkPending={isHomeworkPending(routineFlows?.pm)}
+                  />
+                </div>
               )}
 
               {activeTab === 'quest' && !activeRoutineKey && (
@@ -695,6 +716,8 @@ function App() {
           onClose={() => setMessageData(null)}
         />
       )}
+
+      {gearUser && <GearOverlay user={gearUser} onClose={closeGear} onTimeUp={handleGearTimeUp} />}
 
       {/* #362: SW更新で旧チャンクがprecacheから消えた後に lazy() の import() が404すると、
           ErrorBoundaryが無い場合はルートごとアンマウントされ白画面になる。

@@ -1,7 +1,7 @@
 // family-quest/src/lib/apiClient.ts
 
 import { InventoryResponse, TvBlockState } from "../types";
-import { inventoryResponseSchema, tvBlockStateSchema } from './gameDataSchema';
+import { GearState, gearStateSchema, inventoryResponseSchema, tvBlockStateSchema } from './gameDataSchema';
 
 // 現在の環境に最も適したBASE_URLを動的に判定する
 const getBaseUrl = (): string => {
@@ -144,6 +144,12 @@ export class ApiClient {
     async fetchTvBlock(): Promise<TvBlockState | null> {
         const raw = await this.get<unknown>('/api/quest/tv_block');
         return tvBlockStateSchema.nullable().parse(raw) as TvBlockState | null;
+    }
+
+    // 「はぐるまで あそぶ」を今遊べるかと、今日の持ち時間。
+    async fetchGearState(userId: string): Promise<GearState> {
+        const raw = await this.get<unknown>(`/api/quest/gear/${encodeURIComponent(userId)}`);
+        return gearStateSchema.parse(raw);
     }
 
     async useItem(userId: string, inventoryId: number): Promise<ApiResponse> {

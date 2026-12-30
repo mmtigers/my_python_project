@@ -26,3 +26,9 @@ export const INVENTORY_POLL_INTERVAL_MS = 15000;
  * ローカルでカウントダウンするため、サーバー値との再同期だけなら30秒で足りる。
  */
 export const TV_BLOCK_POLL_INTERVAL_MS = 30000;
+
+/**
+ * 「はぐるまで あそぶ」の可否のポーリング間隔(ミリ秒)。自由時間の始まり・終わりに
+ * すごろく(useRoutineData.ts、15秒)と足並みを揃える。
+ */
+export const GEAR_POLL_INTERVAL_MS = 15000;

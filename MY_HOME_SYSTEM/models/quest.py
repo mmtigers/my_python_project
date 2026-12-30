@@ -300,3 +300,12 @@ class GameDataResponse(BaseModel):
     # サーバーは返し続けているため契約としては残す。
     logs: list[ViewAdventureLog]
     pendingQuests: list[ViewQuestHistory]
+
+
+class GearStateResponse(BaseModel):
+    """GET /api/quest/gear/{user_id} のレスポンス。"""
+    date: str
+    can_play: bool
+    # お昼寝の時間帯のときだけ終了時刻("HH:MM")。それ以外はnull。
+    nap_block_ends_at: str | None = None
+    daily_limit_seconds: int

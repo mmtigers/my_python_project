@@ -137,11 +137,16 @@
 * 根拠: (行番号: 81)
 
 * **戻り値/レスポンス**: `SelectedRoutineFlow`(`{activeKey, freeTimeKey}`)
-* 根拠: (行番号: 94, 110 / 抜粋: "if (!flows) return { activeKey: null, freeTimeKey: null };", "return { activeKey, freeTimeKey };")
+* 根拠: (行番号: 98, 114 / 抜粋: "if (!flows) return { activeKey: null, freeTimeKey: null };", "return { activeKey, freeTimeKey };")
 
 * **副作用**: なし
 * **エラーハンドリング**: なし（`flows`が`undefined`でも例外を投げず早期returnする）
 * 根拠: (行番号: 82)
+
+### 追加・変更（2026-12-30: はぐるまで あそぶ）
+
+* `isHomeworkPending(flow)` を追加。誘導中のフローに、まだ終わっていない `homework` ステップがあれば `true`。
+* 根拠: `export const isHomeworkPending = (flow: RoutineFlowState | undefined): boolean =>` (行番号: 82 / 抜粋: "export const isHomeworkPending = (flow: RoutineFlowState | undefined): boolean =>")
 
 ## 5. 処理フロー図
 

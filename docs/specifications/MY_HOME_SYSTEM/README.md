@@ -1,6 +1,6 @@
 # MY_HOME_SYSTEM 仕様書一覧
 
-IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全128件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
+IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全129件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
 
 ## A. コアサーバー・ルーティング機構
 
@@ -84,6 +84,7 @@ IoT機器の制御、環境データの収集・分析、各種API・Webhookの�
 | [quest_rewards.md](./quest_rewards.md) | クエスト報酬(gold/exp/medal)の付与。承認系と完了系が共有する唯一の実装。 |
 | [quest_shop_service.md](./quest_shop_service.md) | 報酬購入時のゴールド減算・在庫付与をアトミックに行う。 |
 | [quest_inventory_service.md](./quest_inventory_service.md) | 所持アイテムの一覧取得と、YouTubeごほうび券のクールダウンを考慮したアイテム使用処理。 |
+| [gear_service.md](./gear_service.md) | 「はぐるまで あそぶ」を今遊べるかと、1日の持ち時間(平日5分・休日15分)を返す |
 | [quest_game_system.md](./quest_game_system.md) | quest_data(マスターデータ)とDBの同期、およびFamily Questフロントエンド向け画面集約データの生成。 |
 | [quest_master_sync_sql.md](./quest_master_sync_sql.md) | quest_master/reward_masterへのUPSERT文とパラメータ組み立ての一元管理(Issue #664)。GameSystem.sync_master_dataが使う。 |
 | [quest_master_sync_marker.md](./quest_master_sync_marker.md) | quest_data.py/routine_data.pyの内容ダイジェストをマーカーに記録し、差分があるときだけマスタ同期を走らせる冪等判定(Issue #700)。sync_strict.py --if-staleが使う。 |

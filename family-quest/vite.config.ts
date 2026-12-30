@@ -17,7 +17,8 @@ export default defineConfig({
       // #660: 既定の globPatterns は js/css/html/ico/png/svg のみで、効果音の mp3
       // (public/*.mp3、計6ファイル 約190KB)がプリキャッシュから漏れていた。
       // オフライン・初回タップ時に音が鳴らない/遅れる原因になるため明示的に含める。
-      globPatterns: ['**/*.{js,css,html,ico,png,svg,mp3}'],
+      // woff2 は public/gear/(はぐるまで あそぶ)の文字。無いと初回に文字の形が切り替わって見える。
+      globPatterns: ['**/*.{js,css,html,ico,png,svg,mp3,woff2}'],
     },
     manifest: {
       // #660: 既定では manifest.lang が "en" になるが、UI もコンテンツも日本語のため ja とする
