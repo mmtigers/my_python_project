@@ -1062,8 +1062,19 @@ WEATHER_LONGITUDE: float = _get_float_env("WEATHER_LONGITUDE", 135.40)
 # ここに入れた日は、すごろく(ルーティン)・デイリークエストの曜日判定・
 # YouTubeごほうび券の日次上限のすべてで土日や祝日と同じ扱いになる。
 # 解釈できない要素は警告ログを出して無視する(設定ミスでconfig全体を落とさない)。
+#
+# 学校の長期休みは、実機の .env を編集できないとき(外出先など)でもデプロイだけで
+# 反映できるよう、下の SCHOOL_BREAK_PERIODS にも (初日, 最終日) で書ける。
+# どちらに書いた日も同じ「家の休み」になり、終わった期間は残っていても影響しない。
+SCHOOL_BREAK_PERIODS: tuple[tuple[_date, _date], ...] = (
+    (_date(2026, 12, 30), _date(2027, 1, 7)),  # 2026年度の冬休み
+)
 _extra_holiday_dates_str: str = os.getenv("EXTRA_HOLIDAY_DATES", "")
-_extra_holiday_dates: set = set()
+_extra_holiday_dates: set = {
+    _date.fromordinal(_day)
+    for _first, _last in SCHOOL_BREAK_PERIODS
+    for _day in range(_first.toordinal(), _last.toordinal() + 1)
+}
 for _raw_date in _extra_holiday_dates_str.split(","):
     _raw_date = _raw_date.strip()
     if not _raw_date:

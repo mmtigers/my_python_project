@@ -207,3 +207,20 @@ class TestRoutineCheckpointTime:
         step = self._free_step()
         weekday = datetime.datetime(2026, 9, 28, 7, 0, tzinfo=self.JST)
         assert routine_data.get_effective_checkpoint_time(step, weekday) == '07:50'
+
+
+class TestSchoolBreakPeriods:
+    """config.SCHOOL_BREAK_PERIODS(学校の長期休み)も「家の休み」になる。"""
+
+    @pytest.mark.parametrize(
+        "day, expected",
+        [
+            (datetime.date(2026, 12, 29), False),
+            (datetime.date(2026, 12, 30), True),
+            (datetime.date(2027, 1, 4), True),
+            (datetime.date(2027, 1, 7), True),
+            (datetime.date(2027, 1, 8), False),
+        ],
+    )
+    def test_winter_break_2026(self, day, expected):
+        assert (day in config.EXTRA_HOLIDAY_DATES) is expected

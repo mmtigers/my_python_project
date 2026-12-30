@@ -136,6 +136,8 @@
 
 
 * **（祝日対応で追加）** 「17. 祝日・休日判定設定」セクションを新設し、`EXTRA_HOLIDAY_DATES`(環境変数`EXTRA_HOLIDAY_DATES`、`YYYY-MM-DD`のカンマ区切り、既定は空、`frozenset`型)を定義する。セクション冒頭のコメントによれば、「国民の祝日」そのものは`core/jp_holidays.py`がローカル計算で判定する(外部の暦ライブラリは入れない)ため設定不要で、ここで設定するのは祝日ではないが家庭の運用上は休日として扱いたい日(年末年始・お盆・学校の振替休業日・家族旅行など)である。ここに入れた日は、すごろく(ルーティン)・デイリークエストの曜日判定・YouTubeごほうび券の日次上限のすべてで土日や祝日と同じ扱いになる。`_date.fromisoformat`で解釈できない要素は`logger.warning`を出して無視する(設定ミスでconfig全体のロードを落とさないため)。モジュールdocstringの目次にも「17. 祝日・休日判定設定」が追加された。
+* **（冬休み対応で追加）** `SCHOOL_BREAK_PERIODS`(`(初日, 最終日)`のタプル)に書いた学校の長期休みも、環境変数の日付と合わせて`EXTRA_HOLIDAY_DATES`に入る。実機の`.env`を編集できないときでもデプロイだけで反映できるようにするためのもの。
+* 根拠: [長期休みの定義] (行番号: 1069 / 抜粋: "SCHOOL_BREAK_PERIODS: tuple[tuple[_date, _date], ...] = (")
 * 根拠: [祝日・休日判定設定セクション] (行番号: 874〜899 / 抜粋: "# 17. 祝日・休日判定設定", "_extra_holiday_dates_str: str = os.getenv(\"EXTRA_HOLIDAY_DATES\", \"\")", "EXTRA_HOLIDAY_DATES: frozenset = frozenset(_extra_holiday_dates)")、[目次] (行番号: 22 / 抜粋: "    17. 祝日・休日判定設定")
 
 
@@ -509,18 +511,18 @@ flowchart TD
 * **（待機電力に合わせた既定値の見直し）** `TV_POWER_ON_THRESHOLD_WATTS`の既定を10Wから60Wに変更し、`.env.example`・コメントも合わせた。KJ-55X9500Gは画面を消した待機状態でも20〜30W台（実測20.3〜30.8W）を使い、点灯中は100W超（実測106.7〜184W）のため、10Wだと待機を「ついている」と誤判定し、`turn_off_tv_gracefully`のリモコン信号（トグル）が待機のテレビをつけてしまっていた（2026-10-25 12:00に29.3Wを「オン」と判定）。この値は電気の分析画面の「点灯」判定（`tv_analysis`の`threshold_watts`）にも使われるため、待機が点灯時間に数えられなくなる。待機が1W未満のテレビでは環境変数で下げてよい。
 
 * **（ブログ通知の再送上限で追加。Issue #1087）** 「18. えむふじんブログ監視・LINE通知設定」に`MFUJIN_BLOG_MAX_SEND_ATTEMPTS`（`int`、環境変数`MFUJIN_BLOG_MAX_SEND_ATTEMPTS`、既定3）を追加した。`monitors/mfujin_blog_monitor.py`が、LINE送信に失敗した記事を再送する回数の上限として参照し、達しても送れなければ`status='failed_permanent'`にして再送をやめる。`.env.example`にも同じ項目を追記。
-  根拠: [定数定義] (行番号: 1124 / 抜粋: "MFUJIN_BLOG_MAX_SEND_ATTEMPTS: int = _get_int_env(\"MFUJIN_BLOG_MAX_SEND_ATTEMPTS\", 3)")
+  根拠: [定数定義] (行番号: 1135 / 抜粋: "MFUJIN_BLOG_MAX_SEND_ATTEMPTS: int = _get_int_env(\"MFUJIN_BLOG_MAX_SEND_ATTEMPTS\", 3)")
 
 * **（ログのダウンロードで追加）** 「20. ログのダウンロード設定」に`LOG_DOWNLOAD_MAX_MB`（`int`、環境変数`LOG_DOWNLOAD_MAX_MB`、既定10）を追加した。`services/log_download_service.py`が1ファイルあたりの返却サイズ上限（超過時は末尾側のみ返す）として参照する。
-  根拠: [定数定義] (行番号: 1132 / 抜粋: "LOG_DOWNLOAD_MAX_MB: int = _get_int_env(\"LOG_DOWNLOAD_MAX_MB\", 10)")
+  根拠: [定数定義] (行番号: 1143 / 抜粋: "LOG_DOWNLOAD_MAX_MB: int = _get_int_env(\"LOG_DOWNLOAD_MAX_MB\", 10)")
 
 * **（ログのまとめてダウンロードで追加）** 「20. ログのダウンロード設定」に`LOG_DOWNLOAD_MAX_TOTAL_MB`（`int`、環境変数`LOG_DOWNLOAD_MAX_TOTAL_MB`、既定30）を追加した。複数選択でまとめてダウンロードするときの合計サイズ上限で、見積もりが超える選択は`GET /dashboard/sys/logs`が413で拒否する。
-  根拠: [定数定義] (行番号: 1135 / 抜粋: "LOG_DOWNLOAD_MAX_TOTAL_MB: int = _get_int_env(\"LOG_DOWNLOAD_MAX_TOTAL_MB\", 30)")
+  根拠: [定数定義] (行番号: 1146 / 抜粋: "LOG_DOWNLOAD_MAX_TOTAL_MB: int = _get_int_env(\"LOG_DOWNLOAD_MAX_TOTAL_MB\", 30)")
 
 * **（GitHub Actions ワークフローの時刻起動で追加）** 「21. GitHub Actions ワークフローの時刻起動設定」を追加した。`tools/github_workflow_dispatch.py`（[github_workflow_dispatch.md](./github_workflow_dispatch.md)）が参照する。`GITHUB_DISPATCH_TOKEN`（`Optional[str]`、環境変数`GITHUB_DISPATCH_TOKEN`）・`GITHUB_DISPATCH_REPO`（`str`、`owner/repo`形式、既定空文字）・`GITHUB_DISPATCH_WORKFLOW`（`str`、ワークフローのファイル名、既定空文字）・`GITHUB_DISPATCH_REF`（`str`、既定`"main"`。空文字も`"main"`に戻す）・`GITHUB_DISPATCH_TIMEOUT_SEC`（`int`、既定20）。起動先のリポジトリ・ワークフローは個人環境値として`.env`にのみ置き、リポジトリには書かない方針。`.env.example`にも同じ項目を追記。
-  根拠: [定数定義] (行番号: 1145 / 抜粋: "GITHUB_DISPATCH_TOKEN: Optional[str] = os.getenv(\"GITHUB_DISPATCH_TOKEN\")")
-  根拠: [定数定義] (行番号: 1150 / 抜粋: "GITHUB_DISPATCH_REF: str = os.getenv(\"GITHUB_DISPATCH_REF\", \"main\").strip() or \"main\"")
-  根拠: [定数定義] (行番号: 1151 / 抜粋: "GITHUB_DISPATCH_TIMEOUT_SEC: int = _get_int_env(\"GITHUB_DISPATCH_TIMEOUT_SEC\", 20)")
+  根拠: [定数定義] (行番号: 1156 / 抜粋: "GITHUB_DISPATCH_TOKEN: Optional[str] = os.getenv(\"GITHUB_DISPATCH_TOKEN\")")
+  根拠: [定数定義] (行番号: 1161 / 抜粋: "GITHUB_DISPATCH_REF: str = os.getenv(\"GITHUB_DISPATCH_REF\", \"main\").strip() or \"main\"")
+  根拠: [定数定義] (行番号: 1162 / 抜粋: "GITHUB_DISPATCH_TIMEOUT_SEC: int = _get_int_env(\"GITHUB_DISPATCH_TIMEOUT_SEC\", 20)")
 
 ## 追補: アプリ化と通知(Web Push)
 
