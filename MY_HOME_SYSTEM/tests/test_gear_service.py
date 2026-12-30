@@ -289,7 +289,7 @@ def test_morning_draw_is_not_given_for_days_before_the_release(son):
 
 def test_all_kinds_come_without_duplicates_then_stop(son):
     first = datetime.datetime(2027, 1, 13, 16, 0, tzinfo=JST)
-    wednesdays = [first + datetime.timedelta(days=7 * i) for i in range(len(SPECIAL_GEAR_KINDS) + 4)]
+    wednesdays = [first + datetime.timedelta(days=7 * i) for i in range(len(SPECIAL_GEAR_KINDS) + 12)]
     days = [day for day in wednesdays if not is_offday(day.date())]  # 祝日は宿題が出ない
     kinds = []
     for now in days[:len(SPECIAL_GEAR_KINDS)]:
@@ -316,7 +316,7 @@ def test_draw_endpoint_does_not_touch_gold(son, api_client):
 def test_kinds_match_the_gear_app():
     html = (Path(__file__).resolve().parents[2] / "family-quest/public/gear/index.html").read_text(encoding="utf-8")
     assert re.findall(r"\{id:'(\w+)',name:'[^']+',r:4,", html) == list(SPECIAL_GEAR_KINDS)
-    assert len(set(SPECIAL_GEAR_KINDS)) == 30
+    assert len(set(SPECIAL_GEAR_KINDS)) == 60
     for kind in SPECIAL_GEAR_KINDS:  # 絵が無いギアを出さない
         assert f"id==='{kind}'" in html or re.search(rf"^ {kind}\(\{{", html, re.M), kind
 
