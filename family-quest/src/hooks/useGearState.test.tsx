@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useGearState } from './useGearState';
 
-const STATE = { date: '2026-11-10', can_play: true, nap_block_ends_at: null, daily_limit_seconds: 300 };
+const STATE = { date: '2026-11-10', can_play: true, daily_limit_seconds: 300, special_draws_left: 1, special_kinds: ['pizza'] };
 
 const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

@@ -9,15 +9,18 @@
 
 ## 関連ドキュメント
 
-* [quest_inventory_service.md](./quest_inventory_service.md) - 遊べる時間帯の判定（YouTube券と共通）の実体
-* [quest_router.md](./quest_router.md) - `GET /api/quest/gear/{user_id}`
+* [quest_inventory_service.md](./quest_inventory_service.md) - YouTube券の判定（歯車とは別のルール）
+* [quest_router.md](./quest_router.md) - `GET /api/quest/gear/{user_id}`・`POST /api/quest/gear/{user_id}/draw`
+* [routine_service.md](./routine_service.md) - すごろくの進み具合
 * [config.md](./config.md) - `GEAR_DAILY_LIMIT_SECONDS_*`
 * [GearLauncher.md](../family-quest/src/features/gear/components/GearLauncher.md) - 画面側の入口
 
 ## 2. ファイルの概要
 
-* 「はぐるまで あそぶ」を今遊べるかと、1日の持ち時間を返す読み取り専用の関数1つを持つ。遊んだ時間や持っているギアは扱わない。
-* 根拠: `読み取り専用で、DBには何も書かない。遊んだ時間・コイン・持っているギアは端末の` (行番号: 4 / 抜粋: "読み取り専用で、DBには何も書かない。遊んだ時間・コイン・持っているギアは端末の")
+* 「はぐるまで あそぶ」の可否の判定と、とくべつガチャの抽選・記録を行う。
+* 根拠: `「はぐるまで あそぶ」(family-quest/public/gear/)の可否の判定と、とくべつガチャ。` (行番号: 2 / 抜粋: "「はぐるまで あそぶ」(family-quest/public/gear/)の可否の判定と、とくべつガチャ。")
+* DBに保存するのは、とくべつガチャで引いたギアだけである。
+* 根拠: `ゴールド・券・経験値には一切触らない。` (行番号: 7 / 抜粋: "ゴールド・券・経験値には一切触らない。")
 
 ## 3. 外部依存関係
 
@@ -25,67 +28,137 @@
 
 | 名称 | 種類 | 用途 | 根拠 |
 | --- | --- | --- | --- |
-| `datetime` | 標準ライブラリ | 現在時刻 | 根拠: `import datetime` (行番号: 8 / 抜粋: "import datetime") |
-| `Any` | 型 | 戻り値の型注釈 | 根拠: `from typing import Any` (行番号: 9 / 抜粋: "from typing import Any") |
-| `config` | モジュール | 上限秒数・お昼寝の終了時刻 | 根拠: `import config` (行番号: 11 / 抜粋: "import config") |
-| `is_offday` | 関数 | 休日判定 | 根拠: `from core.jp_holidays import is_offday` (行番号: 12 / 抜粋: "from core.jp_holidays import is_offday") |
-| `_is_user_in_youtube_free_time` | 関数 | 遊べる時間帯の判定 | 根拠: `    _is_user_in_youtube_free_time,` (行番号: 14 / 抜粋: "    _is_user_in_youtube_free_time,") |
-| `_is_within_youtube_nap_block` | 関数 | お昼寝の時間帯の判定 | 根拠: `    _is_within_youtube_nap_block,` (行番号: 15 / 抜粋: "    _is_within_youtube_nap_block,") |
-| `JST` | 定数 | タイムゾーン | 根拠: `from services.quest.locks import JST` (行番号: 17 / 抜粋: "from services.quest.locks import JST") |
+| `datetime` | 標準ライブラリ | 日付計算 | 根拠: `import datetime` (行番号: 9 / 抜粋: "import datetime") |
+| `json` | 標準ライブラリ | 進み具合の読み出し | 根拠: `import json` (行番号: 10 / 抜粋: "import json") |
+| `random` | 標準ライブラリ | 引くギアの抽選 | 根拠: `import random` (行番号: 11 / 抜粋: "import random") |
+| `Any` | 型 | 戻り値の型注釈 | 根拠: `from typing import Any` (行番号: 12 / 抜粋: "from typing import Any") |
+| `config` | モジュール | 1日の上限秒数 | 根拠: `import config` (行番号: 14 / 抜粋: "import config") |
+| `get_db_cursor` | 関数 | DB接続 | 根拠: `from core.database import get_db_cursor` (行番号: 15 / 抜粋: "from core.database import get_db_cursor") |
+| `is_offday` | 関数 | 休日判定 | 根拠: `from core.jp_holidays import is_offday` (行番号: 16 / 抜粋: "from core.jp_holidays import is_offday") |
+| `HTTPException` | 例外 | 引けないときの409 | 根拠: `from fastapi import HTTPException` (行番号: 17 / 抜粋: "from fastapi import HTTPException") |
+| `JST` | 定数 | タイムゾーン | 根拠: `from services.quest.locks import JST, _get_user_balance_lock` (行番号: 18 / 抜粋: "from services.quest.locks import JST, _get_user_balance_lock") |
+| `_get_user_balance_lock` | 関数 | 同時に引くのを防ぐロック | 根拠: `from services.quest.locks import JST, _get_user_balance_lock` (行番号: 18 / 抜粋: "from services.quest.locks import JST, _get_user_balance_lock") |
+| `routine_service` | オブジェクト | すごろくの状態 | 根拠: `from services.routine_service import routine_service` (行番号: 19 / 抜粋: "from services.routine_service import routine_service") |
 
 ### ブラックボックスとなる外部要素
 
 | 名称 | 理由 | 根拠 |
 | --- | --- | --- |
-| 時間帯の判定2関数 | 本ファイル外で実装されているため | 根拠: `from services.quest.inventory_service import (` (行番号: 13 / 抜粋: "from services.quest.inventory_service import (") |
+| `routine_service.get_today_state` | 本ファイル外で実装されているため | 根拠: `flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})` (行番号: 69 / 抜粋: "flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})") |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
+### 定数
+
+* `SPECIAL_GEAR_KINDS`: とくべつガチャの12種類。画面側の `STYLES` の id と揃える。
+* 根拠: `SPECIAL_GEAR_KINDS = (` (行番号: 23 / 抜粋: "SPECIAL_GEAR_KINDS = (")
+* `PM_FLOW_KEY`・`SPECIAL_GEAR_STEP_KEY`: 引けるようになるすごろくのステップ（夕方の宿題）。
+* 根拠: `SPECIAL_GEAR_STEP_KEY = "homework"` (行番号: 30 / 抜粋: "SPECIAL_GEAR_STEP_KEY = "homework"")
+* `SPECIAL_GEAR_KEEP_DAYS`: 引き忘れた分を残す日数（宿題をした日を含めて7日）。
+* 根拠: `SPECIAL_GEAR_KEEP_DAYS = 7` (行番号: 32 / 抜粋: "SPECIAL_GEAR_KEEP_DAYS = 7")
+
+### `_undrawn_homework_dates`
+
+* **役割**: 宿題が終わっていて、まだ引いていない日を古い順に返す。繰り越しで最初から済みになっていた日は数えない。
+* 根拠: `def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 35 / 抜粋: "def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
+* **引数/リクエスト**: `cur`・`user_id`・`now`
+* 根拠: `def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 35 / 抜粋: "def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
+* **戻り値/レスポンス**: 日付文字列のリスト
+* 根拠: `row["progress_date"]` (行番号: 50 / 抜粋: "row["progress_date"]")
+* **副作用**: なし（読み取りのみ）
+* 根拠: `def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 35 / 抜粋: "def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
+* **エラーハンドリング**: なし
+* 根拠: `def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 35 / 抜粋: "def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
+
+### `_owned_special_kinds`
+
+* **役割**: これまでに引いたギアを引いた順に返す。
+* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 57 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
+* **引数/リクエスト**: `cur`・`user_id`
+* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 57 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
+* **戻り値/レスポンス**: 種類のリスト
+* 根拠: `return [row["kind"] for row in rows]` (行番号: 61 / 抜粋: "return [row["kind"] for row in rows]")
+* **副作用**: なし（読み取りのみ）
+* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 57 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
+* **エラーハンドリング**: なし
+* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 57 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
+
+### `_is_night_routine_cleared`
+
+* **役割**: 夜のチェックリストが全部終わっているかを返す。「就寝」は含めない。
+* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 64 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
+* **引数/リクエスト**: `user_id`・`now`
+* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 64 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
+* **戻り値/レスポンス**: `bool`。チェックリストが無い、または開始前なら `False`
+* 根拠: `return bool(checklist) and all(step["status"] == "done" for step in checklist)` (行番号: 71 / 抜粋: "return bool(checklist) and all(step["status"] == "done" for step in checklist)")
+* **副作用**: なし
+* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 64 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
+* **エラーハンドリング**: なし（呼び出し先の例外をそのまま伝える）
+* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 64 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
+
+### `draw_special_gear`
+
+* **役割**: とくべつガチャを1回引く。まだ持っていない種類から選ぶ。
+* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 74 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
+* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 74 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* **戻り値/レスポンス**: `{"kind": 種類}`
+* 根拠: `return {"kind": kind}` (行番号: 90 / 抜粋: "return {"kind": kind}")
+* **副作用**: `gear_special_draws` へ1行追加する
+* 根拠: `"INSERT INTO gear_special_draws (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",` (行番号: 87 / 抜粋: ""INSERT INTO gear_special_draws (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",")
+* **エラーハンドリング**: 引ける分が無い、または全種類そろっているときは409
+* 根拠: `raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")` (行番号: 84 / 抜粋: "raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")")
+
 ### `get_gear_state`
 
-* **役割**: 歯車で遊べるかと、今日の持ち時間を返す。
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 20 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* **役割**: 歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 93 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
-* 根拠: `now = datetime.datetime.now(JST)` (行番号: 28 / 抜粋: "now = datetime.datetime.now(JST)")
-* **戻り値/レスポンス**: `date`・`can_play`・`nap_block_ends_at`（お昼寝中だけ "HH:MM"）・`daily_limit_seconds`
-* 根拠: `"can_play": _is_user_in_youtube_free_time(user_id, now),` (行番号: 32 / 抜粋: ""can_play": _is_user_in_youtube_free_time(user_id, now),")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 93 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* **戻り値/レスポンス**: `date`・`can_play`・`daily_limit_seconds`・`special_draws_left`・`special_kinds`
+* 根拠: `"special_draws_left": special_draws_left,` (行番号: 113 / 抜粋: ""special_draws_left": special_draws_left,")
 * **副作用**: なし（DBへの書き込みをしない）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 20 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 93 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **エラーハンドリング**: なし（呼び出し先の例外をそのまま伝える）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 20 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 93 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 
 ## 5. 処理フロー図
 
 ```mermaid
 flowchart TD
-    A(["get_gear_state"]) --> B{"now の指定あり?"}
-    B -- "なし" --> C["現在のJST"]
-    B -- "あり" --> D["お昼寝の判定"]
-    C --> D
-    D --> E["時間帯の判定と休日判定"]
-    E --> F(["辞書を返す"])
+    A(["draw_special_gear"]) --> B["ロックを取り、引いたギアと未使用の日を読む"]
+    B --> C{"引ける日と、残りの種類がある?"}
+    C -- "いいえ" --> D(["409"])
+    C -- "はい" --> E["残りの種類から選び、一番古い日の分として記録"]
+    E --> F(["種類を返す"])
+    G(["get_gear_state"]) --> H["引ける回数・夜のすごろく・休日を判定"]
+    H --> I(["辞書を返す"])
 ```
 
 ## 6. 依存関係図
 
 ```mermaid
 graph TD
-    get_gear_state --> _is_user_in_youtube_free_time
-    get_gear_state --> _is_within_youtube_nap_block
+    get_gear_state --> _is_night_routine_cleared
+    get_gear_state --> _undrawn_homework_dates
+    get_gear_state --> _owned_special_kinds
     get_gear_state --> is_offday
-    get_gear_state --> config
+    draw_special_gear --> _undrawn_homework_dates
+    draw_special_gear --> _owned_special_kinds
+    draw_special_gear --> _get_user_balance_lock
+    _is_night_routine_cleared --> routine_service
 ```
 
 ## 7. 次のステップ（リバースエンジニアリングの提案）
 
 | 優先度 | ファイル名(推測可) | 理由 |
 | --- | --- | --- |
-| 高 | `MY_HOME_SYSTEM/services/quest/inventory_service.py` | 時間帯の判定の実体 |
+| 高 | `MY_HOME_SYSTEM/services/routine_service.py` | すごろくの進み具合と繰り越しの実体 |
 
 ## 8. 保守上の注意点
 
-* 時間帯の判定はYouTube券と意図的に共有している。券側のルールを変えると歯車も同時に変わる。
-* 根拠: `遊べる時間帯はYouTube系ごほうび券と同じ判定をそのまま使う(要件確認済み、` (行番号: 23 / 抜粋: "遊べる時間帯はYouTube系ごほうび券と同じ判定をそのまま使う(要件確認済み、")
+* 種類を増減するときは、画面側の `STYLES`（`r:4`）と同時に変える。`tests/test_gear_service.py` が一致を検証する。
+* 根拠: `# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること` (行番号: 21 / 抜粋: "# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること")
 
 ## 9. 不明事項一覧
 

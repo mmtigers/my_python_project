@@ -179,11 +179,16 @@ export const tvBlockStateSchema = z.object({
 export const gearStateSchema = z.object({
     // サーバーの今日(JST、"YYYY-MM-DD")。1日の持ち時間の区切りに使う。
     date: z.string(),
+    // 夜のすごろくが全部終わっているか。
     can_play: z.boolean(),
-    // お昼寝の時間帯のときだけ終了時刻("HH:MM")。それ以外はnull。
-    nap_block_ends_at: z.string().nullable(),
     daily_limit_seconds: z.number(),
+    // とくべつガチャをあと何回引けるかと、これまでに引いたギア。
+    special_draws_left: z.number(),
+    special_kinds: z.array(z.string()),
 });
+
+// POST /api/quest/gear/{user_id}/draw(models/quest.py の GearDrawResponse)。
+export const gearDrawSchema = z.object({ kind: z.string() });
 
 export type GearState = z.infer<typeof gearStateSchema>;
 

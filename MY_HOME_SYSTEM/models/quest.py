@@ -305,7 +305,14 @@ class GameDataResponse(BaseModel):
 class GearStateResponse(BaseModel):
     """GET /api/quest/gear/{user_id} のレスポンス。"""
     date: str
+    # 夜のすごろくが全部終わっているか。
     can_play: bool
-    # お昼寝の時間帯のときだけ終了時刻("HH:MM")。それ以外はnull。
-    nap_block_ends_at: str | None = None
     daily_limit_seconds: int
+    # とくべつガチャをあと何回引けるかと、これまでに引いたギア。
+    special_draws_left: int
+    special_kinds: list[str]
+
+
+class GearDrawResponse(BaseModel):
+    """POST /api/quest/gear/{user_id}/draw のレスポンス(引いたとくべつギア)。"""
+    kind: str

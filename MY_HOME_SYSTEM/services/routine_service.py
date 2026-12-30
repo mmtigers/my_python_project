@@ -13,7 +13,7 @@ from fastapi import HTTPException
 
 from core.utils import get_now_iso
 from core.database import get_db_cursor
-from core.jp_holidays import is_offday
+from core.jp_holidays import is_offday, is_school_break
 import config
 import game_logic
 from core import sound_manager
@@ -103,7 +103,8 @@ class RoutineService:
 
         休日(土日・国民の祝日・家の休み。`core.jp_holidays.is_offday`)に適用される
         ものが2種類 — weekend_skip(例: 休日はhandwash不要)と weekend_carryover
-        (例: 宿題は連休直前の平日/連休中に完了していれば以降不要) — 、
+        (例: 宿題は連休直前の平日/連休中に完了していれば以降不要。ただし
+        school_break_daily のステップは学校の長期休みの間は繰り越さず毎日出す) — 、
         平日に適用されるものが1種類 — weekday_skip(例: パパのキッチン/リビング
         リセットは休日だけ出す) — ある。
         """
@@ -114,9 +115,12 @@ class RoutineService:
                     skip_keys.add(step['key'])
             return skip_keys
         lookback_dates = self._carryover_lookback_dates(now)
+        in_school_break = is_school_break(now)
         for step in flow['steps']:
             if step['weekend_skip']:
                 skip_keys.add(step['key'])
+            elif in_school_break and step.get('school_break_daily', False):
+                continue
             elif step['weekend_carryover'] and self._was_done_on_any_date(cur, user_id, flow_key, step['key'], lookback_dates):
                 skip_keys.add(step['key'])
         return skip_keys

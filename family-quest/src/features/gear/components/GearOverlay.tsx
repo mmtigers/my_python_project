@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { User } from '@/types';
+import { useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@/lib/apiClient';
 import { useGearState } from '@/hooks/useGearState';
 
 interface GearOverlayProps {
     user: User;
     onClose: () => void;
-    // 遊んでいる途中で遊べる時間帯が終わったとき。
+    // 遊んでいる途中で遊べなくなったとき(すごろくのチェックを外した・日付が変わった)。
     onTimeUp: () => void;
 }
 
@@ -27,21 +29,37 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) =>
     const gear = useGearState(user.user_id);
 
     // 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。
-    const [frameName, setFrameName] = useState<string | null>(null);
-    if (frameName === null && gear) {
-        setFrameName(JSON.stringify({ u: user.user_id, day: gear.date, limit: gear.daily_limit_seconds }));
+    const [frame, setFrame] = useState<{ name: string; canPlay: boolean } | null>(null);
+    if (frame === null && gear) {
+        setFrame({
+            name: JSON.stringify({
+                u: user.user_id, day: gear.date, limit: gear.daily_limit_seconds, play: gear.can_play,
+                sp: { left: gear.special_draws_left, owned: gear.special_kinds },
+            }),
+            canPlay: gear.can_play,
+        });
     }
 
-    const canPlay = gear?.can_play ?? true;
+    // 遊べない時間にとくべつガチャだけ引きに来たときは、時間切れで閉じない。
+    const isTimeUp = frame?.canPlay === true && gear?.can_play === false;
+
+    const queryClient = useQueryClient();
+    const userId = user.user_id;
+    const drawSpecial = useCallback(async () => {
+        const kind = await apiClient.drawSpecialGear(userId).catch(() => null);
+        frameRef.current?.contentWindow?.postMessage({ gear: 1, t: 'drawn', k: kind }, window.location.origin);
+        queryClient.invalidateQueries({ queryKey: ['gearState', userId] });
+    }, [queryClient, userId]);
 
     useEffect(() => {
         const handleMessage = (e: MessageEvent) => {
             if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;
             if (isGearMessage(e.data, 'close')) onClose();
+            if (isGearMessage(e.data, 'draw')) void drawSpecial();
         };
         window.addEventListener('message', handleMessage);
         return () => window.removeEventListener('message', handleMessage);
-    }, [onClose]);
+    }, [onClose, drawSpecial]);
 
     const requestClose = useCallback(() => {
         frameRef.current?.contentWindow?.postMessage({ gear: 1, t: 'save' }, window.location.origin);
@@ -49,19 +67,19 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) =>
     }, [onClose]);
 
     useEffect(() => {
-        if (canPlay) return;
+        if (!isTimeUp) return;
         onTimeUp();
         const id = requestClose();
         return () => window.clearTimeout(id);
-    }, [canPlay, onTimeUp, requestClose]);
+    }, [isTimeUp, onTimeUp, requestClose]);
 
     return (
         <div role="dialog" aria-modal="true" aria-label="はぐるまで あそぶ" className="fixed inset-0 z-50 bg-[#1f4fd1]">
-            {frameName !== null && (
+            {frame !== null && (
                 <iframe
                     ref={frameRef}
                     title="ぐるぐるギア"
-                    name={frameName}
+                    name={frame.name}
                     src={GEAR_URL}
                     allow="autoplay"
                     className="block w-full h-full border-0"

@@ -14,7 +14,7 @@
 
 ## 2. ファイルの概要
 
-* 歯車で今遊べるかと今日の持ち時間を定期取得するフック。
+* 歯車で今遊べるか・今日の持ち時間・とくべつガチャの状態を定期取得するフック。
 * 根拠: `export function useGearState(userId: string | undefined) {` (行番号: 7 / 抜粋: "export function useGearState(userId: string | undefined) {")
 
 ## 3. 外部依存関係

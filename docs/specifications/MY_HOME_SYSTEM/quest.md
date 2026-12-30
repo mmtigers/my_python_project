@@ -571,8 +571,13 @@
 
 ### 追加・変更（2026-12-30: はぐるまで あそぶ）
 
-* `GET /api/quest/gear/{user_id}` のレスポンス `GearStateResponse`（`date`・`can_play`・`nap_block_ends_at`・`daily_limit_seconds`）を追加。
+* `GET /api/quest/gear/{user_id}` のレスポンス `GearStateResponse`（`date`・`can_play`・`daily_limit_seconds`・`special_draws_left`・`special_kinds`）を追加。
 * 根拠: `class GearStateResponse(BaseModel):` (行番号: 305 / 抜粋: "class GearStateResponse(BaseModel):")
+
+### 追加・変更（2026-12-30: とくべつガチャ）
+
+* `POST /api/quest/gear/{user_id}/draw` のレスポンス `GearDrawResponse`（`kind`）を追加。
+* 根拠: `class GearDrawResponse(BaseModel):` (行番号: 316 / 抜粋: "class GearDrawResponse(BaseModel):")
 
 ## 5. 処理フロー図
 

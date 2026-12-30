@@ -67,16 +67,16 @@
 
 ### `GearLauncher`
 
-* **役割**: 遊べるときは残り時間、遊べないときは理由を出すボタン。
+* **役割**: とくべつガチャが引けるときはその案内、遊べるときは残り時間、遊べないときは理由を出すボタン。
 * 根拠: `const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {` (行番号: 21 / 抜粋: "const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {")
 * **引数/リクエスト**: `GearLauncherProps`
 * 根拠: `const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {` (行番号: 21 / 抜粋: "const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPending, compact }) => {")
 * **戻り値/レスポンス**: ボタン。大人、または状態が取れないときは `null`
 * 根拠: `if (isParent || !gear) return null;` (行番号: 24 / 抜粋: "if (isParent || !gear) return null;")
 * **副作用**: 押すと `onOpen(user)` を呼ぶ
-* 根拠: `onClick={() => onOpen(user)}` (行番号: 40 / 抜粋: "onClick={() => onOpen(user)}")
-* **エラーハンドリング**: 遊べない時間帯は押せない
-* 根拠: `disabled={!gear.can_play}` (行番号: 39 / 抜粋: "disabled={!gear.can_play}")
+* 根拠: `onClick={() => onOpen(user)}` (行番号: 42 / 抜粋: "onClick={() => onOpen(user)}")
+* **エラーハンドリング**: 遊べず、とくべつガチャも引けないときは押せない
+* 根拠: `disabled={!gear.can_play && !hasSpecialDraw}` (行番号: 41 / 抜粋: "disabled={!gear.can_play && !hasSpecialDraw}")
 
 ## 5. 処理フロー図
 
@@ -84,9 +84,9 @@
 flowchart TD
     A(["GearLauncher"]) --> B{"大人または状態なし?"}
     B -- "はい" --> C(["何も出さない"])
-    B -- "いいえ" --> D{"遊べる時間帯?"}
+    B -- "いいえ" --> D{"遊べる、またはガチャが引ける?"}
     D -- "いいえ" --> E(["理由を出し押せなくする"])
-    D -- "はい" --> F(["残り時間を出す"])
+    D -- "はい" --> F(["ガチャの案内か残り時間を出す"])
 ```
 
 ## 6. 依存関係図
@@ -107,7 +107,7 @@ graph TD
 ## 8. 保守上の注意点
 
 * 使いきった後も押せるのは意図的。終わりの画面から保護者が延長できる。
-* 根拠: `// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。` (行番号: 38 / 抜粋: "// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。")
+* 根拠: `// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。` (行番号: 40 / 抜粋: "// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。")
 
 ## 9. 不明事項一覧
 

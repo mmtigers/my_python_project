@@ -1,39 +1,115 @@
 # MY_HOME_SYSTEM/services/quest/gear_service.py
-"""「はぐるまで あそぶ」(family-quest/public/gear/)を今遊べるかどうかの判定。
+"""「はぐるまで あそぶ」(family-quest/public/gear/)の可否の判定と、とくべつガチャ。
 
-読み取り専用で、DBには何も書かない。遊んだ時間・コイン・持っているギアは端末の
-localStorage に人ごとに保存され、サーバーは「遊べる時間帯か」と「1日に何秒遊べるか」
-だけを決める。
+遊んだ時間・コイン・コインのガチャで出たギアは端末の localStorage に人ごとに保存され、
+サーバーは「いま遊べるか」と「1日に何秒遊べるか」だけを決める。DBに保存するのは
+とくべつガチャ(すごろくの「宿題」が終わった日に1回)で引いたギアだけで、
+ゴールド・券・経験値には一切触らない。
 """
 import datetime
+import json
+import random
 from typing import Any
 
 import config
+from core.database import get_db_cursor
 from core.jp_holidays import is_offday
-from services.quest.inventory_service import (
-    _is_user_in_youtube_free_time,
-    _is_within_youtube_nap_block,
+from fastapi import HTTPException
+from services.quest.locks import JST, _get_user_balance_lock
+from services.routine_service import routine_service
+
+# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること
+# (tests/test_gear_service.py が一致を検証する)。
+SPECIAL_GEAR_KINDS = (
+    "pizza", "suika", "donut", "earth", "snow", "sunf",
+    "train", "egg", "record", "mikan", "ball", "candy",
 )
-from services.quest.locks import JST
+# 帰ってから寝るまでのすごろく(routine_data.py)。
+PM_FLOW_KEY = "pm"
+# とくべつガチャを引けるようになるステップ。
+SPECIAL_GEAR_STEP_KEY = "homework"
+# 宿題をした日に引き忘れても、この日数のあいだは引ける。
+SPECIAL_GEAR_KEEP_DAYS = 7
+
+
+def _undrawn_homework_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:
+    """「宿題」が終わっていて、まだ引いていない日(古い順)。
+
+    連休の繰り越しで最初から done になっていた日(skipped_keys)は、その日に宿題を
+    していないので数えない。
+    """
+    since = (now.date() - datetime.timedelta(days=SPECIAL_GEAR_KEEP_DAYS - 1)).isoformat()
+    rows = cur.execute(
+        "SELECT progress_date, steps_status, skipped_keys FROM routine_progress "
+        "WHERE user_id = ? AND flow_key = ? AND progress_date BETWEEN ? AND ? "
+        "AND progress_date NOT IN (SELECT earned_date FROM gear_special_draws WHERE user_id = ?) "
+        "ORDER BY progress_date",
+        (user_id, PM_FLOW_KEY, since, now.date().isoformat(), user_id),
+    ).fetchall()
+    return [
+        row["progress_date"]
+        for row in rows
+        if json.loads(row["steps_status"]).get(SPECIAL_GEAR_STEP_KEY) == "done"
+        and SPECIAL_GEAR_STEP_KEY not in json.loads(row["skipped_keys"])
+    ]
+
+
+def _owned_special_kinds(cur, user_id: str) -> list[str]:
+    rows = cur.execute(
+        "SELECT kind FROM gear_special_draws WHERE user_id = ? ORDER BY id", (user_id,)
+    ).fetchall()
+    return [row["kind"] for row in rows]
+
+
+def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:
+    """夜のすごろく(晩ごはん〜明日の準備のチェックリスト)が全部終わっているか。
+
+    最後の「就寝」は布団に入るときに押すものなので、終わっていなくてもよい。
+    """
+    flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})
+    checklist = [step for step in flow.get("steps", []) if step["is_checklist"]]
+    return bool(checklist) and all(step["status"] == "done" for step in checklist)
+
+
+def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
+    """とくべつガチャを1回引く。はずれは無く、全部そろうまで同じものは出ない。"""
+    if now is None:
+        now = datetime.datetime.now(JST)
+    with _get_user_balance_lock(user_id):
+        with get_db_cursor(commit=True) as cur:
+            owned = _owned_special_kinds(cur, user_id)
+            remaining = [kind for kind in SPECIAL_GEAR_KINDS if kind not in owned]
+            dates = _undrawn_homework_dates(cur, user_id, now)
+            if not remaining or not dates:
+                raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")
+            kind = random.choice(remaining)  # nosec B311
+            cur.execute(
+                "INSERT INTO gear_special_draws (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",
+                (user_id, dates[0], kind, now.isoformat()),
+            )
+    return {"kind": kind}
 
 
 def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
-    """歯車で遊べるかと、今日の持ち時間を返す。
+    """歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
 
-    遊べる時間帯はYouTube系ごほうび券と同じ判定をそのまま使う(要件確認済み、
-    2026-12-30: 智矢は自由時間だけ、涼花は平日のお昼寝時間以外)。別に書き起こすと、
-    「券は使えるのに歯車は遊べない」のような食い違いが生まれるため。
+    遊べるのは、その日の夜のすごろくが全部終わってから(要件確認済み、2026-12-30。
+    子ども全員同じ)。とくべつガチャは別枠で、宿題が終わればその場で引ける。
     """
     if now is None:
         now = datetime.datetime.now(JST)
-    in_nap_block = _is_within_youtube_nap_block(now)
+    with get_db_cursor() as cur:
+        owned = _owned_special_kinds(cur, user_id)
+        remaining = sum(kind not in owned for kind in SPECIAL_GEAR_KINDS)
+        special_draws_left = min(remaining, len(_undrawn_homework_dates(cur, user_id, now)))
     return {
         "date": now.strftime("%Y-%m-%d"),
-        "can_play": _is_user_in_youtube_free_time(user_id, now),
-        "nap_block_ends_at": config.YOUTUBE_NAP_BLOCK_END.strftime("%H:%M") if in_nap_block else None,
+        "can_play": _is_night_routine_cleared(user_id, now),
         "daily_limit_seconds": (
             config.GEAR_DAILY_LIMIT_SECONDS_OFFDAY
             if is_offday(now)
             else config.GEAR_DAILY_LIMIT_SECONDS_WEEKDAY
         ),
+        "special_draws_left": special_draws_left,
+        "special_kinds": owned,
     }

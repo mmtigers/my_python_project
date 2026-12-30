@@ -8,7 +8,7 @@ import { readGearSecondsLeft } from '@/lib/gearStorage';
 interface GearLauncherProps {
     user: User;
     onOpen: (user: User) => void;
-    // すごろくの「しゅくだい」が目の前にあるとき(夕方の誘導中)は、何をすれば遊べるかを出す。
+    // すごろくの「しゅくだい」が目の前にあるとき(夕方の誘導中)は、何をすればガチャが引けるかを出す。
     homeworkPending?: boolean;
     // 横画面の4人パネル用に小さく表示する。
     compact?: boolean;
@@ -24,11 +24,13 @@ const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPendi
     if (isParent || !gear) return null;
 
     const secondsLeft = readGearSecondsLeft(user.user_id, gear.date, gear.daily_limit_seconds);
-    const isBright = gear.can_play && secondsLeft > 0;
+    // とくべつガチャは遊べる時間とは別枠。遊べない時間に開いたら、ガチャだけ引いて閉じる。
+    const hasSpecialDraw = gear.special_draws_left > 0;
+    const isBright = hasSpecialDraw || (gear.can_play && secondsLeft > 0);
 
     let message: string;
-    if (gear.nap_block_ends_at) message = `おひるねの じかんだよ。${gear.nap_block_ends_at} から あそべるよ`;
-    else if (!gear.can_play) message = homeworkPending ? 'しゅくだいが おわったら あそべるよ' : 'じゆうじかんに あそべるよ';
+    if (hasSpecialDraw) message = 'とくべつガチャが ひけるよ';
+    else if (!gear.can_play) message = homeworkPending ? 'しゅくだいが おわったら ガチャが ひけるよ' : 'よるの すごろくが ぜんぶ おわったら あそべるよ';
     else if (secondsLeft <= 0) message = 'きょうは おしまい。つづきは また あした';
     else message = `きょうは あと ${formatLeft(secondsLeft)} あそべるよ`;
 
@@ -36,7 +38,7 @@ const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, homeworkPendi
         <button
             type="button"
             // 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。
-            disabled={!gear.can_play}
+            disabled={!gear.can_play && !hasSpecialDraw}
             onClick={() => onOpen(user)}
             className={`w-full flex items-center text-left rounded-2xl border transition-transform ${compact ? 'gap-2 p-2.5 min-h-[56px]' : 'gap-3 p-4 min-h-[84px]'} ${isBright
                 ? 'bg-blue-700 border-blue-400 text-white active:scale-[0.98]'
