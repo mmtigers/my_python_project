@@ -20,6 +20,8 @@ export default defineConfig({
       // woff2 は public/gear/(はぐるまで あそぶ)の文字。無いと初回に文字の形が切り替わって見える。
       // webp は涼花のすごろくの絵(src/features/routine/art/)。無いと絵が遅れて出る。
       globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,mp3,woff2}'],
+      // おみやげガチャの絵は枚数が多く、見るのも引いた分だけなので、控えずにその都度読む。
+      globIgnores: ['omiyage/art/**'],
       // 拡張子のあるパスには、控えに無くてもファミクエ本体を返さない(サーバーへ取りに行く)。既定のままだと、
       // public/ に遊びを足したとき、更新前の Service Worker が残る端末で、遊びの代わりに本体が開いてしまう。
       navigateFallbackDenylist: [/\/[^/?]+\.[^/?]+(\?|$)/],

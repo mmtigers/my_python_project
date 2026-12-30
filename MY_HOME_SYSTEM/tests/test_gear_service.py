@@ -310,3 +310,10 @@ def test_souvenir_book_has_every_prefecture():
     rows = [line for line in items.splitlines() if line.strip()]
     assert len(rows) == 47
     assert all(line.count("','") >= 6 and line.count("['") == 3 for line in rows)
+
+
+def test_souvenir_pictures_match_the_count_in_the_page():
+    """絵は ITEMS の順に入れていく。枚数(ART)とファイルがずれると、絵が出ない・使われない札ができる。"""
+    page = Path(__file__).parents[2] / "family-quest" / "public" / "omiyage"
+    count = int(re.search(r"const ART=(\d+),", (page / "index.html").read_text(encoding="utf-8")).group(1))
+    assert {path.stem for path in (page / "art").iterdir()} == set(SOUVENIR_KINDS[:count])
