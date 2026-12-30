@@ -1,6 +1,6 @@
 # family-quest 仕様書一覧
 
-タスク(クエスト)をRPG風に管理するReact/TypeScript製SPA「Family Quest」の仕様書索引です。`src/`のディレクトリ構造をミラーする形で格納された75件の仕様書を、実際のディレクトリ構造に沿って整理しています。全体像・他サブシステムとの連携は[全体設計書.md](../全体設計書.md)の「3. サブシステムB: Family Quest」を参照してください。
+タスク(クエスト)をRPG風に管理するReact/TypeScript製SPA「Family Quest」の仕様書索引です。`src/`のディレクトリ構造をミラーする形で格納された79件の仕様書を、実際のディレクトリ構造に沿って整理しています。全体像・他サブシステムとの連携は[全体設計書.md](../全体設計書.md)の「3. サブシステムB: Family Quest」を参照してください。
 
 対応するソースファイル自体が削除済みの仕様書は、末尾の「廃止済み仕様書一覧」に記録のみ残しています(Issue #402 で仕様書ファイル自体は削除済み。新規の実装・参照の対象ではありません)。
 
@@ -78,6 +78,13 @@
 | [FamilyLog.md](./src/features/family/components/FamilyLog.md) | ユーザーごとの列（カラム）に分けて、日付ごとにグループ化したタイムライン形式の冒険記録を表示する。以前あった家族の総力（パーティランク・総レベル等）の集計表示は廃止済み。 |
 | [UserStatusCard.md](./src/features/family/components/UserStatusCard.md) | 選択中ユーザーの名前・職業クラス・レベル・所持ゴールド・獲得メダル数を表示するステータスカード。HP・EXP表示は廃止済み（Issue #327）。 |
 
+## src/features/gear/components
+
+| 仕様書 | 概要 |
+| --- | --- |
+| [GearLauncher.md](./src/features/gear/components/GearLauncher.md) | 「はぐるまで あそぶ」の入口のカード |
+| [GearOverlay.md](./src/features/gear/components/GearOverlay.md) | 歯車アプリを全画面の iframe で開く |
+
 ## src/features/quest/context
 
 | 仕様書 | 概要 |
@@ -118,6 +125,7 @@
 | [useConfirmDialog.md](./src/hooks/useConfirmDialog.md) | 完了・購入・却下の確認モーダルまわりの状態クラスタ(confirmMode/confirmTarget/confirmUser/rejectReason/isConfirming)を保持するカスタムフック。Issue #552で`App.tsx`から新規抽出。 |
 | [useCurrentUser.md](./src/hooks/useCurrentUser.md) | 選択中ユーザーの`localStorage`永続化解決・保存を行うカスタムフック。Issue #552で`App.tsx`から新規抽出。 |
 | [useTvBlock.md](./src/hooks/useTvBlock.md) | 休日のテレビおやすみ状態の取得（30秒ポーリング）と、禁止開始までの秒数のローカルカウントダウン。 |
+| [useGearState.md](./src/hooks/useGearState.md) | 歯車で今遊べるかと、今日の持ち時間の取得（15秒ポーリング） |
 | [useChangelogUnread.md](./src/hooks/useChangelogUnread.md) | 最新のアップデートをこの端末で未読か判定し、既読化するフック。 |
 | [useOnlineStatus.md](./src/hooks/useOnlineStatus.md) | `navigator.onLine`と`online`/`offline`イベントを利用してオンライン／オフライン状態を検知するカスタムフック。 |
 | [useTapLogger.md](./src/hooks/useTapLogger.md) | 画面タップログ(`lib/tapLogger.ts`)をマウント中だけ有効にするカスタムフック。選択中ユーザー・画面・向きを`ref`経由で渡す。 |
@@ -132,6 +140,7 @@
 | [currentUserStorage.md](./src/lib/currentUserStorage.md) | 選択中ユーザーの`user_id`を`localStorage`へ読み書きするヘルパー(`loadSavedUserId`/`saveCurrentUserId`)。Issue #552で`App.tsx`から新規抽出。 |
 | [errorDetail.md](./src/lib/errorDetail.md) | `apiClient`がスローした例外から表示用文字列を取り出す`extractErrorDetail`と、`/api/quest/data`取得失敗（Zod検証失敗を含む）をバナー向けに要約する`describeGameDataError`を提供する。 |
 | [gameDataSchema.md](./src/lib/gameDataSchema.md) | `GET /api/quest/data`のレスポンスをランタイム検証するZodスキーマ`gameDataResponseSchema`と、購入APIレスポンス検証用の`purchaseResponseSchema`（Issue #444）を提供する。 |
+| [gearStorage.md](./src/lib/gearStorage.md) | 歯車アプリの記録から今日の残り時間を読む |
 | [uiConstants.md](./src/lib/uiConstants.md) | 画面をまたいで共有する UI の閾値・間隔(スワイプ判定の移動量、インベントリのポーリング間隔)を1箇所に集約した定数モジュール。Issue #660 で App.tsx / FamilyLog.tsx / ApprovalList.tsx / InventoryList.tsx の直書きを寄せた。 |
 | [masterData.md](./src/lib/masterData.md) | サーバー接続エラー発生時のみ使用されるフォールバック用のダミーデータを定義・エクスポートする。 |
 | [outOfScopeReload.md](./src/lib/outOfScopeReload.md) | Service Workerのスコープ(`/quest/`)外のページ（`/camera`）向けに、`controllerchange`(Issue #362)の代わりとなる更新検知を提供する`isOutsideServiceWorkerScope`・`createUpdateChecker`を提供する（Issue #591）。 |
