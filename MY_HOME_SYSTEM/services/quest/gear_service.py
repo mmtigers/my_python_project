@@ -13,6 +13,7 @@
 import datetime
 import json
 import random
+from collections import Counter
 from typing import Any
 
 import config
@@ -49,7 +50,8 @@ SOUVENIR_KINDS = tuple(
 )
 # ここに無い人は SPECIAL_GEAR_KINDS。
 SPECIAL_KINDS_BY_USER = {"daughter": PLUSH_KINDS, "dad": SOUVENIR_KINDS, "mom": SOUVENIR_KINDS}
-# 帰ってから寝るまでのすごろく(routine_data.py)。
+# 起きてから出発までと、帰ってから寝るまでのすごろく(routine_data.py)。
+AM_FLOW_KEY = "am"
 PM_FLOW_KEY = "pm"
 # 昼の1回を引けるようになるステップ。
 SPECIAL_GEAR_STEP_KEY = "homework"
@@ -59,12 +61,23 @@ SOUVENIR_STEP_KEYS_BY_USER = {"dad": ("work", "living_reset"), "mom": ("cook_din
 PLAY_REQUIRED_STEP_KEYS = (SPECIAL_GEAR_STEP_KEY, "piano")
 # その日に引き忘れても、この日数のあいだは引ける。
 SPECIAL_GEAR_KEEP_DAYS = 7
+# 引いた記録。同じ日(もとになった日)の1回目・2回目・3回目の順。
+DRAW_TABLES = ("gear_special_draws", "gear_second_draws", "gear_third_draws")
+_ALL_DRAWS_SQL = " UNION ALL ".join(
+    f"SELECT earned_date, kind, drawn_at FROM {table} WHERE user_id = :user_id" for table in DRAW_TABLES  # nosec B608
+)
+
+
+def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:
+    """朝または夜の、順番の無い項目が全部終わったか。その日に出ない項目は、最初から済みになっている。"""
+    steps = get_flow_set(user_id, None)[flow_key]["steps"]
+    return all(statuses.get(step["key"]) == "done" for step in steps if step["checklist"])
 
 
 def _count_earned_draws(
     user_id: str, statuses: dict[str, str], skipped_keys: list[str], has_night_draw: bool
 ) -> int:
-    """その日に、ガチャを何回引けるところまで終えたか(0〜2)。
+    """その日の昼と夜に、ガチャを何回引けるところまで終えたか(0〜2)。
 
     昼の1回は決まったステップ(子どもは「宿題」)。その日に出ないなら無い。夜の1回は、夜の
     チェックリストが全部終わったとき。昼のやり残しは見ない(要件確認済み、2026-12-30)。
@@ -73,44 +86,47 @@ def _count_earned_draws(
     candidates = SOUVENIR_STEP_KEYS_BY_USER.get(user_id, (SPECIAL_GEAR_STEP_KEY,))
     day_key = next((key for key in candidates if key not in skipped_keys), None)
     day_draw = day_key is not None and statuses.get(day_key) == "done"
-    steps = get_flow_set(user_id, None)[PM_FLOW_KEY]["steps"]
-    required = [step["key"] for step in steps if step["checklist"]]
+    night_draw = _is_checklist_done(user_id, PM_FLOW_KEY, statuses)
     if not has_night_draw:
         if day_key or user_id in SOUVENIR_STEP_KEYS_BY_USER:
             return int(day_draw)
-        required += [step["key"] for step in steps if step["key"] in PLAY_REQUIRED_STEP_KEYS]
-    return int(day_draw) + all(statuses.get(key) == "done" for key in required)
+        steps = get_flow_set(user_id, None)[PM_FLOW_KEY]["steps"]
+        return int(night_draw and all(
+            statuses.get(step["key"]) == "done" for step in steps if step["key"] in PLAY_REQUIRED_STEP_KEYS
+        ))
+    return int(day_draw) + int(night_draw)
 
 
 def _drawn_dates(cur, user_id: str) -> list[str]:
-    """これまでに引いた分の、もとになった日(2回引いた日は2つ並ぶ)。"""
-    rows = cur.execute(
-        "SELECT earned_date FROM gear_special_draws WHERE user_id = ? "
-        "UNION ALL SELECT earned_date FROM gear_second_draws WHERE user_id = ?",
-        (user_id, user_id),
-    ).fetchall()
-    return [row["earned_date"] for row in rows]
+    """これまでに引いた分の、もとになった日(同じ日に何回も引いたら、その数だけ並ぶ)。"""
+    return [row["earned_date"] for row in cur.execute(_ALL_DRAWS_SQL, {"user_id": user_id}).fetchall()]
 
 
 def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:
-    """まだ引いていない分の日(古い順。2回分残っている日は2つ並ぶ)。
+    """まだ引いていない分の日(古い順。同じ日に何回分も残っていれば、その数だけ並ぶ)。
 
-    回数の差で数えるので、引いた後にチェックを外して付け直しても増えない。
+    朝の1回は、朝のチェックリストを締切(7:50、休日は12:00)までに全部終えた日だけ
+    (要件確認済み、2026-12-31)。回数の差で数えるので、引いた後にチェックを外して付け直しても増えない。
     """
     since = (now.date() - datetime.timedelta(days=SPECIAL_GEAR_KEEP_DAYS - 1)).isoformat()
     rows = cur.execute(
-        "SELECT progress_date, steps_status, skipped_keys, has_night_draw FROM routine_progress "
-        "WHERE user_id = ? AND flow_key = ? AND progress_date BETWEEN ? AND ? ORDER BY progress_date",
-        (user_id, PM_FLOW_KEY, since, now.date().isoformat()),
+        "SELECT flow_key, progress_date, steps_status, skipped_keys, has_night_draw, has_morning_draw "
+        "FROM routine_progress WHERE user_id = ? AND progress_date BETWEEN ? AND ? ORDER BY progress_date",
+        (user_id, since, now.date().isoformat()),
     ).fetchall()
-    drawn = _drawn_dates(cur, user_id)
-    dates: list[str] = []
+    earned: Counter[str] = Counter()
     for row in rows:
-        earned = _count_earned_draws(
-            user_id, json.loads(row["steps_status"]), json.loads(row["skipped_keys"]), bool(row["has_night_draw"])
-        )
-        dates += [row["progress_date"]] * (earned - drawn.count(row["progress_date"]))
-    return dates
+        statuses = json.loads(row["steps_status"])
+        if row["flow_key"] == AM_FLOW_KEY:
+            earned[row["progress_date"]] += int(
+                bool(row["has_morning_draw"]) and _is_checklist_done(user_id, AM_FLOW_KEY, statuses)
+            )
+        elif row["flow_key"] == PM_FLOW_KEY:
+            earned[row["progress_date"]] += _count_earned_draws(
+                user_id, statuses, json.loads(row["skipped_keys"]), bool(row["has_night_draw"])
+            )
+    drawn = Counter(_drawn_dates(cur, user_id))
+    return [date for date, count in earned.items() for _ in range(count - drawn[date])]
 
 
 def _special_kinds_for(user_id: str) -> tuple[str, ...]:
@@ -128,11 +144,7 @@ def _choose_kind(remaining: list[str]) -> str:
 
 
 def _owned_special_kinds(cur, user_id: str) -> list[str]:
-    rows = cur.execute(
-        "SELECT kind, drawn_at FROM gear_special_draws WHERE user_id = ? "
-        "UNION ALL SELECT kind, drawn_at FROM gear_second_draws WHERE user_id = ? ORDER BY drawn_at",
-        (user_id, user_id),
-    ).fetchall()
+    rows = cur.execute(f"{_ALL_DRAWS_SQL} ORDER BY drawn_at", {"user_id": user_id}).fetchall()  # nosec B608
     return [row["kind"] for row in rows]
 
 
@@ -162,7 +174,7 @@ def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dic
             if not remaining or not dates:
                 raise HTTPException(status_code=409, detail="いまは ガチャを ひけません")
             kind = _choose_kind(remaining)
-            table = "gear_second_draws" if dates[0] in _drawn_dates(cur, user_id) else "gear_special_draws"
+            table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]
             cur.execute(
                 f"INSERT INTO {table} (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",  # nosec B608
                 (user_id, dates[0], kind, drawn_at.isoformat()),
@@ -174,8 +186,8 @@ def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[s
     """いま遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
 
     遊べるのは、その日の宿題(智矢はピアノの練習も)と夜のすごろくが全部終わってから
-    (要件確認済み、2026-12-30)。ガチャは別枠で、宿題が終わったときと、夜の
-    チェックリストが全部終わったときに1回ずつ引ける。
+    (要件確認済み、2026-12-30)。ガチャは別枠で、朝の準備が全部終わったとき、
+    宿題が終わったとき、夜のチェックリストが全部終わったときに1回ずつ引ける。
     大人は遊ぶ時間が無く、集めたおみやげをいつでも見られるので、can_play は常に True。
     """
     # 持ち時間の区切りもすごろくの1日に合わせる。0時で区切ると、夜更かしした日に次の日の分まで遊べてしまう。

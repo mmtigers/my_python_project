@@ -10,8 +10,8 @@ import pytest
 from fastapi import HTTPException
 from freezegun import freeze_time
 
-from core.jp_holidays import is_offday
 from core.database import get_db_cursor
+from core.jp_holidays import is_offday
 from services.quest.gear_service import (
     PLUSH_KINDS, SOUVENIR_KINDS, SPECIAL_GEAR_KINDS, _choose_kind, draw_special_gear, get_gear_state,
 )
@@ -221,6 +221,70 @@ def test_night_draw_is_not_given_for_days_before_the_release(son):
     assert _left(night) == 0  # ピアノが残っている
     routine_service.complete_step("son", "pm", "piano", now=night)
     assert _left(night) == 1
+
+
+def _finish_morning(user_id, now):
+    am = routine_service.get_today_state(user_id, now)["flows"]["am"]
+    keys = [step["key"] for step in am["steps"] if step["is_checklist"] and step["status"] != "done"]
+    for key in keys:
+        assert get_gear_state(user_id, now)["special_draws_left"] == 0
+        routine_service.complete_step(user_id, "am", key, now=now)
+
+
+@pytest.mark.parametrize("user_id", ["son", "daughter", "dad", "mom"])
+@pytest.mark.parametrize("day", [10, 14])  # 火曜と土曜
+def test_morning_gives_a_draw(isolated_db, user_id, day):
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO quest_users (user_id, name, job_class, level, exp, gold, role) "
+            "VALUES (?, ?, 'Novice', 1, 0, 100, ?)",
+            (user_id, user_id, "role_adult" if user_id in ("dad", "mom") else "role_child"),
+        )
+    morning = datetime.datetime(2026, 11, day, 7, 0, tzinfo=JST)
+    _finish_morning(user_id, morning)
+    assert get_gear_state(user_id, morning)["special_draws_left"] == 1
+    # 引き忘れても、締切の後や次の日に引ける。
+    routine_service.process_deadlines(morning.replace(hour=13))
+    assert get_gear_state(user_id, morning + datetime.timedelta(days=1))["special_draws_left"] == 1
+    draw_special_gear(user_id, morning)
+    assert get_gear_state(user_id, morning)["special_draws_left"] == 0
+
+
+def test_unfinished_morning_gives_no_draw_after_the_deadline(son):
+    morning = AFTERNOON.replace(hour=7)
+    routine_service.complete_step("son", "am", "meal", now=morning)
+    late = AFTERNOON.replace(hour=8)
+    routine_service.process_deadlines(late)
+    assert _left(late) == 0
+    with pytest.raises(HTTPException):
+        routine_service.complete_step("son", "am", "wash", now=late)
+    assert _left(late) == 0
+
+
+def test_three_draws_a_day_and_undo_gives_no_extra(son):
+    morning = AFTERNOON.replace(hour=7)
+    _finish_morning("son", morning)
+    first = draw_special_gear("son", morning)["kind"]
+    routine_service.undo_step("son", "am", "meal", now=morning)
+    routine_service.complete_step("son", "am", "meal", now=morning)
+    assert _left(morning) == 0
+    _do_homework(AFTERNOON)
+    night = AFTERNOON.replace(hour=18)
+    _finish_night("son", night)
+    assert _left(night) == 2
+    kinds = [first] + [draw_special_gear("son", night)["kind"] for _ in range(2)]
+    state = get_gear_state("son", night)
+    assert (state["special_draws_left"], state["special_kinds"], len(set(kinds))) == (0, kinds, 3)
+    with pytest.raises(HTTPException):
+        draw_special_gear("son", night)
+
+
+def test_morning_draw_is_not_given_for_days_before_the_release(son):
+    morning = AFTERNOON.replace(hour=7)
+    _finish_morning("son", morning)
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("UPDATE routine_progress SET has_morning_draw = 0")
+    assert _left(morning) == 0
 
 
 def test_all_kinds_come_without_duplicates_then_stop(son):
