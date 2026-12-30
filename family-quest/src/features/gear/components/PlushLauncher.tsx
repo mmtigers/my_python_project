@@ -6,7 +6,7 @@ import { getPlayApp } from '@/lib/playApp';
 import { getPicturesBeforePlay } from '@/lib/pictureUi';
 import { RoutineFlowState } from '@/lib/routineDataSchema';
 import { speak } from '@/lib/speech';
-import StepPictureIcon from '@/features/routine/components/StepPictureIcon';
+import StepArt from '@/features/routine/components/StepArt';
 
 interface PlushLauncherProps {
     user: User;
@@ -28,7 +28,7 @@ const PlushLauncher: React.FC<PlushLauncherProps> = ({ user, onOpen, pmFlow, com
 
     let message: string;
     if (hasDraw) message = 'ガチャが ひけるよ';
-    else if (!gear.can_play) message = 'が おわったら';
+    else if (!gear.can_play) message = 'おわったら あそべるよ';
     else message = hasTime ? 'ぬいぐるみと あそぶ' : 'つづきは また あした';
 
     const handleTap = () => {
@@ -43,23 +43,28 @@ const PlushLauncher: React.FC<PlushLauncherProps> = ({ user, onOpen, pmFlow, com
             aria-disabled={!canOpen}
             aria-label={canOpen ? message : 'ぬいぐるみは まだ'}
             onClick={handleTap}
-            className={`w-full flex items-center justify-center rounded-3xl border-4 transition-transform ${compact ? 'gap-2 p-2 min-h-[72px]' : 'gap-4 p-4 min-h-[112px]'} ${isBright
+            className={`w-full flex items-center justify-center rounded-3xl border-4 transition-transform ${compact ? 'gap-2 p-2 min-h-[72px]' : 'gap-4 p-3 min-h-[112px]'} ${isBright
                 ? 'bg-pink-500 border-pink-200 text-white active:scale-[0.98]'
                 : 'bg-gray-800 border-gray-600 text-gray-300'}`}
         >
-            <span
-                aria-hidden="true"
-                className={`leading-none ${compact ? 'text-5xl' : 'text-7xl'} ${isBright ? 'animate-pulse motion-reduce:animate-none' : 'opacity-50 grayscale'}`}
-            >
-                {hasDraw ? '🎁' : '🧸'}
-            </span>
-            <span className="flex flex-col items-start gap-1">
-                {!canOpen && (
-                    <span className={`flex flex-wrap gap-1 ${compact ? 'text-xl' : 'text-3xl'}`}>
-                        {getPicturesBeforePlay(pmFlow).map(({ emoji, word }) => <StepPictureIcon key={word} emoji={emoji} />)}
+            {!canOpen && (
+                <>
+                    <span className="flex flex-wrap justify-end gap-1.5">
+                        {getPicturesBeforePlay(pmFlow).map(({ art }) => (
+                            <span key={art} className={`overflow-hidden rounded-xl ${compact ? 'h-9 w-9' : 'h-16 w-16'}`}><StepArt name={art} /></span>
+                        ))}
                     </span>
-                )}
-                <span className={`font-bold ${compact ? 'text-xs' : 'text-sm'}`}>{message}</span>
+                    <span aria-hidden="true" className={`font-bold text-yellow-300 ${compact ? 'text-xl' : 'text-4xl'}`}>➜</span>
+                </>
+            )}
+            <span className="flex shrink-0 flex-col items-center gap-1">
+                <span
+                    aria-hidden="true"
+                    className={`leading-tight ${compact ? 'text-4xl' : 'text-6xl'} ${isBright ? 'animate-pulse motion-reduce:animate-none' : 'opacity-60'}`}
+                >
+                    {hasDraw ? '🎁' : '🧸'}
+                </span>
+                <span className="text-xs font-bold">{message}</span>
             </span>
         </button>
     );

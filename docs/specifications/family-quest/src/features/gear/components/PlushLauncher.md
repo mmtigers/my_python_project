@@ -33,7 +33,7 @@
 | `getPicturesBeforePlay` | 関数 | 残っているものの絵 | 根拠: `import { getPicturesBeforePlay } from '@/lib/pictureUi';` (行番号: 6 / 抜粋: "import { getPicturesBeforePlay } from '@/lib/pictureUi';") |
 | `RoutineFlowState` | 型 | Props | 根拠: `import { RoutineFlowState } from '@/lib/routineDataSchema';` (行番号: 7 / 抜粋: "import { RoutineFlowState } from '@/lib/routineDataSchema';") |
 | `speak` | 関数 | 読み上げ | 根拠: `import { speak } from '@/lib/speech';` (行番号: 8 / 抜粋: "import { speak } from '@/lib/speech';") |
-| `StepPictureIcon` | コンポーネント | 絵 | 根拠: `import StepPictureIcon from '@/features/routine/components/StepPictureIcon';` (行番号: 9 / 抜粋: "import StepPictureIcon from '@/features/routine/components/StepPictureIcon';") |
+| `StepArt` | コンポーネント | 絵 | 根拠: `import StepArt from '@/features/routine/components/StepArt';` (行番号: 9 / 抜粋: "import StepArt from '@/features/routine/components/StepArt';") |
 
 ### ブラックボックスとなる外部要素
 

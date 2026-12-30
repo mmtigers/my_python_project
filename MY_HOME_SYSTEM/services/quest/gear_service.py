@@ -7,7 +7,7 @@
 
 遊んだ時間・コイン・コインのガチャで出たギアは端末の localStorage に人ごとに保存され、
 サーバーは「いま遊べるか」と「1日に何秒遊べるか」だけを決める。DBに保存するのは
-すごろくの決まったステップ(子どもは「宿題」)が終わった日に1回引けるガチャの中身だけで、
+すごろくの決まったステップ(子どもは「宿題」。出ない休日は夜の全部)が終わった日に1回引けるガチャの中身だけで、
 ゴールド・券・経験値には一切触らない。
 """
 import datetime
@@ -19,6 +19,7 @@ import config
 from core.database import get_db_cursor
 from core.jp_holidays import is_offday
 from fastapi import HTTPException
+from routine_data import get_flow_set
 from services.quest.locks import JST, _get_user_balance_lock
 from services.routine_service import routine_service
 
@@ -54,18 +55,28 @@ PLAY_REQUIRED_STEP_KEYS = (SPECIAL_GEAR_STEP_KEY, "piano")
 SPECIAL_GEAR_KEEP_DAYS = 7
 
 
-def _draw_step_key(user_id: str, skipped_keys: list[str]) -> str | None:
-    """その日に、終えるとガチャを引けるステップ。無い日は None。"""
+def _has_earned_draw(user_id: str, statuses: dict[str, str], skipped_keys: list[str]) -> bool:
+    """その日に、ガチャを1回引けるところまで終えたか。
+
+    子どもは「宿題」。連休の繰り越しで宿題が出ない日は、遊べるようになったとき
+    (智矢はピアノの練習と、夜のチェックリストが全部終わったとき)に引ける(要件確認済み、2026-12-30)。
+    """
     candidates = SOUVENIR_STEP_KEYS_BY_USER.get(user_id, (SPECIAL_GEAR_STEP_KEY,))
-    return next((key for key in candidates if key not in skipped_keys), None)
+    key = next((key for key in candidates if key not in skipped_keys), None)
+    if key:
+        return statuses.get(key) == "done"
+    if user_id in SOUVENIR_STEP_KEYS_BY_USER:
+        return False
+    required = [
+        step["key"]
+        for step in get_flow_set(user_id, None)[PM_FLOW_KEY]["steps"]
+        if step["checklist"] or step["key"] in PLAY_REQUIRED_STEP_KEYS
+    ]
+    return all(statuses.get(key) == "done" for key in required)
 
 
 def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:
-    """ガチャを引けるステップが終わっていて、まだ引いていない日(古い順)。
-
-    連休の繰り越しで最初から done になっていた日(skipped_keys)は、その日に宿題を
-    していないので数えない。
-    """
+    """ガチャを引けるところまで終えていて、まだ引いていない日(古い順)。"""
     since = (now.date() - datetime.timedelta(days=SPECIAL_GEAR_KEEP_DAYS - 1)).isoformat()
     rows = cur.execute(
         "SELECT progress_date, steps_status, skipped_keys FROM routine_progress "
@@ -77,8 +88,7 @@ def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:
     return [
         row["progress_date"]
         for row in rows
-        if (key := _draw_step_key(user_id, json.loads(row["skipped_keys"])))
-        and json.loads(row["steps_status"]).get(key) == "done"
+        if _has_earned_draw(user_id, json.loads(row["steps_status"]), json.loads(row["skipped_keys"]))
     ]
 
 
@@ -142,7 +152,8 @@ def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[s
     """いま遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
 
     遊べるのは、その日の宿題(智矢はピアノの練習も)と夜のすごろくが全部終わってから
-    (要件確認済み、2026-12-30)。とくべつガチャは別枠で、宿題が終わればその場で引ける。
+    (要件確認済み、2026-12-30)。とくべつガチャは別枠で、宿題が終わればその場で引ける
+    (宿題が出ない休日は、遊べるようになったとき)。
     大人は遊ぶ時間が無く、集めたおみやげをいつでも見られるので、can_play は常に True。
     """
     if now is None:

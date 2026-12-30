@@ -10,7 +10,7 @@
 ## 関連ドキュメント
 
 * [./RoutineFlow.md](./RoutineFlow.md) - 文字の版
-* [./StepPictureIcon.md](./StepPictureIcon.md) - 絵
+* [./StepArt.md](./StepArt.md) - 絵
 * [../../../lib/pictureUi.md](../../../lib/pictureUi.md) - 絵の対応表
 * [../../../lib/speech.md](../../../lib/speech.md) - 読み上げ
 
@@ -29,7 +29,7 @@
 | `RoutineActiveFlow / RoutineFlowState / RoutineStep` | 型 | Props | 根拠: `import { RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';` (行番号: 4 / 抜粋: "import { RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';") |
 | `getStepPicture` | 関数 | 絵と言葉 | 根拠: `import { getStepPicture } from '@/lib/pictureUi';` (行番号: 5 / 抜粋: "import { getStepPicture } from '@/lib/pictureUi';") |
 | `speak` | 関数 | 読み上げ | 根拠: `import { speak } from '@/lib/speech';` (行番号: 6 / 抜粋: "import { speak } from '@/lib/speech';") |
-| `StepPictureIcon` | コンポーネント | 絵 | 根拠: `import StepPictureIcon from './StepPictureIcon';` (行番号: 7 / 抜粋: "import StepPictureIcon from './StepPictureIcon';") |
+| `StepArt` | コンポーネント | 絵 | 根拠: `import StepArt from './StepArt';` (行番号: 7 / 抜粋: "import StepArt from './StepArt';") |
 
 ### ブラックボックスとなる外部要素
 
@@ -61,48 +61,48 @@
 * **戻り値/レスポンス**: ボタン
 * 根拠: `const PictureTile: React.FC<{` (行番号: 20 / 抜粋: "const PictureTile: React.FC<{")
 * **副作用**: 押すと `onTap` を呼ぶ
-* 根拠: `onClick={() => onTap(step)}` (行番号: 39 / 抜粋: "onClick={() => onTap(step)}")
+* 根拠: `onClick={() => onTap(step)}` (行番号: 34 / 抜粋: "onClick={() => onTap(step)}")
 * **エラーハンドリング**: なし
 * 根拠: `const PictureTile: React.FC<{` (行番号: 20 / 抜粋: "const PictureTile: React.FC<{")
 
 ### `PictureRoad`
 
 * **役割**: 昼の道のりを小さな絵で見せる。
-* 根拠: `const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =` (行番号: 54 / 抜粋: "const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =")
+* 根拠: `const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =` (行番号: 49 / 抜粋: "const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =")
 * **引数/リクエスト**: `steps`・`compact`
-* 根拠: `const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =` (行番号: 54 / 抜粋: "const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =")
+* 根拠: `const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =` (行番号: 49 / 抜粋: "const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =")
 * **戻り値/レスポンス**: `div`（押せない）
-* 根拠: `const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =` (行番号: 54 / 抜粋: "const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =")
+* 根拠: `const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =` (行番号: 49 / 抜粋: "const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =")
 * **副作用**: なし
-* 根拠: `const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =` (行番号: 54 / 抜粋: "const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =")
+* 根拠: `const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =` (行番号: 49 / 抜粋: "const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =")
 * **エラーハンドリング**: なし
-* 根拠: `const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =` (行番号: 54 / 抜粋: "const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =")
+* 根拠: `const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =` (行番号: 49 / 抜粋: "const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> =")
 
 ### `praise`
 
 * **役割**: 押したときにほめる言葉を作る。
-* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 74 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
+* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 72 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
 * **引数/リクエスト**: `flow`・`step`
-* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 74 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
+* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 72 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
 * **戻り値/レスポンス**: 文字列。就寝は「おやすみなさい」
-* 根拠: `if (step.key === 'sleep') return 'おやすみなさい';` (行番号: 76 / 抜粋: "if (step.key === 'sleep') return 'おやすみなさい';")
+* 根拠: `if (step.key === 'sleep') return 'おやすみなさい';` (行番号: 74 / 抜粋: "if (step.key === 'sleep') return 'おやすみなさい';")
 * **副作用**: なし
-* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 74 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
+* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 72 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
 * **エラーハンドリング**: なし
-* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 74 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
+* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 72 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
 
 ### `PictureRoutine`
 
 * **役割**: 昼は道のりと今やるもの1つ、朝と夜は順番のない絵を並べる。
-* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 82 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
+* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 80 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
 * **引数/リクエスト**: `PictureRoutineProps`
-* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 82 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
+* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 80 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
 * **戻り値/レスポンス**: 要素。開始前・全部完了後は `null`
-* 根拠: `if (!flow.started || flow.is_complete) return null;` (行番号: 84 / 抜粋: "if (!flow.started || flow.is_complete) return null;")
+* 根拠: `if (!flow.started || flow.is_complete) return null;` (行番号: 82 / 抜粋: "if (!flow.started || flow.is_complete) return null;")
 * **副作用**: 押すと読み上げて `onCompleteStep` を呼ぶ。花丸を外すときは読み上げない
-* 根拠: `if (step.status !== 'done') speak(praise(flow, step));` (行番号: 96 / 抜粋: "if (step.status !== 'done') speak(praise(flow, step));")
+* 根拠: `if (step.status !== 'done') speak(praise(flow, step));` (行番号: 94 / 抜粋: "if (step.status !== 'done') speak(praise(flow, step));")
 * **エラーハンドリング**: 0.8秒以内の続けたタップは無視する
-* 根拠: `if (now - lastTapRef.current < REPEAT_TAP_MS) return;` (行番号: 94 / 抜粋: "if (now - lastTapRef.current < REPEAT_TAP_MS) return;")
+* 根拠: `if (now - lastTapRef.current < REPEAT_TAP_MS) return;` (行番号: 92 / 抜粋: "if (now - lastTapRef.current < REPEAT_TAP_MS) return;")
 
 ## 5. 処理フロー図
 
@@ -121,7 +121,7 @@ flowchart TD
 graph TD
     App --> PictureRoutine
     FamilyDashboard --> PictureRoutine
-    PictureRoutine --> StepPictureIcon
+    PictureRoutine --> StepArt
     PictureRoutine --> getStepPicture
     PictureRoutine --> speak
 ```

@@ -23,7 +23,7 @@ describe('getPicturesBeforePlay', () => {
 });
 
 it('絵の無い新しいステップも、元の名前で出す', () => {
-    expect(getStepPicture({ key: 'new_step', label: '新しいこと' })).toEqual({ emoji: '⭐', word: '新しいこと' });
+    expect(getStepPicture({ key: 'new_step', label: '新しいこと' })).toEqual({ art: 'new_step', word: '新しいこと' });
 });
 
 it('遊びのアプリは、涼花がぬいぐるみ、智矢が歯車、大人がおみやげガチャ', () => {
