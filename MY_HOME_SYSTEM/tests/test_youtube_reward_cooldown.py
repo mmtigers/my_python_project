@@ -134,6 +134,9 @@ def _youtube_reward_ids(monkeypatch):
     # テレビおやすみ(20:00〜等)も同じく壁時計判定で、19:30〜 JST に走ると30分券の
     # テストが落ちる。こちらの検証は test_youtube_tv_block_gate.py が受け持つ。
     monkeypatch.setattr(inventory_service, "_check_tv_block_for_ticket", lambda *a, **k: None)
+    # 夜(20:00〜5:00)は使えない判定も壁時計なので同様に止める。検証は同じく
+    # test_youtube_tv_block_gate.py にある。
+    monkeypatch.setattr(inventory_service.switchbot_service, "is_night", lambda *a, **k: False)
 
 
 def test_second_youtube_ticket_is_blocked_within_cooldown(isolated_db):
