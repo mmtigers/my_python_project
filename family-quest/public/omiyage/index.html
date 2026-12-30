@@ -170,8 +170,8 @@ const ITEMS=[
 const RAR={n:'ノーマル',r:'レア',s:'スーパーレア'},R3=['n','r','s'],kid=(i,r)=>String(i+1).padStart(2,'0')+r;
 const find=k=>{const i=+String(k).slice(0,2)-1,r=String(k)[2];return ITEMS[i]&&RAR[r]&&String(k).length===3?{i,r,it:ITEMS[i][3+R3.indexOf(r)]}:null};
 const svg=it=>`<svg viewBox="0 0 120 120" aria-hidden="true">${g(D[it[2]](...it.slice(3)))}</svg>`;
-/* 絵本風の絵は art/<ID>.webp(01n〜)。ITEMS の順に ART 枚目まである。無い分と読めなかったときは上の図形で描く */
-const ART=16,src=k=>`art/${k}.webp`,pic=k=>{const f=find(k);return f.i*3+R3.indexOf(f.r)<ART?`<img src="${src(k)}" data-p="${k}" alt="" draggable="false">`:svg(f.it)};
+/* 絵本風の絵は art/<ID>.webp(01n〜)。ITEMS の順に ART 枚目まである。まだ引いていない札の影と、読めなかったときは上の図形で描く */
+const ART=141,src=k=>`art/${k}.webp`,pic=k=>{const f=find(k);return f.i*3+R3.indexOf(f.r)<ART?`<img src="${src(k)}" data-p="${k}" alt="" draggable="false">`:svg(f.it)};
 addEventListener('error',ev=>{const k=ev.target.dataset&&ev.target.dataset.p;if(k)ev.target.outerHTML=svg(find(k).it)},true);
 const mach=`<svg viewBox="0 0 120 120" aria-hidden="true">${g(b(26,58,68,54,8,'#c2410c')+c(60,38,34,'#eaf4fa')+c(46,46,11,'#7c8794')+c(68,50,11,'#5b8def')+c(60,30,11,'#f5c02b')+c(60,80,11,'#fff')+p('M54 80h12','none','stroke-width="5"')+b(44,98,32,14,4,'#5b2310'))}</svg>`;
 const cap=`<svg viewBox="0 0 120 120" aria-hidden="true">${g(c(60,60,40,'#fff')+p('M20 60a40 40 0 0 1 80 0z','#c2410c')+p('M20 60h80'))}</svg>`;
