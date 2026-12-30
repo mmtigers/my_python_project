@@ -100,6 +100,9 @@ graph TD
 * 人ごとの分岐は `getPlayApp` と揃える。
 * 根拠: `(開くアプリは lib/playApp.ts)` (行番号: 17 / 抜粋: "(開くアプリは lib/playApp.ts)")
 
+* すごろくの状態（`pmFlow`）を使うのは歯車の入口だけ。
+* 根拠: `if (isPictureUser(user)) return <PlushLauncher user={user} onOpen={onOpen} compact={compact} />;` (行番号: 20 / 抜粋: "if (isPictureUser(user)) return <PlushLauncher user={user} onOpen={onOpen} compact={compact} />;")
+
 ## 9. 不明事項一覧
 
 | 項目 | 理由 | 必要なファイル |
