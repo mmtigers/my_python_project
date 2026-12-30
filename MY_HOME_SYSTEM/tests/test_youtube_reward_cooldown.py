@@ -38,8 +38,6 @@ HOLIDAY_LIMIT_MINUTES = 90
 EXTENSION_QUEST_ID = 901
 EXTENSION_MINUTES_PER_QUEST = 30
 EXTENSION_MAX_PER_DAY = 2
-# 券は20時をまたぐと使えないので、夜に走らせても結果が変わらないように固定する(#658)。
-WEEKDAY_MORNING_UTC = "2026-09-28T01:00:00"   # JST 2026-09-28(月) 10:00
 
 
 def _seed_user(user_id: str) -> None:
@@ -133,6 +131,9 @@ def _youtube_reward_ids(monkeypatch):
     # 実行した時刻(例: CIが13:30〜15:00 JSTに走った場合)でこのファイルの全テストが
     # 落ちないよう無効化する。お昼寝そのものの検証は別ファイルで行っている。
     monkeypatch.setattr(inventory_service, "_is_within_youtube_nap_block", lambda *a, **k: False)
+    # テレビおやすみ(20:00〜等)も同じく壁時計判定で、19:30〜 JST に走ると30分券の
+    # テストが落ちる。こちらの検証は test_youtube_tv_block_gate.py が受け持つ。
+    monkeypatch.setattr(inventory_service, "_check_tv_block_for_ticket", lambda *a, **k: None)
 
 
 def test_second_youtube_ticket_is_blocked_within_cooldown(isolated_db):
@@ -165,7 +166,6 @@ def test_non_youtube_ticket_is_not_affected_by_cooldown(isolated_db):
     assert service.use_item("son", other_id)["status"] == "consumed"
 
 
-@freeze_time(WEEKDAY_MORNING_UTC)
 def test_cooldown_expires_after_configured_duration(isolated_db):
     _seed()
     service = qs_module.InventoryService()
@@ -245,7 +245,6 @@ class TestGracePeriodBeforeEnforcement:
         monkeypatch.setattr(qs_module.config, "YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM", future_date)
         return future_date
 
-    @freeze_time(WEEKDAY_MORNING_UTC)
     def test_use_item_is_not_blocked_before_enforce_date(self, isolated_db, monkeypatch):
         self._set_enforce_from_in_future(monkeypatch)
         _seed()
@@ -509,7 +508,6 @@ class TestDailyLimitGracePeriod:
         monkeypatch.setattr(qs_module.config, "YOUTUBE_DAILY_LIMIT_ENFORCE_FROM", future_date)
         return future_date
 
-    @freeze_time(WEEKDAY_MORNING_UTC)
     def test_use_item_is_not_blocked_before_enforce_date(self, isolated_db, monkeypatch):
         self._set_enforce_from_in_future(monkeypatch)
         # クールダウン側で弾かれないよう、こちらも施行前にしておく

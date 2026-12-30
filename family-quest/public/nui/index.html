@@ -180,14 +180,14 @@ $('cl').innerHTML=sort(C).map(k=>own.has(k)?`<button class="c ${w[C[k][1]]===k?'
 $('pl').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.cur=b.dataset.p;save();draw();hop();say(P[S.cur][0])};
 $('cl').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c,s=C[k][1],w=S.wear[S.cur];if(w[s]===k)delete w[s];else{w[s]=k;say(C[k][0]+'、かわいいね！')}save();draw();hop()};
 $('doll').onclick=()=>{hop();say(['ぎゅー！','だいすき！','あそぼう！'][Math.random()*3|0])};
-/* ---------- 音 ---------- */
+/* ---------- 音(歯車のガチャと同じく、音のファイルを使わず その場で作る) ---------- */
 let AC=null,out,nb;
-function au(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();out=AC.createGain();out.gain.value=.6;out.connect(AC.destination)}if(AC.state==='suspended')AC.resume().catch(()=>{})}catch(e){AC=null}return AC}
+function au(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();out=AC.createGain();out.gain.value=1;out.connect(AC.destination)}if(AC.state==='suspended')AC.resume().catch(()=>{})}catch(e){AC=null}return AC}
 function env(t,d,g,to){const v=AC.createGain();v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(g,t+.006);v.gain.exponentialRampToValueAtTime(.0001,t+d);v.connect(to||out);return v}
 function tone(f,w,d,type,g,f2){if(!au())return;const t=AC.currentTime+w,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);o.connect(env(t,d,g));o.start(t);o.stop(t+d+.03)}
 function noise(w,d,f,g){if(!au())return;if(!nb){nb=AC.createBuffer(1,AC.sampleRate*.25|0,AC.sampleRate);const a=nb.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
  const t=AC.currentTime+w,s=AC.createBufferSource(),q=AC.createBiquadFilter();s.buffer=nb;q.type='bandpass';q.frequency.value=f;q.Q.value=2.5;s.connect(q);q.connect(env(t,d,g));s.start(t);s.stop(t+d+.03)}
-const SE={crank:()=>{for(let i=0;i<8;i++){noise(i*.15,.05,i%2?1100:1700,.5);tone(i%2?150:190,i*.15,.06,'triangle',.16)}},
+const SE={crank:()=>{for(let i=0;i<8;i++){noise(i*.15,.05,i%2?1100:1700,.9);tone(i%2?150:190,i*.15,.06,'triangle',.16)}},
  roll:()=>{tone(300,0,.12,'sine',.3,150);[.2,.36,.48].forEach((w,i)=>tone(420-i*40,w,.09,'sine',.2-i*.05,220))},
  land:()=>tone(240,.22,.14,'sine',.28,120),
  shake:()=>{for(let i=0;i<4;i++)noise(i*.1,.04,900+i*250,.35)},
