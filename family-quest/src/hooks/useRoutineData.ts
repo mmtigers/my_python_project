@@ -78,7 +78,9 @@ export const useRoutineData = (
             });
             return routineActiveFlowSchema.parse(raw);
         },
-        onSuccess: (res, { flowKey }) => {
+        // 他の端末で先に押されていた・返事だけ届かなかったときに、画面を実際の状態へ合わせる。
+        onError: () => queryClient.invalidateQueries({ queryKey: ['routineToday', userId] }),
+        onSuccess: (res, { flowKey, undo }) => {
             // 取り直しが届くまで古い表示のままだと、押した項目が「まだ」に見えてもう一度押され、
             // チェックが外れてしまう。応答をそのまま画面に反映する。レベルアップと報酬は
             // 下で通知するので、上の useEffect と二重にならないよう外しておく。
@@ -95,6 +97,8 @@ export const useRoutineData = (
             // ステップ個別報酬はquest_users.gold/expを直接動かすため、ステータス
             // カード(useGameData)側のキャッシュも無効化しないと所持ゴールドの表示が
             // 次のリフェッチまで古いままになる。
+            // 取り消しでは、もらった報酬が減ることがある。
+            if (undo) queryClient.invalidateQueries({ queryKey: ['gameData'] });
             if (res.granted_gold || res.granted_exp) {
                 queryClient.invalidateQueries({ queryKey: ['gameData'] });
                 onStepReward?.({ gold: res.granted_gold, exp: res.granted_exp });

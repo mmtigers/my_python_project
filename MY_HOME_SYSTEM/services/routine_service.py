@@ -699,15 +699,13 @@ class RoutineService:
     def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:
         """押し間違いとして、いま取り消せるステップか。
 
-        今日やらずに済み扱いになったものと、報酬をその場で渡し終えたものは取り消せない。
-        チェックリストは、次へ進む前(`_toggle_checklist_step` が受け付ける間)だけ。
+        今日やらずに済み扱いになったものは取り消せない。チェックリストは、次へ進む前(`_toggle_checklist_step` が受け付ける間)だけ。
         """
         step = flow['steps'][index]
         if (
             progress['steps_status'].get(step['key']) != 'done'
             or step['key'] in progress['skipped_keys']
             or step['checkpoint_time']
-            or any(get_step_reward(step))
         ):
             return False
         if step['checklist']:
@@ -715,8 +713,7 @@ class RoutineService:
             return checklist_range is not None and (
                 checklist_range[0] <= progress['current_step_index'] <= checklist_range[1]
             )
-        checkpoint_idx = get_checkpoint_index(flow)
-        return checkpoint_idx is not None and index < checkpoint_idx
+        return True
 
     def undo_step(
         self, user_id: str, flow_key: str, step_key: str, now: datetime.datetime | None = None
@@ -725,6 +722,7 @@ class RoutineService:
 
         完了と同じ `POST /complete` でのトグルにはしない。通信の遅れで二重に届いた完了報告が
         取り消しに化けるため。締切後に取り消したものは「まだだよ」に戻り、確定済みのボーナスは変えない。
+        その場で渡した報酬は返してもらう(`_revoke_step_reward`)。
         """
         now = now or datetime.datetime.now(JST)
         with _get_user_balance_lock(user_id):
@@ -748,18 +746,41 @@ class RoutineService:
                 if flow['steps'][index]['checklist']:
                     self._toggle_checklist_step(flow, progress, flow['steps'][index], flow_key, user_id)
                 else:
+                    self._revoke_step_reward(cur, user_id, flow['steps'][index])
                     self._undo_path_step(flow, progress, index)
                 self._save_progress(cur, progress, 'user', now.isoformat())
                 return self._serialize_flow(flow, progress, now)
 
+    def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:
+        """取り消すステップの報酬を残高から戻す。使ってしまって足りないときは409で断る。
+
+        足りない分を0に切り上げて取り消すと、押し直すたびにゴールドが増えるため(クエストの取消と同じ)。
+        """
+        gold, exp = get_step_reward(step)
+        if not gold and not exp:
+            return
+        user = cur.execute("SELECT level, exp, gold FROM quest_users WHERE user_id=?", (user_id,)).fetchone()
+        if user['gold'] < gold:
+            raise HTTPException(status_code=409, detail="もらったゴールドを つかったので もどせません")
+        level, exp_left = game_logic.GameLogic.calc_level_down(user['level'], user['exp'], exp)
+        cur.execute(
+            "UPDATE quest_users SET level=?, exp=?, gold=?, updated_at=? WHERE user_id=?",
+            (level, exp_left, user['gold'] - gold, get_now_iso(), user_id),
+        )
+        logger.info(f"Routine Step Reward Revoked: User={user_id}, Step={step['key']}, Gold={gold}, Exp={exp}")
+
     def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:
-        """自由時間より前の一本道のステップを、未完了に戻す。"""
+        """一本道のステップを、未完了に戻す。"""
         statuses = progress['steps_status']
         key = flow['steps'][index]['key']
         checkpoint_idx = get_checkpoint_index(flow)
         assert checkpoint_idx is not None  # _can_undo_step で確認済み
         current = progress['current_step_index']
-        if current > checkpoint_idx:
+        if index > checkpoint_idx:
+            # 最後の「就寝」。すごろくが終わる前に戻る。
+            statuses[key] = 'current'
+            progress['current_step_index'] = index
+        elif current > checkpoint_idx:
             statuses[key] = 'remind'
             statuses[flow['steps'][checkpoint_idx]['key']] = 'remind'
         elif index > current:

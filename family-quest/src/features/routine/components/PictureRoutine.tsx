@@ -3,14 +3,16 @@
 import React, { useRef, useState } from 'react';
 import { RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
 import { getStepPicture } from '@/lib/pictureUi';
-import { speak } from '@/lib/speech';
+import { prepareSpeech, speak } from '@/lib/speech';
 import StepArt from './StepArt';
+
+type SendStep = (stepKey: string) => void | Promise<{ success: boolean }>;
 
 interface PictureRoutineProps {
     flow: RoutineFlowState;
-    onCompleteStep: (stepKey: string) => void;
+    onCompleteStep: SendStep;
     // 押し間違えた完了を取り消す。
-    onUndoStep?: (stepKey: string) => void;
+    onUndoStep?: SendStep;
     isCompleting?: boolean;
     // 横画面の4人パネル用に小さく表示する。
     compact?: boolean;
@@ -94,7 +96,7 @@ const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, o
     const lastTapRef = useRef(0);
     // 夜に押した昼のやり残し。押しても絵を残しておき、間違えたときにもう一度押して戻せるようにする。
     const [caughtUpKeys, setCaughtUpKeys] = useState<string[]>([]);
-    if (!flow.started || flow.is_complete) return null;
+    if (!flow.started) return null;
 
     const steps = flow.steps.filter((step) => !step.hidden);
     const checklist = steps.filter((step) => step.is_checklist);
@@ -102,19 +104,33 @@ const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, o
     const current = steps.find((step) => !step.is_checklist && step.status === 'current');
     const checkpointIndex = steps.findIndex((step) => step.is_checkpoint);
 
+    // 声は、記録できたのを確かめてから出す。先にほめると、通信に失敗しても「できた」と思ってしまう。
+    const send = async (action: SendStep, step: RoutineStep, message?: string) => {
+        prepareSpeech();
+        const result = await action(step.key);
+        lastTapRef.current = Date.now();
+        if (result && !result.success) speak('もういちど おしてね');
+        else if (message) speak(message);
+    };
+
     const handleTap = (step: RoutineStep) => {
         const now = Date.now();
         if (now - lastTapRef.current < REPEAT_TAP_MS) return;
         lastTapRef.current = now;
         if (step.status === 'done' && !step.is_checklist) {
-            speak(`${getStepPicture(step).word}、もどしたよ`);
-            onUndoStep?.(step.key);
+            if (onUndoStep) void send(onUndoStep, step, `${getStepPicture(step).word}、もどしたよ`);
             return;
         }
-        if (step.status !== 'done') speak(praise(flow, step));
         if (step.status === 'remind' && !step.is_checklist) setCaughtUpKeys((keys) => [...keys, step.key]);
-        onCompleteStep(step.key);
+        void send(onCompleteStep, step, step.status !== 'done' ? praise(flow, step) : undefined);
     };
+
+    // 「ねんね」を押し終えたら、その絵だけを残す。押し間違いは、ここから戻せる。
+    if (flow.is_complete) {
+        const sleep = steps.filter((step) => step.key === 'sleep' && step.can_undo);
+        return sleep.length > 0 ? <PictureRoad steps={sleep} compact={compact} disabled={!!isCompleting} onUndo={handleTap} /> : null;
+    }
+
     // 「ねんね」を押すとこの画面は終わる。なぞりがきが残ったまま押すと、その日はもう遊べなくなるので、先に終わらせてもらう。
     const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');
     const hero = current && !current.is_checkpoint && !isSleepTooEarly && (

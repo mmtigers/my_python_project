@@ -1,6 +1,6 @@
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import RoutineFlow, { RoutineFreeTimeBanner } from './RoutineFlow';
+import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from './RoutineFlow';
 import { RoutineActiveFlow, RoutineStep } from '@/lib/routineDataSchema';
 
 const amFlow: RoutineActiveFlow = {
@@ -291,5 +291,17 @@ describe('押し間違いを戻す', () => {
         rerender(<RoutineFreeTimeBanner flowKey="pm" flow={{ ...amFlow, steps, in_free_time: true }} onUndoStep={onUndoStep} />);
         fireEvent.click(screen.getByRole('button', { name: 'homeworkを もどす' }));
         expect(onUndoStep.mock.calls).toEqual([['handwash'], ['homework']]);
+    });
+
+    it('「就寝」の後は、やり残しを添えて「もどす」を出す(大人には、やり残しを出さない)', () => {
+        const onUndoStep = vi.fn();
+        const steps = [step('homework', { label: '宿題', status: 'remind' }), step('sleep', { label: '就寝', can_undo: true })];
+        const flow = { ...amFlow, steps, is_complete: true };
+        const { rerender } = render(<RoutineDoneBanner flow={flow} onUndoStep={onUndoStep} />);
+        expect(screen.getByText(/まだ：宿題/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: '就寝を もどす' }));
+        expect(onUndoStep).toHaveBeenCalledWith('sleep');
+        rerender(<RoutineDoneBanner flow={flow} onUndoStep={onUndoStep} isAdult />);
+        expect(screen.queryByText(/まだ：/)).not.toBeInTheDocument();
     });
 });

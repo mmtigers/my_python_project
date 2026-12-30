@@ -5,7 +5,7 @@ import { WifiOff, AlertTriangle } from 'lucide-react';
 import { INITIAL_USERS } from './lib/masterData';
 import { useGameData, LevelUpInfo } from './hooks/useGameData';
 import { useRoutineData } from './hooks/useRoutineData';
-import RoutineFlow, { RoutineFreeTimeBanner } from './features/routine/components/RoutineFlow';
+import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from './features/routine/components/RoutineFlow';
 import PictureRoutine from './features/routine/components/PictureRoutine';
 import PlayLauncher from './features/gear/components/PlayLauncher';
 import GearOverlay from './features/gear/components/GearOverlay';
@@ -673,6 +673,25 @@ function App() {
                           flow={routineFlows[freeTimeRoutineKey]}
                           onUndoStep={(stepKey) => undoRoutineStep(freeTimeRoutineKey, stepKey)}
                           isCompleting={isCompletingRoutine}
+                        />
+                      )}
+                    </div>
+                  )}
+                  {!freeTimeRoutineKey && routineFlows?.pm?.started && routineFlows.pm.is_complete && (
+                    <div className="empty:hidden mb-3">
+                      {isPictureUser(currentUser) ? (
+                        <PictureRoutine
+                          flow={routineFlows.pm}
+                          onCompleteStep={(stepKey) => completeRoutineStep('pm', stepKey)}
+                          onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
+                          isCompleting={isCompletingRoutine}
+                        />
+                      ) : (
+                        <RoutineDoneBanner
+                          flow={routineFlows.pm}
+                          onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
+                          isCompleting={isCompletingRoutine}
+                          isAdult={isParentUser(currentUser)}
                         />
                       )}
                     </div>

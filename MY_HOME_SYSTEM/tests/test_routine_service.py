@@ -1182,19 +1182,64 @@ class TestUndoStep:
         assert flow['in_free_time'] is False
         assert self._statuses(flow)['toilet'] == 'current'
 
-    def test_skipped_and_rewarded_steps_cannot_be_undone(self, isolated_db):
+    def test_skipped_steps_cannot_be_undone(self, isolated_db):
         from fastapi import HTTPException
         _seed_user('daughter')
-        _seed_user('mom', role='role_adult')
         flow = routine_service.get_today_state('daughter', now=_saturday_at(14, 5))['flows']['pm']
         assert self._statuses(flow)['handwash'] == 'done' and self._undoable(flow) == []
         with pytest.raises(HTTPException) as exc_info:
             routine_service.undo_step('daughter', 'pm', 'handwash', now=_saturday_at(14, 6))
         assert exc_info.value.status_code == 409
-        for step in routine_service.get_today_state('mom', now=_at(14, 5))['flows']['pm']['steps'][:3]:
-            flow = routine_service.complete_step('mom', 'pm', step['key'], now=_at(14, 6))
-        assert any(s['gold'] and s['status'] == 'done' for s in flow['steps'])
-        assert all(not s['gold'] for s in flow['steps'] if s['can_undo'])
+
+    def _sleep_with_homework_left(self, user_id):
+        flow = _state_after_deadlines(user_id, _at(18, 1))['flows']['pm']
+        for key in [s['key'] for s in flow['steps'] if s['is_checklist']]:
+            routine_service.complete_step(user_id, 'pm', key, now=_at(19, 0))
+        before = _user_balance(user_id)
+        flow = routine_service.complete_step(user_id, 'pm', 'sleep', now=_at(20, 0))
+        assert flow['is_complete'] is True and flow['granted_gold'] == 70
+        return before
+
+    def test_undo_sleep_returns_the_reward_and_reopens_the_rest(self, isolated_db):
+        _seed_user('daughter', gold=0)
+        before = self._sleep_with_homework_left('daughter')
+        after = _user_balance('daughter')
+        flow = routine_service.undo_step('daughter', 'pm', 'sleep', now=_at(20, 1))
+        assert _user_balance('daughter') == before
+        assert flow['is_complete'] is False and self._statuses(flow)['sleep'] == 'current'
+        routine_service.complete_step('daughter', 'pm', 'homework', now=_at(20, 2))
+        routine_service.undo_step('daughter', 'pm', 'nightteeth', now=_at(20, 3))
+        routine_service.complete_step('daughter', 'pm', 'nightteeth', now=_at(20, 4))
+        flow = routine_service.complete_step('daughter', 'pm', 'sleep', now=_at(20, 5))
+        assert flow['is_complete'] is True
+        assert _user_balance('daughter') == after
+
+    def test_undo_sleep_is_refused_when_the_gold_is_already_spent(self, isolated_db):
+        from fastapi import HTTPException
+        _seed_user('daughter', gold=0)
+        self._sleep_with_homework_left('daughter')
+        with get_db_cursor(commit=True) as cur:
+            cur.execute("UPDATE quest_users SET gold = 69 WHERE user_id = 'daughter'")
+        spent = _user_balance('daughter')
+        with pytest.raises(HTTPException) as exc_info:
+            routine_service.undo_step('daughter', 'pm', 'sleep', now=_at(20, 1))
+        assert exc_info.value.status_code == 409
+        assert _user_balance('daughter') == spent
+        flow = routine_service.get_today_state('daughter', now=_at(20, 2))['flows']['pm']
+        assert flow['is_complete'] is True
+
+    def test_undo_rewarded_step_keeps_level_and_gold_consistent(self, isolated_db):
+        _seed_user('mom', role='role_adult', gold=0)
+        for key in ('handwash', 'snack'):
+            routine_service.complete_step('mom', 'pm', key, now=_at(14, 5))
+        before = _user_balance('mom')
+        flow = routine_service.complete_step('mom', 'pm', 'cook_dinner', now=_at(14, 6))
+        assert flow['leveled_up'] is True
+        after = _user_balance('mom')
+        routine_service.undo_step('mom', 'pm', 'cook_dinner', now=_at(14, 7))
+        assert _user_balance('mom') == before
+        routine_service.complete_step('mom', 'pm', 'cook_dinner', now=_at(14, 8))
+        assert _user_balance('mom') == after
 
     def test_undo_endpoint_rejects_a_step_that_is_not_done(self, api_client):
         _seed_user('daughter')

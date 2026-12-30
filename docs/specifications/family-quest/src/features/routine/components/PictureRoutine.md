@@ -42,28 +42,28 @@
 ### `PictureRoutineProps`
 
 * **役割**: Props の型定義。
-* 根拠: `interface PictureRoutineProps {` (行番号: 9 / 抜粋: "interface PictureRoutineProps {")
+* 根拠: `interface PictureRoutineProps {` (行番号: 11 / 抜粋: "interface PictureRoutineProps {")
 * **引数/リクエスト**: `flow`・`onCompleteStep`・`isCompleting`（任意）・`compact`（任意）
-* 根拠: `    compact?: boolean;` (行番号: 16 / 抜粋: "    compact?: boolean;")
+* 根拠: `    compact?: boolean;` (行番号: 18 / 抜粋: "    compact?: boolean;")
 * **戻り値/レスポンス**: 該当なし
-* 根拠: `interface PictureRoutineProps {` (行番号: 9 / 抜粋: "interface PictureRoutineProps {")
+* 根拠: `interface PictureRoutineProps {` (行番号: 11 / 抜粋: "interface PictureRoutineProps {")
 * **副作用**: なし
-* 根拠: `interface PictureRoutineProps {` (行番号: 9 / 抜粋: "interface PictureRoutineProps {")
+* 根拠: `interface PictureRoutineProps {` (行番号: 11 / 抜粋: "interface PictureRoutineProps {")
 * **エラーハンドリング**: なし
-* 根拠: `interface PictureRoutineProps {` (行番号: 9 / 抜粋: "interface PictureRoutineProps {")
+* 根拠: `interface PictureRoutineProps {` (行番号: 11 / 抜粋: "interface PictureRoutineProps {")
 
 ### `PictureTile`
 
 * **役割**: 押すと完了になる絵1つ。終わったものには花丸を重ねる。
-* 根拠: `const PictureTile: React.FC<{` (行番号: 22 / 抜粋: "const PictureTile: React.FC<{")
+* 根拠: `const PictureTile: React.FC<{` (行番号: 24 / 抜粋: "const PictureTile: React.FC<{")
 * **引数/リクエスト**: `step`・`size`・`disabled`・`onTap`
-* 根拠: `const PictureTile: React.FC<{` (行番号: 22 / 抜粋: "const PictureTile: React.FC<{")
+* 根拠: `const PictureTile: React.FC<{` (行番号: 24 / 抜粋: "const PictureTile: React.FC<{")
 * **戻り値/レスポンス**: ボタン
-* 根拠: `const PictureTile: React.FC<{` (行番号: 22 / 抜粋: "const PictureTile: React.FC<{")
+* 根拠: `const PictureTile: React.FC<{` (行番号: 24 / 抜粋: "const PictureTile: React.FC<{")
 * **副作用**: 押すと `onTap` を呼ぶ
-* 根拠: `onClick={() => onTap(step)}` (行番号: 36 / 抜粋: "onClick={() => onTap(step)}")
+* 根拠: `onClick={() => onTap(step)}` (行番号: 38 / 抜粋: "onClick={() => onTap(step)}")
 * **エラーハンドリング**: なし
-* 根拠: `const PictureTile: React.FC<{` (行番号: 22 / 抜粋: "const PictureTile: React.FC<{")
+* 根拠: `const PictureTile: React.FC<{` (行番号: 24 / 抜粋: "const PictureTile: React.FC<{")
 
 ### `PictureRoad`
 
@@ -81,30 +81,30 @@
 ### `praise`
 
 * **役割**: 押したときにほめる言葉を作る。
-* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 85 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
+* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 87 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
 * **引数/リクエスト**: `flow`・`step`
-* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 85 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
+* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 87 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
 * **戻り値/レスポンス**: 文字列。就寝は「おやすみなさい」
-* 根拠: `if (step.key === 'sleep') return 'おやすみなさい';` (行番号: 87 / 抜粋: "if (step.key === 'sleep') return 'おやすみなさい';")
+* 根拠: `if (step.key === 'sleep') return 'おやすみなさい';` (行番号: 89 / 抜粋: "if (step.key === 'sleep') return 'おやすみなさい';")
 * **副作用**: なし
-* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 85 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
+* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 87 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
 * **エラーハンドリング**: なし
-* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 85 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
+* 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 87 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
 
 ### `PictureRoutine`
 
 * **役割**: 昼は道のりと今やるもの1つ、朝と夜は順番のない絵を並べる。
-* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 93 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
+* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 95 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
 * **引数/リクエスト**: `PictureRoutineProps`
-* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 93 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
-* **戻り値/レスポンス**: 要素。開始前・全部完了後は `null`
-* 根拠: `if (!flow.started || flow.is_complete) return null;` (行番号: 97 / 抜粋: "if (!flow.started || flow.is_complete) return null;")
+* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 95 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
+* **戻り値/レスポンス**: 要素。開始前は `null`。「ねんね」の後は、その絵だけ（戻せないときは `null`）
+* 根拠: `if (!flow.started) return null;` (行番号: 99 / 抜粋: "if (!flow.started) return null;")
 * **副作用**: 押すと読み上げて `onCompleteStep` を呼ぶ。花丸を外すときは読み上げない
 * 根拠: `if (step.status !== 'done') speak(praise(flow, step));` (行番号: 114 / 抜粋: "if (step.status !== 'done') speak(praise(flow, step));")
 * **エラーハンドリング**: 0.8秒以内の続けたタップは無視する
-* 根拠: `if (now - lastTapRef.current < REPEAT_TAP_MS) return;` (行番号: 107 / 抜粋: "if (now - lastTapRef.current < REPEAT_TAP_MS) return;")
+* 根拠: `if (now - lastTapRef.current < REPEAT_TAP_MS) return;` (行番号: 118 / 抜粋: "if (now - lastTapRef.current < REPEAT_TAP_MS) return;")
 * なぞりがきが残っているあいだは「ねんね」の絵を出さない。押すとフローが完了してこの画面が消え、なぞりがきを押す場所が無くなり、その日のガチャと遊びができなくなるため。
-* 根拠: `const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');` (行番号: 119 / 抜粋: "const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');")
+* 根拠: `const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');` (行番号: 135 / 抜粋: "const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');")
 
 ## 5. 処理フロー図
 
@@ -142,7 +142,12 @@ graph TD
 * 昼の道のりで花丸の付いた絵は、押すと取り消せる（`can_undo` のときだけ）。取り消しも声で伝える。
 * 根拠: `speak(`${getStepPicture(step).word}、もどしたよ`);` (行番号: 110 / 抜粋: "speak(`${getStepPicture(step).word}、もどしたよ`);")
 * 夜に押した昼のやり残しは、もう一度押して戻せるよう、画面を開いているあいだ絵を残す。
-* 根拠: `const [caughtUpKeys, setCaughtUpKeys] = useState<string[]>([]);` (行番号: 96 / 抜粋: "const [caughtUpKeys, setCaughtUpKeys] = useState<string[]>([]);")
+* 根拠: `const [caughtUpKeys, setCaughtUpKeys] = useState<string[]>([]);` (行番号: 98 / 抜粋: "const [caughtUpKeys, setCaughtUpKeys] = useState<string[]>([]);")
+
+* 声は記録の結果を待ってから出す。失敗したときは、ほめずに「もういちど おしてね」と言う。
+* 根拠: `if (result && !result.success) speak('もういちど おしてね');` (行番号: 112 / 抜粋: "if (result && !result.success) speak('もういちど おしてね');")
+* 「ねんね」の後は、その絵だけを残し、押すと戻せる。
+* 根拠: `const sleep = steps.filter((step) => step.key === 'sleep' && step.can_undo);` (行番号: 130 / 抜粋: "const sleep = steps.filter((step) => step.key === 'sleep' && step.can_undo);")
 
 ## 9. 不明事項一覧
 

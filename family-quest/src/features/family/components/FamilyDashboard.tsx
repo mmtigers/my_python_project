@@ -12,7 +12,7 @@ import { THEME_BORDER_CLASSES, THEME_RING_CLASSES } from '@/context/settingsShar
 import { getQuestLockState } from '../../quest/hooks/useQuestStatus';
 import { isQuestVisibleToUser } from '@/lib/questTargeting';
 import { useRoutineData } from '@/hooks/useRoutineData';
-import RoutineFlow, { RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
+import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
 import PictureRoutine from '../../routine/components/PictureRoutine';
 import PlayLauncher from '../../gear/components/PlayLauncher';
 import { selectRoutineFlow } from '@/lib/routineDataSchema';
@@ -268,6 +268,26 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                                     />
                                 )}
                             </div>
+                        )}
+                        {!freeTimeRoutineKey && routineFlows?.pm?.started && routineFlows.pm.is_complete && (
+                          <div className="empty:hidden mb-2">
+                            {isPictureUser(user) ? (
+                              <PictureRoutine
+                                flow={routineFlows.pm}
+                                onCompleteStep={(stepKey) => completeRoutineStep('pm', stepKey)}
+                                onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
+                                isCompleting={isCompletingRoutine}
+                                compact
+                              />
+                            ) : (
+                              <RoutineDoneBanner
+                                flow={routineFlows.pm}
+                                onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
+                                isCompleting={isCompletingRoutine}
+                                isAdult={isParentUser(user)}
+                              />
+                            )}
+                          </div>
                         )}
                         <QuestList
                             quests={quests}

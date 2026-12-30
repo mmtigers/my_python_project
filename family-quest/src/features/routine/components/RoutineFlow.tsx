@@ -131,6 +131,29 @@ export const RoutineFreeTimeBanner: React.FC<{
     );
 };
 
+/** 「就寝」を押した後の帯。押し間違いや、やり残しに気づいたときに、ここから戻せる。 */
+export const RoutineDoneBanner: React.FC<{
+    flow: RoutineFlowState;
+    onUndoStep: (stepKey: string) => void;
+    isCompleting?: boolean;
+    isAdult?: boolean;
+}> = ({ flow, onUndoStep, isCompleting, isAdult }) => {
+    const sleep = flow.started && flow.is_complete && flow.steps.find((step) => step.key === 'sleep' && step.can_undo);
+    if (!sleep) return null;
+    const left = isAdult ? [] : flow.steps.filter((step) => step.status === 'remind' && !step.is_checkpoint && !step.hidden);
+    return (
+        <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${THEME.pm.banner}`}>
+            <div className="flex-1 min-w-0">
+                <div className={`font-bold ${THEME.pm.text}`}>{sleep.label}・完了！</div>
+                {left.length > 0 && (
+                    <div className="text-gray-300">まだ：{left.map((step) => step.label).join('、')}（「もどす」で つづきが できるよ）</div>
+                )}
+            </div>
+            <UndoButton step={sleep} onUndo={onUndoStep} disabled={!!isCompleting} />
+        </div>
+    );
+};
+
 const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep, onUndoStep, isCompleting, compact, isAdult }) => {
     if (!flow.started) return null;
     const theme = THEME[flowKey];
