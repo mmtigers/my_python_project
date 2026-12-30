@@ -105,3 +105,18 @@ def test_other_reset_periods_are_not_gated_by_offday(reset_period):
     quest = dict(QUEST, reset_period=reset_period)
     now = datetime.datetime(2026, 9, 28, 10, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9)))
     assert service._is_quest_currently_active(quest, now) is True
+
+
+class TestSchoolBreak:
+    """学校の長期休みの間は、すごろくの宿題と同じく毎日申請できる(要件確認済み、2026-12-30)。"""
+
+    def test_available_again_the_next_day(self, monkeypatch):
+        first, last = datetime.date(2026, 12, 30), datetime.date(2027, 1, 7)
+        monkeypatch.setattr(config, "SCHOOL_BREAK_PERIODS", ((first, last),))
+        monkeypatch.setattr(config, "EXTRA_HOLIDAY_DATES", frozenset(first + datetime.timedelta(days=i) for i in range(9)))
+        day = first
+        while day <= last:
+            assert _active(day), day
+            assert _done(day, day), day
+            assert not _done(day - datetime.timedelta(days=1), day), day
+            day += datetime.timedelta(days=1)

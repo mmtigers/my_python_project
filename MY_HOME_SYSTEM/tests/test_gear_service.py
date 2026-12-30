@@ -49,7 +49,7 @@ def test_daily_limit_is_5_minutes_on_weekdays_and_15_on_offdays(day, expected, s
     assert state["date"] == day.strftime("%Y-%m-%d")
 
 
-@freeze_time("2026-11-09 15:30:00")  # = JST 2026-11-10 00:30(UTCではまだ前日)
+@freeze_time("2026-11-09 20:30:00")  # = JST 2026-11-10 05:30(UTCではまだ前日)
 def test_endpoint_uses_jst_date_and_writes_nothing(son, api_client):
     with get_db_cursor() as cur:
         tables = [r["name"] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'")]

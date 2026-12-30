@@ -165,7 +165,7 @@
 
 ### `get_gear_state`
 
-* **役割**: 歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
+* **役割**: 歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。0時〜5時は`to_routine_now`で前の日の続きとして扱い、夜更かしした日に次の日の持ち時間まで遊べないようにする。
 * 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 151 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
 * 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 151 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")

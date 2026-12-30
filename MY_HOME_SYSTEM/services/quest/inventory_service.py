@@ -61,14 +61,12 @@ def _is_user_in_youtube_free_time(user_id: str, now: datetime.datetime | None = 
 
 
 def _check_tv_block_for_ticket(duration_minutes: int) -> None:
-    """休日のテレビ禁止時間帯にYouTube系券を使えないようにする(券の途中で突然切られるのを防ぐ)。
+    """夜(20:00以降)と休日のテレビ禁止時間帯に、YouTube系券を使えないようにする。
 
     禁止中、または券の終了予定(いま+視聴分数)が次の禁止開始を超える場合は429。
-    ちょうど禁止開始に終わる券は許可する。平日・TV_PLUG_DEVICE_ID未設定では何もしない。
+    ちょうど禁止開始に終わる券は許可する。
     """
-    state = switchbot_service.get_tv_block_state()
-    if state is None:
-        return
+    state = switchbot_service.get_youtube_block_state()
     if state["is_blocked"]:
         until = state["blocked_until"]
         raise HTTPException(
@@ -188,6 +186,8 @@ class InventoryService:
             "items": items,
             # 休日のテレビ禁止時間帯の予告用(平日・ロック無し環境はNone)
             "tv_block": switchbot_service.get_tv_block_state(),
+            # 券を使えない時間帯(平日も20時以降は使えない)。予告の帯は出さず、券のロックにだけ使う。
+            "youtube_block": switchbot_service.get_youtube_block_state(),
             "youtube_cooldown_remaining_seconds": youtube_cooldown_remaining_seconds,
             "youtube_cooldown_announcement": youtube_cooldown_announcement,
             "youtube_daily_limit_minutes": youtube_daily_limit_minutes,
@@ -273,8 +273,12 @@ class InventoryService:
     def _check_youtube_ticket_restrictions(self, cur: Any, user_id: str, reward_id: Any) -> None:
         """YouTube系ごほうび券を今使ってよいかを判定し、使えなければ HTTPException(429) を送出する。
 
-        判定順は 自由時間 → テレビ禁止時間帯 → 1日の上限 → クールダウン。券は消費しない。
+        判定順は 夜 → 自由時間 → テレビ禁止時間帯 → 1日の上限 → クールダウン。券は消費しない。
         """
+        # 夜は、やることを終えていても使えない。「自由時間になってから」と案内しないよう先に見る。
+        if switchbot_service.is_night():
+            raise HTTPException(429, f"{switchbot_service.NIGHT_START_HOUR}時をすぎたから、YouTubeはおしまい。また明日つかおうね")
+
         # 0. 自由時間中でなければ使用不可(要件確認済み、2026-09-23: YouTube等の
         #    時間消費型ごほうびは自由時間中のみ使える)。他の2つの制限と異なり
         #    施行日による猶予期間は設けない(新規要件のため最初から有効)。

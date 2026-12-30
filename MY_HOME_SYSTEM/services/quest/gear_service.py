@@ -21,7 +21,7 @@ from core.jp_holidays import is_offday
 from fastapi import HTTPException
 from routine_data import get_flow_set
 from services.quest.locks import JST, _get_user_balance_lock
-from services.routine_service import routine_service
+from services.routine_service import routine_service, to_routine_now
 
 # とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること
 # (tests/test_gear_service.py が一致を検証する)。
@@ -131,8 +131,8 @@ def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:
 
 def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
     """ガチャを1回引く。はずれは無く、全部そろうまで同じものは出ない。"""
-    if now is None:
-        now = datetime.datetime.now(JST)
+    drawn_at = now or datetime.datetime.now(JST)
+    now = to_routine_now(drawn_at)
     with _get_user_balance_lock(user_id):
         with get_db_cursor(commit=True) as cur:
             owned = _owned_special_kinds(cur, user_id)
@@ -143,7 +143,7 @@ def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dic
             kind = _choose_kind(remaining)
             cur.execute(
                 "INSERT INTO gear_special_draws (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",
-                (user_id, dates[0], kind, now.isoformat()),
+                (user_id, dates[0], kind, drawn_at.isoformat()),
             )
     return {"kind": kind}
 
@@ -156,8 +156,8 @@ def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[s
     (宿題が出ない休日は、遊べるようになったとき)。
     大人は遊ぶ時間が無く、集めたおみやげをいつでも見られるので、can_play は常に True。
     """
-    if now is None:
-        now = datetime.datetime.now(JST)
+    # 持ち時間の区切りもすごろくの1日に合わせる。0時で区切ると、夜更かしした日に次の日の分まで遊べてしまう。
+    now = to_routine_now(now or datetime.datetime.now(JST))
     with get_db_cursor() as cur:
         owned = _owned_special_kinds(cur, user_id)
         remaining = sum(kind not in owned for kind in _special_kinds_for(user_id))

@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from core.utils import get_now_iso
 from core.database import get_db_cursor
 from core import sound_manager
-from core.jp_holidays import WEEKEND_DAYS, is_offday, offday_run_anchor
+from core.jp_holidays import WEEKEND_DAYS, is_offday, is_school_break, offday_run_anchor
 from services.quest.locks import (
     INFINITE_QUEST_COOLDOWN_SECONDS,
     JST,
@@ -92,6 +92,10 @@ class QuestService:
             # 「土日の宿題」用。週(月曜起点)ではなく「休日区間に入る前の登校日」を
             # 起点にする。月曜が祝日の3連休で、土曜に完了済みの宿題が月曜に
             # 「今週は未完了」へ戻って再表示・二重報酬になるのを防ぐ。
+            # 学校の長期休みの間は、すごろくの宿題が毎日出るので、クエストも毎日にする
+            # (要件確認済み、2026-12-30)。
+            if is_school_break(today_jst):
+                return completed_date == today_jst
             return completed_date >= offday_run_anchor(today_jst)
         elif reset_period == 'monthly':
             # models.quest.MasterQuest.reset_period は 'monthly' を受け付けるのに、ここに分岐が

@@ -24,7 +24,7 @@
 ## 2. ファイルの概要
 
 購入済みアイテム(`user_inventory`)の一覧取得(`get_user_inventory`)と使用確定(`use_item`/`_use_item_locked`)を担う`InventoryService`クラス1つを定義するファイル。アイテム使用は`'pending'`状態での申請と`ROLE_ADULT`による承認を経る2段階フローではなく、所有者・所有状態(`'owned'`)確認後に即座に消費を確定する単一ステップの処理である。YouTube系ごほうび券(`config.YOUTUBE_REWARD_IDS`)については、連続視聴による目の負担を防ぐため2つの制限を課す機構を持つ。1つは「券の視聴分数 + 休憩15分」のクールダウン、もう1つはJSTの1日で使える合計視聴分数の上限で、それぞれ`config.YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM`/`config.YOUTUBE_DAILY_LIMIT_ENFORCE_FROM`という**別々の**施行日を持ち、施行日を迎えるまでは実際には拒否せず予告バナー用の情報を返すのみに留める。日次上限については、使い切った後に追加でプリント(`config.YOUTUBE_EXTENSION_QUEST_IDS`)をやると上限が延びる仕組みも持ち、実効上限の算出は`get_youtube_daily_limit_with_extensions`に委譲する。**（Issue報告、2026-09-24で追加）** これらに加え、モジュールレベル関数`_is_user_in_youtube_free_time`が「自由時間かどうか」の最終判定を担う。これは`routine_service.is_user_currently_in_free_time`(登校/下校を前提としたルーティンフローの状態)をそのまま使うのではなく、(1)`config.YOUTUBE_NAP_BLOCK_START`〜`YOUTUBE_NAP_BLOCK_END`のお昼寝の時間帯は誰であっても常に不可、(2)`config.YOUTUBE_HOME_CARE_USER_IDS`(今年度自宅保育で登校しない涼花)に含まれるユーザーはroutine_serviceのゲート自体を適用せず常に可、という2つのルールをこの順で先に適用してから、それ以外のユーザーだけ`routine_service.is_user_currently_in_free_time`に委ねる。ファイル末尾で`InventoryService`のシングルトンインスタンス`inventory_service`を生成しており、コメントによれば「Family Quest内で唯一`GameSystem`(quest/user/shop_service)の合成に含まれないシングルトン」である。
-根拠: `class InventoryService:` (行番号: 100)、`def use_item(self, user_id: str, inventory_id: int) -> Dict[str, str]:` (行番号: 201〜218)、`def _use_item_locked(self, user_id: str, inventory_id: int) -> Tuple[Dict[str, str], str]:` (行番号: 220〜271)、コメント (行番号: 339〜340 / 抜粋: "アイテム使用は承認フローを介さず即時確定する、Family Quest内で唯一\n# GameSystem(quest/user/shop_service)の合成に含まれないシングルトン。")、`def _is_user_in_youtube_free_time(user_id: str, now: datetime.datetime | None = None) -> bool:` (行番号: 40〜54)
+根拠: `class InventoryService:` (行番号: 98)、`def use_item(self, user_id: str, inventory_id: int) -> Dict[str, str]:` (行番号: 201〜218)、`def _use_item_locked(self, user_id: str, inventory_id: int) -> Tuple[Dict[str, str], str]:` (行番号: 220〜271)、コメント (行番号: 343〜344 / 抜粋: "アイテム使用は承認フローを介さず即時確定する、Family Quest内で唯一\n# GameSystem(quest/user/shop_service)の合成に含まれないシングルトン。")、`def _is_user_in_youtube_free_time(user_id: str, now: datetime.datetime | None = None) -> bool:` (行番号: 40〜54)
 
 ## 3. 外部依存関係
 
@@ -86,7 +86,7 @@
 ### `_build_announcement` (モジュールレベル関数)
 
 * **役割**: 施行日(`starts_on`)を受け取り、family-quest側の予告バナーに渡す`{"starts_on": ISO日付文字列, "days_remaining": 残り日数}`を組み立てる。docstringによれば「クールダウンと日次上限で同じ形(starts_on / days_remaining)を返すため共通化する」もの。`days_remaining`は`max(0, ...)`で負にならないよう丸められる。
-* 根拠: `def _build_announcement(starts_on) -> dict[str, Any]:` (行番号: 88〜97)
+* 根拠: `def _build_announcement(starts_on) -> dict[str, Any]:` (行番号: 86〜95)
 * **引数/リクエスト**: `starts_on`（`datetime.date`。型注釈は付いていない）
 * 根拠: (行番号: 25)
 * **戻り値/レスポンス**: `dict[str, Any]`（`starts_on: str`, `days_remaining: int`）
@@ -98,8 +98,10 @@
 
 ### `InventoryService.get_user_inventory`
 
+* **（夜のおしまいの追加）** `youtube_block`に`switchbot_service.get_youtube_block_state()`を返す。平日の20時以降も含む、券のロック専用の状態。予告の帯に使う`tv_block`は平日`None`のまま。
+* 根拠: `"youtube_block": switchbot_service.get_youtube_block_state(),` (行番号: 1)
 * **役割**: `user_id`の`status = 'owned'`な`user_inventory`行を`reward_master`とJOINして取得し、`purchased_at`降順で返す。各アイテムに`is_youtube_reward`(`reward_id`が`config.YOUTUBE_REWARD_IDS`に含まれるか)と`youtube_duration_minutes`(YouTube系なら`get_youtube_reward_duration_minutes`の戻り値、それ以外は`None`)を付与する。加えてYouTubeの視聴制限に関する4つの値を返す。(1) `_is_youtube_cooldown_enforced()`が`True`(施行日以降)であれば`_get_youtube_cooldown_remaining_seconds`で実際の残り秒数を算出し、`False`であれば`0`とする。(2) `False`の場合は代わりに`youtube_cooldown_announcement`を`_build_announcement`で組み立てる。(3) `youtube_daily_limit_minutes`/`youtube_daily_used_minutes`は**施行前でも返す**（コメントによれば「今日はあと何分」の表示は猶予期間中から出して慣れてもらうため。使用を拒否するかどうかだけが施行日で変わる）。上限なし設定では`get_youtube_daily_limit_minutes()`が`None`を返し、使用分数の集計自体もスキップされ`0`になる。返す`youtube_daily_limit_minutes`は`get_youtube_daily_limit_with_extensions`で**プリントによる延長を反映した実効上限**に差し替えられ、あわせて延長の状態を`youtube_extension`(`minutes_per_quest`/`granted_count`/`max_per_day`/`can_extend_now`)として返す（延長機能が無効な設定なら`None`）。(4) `_is_youtube_daily_limit_enforced()`が`False`かつ上限が有効なら`youtube_daily_limit_announcement`を組み立てる。**（2026-09-23 要件追加、2026-09-24 要件変更）** 冒頭で`_is_user_in_youtube_free_time(user_id)`を呼び、結果を`is_in_free_time`としてそのまま返す。YouTube等の時間消費型ごほうびの使用は自由時間中のみ許可する要件(`_use_item_locked`参照)のための情報で、フロントエンド(`InventoryList.tsx`)がタップ前にロック表示するために使う。この判定は、お昼寝の時間帯(常に不可)と自宅保育のユーザー(常に可)を先に見てから、それ以外だけ`routine_service.is_user_currently_in_free_time`に委ねる(`_is_user_in_youtube_free_time`参照)。委ねられた場合はDB参照(`with get_db_cursor()`)を開く**前**に呼んでいるため、`routine_service`側の独立した接続で読み取られる。 **（2026-10-09 要件追加）** 休日のテレビ禁止時間帯の予告用に`tv_block`(`switchbot_service.get_tv_block_state()`の戻り値。平日・`TV_PLUG_DEVICE_ID`未設定ではNone)をそのまま返す。 **（2026-10-31 追加）** お昼寝の時間帯(`_is_within_youtube_nap_block`)のときだけ`nap_block_ends_at`(`config.YOUTUBE_NAP_BLOCK_END`の"HH:MM")を返し、それ以外は`None`。お昼寝中は`is_in_free_time`が`False`になるため、フロントが「自由時間になったら」ではなく終了時刻を案内できるようにする。
-* 根拠: `def get_user_inventory(self, user_id: str) -> Dict[str, Any]:` (行番号: 101〜199)
+* 根拠: `def get_user_inventory(self, user_id: str) -> Dict[str, Any]:` (行番号: 99〜199)
 * 根拠: `is_in_free_time = _is_user_in_youtube_free_time(user_id)` (行番号: 74)
 * 根拠: `item['is_youtube_reward'] = item['reward_id'] in config.YOUTUBE_REWARD_IDS` (行番号: 54)、`item['youtube_duration_minutes'] = (\n                    get_youtube_reward_duration_minutes(item['reward_id'])\n                    if item['is_youtube_reward']\n                    else None\n                )` (行番号: 58〜62)
 * 根拠: `cooldown_enforced = _is_youtube_cooldown_enforced()\n            youtube_cooldown_remaining_seconds = (\n                _get_youtube_cooldown_remaining_seconds(cur, user_id) if cooldown_enforced else 0\n            )` (行番号: 65〜68)
@@ -141,8 +143,8 @@
 
 | メソッド | 役割 | 根拠 |
 | --- | --- | --- |
-| `_check_youtube_ticket_restrictions` | 自由時間(お昼寝の時間帯を含む)→ 休日のテレビ禁止時間帯 → 1日の上限 → クールダウン の順に判定し、使えなければ`HTTPException(429)`。券は消費しない | `def _check_youtube_ticket_restrictions(self, cur: Any, user_id: str, reward_id: Any) -> None:` (行番号: 273) |
-| `_check_youtube_daily_limit` | 施行日以降、承認済みプリントぶんの延長を含む実効上限を超える券なら`HTTPException(429)`。使い切っていればプリントでの延長か「また明日」を案内する | `def _check_youtube_daily_limit(self, cur: Any, user_id: str, reward_id: Any) -> None:` (行番号: 307) |
+| `_check_youtube_ticket_restrictions` | 夜(20時〜翌5時。平日も)→ 自由時間(お昼寝の時間帯を含む)→ 20時をまたぐ券・休日のテレビ禁止時間帯 → 1日の上限 → クールダウン の順に判定し、使えなければ`HTTPException(429)`。券は消費しない | `def _check_youtube_ticket_restrictions(self, cur: Any, user_id: str, reward_id: Any) -> None:` (行番号: 273) |
+| `_check_youtube_daily_limit` | 施行日以降、承認済みプリントぶんの延長を含む実効上限を超える券なら`HTTPException(429)`。使い切っていればプリントでの延長か「また明日」を案内する | `def _check_youtube_daily_limit(self, cur: Any, user_id: str, reward_id: Any) -> None:` (行番号: 311) |
 
 * 根拠: `self._check_youtube_ticket_restrictions(cur, user_id, item['reward_id'])` (行番号: 236)
 

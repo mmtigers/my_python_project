@@ -87,6 +87,11 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
     // 禁止開始までの秒数はサーバー値(ポーリングで再同期)を起点にローカルで減らす。
     const tvBlock = data?.tv_block ?? null;
     const { tvSecondsLeft, tvBlockActive } = useTvBlockCountdown(tvBlock);
+    // 券のロックは、平日の20時以降も含むこちらで判定する(予告の帯は今までどおり休日だけ)。
+    const youtubeBlock = data?.youtube_block ?? tvBlock;
+    const { tvSecondsLeft: youtubeSecondsLeft, tvBlockActive: youtubeBlockActive } = useTvBlockCountdown(youtubeBlock);
+    // 夜(終わりの時刻が無い禁止)は、自由時間かどうかより先に「また明日」と案内する。
+    const isNight = !!youtubeBlock?.is_blocked && !youtubeBlock.blocked_until;
 
     // YouTube系ごほうび券の連続使用防止クールダウン(15分)の残り秒数。
     // サーバー値(5秒間隔のポーリングで再同期)を起点に、表示だけ1秒間隔でローカルに
@@ -277,16 +282,16 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
                 // (InventoryService._use_item_locked)と同じ優先順位で、まず自由時間中か、
                 // 次に「今日の残り分数に収まるか」、最後にクールダウンを見る。
                 // タップしてから429で断られるより、最初から使えないと分かるほうが子どもには親切。
-                const isOutsideFreeTime = item.is_youtube_reward && !isInFreeTime;
+                const isOutsideFreeTime = item.is_youtube_reward && !isInFreeTime && !isNight;
                 const durationMinutes = item.youtube_duration_minutes ?? 0;
-                const isTvBlockedForItem = !isOutsideFreeTime && item.is_youtube_reward && tvBlockActive;
+                const isTvBlockedForItem = !isOutsideFreeTime && item.is_youtube_reward && youtubeBlockActive;
                 // 禁止開始までに見終わらない券(ちょうど終わる券は使える)。
                 const exceedsTvBlockStart =
                     !isOutsideFreeTime &&
                     !isTvBlockedForItem &&
                     item.is_youtube_reward &&
-                    tvSecondsLeft !== null &&
-                    durationMinutes * 60 > tvSecondsLeft;
+                    youtubeSecondsLeft !== null &&
+                    durationMinutes * 60 > youtubeSecondsLeft;
                 const isTvLocked = isTvBlockedForItem || exceedsTvBlockStart;
                 const exceedsDailyLimit =
                     !isOutsideFreeTime &&
@@ -309,11 +314,11 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
                         ? `いまはおひるねの時間。${napBlockEndsAt}からつかえるよ`
                         : '自由時間になったら見られるよ')
                     : isTvBlockedForItem
-                    ? (tvBlock?.blocked_until
-                        ? `いまはテレビおやすみ。${tvBlock.blocked_until}からつかえるよ`
+                    ? (youtubeBlock?.blocked_until
+                        ? `いまはテレビおやすみ。${youtubeBlock.blocked_until}からつかえるよ`
                         : 'いまはテレビおやすみ。また明日つかおうね')
                     : exceedsTvBlockStart
-                    ? `${tvBlock?.next_block_starts_at}からテレビがおやすみだから、この${durationMinutes}分の券はいまはつかえません`
+                    ? `${youtubeBlock?.next_block_starts_at}からテレビがおやすみだから、この${durationMinutes}分の券はいまはつかえません`
                     : exceedsDailyLimit
                     ? (dailyRemainingMinutes === 0
                         ? outOfMinutesReason
