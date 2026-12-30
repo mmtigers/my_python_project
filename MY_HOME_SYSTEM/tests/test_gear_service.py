@@ -10,6 +10,7 @@ import pytest
 from fastapi import HTTPException
 from freezegun import freeze_time
 
+from core.jp_holidays import is_offday
 from core.database import get_db_cursor
 from services.quest.gear_service import (
     PLUSH_KINDS, SOUVENIR_KINDS, SPECIAL_GEAR_KINDS, _choose_kind, draw_special_gear, get_gear_state,
@@ -223,14 +224,15 @@ def test_night_draw_is_not_given_for_days_before_the_release(son):
 
 
 def test_all_kinds_come_without_duplicates_then_stop(son):
-    first = datetime.datetime(2027, 1, 13, 16, 0, tzinfo=JST)  # 以後の毎週水曜は祝日に当たらない
+    first = datetime.datetime(2027, 1, 13, 16, 0, tzinfo=JST)
+    wednesdays = [first + datetime.timedelta(days=7 * i) for i in range(len(SPECIAL_GEAR_KINDS) + 4)]
+    days = [day for day in wednesdays if not is_offday(day.date())]  # 祝日は宿題が出ない
     kinds = []
-    for i in range(len(SPECIAL_GEAR_KINDS)):
-        now = first + datetime.timedelta(days=7 * i)
+    for now in days[:len(SPECIAL_GEAR_KINDS)]:
         _do_homework(now)
         kinds.append(draw_special_gear("son", now)["kind"])
     assert sorted(kinds) == sorted(SPECIAL_GEAR_KINDS)
-    now = first + datetime.timedelta(days=7 * len(SPECIAL_GEAR_KINDS))
+    now = days[len(SPECIAL_GEAR_KINDS)]
     _do_homework(now)
     assert _left(now) == 0
 
@@ -250,6 +252,9 @@ def test_draw_endpoint_does_not_touch_gold(son, api_client):
 def test_kinds_match_the_gear_app():
     html = (Path(__file__).resolve().parents[2] / "family-quest/public/gear/index.html").read_text(encoding="utf-8")
     assert re.findall(r"\{id:'(\w+)',name:'[^']+',r:4,", html) == list(SPECIAL_GEAR_KINDS)
+    assert len(set(SPECIAL_GEAR_KINDS)) == 30
+    for kind in SPECIAL_GEAR_KINDS:  # 絵が無いギアを出さない
+        assert f"id==='{kind}'" in html or re.search(rf"^ {kind}\(\{{", html, re.M), kind
 
 
 # --- 涼花は歯車のかわりに、ぬいぐるみと服(要件確認済み、2026-12-30) ---

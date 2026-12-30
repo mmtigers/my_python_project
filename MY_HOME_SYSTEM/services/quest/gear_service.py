@@ -28,6 +28,9 @@ from services.routine_service import routine_service, to_routine_now
 SPECIAL_GEAR_KINDS = (
     "pizza", "suika", "donut", "earth", "snow", "sunf",
     "train", "egg", "record", "mikan", "ball", "candy",
+    "patrol", "fireeng", "shovel", "rocket", "moon", "saturn",
+    "dino", "kabuto", "kuwagata", "kame", "tako", "lion",
+    "sushi", "burger", "hotcake", "tokei", "compass", "pinwheel",
 )
 # 涼花のガチャの中身(ぬいぐるみと服)。public/nui/index.html の GACHA と揃えること(同上)。
 PLUSH_KINDS = (
