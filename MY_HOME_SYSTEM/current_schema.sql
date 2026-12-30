@@ -476,3 +476,12 @@ CREATE TABLE dashboard_push_subscriptions (
     auth TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE gear_special_draws (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    earned_date TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    drawn_at TEXT NOT NULL,
+    UNIQUE (user_id, earned_date),
+    UNIQUE (user_id, kind)
+);

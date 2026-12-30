@@ -13,10 +13,10 @@ from models.quest import (
     SyncResponse, CompleteResponse, CancelResponse, PurchaseResponse, UseItemResponse,
     QuestAction, ApproveAction, HistoryAction, RewardAction,
     UpdateUserAction, SoundTestRequest, UseItemAction, ResetUserAction, ResetUserResponse,
-    SyncMasterAction, GameDataResponse, GearStateResponse
+    SyncMasterAction, GameDataResponse, GearDrawResponse, GearStateResponse
 )
 from services import switchbot_service
-from services.quest.gear_service import get_gear_state
+from services.quest.gear_service import draw_special_gear, get_gear_state
 from services.quest_service import (
     game_system, quest_service, approval_service, shop_service, user_service, inventory_service,
     ImageTooLargeError, InvalidImageError,
@@ -142,6 +142,11 @@ def get_tv_block():
 def get_gear(user_id: str):
     """「はぐるまで あそぶ」を今遊べるかと、今日の持ち時間。読み取り専用。"""
     return get_gear_state(user_id)
+
+@router.post("/gear/{user_id}/draw", response_model=GearDrawResponse)
+def draw_gear(user_id: str):
+    """とくべつガチャを1回引く。引ける分が無ければ409。"""
+    return draw_special_gear(user_id)
 
 @router.post("/inventory/use", response_model=UseItemResponse)
 def use_item(action: UseItemAction):

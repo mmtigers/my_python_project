@@ -3,13 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@/types';
 import type { GearState } from '@/lib/gameDataSchema';
 
-const mocks = vi.hoisted(() => ({ gear: null as unknown }));
+const mocks = vi.hoisted(() => ({ gear: null as unknown, draw: vi.fn(), invalidate: vi.fn() }));
 vi.mock('@/hooks/useGearState', () => ({ useGearState: () => mocks.gear }));
+vi.mock('@/lib/apiClient', () => ({ apiClient: { drawSpecialGear: mocks.draw } }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: mocks.invalidate }) }));
 
 import GearOverlay from './GearOverlay';
 
 const SON = { user_id: 'son', name: 'son', role: 'role_child', level: 1, exp: 0, gold: 0 } as User;
-const OPEN: GearState = { date: '2026-11-10', can_play: true, nap_block_ends_at: null, daily_limit_seconds: 300 };
+const OPEN: GearState = { date: '2026-11-10', can_play: true, daily_limit_seconds: 300, special_draws_left: 0, special_kinds: [] };
 const frame = () => screen.getByTitle('ぐるぐるギア') as HTMLIFrameElement;
 const post = (init: MessageEventInit) => act(() => { window.dispatchEvent(new MessageEvent('message', init)); });
 
@@ -20,7 +22,9 @@ describe('GearOverlay', () => {
     it('設定を name で渡し、日付が変わっても遊びの途中では作り直さない', () => {
         const props = { user: SON, onClose: vi.fn(), onTimeUp: vi.fn() };
         const { rerender } = render(<GearOverlay {...props} />);
-        expect(JSON.parse(frame().name)).toEqual({ u: 'son', day: '2026-11-10', limit: 300 });
+        expect(JSON.parse(frame().name)).toEqual({
+            u: 'son', day: '2026-11-10', limit: 300, play: true, sp: { left: 0, owned: [] },
+        });
         // クエリ付きURLだと Service Worker が本体の index.html を返してしまう
         expect(frame().getAttribute('src')).not.toContain('?');
 
@@ -58,5 +62,32 @@ describe('GearOverlay', () => {
         expect(onClose).not.toHaveBeenCalled();
         act(() => { vi.advanceTimersByTime(1000); });
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('とくべつガチャを引き、結果(だめなら null)を歯車アプリへ返す', async () => {
+        render(<GearOverlay user={SON} onClose={vi.fn()} onTimeUp={vi.fn()} />);
+        const source = frame().contentWindow!;
+        const send = vi.spyOn(source, 'postMessage').mockImplementation(() => {});
+        const draw = () => act(async () => {
+            window.dispatchEvent(new MessageEvent('message', { data: { gear: 1, t: 'draw' }, origin: window.location.origin, source }));
+        });
+
+        mocks.draw.mockResolvedValueOnce('pizza');
+        await draw();
+        expect(mocks.draw).toHaveBeenCalledWith('son');
+        expect(send).toHaveBeenLastCalledWith({ gear: 1, t: 'drawn', k: 'pizza' }, window.location.origin);
+        expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ['gearState', 'son'] });
+
+        mocks.draw.mockRejectedValueOnce(new Error('409'));
+        await draw();
+        expect(send).toHaveBeenLastCalledWith({ gear: 1, t: 'drawn', k: null }, window.location.origin);
+    });
+
+    it('遊べない時間にガチャだけ引きに来たときは、時間切れで閉じない', () => {
+        mocks.gear = { ...OPEN, can_play: false, special_draws_left: 1 };
+        const onTimeUp = vi.fn();
+        render(<GearOverlay user={SON} onClose={vi.fn()} onTimeUp={onTimeUp} />);
+        expect(JSON.parse(frame().name).play).toBe(false);
+        expect(onTimeUp).not.toHaveBeenCalled();
     });
 });

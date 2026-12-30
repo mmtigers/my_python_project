@@ -27,7 +27,7 @@ vi.mock('@/hooks/useRoutineData', () => ({
 // 歯車の入口は子どものパネルにだけ出る(大人は useGearState に undefined を渡す)。
 vi.mock('@/hooks/useGearState', () => ({
   useGearState: (userId?: string) =>
-    userId ? { date: '2026-11-10', can_play: true, nap_block_ends_at: null, daily_limit_seconds: 300 } : null,
+    userId ? { date: '2026-11-10', can_play: true, daily_limit_seconds: 300, special_draws_left: 0, special_kinds: [] } : null,
 }));
 
 // モック定義より後でないと FamilyDashboard が掴む参照が差し替わらない

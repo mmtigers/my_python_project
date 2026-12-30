@@ -12,7 +12,7 @@ import GearLauncher from './GearLauncher';
 
 const SON = { user_id: 'son', name: 'son', role: 'role_child', level: 1, exp: 0, gold: 0 } as User;
 const MOM = { ...SON, user_id: 'mom', role: 'role_adult' } as User;
-const OPEN: GearState = { date: '2026-11-10', can_play: true, nap_block_ends_at: null, daily_limit_seconds: 300 };
+const OPEN: GearState = { date: '2026-11-10', can_play: true, daily_limit_seconds: 300, special_draws_left: 0, special_kinds: [] };
 
 beforeEach(() => { mocks.gear = OPEN; });
 afterEach(() => { cleanup(); window.localStorage.clear(); });
@@ -38,14 +38,17 @@ describe('GearLauncher', () => {
         mocks.gear = { ...OPEN, can_play: false };
         const { rerender } = render(<GearLauncher user={SON} onOpen={vi.fn()} homeworkPending />);
         expect(screen.getByRole('button')).toBeDisabled();
-        expect(screen.getByText('しゅくだいが おわったら あそべるよ')).toBeInTheDocument();
+        expect(screen.getByText('しゅくだいが おわったら ガチャが ひけるよ')).toBeInTheDocument();
 
         rerender(<GearLauncher user={SON} onOpen={vi.fn()} compact />);
-        expect(screen.getByText('じゆうじかんに あそべるよ')).toBeInTheDocument();
+        expect(screen.getByText('よるの すごろくが ぜんぶ おわったら あそべるよ')).toBeInTheDocument();
+    });
 
-        mocks.gear = { ...OPEN, can_play: false, nap_block_ends_at: '15:00' };
-        rerender(<GearLauncher user={SON} onOpen={vi.fn()} />);
-        expect(screen.getByText('おひるねの じかんだよ。15:00 から あそべるよ')).toBeInTheDocument();
+    it('とくべつガチャが引けるときは、遊べない時間でも開ける', () => {
+        mocks.gear = { ...OPEN, can_play: false, special_draws_left: 1 };
+        render(<GearLauncher user={SON} onOpen={vi.fn()} />);
+        expect(screen.getByText('とくべつガチャが ひけるよ')).toBeInTheDocument();
+        expect(screen.getByRole('button')).toBeEnabled();
     });
 
     it('使いきった後も、おうちの人が延ばせるように開ける', () => {

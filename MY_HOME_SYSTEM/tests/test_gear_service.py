@@ -1,21 +1,34 @@
 # MY_HOME_SYSTEM/tests/test_gear_service.py
 """「はぐるまで あそぶ」の可否と1日の持ち時間の回帰テスト(要件確認済み、2026-12-30)。"""
 import datetime
+import json
+import re
+from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
 from freezegun import freeze_time
 
 from core.database import get_db_cursor
-from services.quest.gear_service import get_gear_state
+from services.quest.gear_service import SPECIAL_GEAR_KINDS, draw_special_gear, get_gear_state
 from services.quest.locks import JST
 from services.routine_service import routine_service
 
-WEEKDAY_NAP = datetime.datetime(2026, 11, 10, 14, 0, tzinfo=JST)  # 火曜
-WEEKDAY_EVENING = datetime.datetime(2026, 11, 10, 17, 0, tzinfo=JST)
+AFTERNOON = datetime.datetime(2026, 11, 10, 16, 0, tzinfo=JST)  # 火曜
 
 
-def _set_free_time(monkeypatch, value: bool) -> None:
-    monkeypatch.setattr(routine_service, "is_user_currently_in_free_time", lambda *a, **k: value)
+@pytest.fixture(autouse=True)
+def _db(isolated_db):
+    """get_gear_state はすごろくの進み具合とガチャの記録をDBから読む。"""
+
+
+@pytest.fixture
+def son():
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO quest_users (user_id, name, job_class, level, exp, gold, role) "
+            "VALUES ('son', 'son', 'Novice', 1, 0, 100, 'role_child')"
+        )
 
 
 @pytest.mark.parametrize(
@@ -27,38 +40,14 @@ def _set_free_time(monkeypatch, value: bool) -> None:
         (datetime.datetime(2026, 11, 3, 17, 0, tzinfo=JST), 15 * 60),  # 火曜・文化の日
     ],
 )
-def test_daily_limit_is_5_minutes_on_weekdays_and_15_on_offdays(monkeypatch, day, expected):
-    _set_free_time(monkeypatch, True)
+def test_daily_limit_is_5_minutes_on_weekdays_and_15_on_offdays(day, expected, son):
     state = get_gear_state("son", day)
     assert state["daily_limit_seconds"] == expected
     assert state["date"] == day.strftime("%Y-%m-%d")
 
 
-def test_son_can_play_only_in_free_time(monkeypatch):
-    _set_free_time(monkeypatch, False)
-    assert get_gear_state("son", WEEKDAY_EVENING)["can_play"] is False
-    _set_free_time(monkeypatch, True)
-    assert get_gear_state("son", WEEKDAY_EVENING)["can_play"] is True
-
-
-def test_daughter_can_play_outside_free_time_but_not_during_weekday_nap(monkeypatch):
-    _set_free_time(monkeypatch, False)
-    evening = get_gear_state("daughter", WEEKDAY_EVENING)
-    assert evening["can_play"] is True
-    assert evening["nap_block_ends_at"] is None
-
-    nap = get_gear_state("daughter", WEEKDAY_NAP)
-    assert nap["can_play"] is False
-    assert nap["nap_block_ends_at"] == "15:00"
-
-
 @freeze_time("2026-11-09 15:30:00")  # = JST 2026-11-10 00:30(UTCではまだ前日)
-def test_endpoint_uses_jst_date_and_writes_nothing(isolated_db, api_client):
-    with get_db_cursor(commit=True) as cur:
-        cur.execute(
-            "INSERT INTO quest_users (user_id, name, job_class, level, exp, gold, role) "
-            "VALUES ('son', 'son', 'Novice', 1, 0, 0, 'role_child')"
-        )
+def test_endpoint_uses_jst_date_and_writes_nothing(son, api_client):
     with get_db_cursor() as cur:
         tables = [r["name"] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'")]
 
@@ -73,6 +62,102 @@ def test_endpoint_uses_jst_date_and_writes_nothing(isolated_db, api_client):
     assert res.json() == {
         "date": "2026-11-10",
         "can_play": False,
-        "nap_block_ends_at": None,
         "daily_limit_seconds": 300,
+        "special_draws_left": 0,
+        "special_kinds": [],
     }
+
+
+# --- 遊べるのは夜のすごろくが全部終わってから ---
+def test_can_play_after_the_whole_night_checklist(son):
+    night = AFTERNOON.replace(hour=18)
+    steps = ["dinner", "bath", "nightclothes", "nightteeth", "tomorrow_prep"]
+    for step in steps:
+        assert get_gear_state("son", night)["can_play"] is False
+        routine_service.complete_step("son", "pm", step, now=night)
+    assert get_gear_state("son", night)["can_play"] is True
+
+    routine_service.complete_step("son", "pm", "sleep", now=night)
+    assert get_gear_state("son", night)["can_play"] is True
+    assert get_gear_state("son", night + datetime.timedelta(days=1))["can_play"] is False
+
+
+# --- とくべつガチャ(「宿題」が終わった日に1回) ---
+def _do_homework(now):
+    for step in ("handwash", "unpack", "homework"):
+        routine_service.complete_step("son", "pm", step, now=now)
+
+
+def _left(now):
+    return get_gear_state("son", now)["special_draws_left"]
+
+
+def test_special_draw_once_per_homework(son):
+    assert _left(AFTERNOON) == 0
+    with pytest.raises(HTTPException) as e:
+        draw_special_gear("son", AFTERNOON)
+    assert e.value.status_code == 409
+
+    _do_homework(AFTERNOON)
+    assert _left(AFTERNOON) == 1
+    kind = draw_special_gear("son", AFTERNOON)["kind"]
+    state = get_gear_state("son", AFTERNOON)
+    assert (state["special_draws_left"], state["special_kinds"]) == (0, [kind])
+    with pytest.raises(HTTPException):
+        draw_special_gear("son", AFTERNOON)
+
+
+def test_homework_after_the_deadline_also_counts(son):
+    late = AFTERNOON.replace(hour=19)
+    routine_service.process_deadlines(late)
+    routine_service.complete_step("son", "pm", "homework", now=late)
+    assert _left(late) == 1
+
+
+def test_undrawn_chance_is_kept_for_a_week(son):
+    _do_homework(AFTERNOON)
+    assert _left(AFTERNOON + datetime.timedelta(days=6)) == 1
+    assert _left(AFTERNOON + datetime.timedelta(days=7)) == 0
+
+
+def test_carried_over_homework_does_not_count(son):
+    friday = datetime.datetime(2026, 11, 13, 16, 0, tzinfo=JST)
+    saturday = friday + datetime.timedelta(days=1)
+    _do_homework(friday)
+    routine_service.process_deadlines(saturday)  # 土曜の行を作る(宿題は繰り越しでdone)
+    with get_db_cursor() as cur:
+        row = cur.execute(
+            "SELECT steps_status FROM routine_progress WHERE flow_key='pm' AND progress_date='2026-11-14'"
+        ).fetchone()
+    assert json.loads(row["steps_status"])["homework"] == "done"
+    assert _left(saturday) == 1  # 金曜の1回だけ
+
+
+def test_all_kinds_come_without_duplicates_then_stop(son):
+    first = datetime.datetime(2027, 1, 13, 16, 0, tzinfo=JST)  # 以後の毎週水曜は祝日に当たらない
+    kinds = []
+    for i in range(len(SPECIAL_GEAR_KINDS)):
+        now = first + datetime.timedelta(days=7 * i)
+        _do_homework(now)
+        kinds.append(draw_special_gear("son", now)["kind"])
+    assert sorted(kinds) == sorted(SPECIAL_GEAR_KINDS)
+    now = first + datetime.timedelta(days=7 * len(SPECIAL_GEAR_KINDS))
+    _do_homework(now)
+    assert _left(now) == 0
+
+
+@freeze_time("2026-11-10 07:00:00")  # = JST 16:00
+def test_draw_endpoint_does_not_touch_gold(son, api_client):
+    _do_homework(datetime.datetime.now(JST))
+    res = api_client.post("/api/quest/gear/son/draw")
+    assert res.status_code == 200
+    assert res.json()["kind"] in SPECIAL_GEAR_KINDS
+    assert api_client.post("/api/quest/gear/son/draw").status_code == 409
+    with get_db_cursor() as cur:
+        user = cur.execute("SELECT gold, exp FROM quest_users WHERE user_id='son'").fetchone()
+    assert (user["gold"], user["exp"]) == (100, 0)
+
+
+def test_kinds_match_the_gear_app():
+    html = (Path(__file__).resolve().parents[2] / "family-quest/public/gear/index.html").read_text(encoding="utf-8")
+    assert re.findall(r"\{id:'(\w+)',name:'[^']+',r:4,", html) == list(SPECIAL_GEAR_KINDS)

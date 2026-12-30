@@ -1,7 +1,7 @@
 // family-quest/src/lib/apiClient.ts
 
 import { InventoryResponse, TvBlockState } from "../types";
-import { GearState, gearStateSchema, inventoryResponseSchema, tvBlockStateSchema } from './gameDataSchema';
+import { GearState, gearDrawSchema, gearStateSchema, inventoryResponseSchema, tvBlockStateSchema } from './gameDataSchema';
 
 // 現在の環境に最も適したBASE_URLを動的に判定する
 const getBaseUrl = (): string => {
@@ -146,10 +146,16 @@ export class ApiClient {
         return tvBlockStateSchema.nullable().parse(raw) as TvBlockState | null;
     }
 
-    // 「はぐるまで あそぶ」を今遊べるかと、今日の持ち時間。
+    // 「はぐるまで あそぶ」を今遊べるかと、今日の持ち時間・とくべつガチャの状態。
     async fetchGearState(userId: string): Promise<GearState> {
         const raw = await this.get<unknown>(`/api/quest/gear/${encodeURIComponent(userId)}`);
         return gearStateSchema.parse(raw);
+    }
+
+    // とくべつガチャを1回引く。何が出るかはサーバーが決める。
+    async drawSpecialGear(userId: string): Promise<string> {
+        const raw = await this.post<unknown>(`/api/quest/gear/${encodeURIComponent(userId)}/draw`, {});
+        return gearDrawSchema.parse(raw).kind;
     }
 
     async useItem(userId: string, inventoryId: number): Promise<ApiResponse> {

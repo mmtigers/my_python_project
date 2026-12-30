@@ -137,7 +137,14 @@
 * 根拠: `export const gearStateSchema = z.object({` (行番号: 179 / 抜粋: "export const gearStateSchema = z.object({")
 
 * 対応する型 `GearState` を export する。
-* 根拠: `export type GearState = z.infer<typeof gearStateSchema>;` (行番号: 188 / 抜粋: "export type GearState = z.infer<typeof gearStateSchema>;")
+* 根拠: `export type GearState = z.infer<typeof gearStateSchema>;` (行番号: 193 / 抜粋: "export type GearState = z.infer<typeof gearStateSchema>;")
+
+### 追加・変更（2026-12-30: とくべつガチャ）
+
+* `gearStateSchema` からお昼寝の項目を外し、`special_draws_left`・`special_kinds` を追加。
+* 根拠: `special_draws_left: z.number(),` (行番号: 186 / 抜粋: "special_draws_left: z.number(),")
+* 引いた結果用の `gearDrawSchema` を追加。
+* 根拠: `export const gearDrawSchema = z.object({ kind: z.string() });` (行番号: 191 / 抜粋: "export const gearDrawSchema = z.object({ kind: z.string() });")
 
 ## 5. 処理フロー図
 
