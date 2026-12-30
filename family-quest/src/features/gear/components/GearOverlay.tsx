@@ -62,6 +62,12 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) =>
         return () => window.removeEventListener('message', handleMessage);
     }, [onClose, drawSpecial]);
 
+    // 通信できないときなど、遊びの中身が開けなければ閉じる。「もどる」ボタンは中身の側にしか
+    // 無いので、そのままだと画面から戻れなくなる(どの遊びも、もどるボタンの id は bk)。
+    const handleLoad = () => {
+        if (!frameRef.current?.contentDocument?.getElementById('bk')) onClose();
+    };
+
     const requestClose = useCallback(() => {
         frameRef.current?.contentWindow?.postMessage({ gear: 1, t: 'save' }, window.location.origin);
         return window.setTimeout(onClose, CLOSE_FALLBACK_MS);
@@ -83,6 +89,7 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) =>
                     name={frame.name}
                     src={`${import.meta.env.BASE_URL}${app.path}`}
                     allow="autoplay"
+                    onLoad={handleLoad}
                     className="block w-full h-full border-0"
                 />
             )}

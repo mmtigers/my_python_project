@@ -56,6 +56,20 @@ describe('PictureRoutine', () => {
         expect(mocks.speak).toHaveBeenCalledTimes(1);
     });
 
+    it('なぞりがきが残っているあいだは「ねんね」を出さない(押すと、その日はもう遊べなくなるため)', () => {
+        const at = (homework: RoutineStep['status']) => (
+            <PictureRoutine
+                flow={flow([step('homework', homework), free('remind'), ...night('done', 'done', 'done'), step('sleep', 'current')])}
+                onCompleteStep={vi.fn()}
+            />
+        );
+        const { rerender } = render(at('remind'));
+        expect(screen.queryByRole('button', { name: 'ねんね' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'なぞりがき' })).toBeInTheDocument();
+        rerender(at('done'));
+        expect(screen.getByRole('button', { name: 'ねんね' })).toBeInTheDocument();
+    });
+
     it('連打しても1回だけ数える', () => {
         const onCompleteStep = vi.fn();
         const { rerender } = render(<PictureRoutine flow={flow([step('handwash', 'current'), step('snack', 'locked'), free('locked')])} onCompleteStep={onCompleteStep} />);

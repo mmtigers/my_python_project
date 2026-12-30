@@ -71,7 +71,7 @@
 * **引数/リクエスト**: `GearOverlayProps`
 * 根拠: `const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) => {` (行番号: 27 / 抜粋: "const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) => {")
 * **戻り値/レスポンス**: 全画面の `dialog`。状態が取れるまでは iframe を出さない
-* 根拠: `{frame !== null && (` (行番号: 79 / 抜粋: "{frame !== null && (")
+* 根拠: `{frame !== null && (` (行番号: 85 / 抜粋: "{frame !== null && (")
 * **副作用**: `message` の購読、とくべつガチャのAPI呼び出し、遊べなくなったときに保存を頼む `postMessage`
 * 根拠: `window.addEventListener('message', handleMessage);` (行番号: 61 / 抜粋: "window.addEventListener('message', handleMessage);")
 * **エラーハンドリング**: 同一オリジンかつこの iframe からの合図以外は無視する。保存の返事が来なければ1秒で閉じる。引けなかったときは種類の代わりに `null` を返す
@@ -110,6 +110,8 @@ graph TD
 * 設定は開いた時点で固定する。途中で変えると iframe が作り直され、遊びが途切れる。
 * 根拠: `// 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。` (行番号: 32 / 抜粋: "// 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。")
 * 遊べない時間に開いたとき（ガチャだけ引きに来たとき）は、遊べないことを理由に閉じない。
+* iframe の読み込みが終わった時点で、中身に「もどる」ボタン(`id="bk"`)が無ければ閉じる。通信エラーの画面などには戻る手段が無いため。遊びのアプリを増やすときは、もどるボタンの id を `bk` にする。
+* 根拠: `if (!frameRef.current?.contentDocument?.getElementById('bk')) onClose();` (行番号: 68 / 抜粋: "if (!frameRef.current?.contentDocument?.getElementById('bk')) onClose();")
 * 根拠: `const isTimeUp = frame?.canPlay === true && gear?.can_play === false;` (行番号: 45 / 抜粋: "const isTimeUp = frame?.canPlay === true && gear?.can_play === false;")
 
 ## 9. 不明事項一覧

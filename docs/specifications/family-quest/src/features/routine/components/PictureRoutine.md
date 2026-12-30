@@ -103,6 +103,8 @@
 * 根拠: `if (step.status !== 'done') speak(praise(flow, step));` (行番号: 94 / 抜粋: "if (step.status !== 'done') speak(praise(flow, step));")
 * **エラーハンドリング**: 0.8秒以内の続けたタップは無視する
 * 根拠: `if (now - lastTapRef.current < REPEAT_TAP_MS) return;` (行番号: 92 / 抜粋: "if (now - lastTapRef.current < REPEAT_TAP_MS) return;")
+* なぞりがきが残っているあいだは「ねんね」の絵を出さない。押すとフローが完了してこの画面が消え、なぞりがきを押す場所が無くなり、その日のガチャと遊びができなくなるため。
+* 根拠: `const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');` (行番号: 98 / 抜粋: "const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');")
 
 ## 5. 処理フロー図
 

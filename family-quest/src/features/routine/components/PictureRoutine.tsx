@@ -94,7 +94,9 @@ const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, i
         if (step.status !== 'done') speak(praise(flow, step));
         onCompleteStep(step.key);
     };
-    const hero = current && !current.is_checkpoint && (
+    // 「ねんね」を押すとこの画面は終わる。なぞりがきが残ったまま押すと、その日はもう遊べなくなるので、先に終わらせてもらう。
+    const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');
+    const hero = current && !current.is_checkpoint && !isSleepTooEarly && (
         <PictureTile key={current.key} step={current} size="hero" disabled={!!isCompleting} onTap={handleTap} />
     );
 

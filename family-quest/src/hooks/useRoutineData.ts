@@ -78,7 +78,14 @@ export const useRoutineData = (
             });
             return routineActiveFlowSchema.parse(raw);
         },
-        onSuccess: (res) => {
+        onSuccess: (res, { flowKey }) => {
+            // 取り直しが届くまで古い表示のままだと、押した項目が「まだ」に見えてもう一度押され、
+            // チェックが外れてしまう。応答をそのまま画面に反映する。レベルアップと報酬は
+            // 下で通知するので、上の useEffect と二重にならないよう外しておく。
+            queryClient.setQueryData<RoutineTodayResponse>(['routineToday', userId], (old) => old && {
+                ...old,
+                flows: { ...old.flows, [flowKey]: { ...res, leveled_up: false, new_level: null, granted_gold: 0, granted_exp: 0 } },
+            });
             queryClient.invalidateQueries({ queryKey: ['routineToday', userId] });
             // 「宿題」や夜の最後のひとつを押した直後に、歯車のカードの表示を変えるため。
             queryClient.invalidateQueries({ queryKey: ['gearState', userId] });

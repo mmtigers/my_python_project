@@ -80,6 +80,13 @@ def _finish_friday_pm():
         routine_service.complete_step('daughter', 'pm', key, now=_friday_at(14, 0))
 
 
+def _finish_pm_with_night(user_id, at):
+    """登校日の午後を、宿題から「明日の準備」まで終える。"""
+    for key in ('handwash', 'unpack', 'homework', 'piano'):
+        routine_service.complete_step(user_id, 'pm', key, now=at(14, 30))
+    routine_service.complete_step(user_id, 'pm', 'tomorrow_prep', now=at(19, 5))
+
+
 class TestFlowStartGating:
     def test_am_flow_not_started_before_5am(self, isolated_db):
         _seed_user()
@@ -845,6 +852,25 @@ class TestPmEveningSplit:
         with pytest.raises(HTTPException) as exc_info:
             routine_service.complete_step('child', 'pm', 'dinner', now=_at(18, 15))
         assert exc_info.value.status_code == 400
+
+    def test_carried_over_night_item_cannot_be_unchecked_before_night(self, isolated_db):
+        """繰り越しで済みの「明日の準備」は、昼のうちは外せない。
+
+        外せると現在地が自由時間を飛び越え、ピアノの練習が終えられず、締切のボーナスも付かない。
+        """
+        from fastapi import HTTPException
+        _seed_user('son')
+        _finish_pm_with_night(user_id='son', at=_friday_at)
+        state = routine_service.get_today_state('son', now=_saturday_at(14, 5))
+        assert {s['key']: s['status'] for s in state['flows']['pm']['steps']}['tomorrow_prep'] == 'done'
+
+        with pytest.raises(HTTPException) as exc_info:
+            routine_service.complete_step('son', 'pm', 'tomorrow_prep', now=_saturday_at(14, 6))
+        assert exc_info.value.status_code == 400
+
+        flow = routine_service.complete_step('son', 'pm', 'piano', now=_saturday_at(14, 7))
+        assert flow['in_free_time'] is True
+        assert _state_after_deadlines('son', _saturday_at(18, 1))['flows']['pm']['bonus_gold'] > 0
 
     def test_tomorrow_prep_done_friday_skips_saturday_but_returns_on_sunday(self, isolated_db):
         """金曜に終えた明日の準備は土曜は不要、登校前日の日曜には出る(要件確認済み)。

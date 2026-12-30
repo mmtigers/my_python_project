@@ -27,7 +27,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #ov svg{width:min(76%,42vh)}#ov p{font-weight:800;font-size:24px;color:#fff;text-shadow:0 2px 0 #c9665f}
 .big{width:128px;height:88px;border-radius:44px;background:#fff;font-size:46px;box-shadow:0 6px 0 #d9857d}.big:active{transform:translateY(4px);box-shadow:0 2px 0 #d9857d}
 .pop{animation:pop .5s}@keyframes pop{0%{transform:scale(.2)}70%{transform:scale(1.12)}}.spin{animation:shk .9s}@keyframes shk{20%,60%{transform:rotate(-5deg)}40%,80%{transform:rotate(5deg)}}
-#bk{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));width:72px;height:60px;border-radius:30px;background:#fff;font-size:34px;box-shadow:0 4px 0 #a9cdc7;z-index:2}
+#bk{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));width:72px;height:60px;border-radius:30px;background:#fff;font-size:34px;box-shadow:0 4px 0 #a9cdc7;z-index:6}/* ガチャの画面の上にも出す。ひけなかったときに もどれなくなるため */
 #tb{position:absolute;left:96px;right:116px;top:max(30px,env(safe-area-inset-top));height:14px;border-radius:7px;background:#fff;overflow:hidden}#tb i{display:block;height:100%;background:#ef7d7d;border-radius:7px}
 #sl{position:absolute;inset:0;background:#2a3578;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:6;color:#fff}#sl.on{display:flex}#sl svg{height:46vh;max-width:80vw}#sl p{font-weight:800;font-size:22px}
 #sl .moon{font-size:64px;line-height:1}#pl2{min-height:44px;padding:8px 16px;border-radius:22px;background:#47529a;color:#e5e7ff;font-size:14px}
@@ -105,9 +105,10 @@ let step='',waitT=0,spinT=0,got;const big=(e,l)=>`<button class="big" aria-label
 const once=!CFG.play;// 遊べない時間は ガチャだけ ひいて もどる
 function openG(){step='m';$('ob').innerHTML=mach()+'<p>ガチャを まわそう</p>'+big('👆','まわす');$('ov').classList.add('on')}
 $('gb').onclick=()=>{openG();say('ガチャを まわそう')};
-function drawn(k){if(step!=='w')return;clearTimeout(waitT);
- if(!GACHA.includes(k)){step='m';$('ob').innerHTML=mach()+'<p>いまは ひけなかったよ。もういちど</p>'+big('👆','もういちど');say('いまは ひけなかったよ。もういちど やってみてね');return}
- got=k;setTimeout(()=>{step='c';$('ob').innerHTML=heart+'<p>なにが でるかな？</p>'+big('👆','あける');$('ob').firstElementChild.classList.add('pop')},Math.max(0,900-(performance.now()-spinT)))}
+// まちきれずに あきらめた あとで とどいたら、画面が 空いていれば 見せ、ふさがっていれば だまって ふやす
+function drawn(k){const ok=GACHA.includes(k);if(step!=='w'&&!(ok&&step==='m')){if(ok&&!own.has(k)&&k!==got){left--;own.add(k);draw()}return}clearTimeout(waitT);
+ if(!ok){step='m';$('ob').innerHTML=mach()+'<p>いまは ひけなかったよ。もういちど</p>'+big('👆','もういちど');say('いまは ひけなかったよ。もういちど やってみてね');return}
+ got=k;step='o';setTimeout(()=>{step='c';$('ob').innerHTML=heart+'<p>なにが でるかな？</p>'+big('👆','あける');$('ob').firstElementChild.classList.add('pop')},Math.max(0,900-(performance.now()-spinT)))}
 $('ov').onclick=e=>{
  if(step==='m'){step='w';spinT=performance.now();$('ob').firstElementChild.classList.add('spin');waitT=setTimeout(()=>drawn(null),12000);send('draw')}
  else if(step==='c'){step='r';left--;own.add(got);const n=P[got]?P[got][0]:C[got][0];$('ob').innerHTML=(P[got]?doll(got):cloth(got))+`<p>${n}が きたよ！</p>`+big('🏠',once?'ファミクエに もどる':'おへやへ');$('ob').firstElementChild.classList.add('pop');say(n+'が きたよ！');if(P[got])S.cur=got;else S.wear[S.cur][C[got][1]]=got;save();draw()}

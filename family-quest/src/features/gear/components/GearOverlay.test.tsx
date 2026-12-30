@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@/types';
 import type { GearState } from '@/lib/gameDataSchema';
@@ -61,6 +61,19 @@ describe('GearOverlay', () => {
         expect(send).toHaveBeenCalledWith({ gear: 1, t: 'save' }, window.location.origin);
         expect(onClose).not.toHaveBeenCalled();
         act(() => { vi.advanceTimersByTime(1000); });
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('中身が開けなかったときは閉じる(もどるボタンが中身の側にしか無いため)', () => {
+        const onClose = vi.fn();
+        render(<GearOverlay user={SON} onClose={onClose} onTimeUp={vi.fn()} />);
+        const content = document.implementation.createHTMLDocument();
+        content.body.innerHTML = '<button id="bk"></button>';
+        vi.spyOn(frame(), 'contentDocument', 'get').mockImplementation(() => content);
+        fireEvent.load(frame());
+        expect(onClose).not.toHaveBeenCalled();
+        content.body.innerHTML = '';
+        fireEvent.load(frame());
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 

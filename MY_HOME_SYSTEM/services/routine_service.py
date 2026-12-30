@@ -658,7 +658,10 @@ class RoutineService:
             raise HTTPException(status_code=400, detail="すでに次のステップに進んでいるため変更できません")
 
         key = target_step['key']
-        if progress['steps_status'].get(key) == 'locked':
+        # 連休の繰り越しで最初から'done'の項目(「明日の準備」)は、まだ'locked'にならないので、
+        # 状態だけでなく現在地でも判定する。ここで外せてしまうと、現在地が自由時間を飛び越え、
+        # 手前のステップ(ピアノの練習など)を終えられず、締切のボーナスも付かなくなる。
+        if progress['current_step_index'] < start or progress['steps_status'].get(key) == 'locked':
             raise HTTPException(status_code=400, detail="まだこのステップには進んでいません")
 
         checklist_keys = [flow['steps'][i]['key'] for i in range(start, end)]
