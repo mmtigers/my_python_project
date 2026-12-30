@@ -5,7 +5,7 @@ import StepArt from './StepArt';
 describe('StepArt', () => {
     it.each([
         'meal', 'clothes', 'wash', 'teeth', 'toilet', 'print', 'handwash', 'snack', 'homework', 'free',
-        'dinner', 'bath', 'nightclothes', 'nightteeth', 'sleep', 'night',
+        'dinner', 'bath', 'nightclothes', 'nightteeth', 'night',
     ])('%s の絵がある', (name) => {
         const { container } = render(<StepArt name={name} />);
         expect(container.querySelector('img')?.getAttribute('src')).toContain(name);

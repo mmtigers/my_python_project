@@ -86,7 +86,6 @@ const PictureRoad: React.FC<{
 
 const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {
     const done = `${getStepPicture(step).word}、できたね！`;
-    if (step.key === 'sleep') return 'おやすみなさい';
     const rest = flow.steps.filter((s) => s.is_checklist && s.key !== step.key && s.status !== 'done');
     if (step.is_checklist && rest.length === 0) return `${done} ぜんぶ できた！`;
     return done;
@@ -127,15 +126,7 @@ const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, o
         void send(onCompleteStep, step, praise(flow, step));
     };
 
-    // 「ねんね」を押し終えたら、その絵だけを残す。押し間違いは、ここから戻せる。
-    if (flow.is_complete) {
-        const sleep = steps.filter((step) => step.key === 'sleep' && step.can_undo);
-        return sleep.length > 0 ? <PictureRoad steps={sleep} compact={compact} disabled={!!isCompleting} onUndo={handleTap} /> : null;
-    }
-
-    // 「ねんね」を押すとこの画面は終わる。なぞりがきが残ったまま押すと、その日はもう遊べなくなるので、先に終わらせてもらう。
-    const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');
-    const hero = current && !current.is_checkpoint && !isSleepTooEarly && (
+    const hero = current && !current.is_checkpoint && (
         <PictureTile key={current.key} step={current} size="hero" disabled={!!isCompleting} onTap={handleTap} />
     );
 
@@ -154,7 +145,6 @@ const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, o
         && (step.status === 'remind' || (step.can_undo && caughtUpKeys.includes(step.key))));
     return (
         <div className="flex flex-col gap-3 rounded-2xl border border-yellow-700 bg-yellow-950/40 p-3">
-            {hero}
             <div className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-3'}`}>
                 {[...checklist, ...leftovers].map((step) => (
                     <PictureTile

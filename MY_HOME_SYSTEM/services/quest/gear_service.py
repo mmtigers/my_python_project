@@ -7,7 +7,7 @@
 
 遊んだ時間・コイン・コインのガチャで出たギアは端末の localStorage に人ごとに保存され、
 サーバーは「いま遊べるか」と「1日に何秒遊べるか」だけを決める。DBに保存するのは
-すごろくの決まったステップ(子どもは「宿題」。出ない休日は夜の全部)が終わった日に1回引けるガチャの中身だけで、
+1日2回まで(すごろくの決まったステップと、夜の全部)引けるガチャの中身だけで、
 ゴールド・券・経験値には一切触らない。
 """
 import datetime
@@ -48,51 +48,66 @@ SOUVENIR_KINDS = tuple(
 SPECIAL_KINDS_BY_USER = {"daughter": PLUSH_KINDS, "dad": SOUVENIR_KINDS, "mom": SOUVENIR_KINDS}
 # 帰ってから寝るまでのすごろく(routine_data.py)。
 PM_FLOW_KEY = "pm"
-# とくべつガチャを引けるようになるステップ。
+# 昼の1回を引けるようになるステップ。
 SPECIAL_GEAR_STEP_KEY = "homework"
 # 大人が引けるようになるステップ。その日に出ないもの(パパの休日の「お仕事」)は飛ばし、次を見る。
 SOUVENIR_STEP_KEYS_BY_USER = {"dad": ("work", "living_reset"), "mom": ("cook_dinner",)}
 # 夜のチェックリストのほかに、終わっていないと遊べないステップ(その人のすごろくにあるものだけ見る)。
 PLAY_REQUIRED_STEP_KEYS = (SPECIAL_GEAR_STEP_KEY, "piano")
-# 宿題をした日に引き忘れても、この日数のあいだは引ける。
+# その日に引き忘れても、この日数のあいだは引ける。
 SPECIAL_GEAR_KEEP_DAYS = 7
 
 
-def _has_earned_draw(user_id: str, statuses: dict[str, str], skipped_keys: list[str]) -> bool:
-    """その日に、ガチャを1回引けるところまで終えたか。
+def _count_earned_draws(
+    user_id: str, statuses: dict[str, str], skipped_keys: list[str], has_night_draw: bool
+) -> int:
+    """その日に、ガチャを何回引けるところまで終えたか(0〜2)。
 
-    子どもは「宿題」。連休の繰り越しで宿題が出ない日は、遊べるようになったとき
-    (智矢はピアノの練習と、夜のチェックリストが全部終わったとき)に引ける(要件確認済み、2026-12-30)。
+    昼の1回は決まったステップ(子どもは「宿題」)。その日に出ないなら無い。夜の1回は、夜の
+    チェックリストが全部終わったとき。昼のやり残しは見ない(要件確認済み、2026-12-30)。
+    夜の1回を始める前の日(`has_night_draw` が偽)は、宿題が出ない日だけ、遊べるところまで終えたら1回。
     """
     candidates = SOUVENIR_STEP_KEYS_BY_USER.get(user_id, (SPECIAL_GEAR_STEP_KEY,))
-    key = next((key for key in candidates if key not in skipped_keys), None)
-    if key:
-        return statuses.get(key) == "done"
-    if user_id in SOUVENIR_STEP_KEYS_BY_USER:
-        return False
-    required = [
-        step["key"]
-        for step in get_flow_set(user_id, None)[PM_FLOW_KEY]["steps"]
-        if step["checklist"] or step["key"] in PLAY_REQUIRED_STEP_KEYS
-    ]
-    return all(statuses.get(key) == "done" for key in required)
+    day_key = next((key for key in candidates if key not in skipped_keys), None)
+    day_draw = day_key is not None and statuses.get(day_key) == "done"
+    steps = get_flow_set(user_id, None)[PM_FLOW_KEY]["steps"]
+    required = [step["key"] for step in steps if step["checklist"]]
+    if not has_night_draw:
+        if day_key or user_id in SOUVENIR_STEP_KEYS_BY_USER:
+            return int(day_draw)
+        required += [step["key"] for step in steps if step["key"] in PLAY_REQUIRED_STEP_KEYS]
+    return int(day_draw) + all(statuses.get(key) == "done" for key in required)
+
+
+def _drawn_dates(cur, user_id: str) -> list[str]:
+    """これまでに引いた分の、もとになった日(2回引いた日は2つ並ぶ)。"""
+    rows = cur.execute(
+        "SELECT earned_date FROM gear_special_draws WHERE user_id = ? "
+        "UNION ALL SELECT earned_date FROM gear_second_draws WHERE user_id = ?",
+        (user_id, user_id),
+    ).fetchall()
+    return [row["earned_date"] for row in rows]
 
 
 def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:
-    """ガチャを引けるところまで終えていて、まだ引いていない日(古い順)。"""
+    """まだ引いていない分の日(古い順。2回分残っている日は2つ並ぶ)。
+
+    回数の差で数えるので、引いた後にチェックを外して付け直しても増えない。
+    """
     since = (now.date() - datetime.timedelta(days=SPECIAL_GEAR_KEEP_DAYS - 1)).isoformat()
     rows = cur.execute(
-        "SELECT progress_date, steps_status, skipped_keys FROM routine_progress "
-        "WHERE user_id = ? AND flow_key = ? AND progress_date BETWEEN ? AND ? "
-        "AND progress_date NOT IN (SELECT earned_date FROM gear_special_draws WHERE user_id = ?) "
-        "ORDER BY progress_date",
-        (user_id, PM_FLOW_KEY, since, now.date().isoformat(), user_id),
+        "SELECT progress_date, steps_status, skipped_keys, has_night_draw FROM routine_progress "
+        "WHERE user_id = ? AND flow_key = ? AND progress_date BETWEEN ? AND ? ORDER BY progress_date",
+        (user_id, PM_FLOW_KEY, since, now.date().isoformat()),
     ).fetchall()
-    return [
-        row["progress_date"]
-        for row in rows
-        if _has_earned_draw(user_id, json.loads(row["steps_status"]), json.loads(row["skipped_keys"]))
-    ]
+    drawn = _drawn_dates(cur, user_id)
+    dates: list[str] = []
+    for row in rows:
+        earned = _count_earned_draws(
+            user_id, json.loads(row["steps_status"]), json.loads(row["skipped_keys"]), bool(row["has_night_draw"])
+        )
+        dates += [row["progress_date"]] * (earned - drawn.count(row["progress_date"]))
+    return dates
 
 
 def _special_kinds_for(user_id: str) -> tuple[str, ...]:
@@ -111,7 +126,9 @@ def _choose_kind(remaining: list[str]) -> str:
 
 def _owned_special_kinds(cur, user_id: str) -> list[str]:
     rows = cur.execute(
-        "SELECT kind FROM gear_special_draws WHERE user_id = ? ORDER BY id", (user_id,)
+        "SELECT kind, drawn_at FROM gear_special_draws WHERE user_id = ? "
+        "UNION ALL SELECT kind, drawn_at FROM gear_second_draws WHERE user_id = ? ORDER BY drawn_at",
+        (user_id, user_id),
     ).fetchall()
     return [row["kind"] for row in rows]
 
@@ -120,8 +137,6 @@ def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:
     """宿題(智矢はピアノの練習も)と、夜のチェックリストが全部終わっているか。
 
     宿題とピアノは締切を過ぎてから終えてもよい。繰り越しで最初から済みの日も終わった扱いにする。
-
-    最後の「就寝」は布団に入るときに押すものなので、終わっていなくてもよい。
     """
     flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})
     required = [
@@ -144,8 +159,9 @@ def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dic
             if not remaining or not dates:
                 raise HTTPException(status_code=409, detail="いまは ガチャを ひけません")
             kind = _choose_kind(remaining)
+            table = "gear_second_draws" if dates[0] in _drawn_dates(cur, user_id) else "gear_special_draws"
             cur.execute(
-                "INSERT INTO gear_special_draws (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",
+                f"INSERT INTO {table} (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",  # nosec B608
                 (user_id, dates[0], kind, drawn_at.isoformat()),
             )
     return {"kind": kind}
@@ -155,8 +171,8 @@ def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[s
     """いま遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
 
     遊べるのは、その日の宿題(智矢はピアノの練習も)と夜のすごろくが全部終わってから
-    (要件確認済み、2026-12-30)。とくべつガチャは別枠で、宿題が終わればその場で引ける
-    (宿題が出ない休日は、遊べるようになったとき)。
+    (要件確認済み、2026-12-30)。ガチャは別枠で、宿題が終わったときと、夜の
+    チェックリストが全部終わったときに1回ずつ引ける。
     大人は遊ぶ時間が無く、集めたおみやげをいつでも見られるので、can_play は常に True。
     """
     # 持ち時間の区切りもすごろくの1日に合わせる。0時で区切ると、夜更かしした日に次の日の分まで遊べてしまう。

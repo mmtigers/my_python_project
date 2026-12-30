@@ -74,15 +74,15 @@
 ### `getStepPicture`
 
 * **役割**: ステップの絵と言葉を返す。
-* 根拠: `export const getStepPicture =` (行番号: 42 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 41 / 抜粋: "export const getStepPicture =")
 * **引数/リクエスト**: `step`（`key` と `label`）
-* 根拠: `export const getStepPicture =` (行番号: 42 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 41 / 抜粋: "export const getStepPicture =")
 * **戻り値/レスポンス**: `StepPicture`。登録の無いステップは元の名前
-* 根拠: `({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });` (行番号: 43 / 抜粋: "({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });")
+* 根拠: `({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });` (行番号: 42 / 抜粋: "({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });")
 * **副作用**: なし
-* 根拠: `export const getStepPicture =` (行番号: 42 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 41 / 抜粋: "export const getStepPicture =")
 * **エラーハンドリング**: なし
-* 根拠: `export const getStepPicture =` (行番号: 42 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 41 / 抜粋: "export const getStepPicture =")
 
 ## 5. 処理フロー図
 

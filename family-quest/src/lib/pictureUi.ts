@@ -35,7 +35,6 @@ const STEP_WORDS: Record<string, string> = {
     bath: 'おふろ',
     nightclothes: 'パジャマ',
     nightteeth: 'はみがき',
-    sleep: 'ねんね',
 };
 
 /** ステップの絵と言葉。あとから増えたステップは、絵が無くても星と元の名前で押せる。 */

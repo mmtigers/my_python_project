@@ -102,7 +102,7 @@ graph TD
 ## 8. 保守上の注意点
 
 * 引けるステップを変えるときは `DRAW_RULES` の説明も変える。
-* 根拠: `// 引けるようになるすごろくのステップ。判定はサーバー(gear_service.py の SOUVENIR_STEP_KEYS_BY_USER)が行う。` (行番号: 13 / 抜粋: "// 引けるようになるすごろくのステップ。判定はサーバー(gear_service.py の SOUVENIR_STEP_KEYS_BY_USER)が行う。")
+* 根拠: `// 引けるようになるところ。判定はサーバー(gear_service.py の SOUVENIR_STEP_KEYS_BY_USER)が行う。` (行番号: 13 / 抜粋: "// 引けるようになるところ。判定はサーバー(gear_service.py の SOUVENIR_STEP_KEYS_BY_USER)が行う。")
 
 ## 9. 不明事項一覧
 

@@ -361,7 +361,7 @@ CREATE TABLE "routine_progress" (
     bonus_exp INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    skipped_keys TEXT NOT NULL DEFAULT '[]',
+    skipped_keys TEXT NOT NULL DEFAULT '[]', clear_gold INTEGER NOT NULL DEFAULT 0, clear_exp INTEGER NOT NULL DEFAULT 0, has_night_draw INTEGER NOT NULL DEFAULT 1,
     UNIQUE(user_id, flow_key, progress_date),
     FOREIGN KEY (user_id) REFERENCES quest_users(user_id)
 );
@@ -477,6 +477,15 @@ CREATE TABLE dashboard_push_subscriptions (
     created_at TEXT NOT NULL
 );
 CREATE TABLE gear_special_draws (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    earned_date TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    drawn_at TEXT NOT NULL,
+    UNIQUE (user_id, earned_date),
+    UNIQUE (user_id, kind)
+);
+CREATE TABLE gear_second_draws (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id TEXT NOT NULL,
     earned_date TEXT NOT NULL,

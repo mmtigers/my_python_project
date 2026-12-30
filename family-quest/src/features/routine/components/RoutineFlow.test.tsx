@@ -1,6 +1,6 @@
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from './RoutineFlow';
+import RoutineFlow, { RoutineFreeTimeBanner } from './RoutineFlow';
 import { RoutineActiveFlow, RoutineStep } from '@/lib/routineDataSchema';
 import { getStepArt } from '../routineArt';
 
@@ -159,20 +159,17 @@ const pmFlow: RoutineActiveFlow = {
         { key: 'bath', label: 'お風呂', icon_key: 'bath', is_checkpoint: false, is_checklist: true, status: 'done', gold: 0, exp: 0 },
         { key: 'nightclothes', label: '着替え', icon_key: 'clothes', is_checkpoint: false, is_checklist: true, status: 'current', gold: 0, exp: 0 },
         { key: 'nightteeth', label: '歯磨き', icon_key: 'teeth', is_checkpoint: false, is_checklist: true, status: 'current', gold: 0, exp: 0 },
-        { key: 'sleep', label: '就寝', icon_key: 'sleep', is_checkpoint: false, is_checklist: false, status: 'locked', gold: 0, exp: 0 },
     ],
 };
 
 describe('RoutineFlow (pm evening checklist)', () => {
     afterEach(() => cleanup());
 
-    it('renders the checklist block between the preceding and following path steps, not always first', () => {
+    it('renders the checklist block after the preceding path steps, not always first', () => {
         render(<RoutineFlow flowKey="pm" flow={pmFlow} onCompleteStep={vi.fn()} />);
-        const labels = screen.getAllByText(/手洗い・うがい|自由時間|晩ごはん|就寝/).map((el) => el.textContent);
-        // '自由時間'(チェックポイント直前の一本道)は寝る準備チェックリストより前、
-        // '就寝'(チェックリスト後続の一本道)はチェックリストより後に描画される。
+        const labels = screen.getAllByText(/手洗い・うがい|自由時間|晩ごはん/).map((el) => el.textContent);
+        // '自由時間'(チェックポイント直前の一本道)は寝る準備チェックリストより前に描画される。
         expect(labels.indexOf('自由時間')).toBeLessThan(labels.indexOf('晩ごはん'));
-        expect(labels.indexOf('就寝')).toBeGreaterThan(labels.indexOf('晩ごはん'));
     });
 
     it('lets night checklist items be tapped in any order', () => {
@@ -262,7 +259,7 @@ describe('RoutineFlow step rewards (adult flows)', () => {
             { key: 'handwash', label: '手洗い・うがい', icon_key: 'handwash', is_checkpoint: false, is_checklist: false, status: 'done', gold: 0, exp: 0 },
             { key: 'homework', label: '宿題', icon_key: 'homework', is_checkpoint: false, is_checklist: false, status: 'remind', gold: 0, exp: 0 },
             { key: 'free', label: '自由時間', icon_key: 'free', is_checkpoint: true, is_checklist: false, status: 'remind', gold: 0, exp: 0 },
-            { key: 'sleep', label: '就寝', icon_key: 'sleep', is_checkpoint: false, is_checklist: false, status: 'current', gold: 0, exp: 0 },
+            { key: 'dinner', label: '晩ごはん', icon_key: 'meal', is_checkpoint: false, is_checklist: true, status: 'current', gold: 0, exp: 0 },
         ],
     };
 
@@ -329,17 +326,6 @@ describe('押し間違いを戻す', () => {
         expect(onUndoStep.mock.calls).toEqual([['handwash'], ['homework']]);
     });
 
-    it('「就寝」の後は、やり残しを添えて「もどす」を出す(大人には、やり残しを出さない)', () => {
-        const onUndoStep = vi.fn();
-        const steps = [step('homework', { label: '宿題', status: 'remind' }), step('sleep', { label: '就寝', can_undo: true })];
-        const flow = { ...amFlow, steps, is_complete: true };
-        const { rerender } = render(<RoutineDoneBanner flow={flow} onUndoStep={onUndoStep} />);
-        expect(screen.getByText(/まだ：宿題/)).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: '就寝を もどす' }));
-        expect(onUndoStep).toHaveBeenCalledWith('sleep');
-        rerender(<RoutineDoneBanner flow={flow} onUndoStep={onUndoStep} isAdult />);
-        expect(screen.queryByText(/まだ：/)).not.toBeInTheDocument();
-    });
 });
 
 describe('RoutineFlow (road: 昼の道のり)', () => {
@@ -421,33 +407,37 @@ describe('RoutineFlow (road: 夜のタイル)', () => {
         expect(onCompleteStep).toHaveBeenCalledTimes(1);
     });
 
-    it('寝る準備が終わると「就寝」がいちばん上に出る。並びがずれた直後の2度押しは受け付けない', () => {
+    it('全部終えた後もタイルが残り、続けて2回押しても付けたばかりのチェックを外さない', () => {
         let now = 10_000;
         const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
         const onCompleteStep = vi.fn();
         const onUndoStep = vi.fn();
         const done = { status: 'done' as const, can_undo: true };
-        const ready: RoutineActiveFlow = {
-            ...night,
-            steps: nightSteps({ dinner: done, nightclothes: done, nightteeth: done, sleep: { status: 'current', gold: 70 } }),
-        };
-        const view = (flow: RoutineActiveFlow) => <RoutineFlow road flowKey="pm" flow={flow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} />;
+        const view = (teeth: Partial<RoutineStep>, is_complete: boolean) => (
+            <RoutineFlow
+                road flowKey="pm" onCompleteStep={onCompleteStep} onUndoStep={onUndoStep}
+                flow={{ ...night, is_complete, steps: nightSteps({ dinner: done, nightclothes: done, nightteeth: teeth }) }}
+            />
+        );
         const tap = (name: RegExp) => {
             const event = new MouseEvent('click', { bubbles: true });
             Object.defineProperty(event, 'timeStamp', { value: now });
             fireEvent(screen.getByRole('button', { name }), event);
         };
-        const { rerender } = render(view(night));
-        rerender(view(ready));
-        expect(names()[0]).toBe('就寝70');
+        const { rerender } = render(view({}, false));
+        now += 1000;
+        tap(/歯磨き/);
+        expect(onCompleteStep.mock.calls).toEqual([['nightteeth']]);
+        rerender(view(done, true));
+        expect(names()).toEqual(['晩ごはん', 'お風呂', '着替え', '歯磨き', 'おやつ休憩', '宿題']);
         now += 400;
-        tap(/就寝/);
-        tap(/着替え/);
-        expect(onCompleteStep).not.toHaveBeenCalled();
+        tap(/歯磨き/);
         expect(onUndoStep).not.toHaveBeenCalled();
         now += 800;
-        tap(/就寝/);
-        expect(onCompleteStep).toHaveBeenCalledWith('sleep');
+        tap(/歯磨き/);
+        tap(/宿題/);
+        expect(onUndoStep.mock.calls).toEqual([['nightteeth']]);
+        expect(onCompleteStep).toHaveBeenLastCalledWith('homework');
         clock.mockRestore();
     });
 
