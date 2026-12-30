@@ -292,3 +292,38 @@ def test_migration_0028_keeps_past_sleep_reward_and_closes_past_night_draws(tmp_
         ).fetchall() == [(70, 50, 0), (0, 0, 0), (70, 50, 1)]
     finally:
         conn.close()
+
+
+def test_migration_0029_closes_past_morning_draws(tmp_path, monkeypatch):
+    """反映より前の日には朝のガチャを付けない。今ある列と、引いた記録は変えない。"""
+    source = migrations.MIGRATIONS_DIR
+    name = "0029_add_morning_draw.sql"
+    for filename in os.listdir(source):
+        if filename.endswith(".sql") and filename < name:
+            shutil.copy(os.path.join(source, filename), tmp_path)
+    monkeypatch.setattr(migrations, "MIGRATIONS_DIR", str(tmp_path))
+    conn = sqlite3.connect(":memory:")
+    try:
+        apply_pending_migrations(conn)
+        today = conn.execute("SELECT date('now', '+4 hours')").fetchone()[0]
+        for date in ("2026-01-10", today):
+            conn.execute(
+                "INSERT INTO routine_progress (user_id, flow_key, progress_date, steps_status, created_at, updated_at) "
+                "VALUES ('son', 'am', ?, '{\"meal\": \"done\"}', 'x', 'x')",
+                (date,),
+            )
+        for table in ("gear_special_draws", "gear_second_draws"):
+            conn.execute(f"INSERT INTO {table} (user_id, earned_date, kind, drawn_at) VALUES ('son', ?, 'pizza', 'x')", (today,))
+        queries = [
+            "SELECT user_id, progress_date, steps_status, has_night_draw, updated_at FROM routine_progress ORDER BY id",
+            "SELECT * FROM gear_special_draws",
+            "SELECT * FROM gear_second_draws",
+        ]
+        before = [conn.execute(query).fetchall() for query in queries]
+
+        shutil.copy(os.path.join(source, name), tmp_path)
+        apply_pending_migrations(conn)
+        assert [conn.execute(query).fetchall() for query in queries] == before
+        assert conn.execute("SELECT has_morning_draw FROM routine_progress ORDER BY id").fetchall() == [(0,), (1,)]
+    finally:
+        conn.close()
