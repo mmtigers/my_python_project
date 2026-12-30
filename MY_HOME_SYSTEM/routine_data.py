@@ -58,6 +58,8 @@ class RoutineStep(_RoutineStepBase, total=False):
     gold: int
     exp: int
     weekday_skip: bool
+    # Trueなら、学校の長期休み(is_school_break)の間は weekend_carryover の繰り越しをせず毎日出す。
+    school_break_daily: bool
     # 平日の曜日(0=月〜4=金)ごとにチェックポイント締切だけを上書きする('HH:MM')。
     # 休日(is_offday)はweekend_checkpoint_timeが優先され、この上書きは見ない。
     # 例: 智矢は金曜に療育(あこーでぃおん)へ行き17:30過ぎに帰るため、金曜だけ
@@ -139,7 +141,8 @@ ROUTINE_FLOWS: dict[str, RoutineFlow] = {
             # 宿題は休日に繰り越す(要件: 連休直前の登校日から休日の間に完了していれば不要、
             # 未完了なら完了するまで休日も出す。次の登校日になれば通常の宿題に戻る)。
             # weekend_skip=Falseにしておかないと_resolve_skip_keysが繰越判定まで見ない。
-            {'key': 'homework', 'label': '宿題', 'icon_key': 'homework', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': True, 'checklist': False},
+            # 冬休みなど学校の長期休みの間は、前の日に終えていても毎日出す(要件確認済み、2026-12-30)。
+            {'key': 'homework', 'label': '宿題', 'icon_key': 'homework', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': True, 'checklist': False, 'school_break_daily': True},
             # 自由時間→寝る準備の締切は17:30(要件確認済み。以前は18:00だった)。
             # 休日(土日祝)は18:00まで(要件確認済み)。
             # 休日は手洗い・おやつ休憩をスキップし、宿題も完了済みなら14:00に開始した

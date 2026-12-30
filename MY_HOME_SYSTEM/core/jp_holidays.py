@@ -25,6 +25,7 @@
     get_holiday_name(d)         : その日の祝日名(家の休みなら"家の休み")、平日ならNone
     is_national_holiday(d)      : 国民の祝日(振替休日・国民の休日を含む)か
     is_offday(d)                : ファミクエ上の「休日」(土日 or 祝日 or 家の休み)か
+    is_school_break(d)          : 学校の長期休み(config.SCHOOL_BREAK_PERIODS)の期間中か
     get_offday_reason(d)        : 休日である理由の表示名("土曜"/"敬老の日"等)、平日ならNone
     offday_run_anchor(d)        : 連休の起点日(休日なら遡った直前の登校日、登校日ならその日自身)
 
@@ -172,6 +173,12 @@ def is_offday(value: DateLike) -> bool:
     if target.weekday() in WEEKEND_DAYS:
         return True
     return get_holiday_name(target) is not None
+
+
+def is_school_break(value: DateLike) -> bool:
+    """学校の長期休み(config.SCHOOL_BREAK_PERIODS)の期間中か。期間内の土日・祝日も含む。"""
+    target = _as_date(value)
+    return any(first <= target <= last for first, last in config.SCHOOL_BREAK_PERIODS)
 
 
 def get_offday_reason(value: DateLike) -> str | None:

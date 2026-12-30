@@ -175,6 +175,33 @@ class TestHolidayHomeworkSkip:
         assert _statuses(state, 'pm')['homework'] == 'done'
 
 
+class TestSchoolBreakHomework:
+    """学校の長期休み(config.SCHOOL_BREAK_PERIODS)の間は、宿題を毎日出す。"""
+
+    BREAK = (datetime.date(2026, 12, 30), datetime.date(2027, 1, 7))
+
+    @pytest.mark.parametrize('user_id', ['son', 'daughter'])
+    def test_homework_comes_back_every_day_of_the_break(self, isolated_db, monkeypatch, user_id):
+        monkeypatch.setattr(config, 'SCHOOL_BREAK_PERIODS', (self.BREAK,))
+        _seed_user(user_id)
+        day, last = self.BREAK
+        while day <= last:  # 土日・元日も含む
+            state = routine_service.get_today_state(user_id, now=_at(day, 14, 0))
+            assert _statuses(state, 'pm')['homework'] == 'current', day
+            routine_service.complete_step(user_id, 'pm', 'homework', now=_at(day, 14, 0))
+            day += datetime.timedelta(days=1)
+
+    def test_weekend_after_the_break_carries_over_again(self, isolated_db, monkeypatch):
+        """休み明けの金曜(1/8)に終えていれば、土日は今までどおり不要。"""
+        monkeypatch.setattr(config, 'SCHOOL_BREAK_PERIODS', (self.BREAK,))
+        _seed_user()
+        friday = datetime.date(2027, 1, 8)
+        for key in ('handwash', 'snack', 'homework'):
+            routine_service.complete_step('daughter', 'pm', key, now=_at(friday, 14, 0))
+        state = routine_service.get_today_state('daughter', now=_at(datetime.date(2027, 1, 9), 14, 0))
+        assert _statuses(state, 'pm')['homework'] == 'done'
+
+
 class TestDadHolidayFlow:
     """パパのpmは平日「お仕事」のみ、休日はキッチン/リビングリセット。"""
 
