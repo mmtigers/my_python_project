@@ -202,6 +202,31 @@ class TestSchoolBreakHomework:
         assert _statuses(state, 'pm')['homework'] == 'done'
 
 
+class TestTomorrowPrepBeforeSchoolDay:
+    """「明日の準備」は、休み中に終えていても、翌日が登校日の日には必ず出す。"""
+
+    @pytest.mark.parametrize('done_on, still_done, last_day', [
+        # 普通の週末: 金曜に終えたら土曜は不要、日曜に出る
+        (datetime.date(2026, 10, 2), datetime.date(2026, 10, 3), datetime.date(2026, 10, 4)),
+        # 冬休み: 12/30に終えたら1/6までは不要、1/7(始業前日)に出る
+        (datetime.date(2026, 12, 30), datetime.date(2027, 1, 6), datetime.date(2027, 1, 7)),
+    ])
+    def test_prep_comes_back_on_the_eve_of_school(self, isolated_db, monkeypatch, done_on, still_done, last_day):
+        monkeypatch.setattr(
+            config, 'SCHOOL_BREAK_PERIODS', ((datetime.date(2026, 12, 30), datetime.date(2027, 1, 7)),)
+        )
+        _seed_user()
+        routine_service.process_deadlines(_at(done_on, 18, 30))
+        routine_service.complete_step('daughter', 'pm', 'tomorrow_prep', now=_at(done_on, 18, 30))
+
+        day = done_on + datetime.timedelta(days=1)
+        while day <= last_day:
+            routine_service.process_deadlines(_at(day, 18, 30))
+            state = routine_service.get_today_state('daughter', now=_at(day, 18, 30))
+            assert _statuses(state, 'pm')['tomorrow_prep'] == ('done' if day <= still_done else 'current'), day
+            day += datetime.timedelta(days=1)
+
+
 class TestDadHolidayFlow:
     """パパのpmは平日「お仕事」のみ、休日はキッチン/リビングリセット。"""
 

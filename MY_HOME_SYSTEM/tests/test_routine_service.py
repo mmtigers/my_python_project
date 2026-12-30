@@ -845,8 +845,8 @@ class TestPmEveningSplit:
             routine_service.complete_step('daughter', 'pm', 'dinner', now=_at(18, 15))
         assert exc_info.value.status_code == 400
 
-    def test_tomorrow_prep_done_friday_skips_saturday_and_sunday(self, isolated_db):
-        """明日の準備は宿題と同じ繰越ルール(要件確認済み)。
+    def test_tomorrow_prep_done_friday_skips_saturday_but_returns_on_sunday(self, isolated_db):
+        """金曜に終えた明日の準備は土曜は不要、登校前日の日曜には出る(要件確認済み)。
 
         寝る準備チェックリストへ移した後も繰越は効く。金曜はチェックポイントを
         通過させてからでないとチェックリストに手が届かないため、18:01まで進める。
@@ -863,7 +863,7 @@ class TestPmEveningSplit:
 
         sun_state = routine_service.get_today_state('daughter', now=_sunday_at(14, 0))
         statuses_sun = {s['key']: s['status'] for s in sun_state['flows']['pm']['steps']}
-        assert statuses_sun['tomorrow_prep'] == 'done'
+        assert statuses_sun['tomorrow_prep'] == 'locked'  # 自由時間が終わると着手できる
 
     def test_partial_pre_checkpoint_completion_prorates_bonus_over_three_steps(self, isolated_db):
         """出発ボーナスの対象は自由時間より前の3項目(handwash/snack/homework)。

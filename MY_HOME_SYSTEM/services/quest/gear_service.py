@@ -62,13 +62,19 @@ def _owned_special_kinds(cur, user_id: str) -> list[str]:
 
 
 def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:
-    """夜のすごろく(晩ごはん〜明日の準備のチェックリスト)が全部終わっているか。
+    """宿題と、夜のすごろく(晩ごはん〜明日の準備のチェックリスト)が全部終わっているか。
+
+    宿題は締切を過ぎてから終えてもよい。繰り越しで最初から済みの日も終わった扱いにする。
 
     最後の「就寝」は布団に入るときに押すものなので、終わっていなくてもよい。
     """
     flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})
-    checklist = [step for step in flow.get("steps", []) if step["is_checklist"]]
-    return bool(checklist) and all(step["status"] == "done" for step in checklist)
+    required = [
+        step
+        for step in flow.get("steps", [])
+        if step["is_checklist"] or step["key"] == SPECIAL_GEAR_STEP_KEY
+    ]
+    return bool(required) and all(step["status"] == "done" for step in required)
 
 
 def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
@@ -93,7 +99,7 @@ def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dic
 def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
     """歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
 
-    遊べるのは、その日の夜のすごろくが全部終わってから(要件確認済み、2026-12-30。
+    遊べるのは、その日の宿題と夜のすごろくが全部終わってから(要件確認済み、2026-12-30。
     子ども全員同じ)。とくべつガチャは別枠で、宿題が終わればその場で引ける。
     """
     if now is None:

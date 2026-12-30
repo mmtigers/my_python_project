@@ -44,7 +44,7 @@
 
 | 名称 | 理由 | 根拠 |
 | --- | --- | --- |
-| `routine_service.get_today_state` | 本ファイル外で実装されているため | 根拠: `flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})` (行番号: 69 / 抜粋: "flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})") |
+| `routine_service.get_today_state` | 本ファイル外で実装されているため | 根拠: `flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})` (行番号: 71 / 抜粋: "flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})") |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
@@ -85,12 +85,12 @@
 
 ### `_is_night_routine_cleared`
 
-* **役割**: 夜のチェックリストが全部終わっているかを返す。「就寝」は含めない。
+* **役割**: 宿題と夜のチェックリストが全部終わっているかを返す。繰り越しで済みの宿題も終わった扱い。「就寝」は含めない。
 * 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 64 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
 * **引数/リクエスト**: `user_id`・`now`
 * 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 64 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
-* **戻り値/レスポンス**: `bool`。チェックリストが無い、または開始前なら `False`
-* 根拠: `return bool(checklist) and all(step["status"] == "done" for step in checklist)` (行番号: 71 / 抜粋: "return bool(checklist) and all(step["status"] == "done" for step in checklist)")
+* **戻り値/レスポンス**: `bool`。対象のステップが無い、または開始前なら `False`
+* 根拠: `return bool(required) and all(step["status"] == "done" for step in required)` (行番号: 77 / 抜粋: "return bool(required) and all(step["status"] == "done" for step in required)")
 * **副作用**: なし
 * 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 64 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
 * **エラーハンドリング**: なし（呼び出し先の例外をそのまま伝える）
@@ -99,28 +99,28 @@
 ### `draw_special_gear`
 
 * **役割**: とくべつガチャを1回引く。まだ持っていない種類から選ぶ。
-* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 74 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 80 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
-* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 74 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 80 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **戻り値/レスポンス**: `{"kind": 種類}`
-* 根拠: `return {"kind": kind}` (行番号: 90 / 抜粋: "return {"kind": kind}")
+* 根拠: `return {"kind": kind}` (行番号: 96 / 抜粋: "return {"kind": kind}")
 * **副作用**: `gear_special_draws` へ1行追加する
 * 根拠: `"INSERT INTO gear_special_draws (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",` (行番号: 87 / 抜粋: ""INSERT INTO gear_special_draws (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",")
 * **エラーハンドリング**: 引ける分が無い、または全種類そろっているときは409
-* 根拠: `raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")` (行番号: 84 / 抜粋: "raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")")
+* 根拠: `raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")` (行番号: 90 / 抜粋: "raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")")
 
 ### `get_gear_state`
 
 * **役割**: 歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 93 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 99 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 93 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 99 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **戻り値/レスポンス**: `date`・`can_play`・`daily_limit_seconds`・`special_draws_left`・`special_kinds`
-* 根拠: `"special_draws_left": special_draws_left,` (行番号: 113 / 抜粋: ""special_draws_left": special_draws_left,")
+* 根拠: `"special_draws_left": special_draws_left,` (行番号: 119 / 抜粋: ""special_draws_left": special_draws_left,")
 * **副作用**: なし（DBへの書き込みをしない）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 93 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 99 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **エラーハンドリング**: なし（呼び出し先の例外をそのまま伝える）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 93 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 99 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 
 ## 5. 処理フロー図
 

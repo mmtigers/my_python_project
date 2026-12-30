@@ -60,6 +60,8 @@ class RoutineStep(_RoutineStepBase, total=False):
     weekday_skip: bool
     # Trueなら、学校の長期休み(is_school_break)の間は weekend_carryover の繰り越しをせず毎日出す。
     school_break_daily: bool
+    # Trueなら、翌日が登校日(休日でない日)の休日は weekend_carryover の繰り越しをせず必ず出す。
+    before_school_day: bool
     # 平日の曜日(0=月〜4=金)ごとにチェックポイント締切だけを上書きする('HH:MM')。
     # 休日(is_offday)はweekend_checkpoint_timeが優先され、この上書きは見ない。
     # 例: 智矢は金曜に療育(あこーでぃおん)へ行き17:30過ぎに帰るため、金曜だけ
@@ -159,7 +161,9 @@ ROUTINE_FLOWS: dict[str, RoutineFlow] = {
             # 自由時間(チェックポイント)に入る条件は手洗い・おやつ・宿題の3つだけになり、
             # 明日の準備は晩ごはん〜歯磨きと同じく順不同でチェックできる。繰越ルール
             # (金曜/土曜に完了していれば以降の土日は不要)は移設後もそのまま維持する。
-            {'key': 'tomorrow_prep', 'label': '明日の準備', 'icon_key': 'tomorrow_prep', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': True, 'checklist': True},
+            # ただし翌日が登校日の日(日曜・連休や長期休みの最終日)は、終えていても必ず出す
+            # (要件確認済み、2026-12-30: 登校前日に準備が出てこないのを防ぐ)。
+            {'key': 'tomorrow_prep', 'label': '明日の準備', 'icon_key': 'tomorrow_prep', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': True, 'checklist': True, 'before_school_day': True},
             # 退役した旧クエスト id=1105「【夜】就寝ミッション」(exp50/gold70、対象は家族全員)の
             # 報酬をここへ移設した(quest_data.py参照)。就寝は寝る準備チェックリストを
             # 全項目終えないと着手できないため、元クエストの「お風呂・トイレ・歯磨き・
