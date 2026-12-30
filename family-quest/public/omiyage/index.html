@@ -34,16 +34,18 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 10
 #it{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .card{border-radius:14px;padding:6px 4px 8px;border:3px solid #aeb6bf;background:#f4f6f8;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-width:0}
 .card.r{border-color:#5b8def;background:#e8f0ff}.card.s{border-color:#e0a800;background:#fff4cc}.card.no{border-style:dashed;background:#f6f1e7}
-.card svg{width:100%;max-width:120px;aspect-ratio:1}.card.no svg{filter:brightness(0);opacity:.13}
+.card svg,.card img{width:100%;max-width:120px;aspect-ratio:1}.card img{border-radius:10px}.card.no svg{filter:brightness(0);opacity:.13}
 .card b{font-size:13px;line-height:1.25;min-height:2.5em;display:grid;place-items:center}.rr{font-size:11px;font-weight:700;color:#59636e}.r .rr{color:#1d4ed8}.s .rr{color:#8a5a00}
 #ov{position:fixed;inset:0;background:rgba(40,28,20,.82);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;color:#fff;z-index:5}#ov.on{display:flex}
-#ov svg{width:min(62vw,42vh)}#ov p{max-width:24em;font-size:15px;line-height:1.6}#ov h2{font-size:26px}#ov .rar{padding:4px 16px;border-radius:14px;font-weight:700;background:#7c8794}#ov .rar.r{background:#2563eb}#ov .rar.s{background:#f5c02b;color:#3b2f2a}
+#ov svg,#ov img{width:min(62vw,42vh);aspect-ratio:1}#ov img{border-radius:20px}#ov p{max-width:24em;font-size:15px;line-height:1.6}#ov h2{font-size:26px}#ov .rar{padding:4px 16px;border-radius:14px;font-weight:700;background:#7c8794}#ov .rar.r{background:#2563eb}#ov .rar.s{background:#f5c02b;color:#3b2f2a}
 #ov .go{min-height:52px;padding:0 30px;border-radius:26px;background:#fff;color:#3b2f2a;font-weight:700;font-size:17px}
 #ov .go.sub{background:none;color:#fff;border:2px solid #fff}
 .pl{border-radius:28px;background:#fffdf8;padding:8px;line-height:0}.pl.r{box-shadow:0 0 0 6px #5b8def}.pl.s{box-shadow:0 0 0 6px #f5c02b,0 0 50px 14px rgba(245,192,43,.7)}
 .pop{animation:pop .45s cubic-bezier(.3,1.6,.6,1)}.spin{animation:sh .22s linear infinite}
 @keyframes pop{from{transform:scale(.3);opacity:0}}@keyframes sh{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
-@media(orientation:landscape){main{flex-direction:row;align-items:center;gap:16px}#map{height:100%;max-height:640px;min-height:0;grid-template-rows:repeat(11,minmax(0,1fr))}#ov svg{width:36vh}}
+@media(orientation:landscape){main{flex-direction:row;align-items:center;gap:16px}#map{height:100%;max-height:640px;min-height:0;grid-template-rows:repeat(11,minmax(0,1fr))}#ov svg,#ov img{width:36vh}}
+@media(max-height:480px){#ov{gap:6px;padding:8px}#ov svg,#ov img{width:22vh}#ov h2{font-size:20px}#ov p{font-size:13px;line-height:1.4;max-width:none}#ov .go{min-height:44px}}
+@media(max-width:380px){header{gap:6px}#gb{padding:0 12px;font-size:14px;white-space:nowrap}header h1{font-size:14px}header p,#cnt{font-size:11px;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){.pop,.spin{animation:none}}
 </style>
 </head>
@@ -167,7 +169,10 @@ const ITEMS=[
 ];
 const RAR={n:'ノーマル',r:'レア',s:'スーパーレア'},R3=['n','r','s'],kid=(i,r)=>String(i+1).padStart(2,'0')+r;
 const find=k=>{const i=+String(k).slice(0,2)-1,r=String(k)[2];return ITEMS[i]&&RAR[r]&&String(k).length===3?{i,r,it:ITEMS[i][3+R3.indexOf(r)]}:null};
-const pic=it=>`<svg viewBox="0 0 120 120" aria-hidden="true">${g(D[it[2]](...it.slice(3)))}</svg>`;
+const svg=it=>`<svg viewBox="0 0 120 120" aria-hidden="true">${g(D[it[2]](...it.slice(3)))}</svg>`;
+/* 絵本風の絵は art/<ID>.webp(01n〜)。ITEMS の順に ART 枚目まである。無い分と読めなかったときは上の図形で描く */
+const ART=16,src=k=>`art/${k}.webp`,pic=k=>{const f=find(k);return f.i*3+R3.indexOf(f.r)<ART?`<img src="${src(k)}" data-p="${k}" alt="" draggable="false">`:svg(f.it)};
+addEventListener('error',ev=>{const k=ev.target.dataset&&ev.target.dataset.p;if(k)ev.target.outerHTML=svg(find(k).it)},true);
 const mach=`<svg viewBox="0 0 120 120" aria-hidden="true">${g(b(26,58,68,54,8,'#c2410c')+c(60,38,34,'#eaf4fa')+c(46,46,11,'#7c8794')+c(68,50,11,'#5b8def')+c(60,30,11,'#f5c02b')+c(60,80,11,'#fff')+p('M54 80h12','none','stroke-width="5"')+b(44,98,32,14,4,'#5b2310'))}</svg>`;
 const cap=`<svg viewBox="0 0 120 120" aria-hidden="true">${g(c(60,60,40,'#fff')+p('M20 60a40 40 0 0 1 80 0z','#c2410c')+p('M20 60h80'))}</svg>`;
 /* ---------- 図鑑 ---------- */
@@ -178,7 +183,7 @@ function draw(){
  const done=own.size>=ITEMS.length*3;$('gb').disabled=left<=0;$('gb').textContent=left>0?(left>1?`ガチャを引く（あと${left}回）`:'ガチャを引く'):done?'ぜんぶ そろった！':'きょうは 0回';
  $('map').innerHTML=ITEMS.map((x,i)=>`<button data-i="${i}" class="${i===cur?'on':''}${x[2].length>2?' l':''}" aria-pressed="${i===cur}" aria-label="${x[2]} ${R3.filter(r=>own.has(kid(i,r))).length}/3" style="grid-area:${x[1]}/${x[0]+1}">${x[2]}<span class="d">${R3.map(r=>`<i class="${own.has(kid(i,r))?r:''}"></i>`).join('')}</span></button>`).join('');
  $('ph').querySelector('h2').textContent=ITEMS[cur][2];
- $('it').innerHTML=R3.map((r,j)=>{const it=ITEMS[cur][3+j];return own.has(kid(cur,r))?`<button class="card ${r}" data-k="${kid(cur,r)}">${pic(it)}<b>${it[0]}</b><span class="rr">${RAR[r]}</span></button>`:`<div class="card no">${pic(it)}<b>？？？</b><span class="rr">${RAR[r]}</span></div>`}).join('')}
+ $('it').innerHTML=R3.map((r,j)=>{const it=ITEMS[cur][3+j];return own.has(kid(cur,r))?`<button class="card ${r}" data-k="${kid(cur,r)}">${pic(kid(cur,r))}<b>${it[0]}</b><span class="rr">${RAR[r]}</span></button>`:`<div class="card no">${svg(it)}<b>？？？</b><span class="rr">${RAR[r]}</span></div>`}).join('')}
 const go=i=>{cur=(i+ITEMS.length)%ITEMS.length;draw()};
 $('map').onclick=ev=>{const x=ev.target.closest('[data-i]');if(x){go(+x.dataset.i);$('map').children[cur].focus({preventScroll:true})}};
 $('pv').onclick=()=>go(cur-1);$('nx').onclick=()=>go(cur+1);
@@ -193,15 +198,16 @@ function noise(at,dur,freq,g){if(!au())return;if(!nb){nb=AC.createBuffer(1,Math.
  const t=AC.currentTime+at,s=AC.createBufferSource(),q=AC.createBiquadFilter();s.buffer=nb;q.type='bandpass';q.frequency.value=freq;q.Q.value=3;s.connect(q);env(q,t,dur,g);s.start(t);s.stop(t+dur+.03)}
 const SFX={crank:()=>{for(let i=0;i<7;i++)noise(i*.12,.06,1400,.8)},drop:()=>{tone(160,0,.18,'triangle',.2,70);tone(1319,.12,.35,'sine',.1)},open:()=>{noise(0,.09,900,.35);tone(380,0,.22,'sine',.16,950)},
  fan:r=>{const n=[[523,659,784],[523,659,784,1047],[523,659,784,1047,1319,1568,2093]][r];n.forEach((f,i)=>tone(f,.25+i*.09,.35,'triangle',.13));if(r===2)[1047,1319,1568].forEach(f=>tone(f,.95,1.2,'triangle',.07))}};
+const pre=document.createElement('div');/* あける前に絵を読んでおく */
 let step='',waitT=0,spinT=0,got;
 const open=h=>{$('ov').innerHTML=h;$('ov').classList.add('on');const x=$('ov').querySelector('.go');if(x)x.focus({preventScroll:true})};
 const btn=l=>`<button class="go">${l}</button>`;
 /* l はボタンの名前。無ければ引いた直後で、そのまま帰れるボタンも出す */
-function show(k,l){const f=find(k);step='r';open(`<div class="pl pop ${f.r}">${pic(f.it)}</div><span class="rar ${f.r}">${RAR[f.r]}</span><h2>${f.it[0]}</h2><p>${ITEMS[f.i][2]}<br>${f.it[1]}</p>${l?btn(l):'<button class="go hm">ファミクエに もどる</button><button class="go sub">図鑑を見る</button>'}`)}
+function show(k,l){const f=find(k);step='r';open(`<div class="pl pop ${f.r}">${pic(k)}</div><span class="rar ${f.r}">${RAR[f.r]}</span><h2>${f.it[0]}</h2><p>${ITEMS[f.i][2]}<br>${f.it[1]}</p>${l?btn(l):'<button class="go hm">ファミクエに もどる</button><button class="go sub">図鑑を見る</button>'}`)}
 /* 待ちきれずにあきらめた後で届いたら、画面が空いていれば見せ、ふさがっていれば黙って図鑑に足す */
 function drawn(k){const ok=!!find(k);if(step!=='w'&&!(ok&&step==='m')){if(ok&&!own.has(k)&&k!==got){left--;own.add(k);draw()}return}clearTimeout(waitT);
  if(!ok){step='m';open(mach+'<p>いまは 引けませんでした。もう一度ためしてください</p>'+btn('もう一度')+'<button class="x">やめる</button>');return}
- got=k;step='o';setTimeout(()=>{step='c';SFX.drop();open(`<div class="pop">${cap}</div>`+btn('あける'))},Math.max(0,900-(performance.now()-spinT)))}
+ got=k;step='o';pre.innerHTML=pic(k);setTimeout(()=>{step='c';SFX.drop();open(`<div class="pop">${cap}</div>`+btn('あける'))},Math.max(0,900-(performance.now()-spinT)))}
 const spin=()=>{step='w';SFX.crank();spinT=performance.now();open(`<div class="spin">${mach}</div>`);waitT=setTimeout(()=>drawn(null),12000);send('draw')};
 const close=()=>{step='';$('ov').classList.remove('on');draw()};
 $('gb').onclick=()=>{if(left>0&&!step)spin()};
