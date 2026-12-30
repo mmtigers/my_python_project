@@ -210,7 +210,7 @@ nav button[aria-selected=true]{background:var(--chrome);color:var(--sun)}
 #slock{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center;padding:0}
 #slock svg{width:22px;height:22px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#cap.drop{opacity:1}}
-#bk{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:#fff;color:#163aa0;display:grid;place-items:center;padding:0}#bk svg{width:26px;height:26px}
+#bk{height:44px;flex:none;border:0;border-radius:22px;background:#fff;color:#163aa0;display:flex;align-items:center;padding:0 14px 0 6px;font-size:16px;font-weight:800;white-space:nowrap}#bk svg{width:26px;height:26px}
 header h1{font-size:clamp(17px,5vw,28px)}@media(max-width:430px){.logo{display:none}header{gap:7px}.coins{font-size:18px;padding-right:10px}.coins svg{width:24px;height:24px}}
 .sp #v-gacha{background:#33206e;color:#fff}.sp #machine [fill="#e8302a"]{fill:#8a4bea}.sp #machine [fill="#a51e17"]{fill:#55259f}.sp #machine [fill="#ff6a5e"]{fill:#b98bff}
 .only nav,.only .coins,.only #parent,.only #tbo{display:none}.only{grid-template-rows:auto minmax(0,1fr)}
@@ -225,7 +225,7 @@ header h1{font-size:clamp(17px,5vw,28px)}@media(max-width:430px){.logo{display:n
  <symbol id="gearI" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="6" stroke-dasharray="4.32 4.32"/><circle cx="16" cy="16" r="9.5" fill="currentColor"/><circle cx="16" cy="16" r="3.2" fill="#163aa0"/></symbol>
 </svg>
 <header>
- <button id="bk" aria-label="ファミクエに もどる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+ <button id="bk" aria-label="ファミクエに もどる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>もどる</button>
  <h1><svg class="logo" aria-hidden="true"><use href="#gearI"/></svg>ぐるぐるギア</h1>
  <div class="coins" aria-label="コイン"><svg aria-hidden="true"><use href="#coin"/></svg><b id="cn">0</b></div>
  <button id="parent" aria-label="おうちの かたへ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
@@ -470,9 +470,10 @@ const SFX={
  snap:()=>{noise(0,.05,1800,.25);tone(170,0,.09,'triangle',.14)},
  coin:()=>{tone(988,0,.07,'square',.035);tone(1319,.07,.14,'square',.035)},
  jam:()=>tone(95,0,.28,'sawtooth',.09,55),
- crank:()=>{for(let i=0;i<7;i++)noise(i*.12,.04,1400,.2)},
- pop:()=>{noise(0,.09,900,.3);tone(380,0,.22,'sine',.14,950)},
- fan:r=>{const ns=r===3?[523,659,784,1047,1319,1568,2093]:r===2?[523,659,784,1047]:[587,880];ns.forEach((f,i)=>tone(f,i*.09,.3,'triangle',.11))},
+ crank:()=>{for(let i=0;i<7;i++)noise(i*.12,.06,1400,1.4)},
+ drop:()=>{tone(160,0,.18,'triangle',.4,70);tone(1319,.12,.35,'sine',.2)},
+ pop:()=>{noise(0,.09,900,.6);tone(380,0,.22,'sine',.3,950)},
+ fan:r=>{const ns=r===3?[523,659,784,1047,1319,1568,2093]:r===2?[523,659,784,1047]:[587,880];ns.forEach((f,i)=>tone(f,i*.09,.3,'triangle',.25))},
  click:()=>tone(700,0,.05,'square',.03),
  back:()=>tone(520,0,.14,'sine',.1,240),
  box:f=>{tone(f,0,.8,'sine',.1);tone(f*2,0,.3,'sine',.025)},
@@ -896,7 +897,7 @@ function spSpin(){gs='spin';spinB.disabled=true;gmsg.textContent='ガラガラ�
 let spT0=0;
 function spDrawn(id){const w=spWait;clearTimeout(w);spWait=0;const it=id?spAdd(id):null;if(!it){if(w)spFail();return}
  SPL=Math.max(0,SPL-1);saveNow();if(!w){renderTray();spUI();if(gs==='idle')gIdle();return}// まちきれずに あきらめた あとで とどいたら、だまって ふやす
- spIt=it;setTimeout(()=>{hdl.classList.remove('spin');capReady();SFX.click()},Math.max(0,950-(performance.now()-spT0)))}
+ spIt=it;setTimeout(()=>{hdl.classList.remove('spin');capReady();SFX.drop()},Math.max(0,950-(performance.now()-spT0)))}
 function roll(){const x=Math.random(),r=x<.05?3:x<.27?2:1,pool=STYLES.filter(s=>s.r===r),st=pool[Math.random()*pool.length|0],sz=SIZES[Math.random()*SIZES.length|0];return st.id+'-'+sz.n}
 function capReady(){const r=KINDS[spIt?spIt.k:S.pending].st.r;capTop.setAttribute('fill',r>=3?'url(#rb)':r===2?'#ffc21a':'#4aa8ff');capG.classList.add('drop');gs='ready';gmsg.textContent=r>=3?'あっ！ ひかってる カプセルだ！ タップしてね':'カプセルを タップしてね！';Voice.say(gmsg.textContent,2);spinB.innerHTML='あける';spinB.disabled=false}
 function gIdle(){gs='idle';capG.classList.remove('drop');spUI();if(SPL>0){spinB.textContent='まわす';spinB.disabled=false;gmsg.textContent='よく がんばったね！ とくべつガチャを '+SPL+'かい ひけるよ';return}
@@ -904,7 +905,7 @@ function gIdle(){gs='idle';capG.classList.remove('drop');spUI();if(SPL>0){spinB.
 function doSpin(){au();if(gs==='ready'){openCap();return}if(gs!=='idle')return;if(SPL>0){spSpin();return}if(S.gp>=GMAX){gIdle();return}
  if(S.coins<COST){gmsg.textContent='コインが あと '+(COST-S.coins)+'まい たりないよ。かべで ギアを まわすと たまるよ';Voice.say(gmsg.textContent,2,true);SFX.jam();spinB.classList.remove('no-coin');void spinB.offsetWidth;spinB.classList.add('no-coin');return}
  S.gp++;S.coins-=COST;updCoins(true);S.pulls++;S.pending=roll();saveNow();gs='spin';spinB.disabled=true;gmsg.textContent='ガラガラ…';SFX.crank();
- hdl.classList.remove('spin');void hdl.getBoundingClientRect();hdl.classList.add('spin');setTimeout(()=>{hdl.classList.remove('spin');capReady();SFX.click()},950)}
+ hdl.classList.remove('spin');void hdl.getBoundingClientRect();hdl.classList.add('spin');setTimeout(()=>{hdl.classList.remove('spin');capReady();SFX.drop()},950)}
 spinB.onclick=doSpin;hdl.addEventListener('click',doSpin);hdl.style.cursor='pointer';
 capG.addEventListener('click',()=>{if(gs==='ready')openCap()});
 function openCap(){const sp=spIt,k=sp?sp.k:S.pending;if(!k)return;const it=sp||{id:S.next++,k};if(!sp)S.items.push(it);const isNew=!!sp||!S.seen[k];S.seen[k]=1;if(sp)spIt=null;else S.pending=null;capG.classList.remove('drop');SFX.pop();buzz(25);
@@ -915,7 +916,7 @@ const rv=$('#rv'),rcv=$('#rcv'),rctx=rcv.getContext('2d');let revK=null,revItem=
 function showReveal(k,o){const K=KINDS[k];revK=K;rv.dataset.r=K.st.r;$('#rstars').textContent='★'.repeat(K.st.r);$('#rrare').textContent=RN[K.st.r];
  $('#rname').textContent=K.st.name+'の ギア';$('#rsub').textContent=K.sz.name+' ギア・はが '+K.n+'こ'+(K.st.fx==='music'?'。まわすと おとが なるよ♪':'');$('#rnew').hidden=!o.isNew;
  revItem=o.item&&freeItems().some(i=>i.id===o.item)?o.item:(freeItems(k)[0]||{}).id||null;
- $('#rwall').hidden=!revItem||ONLY;$('#ragain').hidden=!o.gacha||(SPL<=0&&(o.sp||ONLY||S.gp>=GMAX));$('#rclose').textContent=o.gacha?'とじる':'もどる';
+ $('#rwall').hidden=!revItem||ONLY;$('#ragain').hidden=!o.gacha||(SPL<=0&&(o.sp||ONLY||S.gp>=GMAX));$('#rclose').textContent=ONLY&&!spOn()?'ファミクエに もどる':o.gacha?'とじる':'もどる';
  Voice.say(K.st.name+'の ギア！'+(o.isNew?' あたらしいね！':''),2,true);rv.hidden=false;const d=Math.min(2,devicePixelRatio||1);rcv.width=rcv.height=200*d;revOn=true;revLast=performance.now();requestAnimationFrame(revLoop)}
 function revLoop(now){if(!revOn)return;const dt=Math.min(.05,(now-revLast)/1000);revLast=now;revA+=dt*1.2;const d=rcv.width/200,f=92/(M*revK.n/2+M*2.2);
  rctx.setTransform(1,0,0,1,0,0);rctx.clearRect(0,0,rcv.width,rcv.height);rctx.setTransform(d*f,0,0,d*f,rcv.width/2,rcv.height/2);rctx.rotate(revA);drawGear(rctx,revK.n,revK.st,d*f,false);

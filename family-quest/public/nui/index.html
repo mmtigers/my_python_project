@@ -100,6 +100,15 @@ $('cl').innerHTML=sort(C).map(k=>own.has(k)?`<button class="c ${w[C[k][1]]===k?'
 $('pl').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.cur=b.dataset.p;save();draw();hop();say(P[S.cur][0])};
 $('cl').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c,s=C[k][1],w=S.wear[S.cur];if(w[s]===k)delete w[s];else{w[s]=k;say(C[k][0]+'、かわいいね！')}save();draw();hop()};
 $('doll').onclick=()=>{hop();say(['ぎゅー！','だいすき！','あそぼう！'][Math.random()*3|0])};
+/* ---------- 音(歯車のガチャと同じく、音のファイルを使わず その場で作る) ---------- */
+let AC=null,out=null,nb=null;
+function au(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();out=AC.createGain();out.gain.value=1.6;out.connect(AC.destination)}if(AC.state!=='running')AC.resume().catch(()=>{});return AC}catch(e){return null}}
+function env(src,t,dur,g){const v=AC.createGain();v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.006);v.gain.exponentialRampToValueAtTime(.0001,t+dur);src.connect(v);v.connect(out)}
+function tone(f,at,dur,type,g,f2){if(!au())return;const t=AC.currentTime+at,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);env(o,t,dur,g);o.start(t);o.stop(t+dur+.03)}
+function noise(at,dur,freq,g){if(!au())return;if(!nb){nb=AC.createBuffer(1,Math.round(AC.sampleRate*.25),AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ const t=AC.currentTime+at,s=AC.createBufferSource(),q=AC.createBiquadFilter();s.buffer=nb;q.type='bandpass';q.frequency.value=freq;q.Q.value=3;s.connect(q);env(q,t,dur,g);s.start(t);s.stop(t+dur+.03)}
+const SFX={crank:()=>{for(let i=0;i<7;i++)noise(i*.12,.06,1400,.8)},drop:()=>{tone(160,0,.18,'triangle',.2,70);tone(1319,.12,.35,'sine',.1)},open:()=>{noise(0,.09,900,.35);tone(380,0,.22,'sine',.16,950)},
+ fan:r=>{const n=[[523,659,784],[523,659,784,1047],[523,659,784,1047,1319,1568,2093]][r];n.forEach((f,i)=>tone(f,.25+i*.09,.35,'triangle',.13));if(r===2)[1047,1319,1568].forEach(f=>tone(f,.95,1.2,'triangle',.07))}};
 /* ---------- ガチャ ---------- */
 let step='',waitT=0,spinT=0,got;const big=(e,l)=>`<button class="big" aria-label="${l}">${e}</button>`;
 const once=!CFG.play;// 遊べない時間は ガチャだけ ひいて もどる
@@ -108,10 +117,10 @@ $('gb').onclick=()=>{openG();say('ガチャを まわそう')};
 // まちきれずに あきらめた あとで とどいたら、画面が 空いていれば 見せ、ふさがっていれば だまって ふやす
 function drawn(k){const ok=GACHA.includes(k);if(step!=='w'&&!(ok&&step==='m')){if(ok&&!own.has(k)&&k!==got){left--;own.add(k);draw()}return}clearTimeout(waitT);
  if(!ok){step='m';$('ob').innerHTML=mach()+'<p>いまは ひけなかったよ。もういちど</p>'+big('👆','もういちど');say('いまは ひけなかったよ。もういちど やってみてね');return}
- got=k;step='o';setTimeout(()=>{step='c';$('ob').innerHTML=heart+'<p>なにが でるかな？</p>'+big('👆','あける');$('ob').firstElementChild.classList.add('pop')},Math.max(0,900-(performance.now()-spinT)))}
+ got=k;step='o';setTimeout(()=>{step='c';SFX.drop();$('ob').innerHTML=heart+'<p>なにが でるかな？</p>'+big('👆','あける');$('ob').firstElementChild.classList.add('pop')},Math.max(0,900-(performance.now()-spinT)))}
 $('ov').onclick=e=>{
- if(step==='m'){step='w';spinT=performance.now();$('ob').firstElementChild.classList.add('spin');waitT=setTimeout(()=>drawn(null),12000);send('draw')}
- else if(step==='c'){step='r';left--;own.add(got);const n=P[got]?P[got][0]:C[got][0];$('ob').innerHTML=(P[got]?doll(got):cloth(got))+`<p>${n}が きたよ！</p>`+big('🏠',once?'ファミクエに もどる':'おへやへ');$('ob').firstElementChild.classList.add('pop');say(n+'が きたよ！');if(P[got])S.cur=got;else S.wear[S.cur][C[got][1]]=got;save();draw()}
+ if(step==='m'){step='w';SFX.crank();spinT=performance.now();$('ob').firstElementChild.classList.add('spin');waitT=setTimeout(()=>drawn(null),12000);send('draw')}
+ else if(step==='c'){step='r';SFX.open();SFX.fan(1);left--;own.add(got);const n=P[got]?P[got][0]:C[got][0];$('ob').innerHTML=(P[got]?doll(got):cloth(got))+`<p>${n}が きたよ！</p>`+big('🏠',once?'ファミクエに もどる':'おへやへ');$('ob').firstElementChild.classList.add('pop');say(n+'が きたよ！');if(P[got])S.cur=got;else S.wear[S.cur][C[got][1]]=got;save();draw()}
  else if(step==='r'&&e.target.closest('.big')){step='';if(once&&left<=0)return leave();if(once)return openG();$('ov').classList.remove('on');hop();if(leftSec()<=0)sleep()}};
 /* ---------- 1日に遊べる時間 ---------- */
 const leftSec=()=>Math.max(0,CFG.limit+S.ex-S.ps),bar=()=>{$('tb').firstElementChild.style.width=leftSec()/(CFG.limit+S.ex)*100+'%'};

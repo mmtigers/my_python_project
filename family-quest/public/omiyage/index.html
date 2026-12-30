@@ -19,8 +19,8 @@ html,body{height:100%}body{font-family:"Hiragino Sans","Noto Sans JP",system-ui,
 button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0}
 button:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
 header{display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) 12px 8px}
-#bk{width:48px;height:48px;border-radius:50%;background:#fff;font-size:22px;flex:none}
-h1{font-size:18px}#cnt{font-size:13px;color:#6b5a50}
+#bk{min-height:48px;padding:0 14px 0 10px;border-radius:24px;background:#fff;font-size:15px;font-weight:700;flex:none;white-space:nowrap;position:relative;z-index:6}#bk span{font-size:20px;margin-right:4px}/* ガチャの画面の上にも出す。いつでも もどれるように */
+h1{font-size:18px;white-space:nowrap}@media(max-width:430px){header{gap:8px}h1{font-size:14px}#gb{padding:0 12px;font-size:14px}}#cnt{font-size:13px;color:#6b5a50}
 #gb{margin-left:auto;min-height:48px;padding:0 18px;border-radius:24px;background:#c2410c;color:#fff;font-weight:700}
 #gb[disabled]{background:#d9cbb5;color:#6b5a50;cursor:default}
 main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 10px max(10px,env(safe-area-inset-bottom));overflow-y:auto}
@@ -39,6 +39,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 10
 #ov{position:fixed;inset:0;background:rgba(40,28,20,.82);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;color:#fff;z-index:5}#ov.on{display:flex}
 #ov svg{width:min(62vw,42vh)}#ov p{max-width:24em;font-size:15px;line-height:1.6}#ov h2{font-size:26px}#ov .rar{padding:4px 16px;border-radius:14px;font-weight:700;background:#7c8794}#ov .rar.r{background:#2563eb}#ov .rar.s{background:#f5c02b;color:#3b2f2a}
 #ov .go{min-height:52px;padding:0 30px;border-radius:26px;background:#fff;color:#3b2f2a;font-weight:700;font-size:17px}
+#ov .go.sub{background:none;color:#fff;border:2px solid #fff}
 .pl{border-radius:28px;background:#fffdf8;padding:8px;line-height:0}.pl.r{box-shadow:0 0 0 6px #5b8def}.pl.s{box-shadow:0 0 0 6px #f5c02b,0 0 50px 14px rgba(245,192,43,.7)}
 .pop{animation:pop .45s cubic-bezier(.3,1.6,.6,1)}.spin{animation:sh .22s linear infinite}
 @keyframes pop{from{transform:scale(.3);opacity:0}}@keyframes sh{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
@@ -47,7 +48,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 10
 </style>
 </head>
 <body>
-<header><button id="bk" aria-label="ファミクエに もどる">🏠</button><div><h1>おみやげガチャ</h1><div id="cnt"></div></div><button id="gb"></button></header>
+<header><button id="bk" aria-label="ファミクエに もどる"><span aria-hidden="true">🏠</span>もどる</button><div><h1>おみやげガチャ</h1><div id="cnt"></div></div><button id="gb"></button></header>
 <main><div id="map"></div><section id="pn" aria-live="polite"><div id="ph"><button id="pv" aria-label="前の県">◀</button><h2></h2><button id="nx" aria-label="次の県">▶</button></div><div id="it"></div></section></main>
 <div id="ov" role="dialog" aria-modal="true" aria-label="ガチャ"></div>
 <script>
@@ -183,19 +184,29 @@ $('map').onclick=ev=>{const x=ev.target.closest('[data-i]');if(x){go(+x.dataset.
 $('pv').onclick=()=>go(cur-1);$('nx').onclick=()=>go(cur+1);
 $('it').onclick=ev=>{const x=ev.target.closest('[data-k]');if(x)show(x.dataset.k,'とじる')};
 /* ---------- ガチャ ---------- */
+/* ---------- 音(歯車のガチャと同じく、音のファイルを使わず その場で作る) ---------- */
+let AC=null,out=null,nb=null;
+function au(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();out=AC.createGain();out.gain.value=1.6;out.connect(AC.destination)}if(AC.state!=='running')AC.resume().catch(()=>{});return AC}catch(e){return null}}
+function env(src,t,dur,g){const v=AC.createGain();v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.006);v.gain.exponentialRampToValueAtTime(.0001,t+dur);src.connect(v);v.connect(out)}
+function tone(f,at,dur,type,g,f2){if(!au())return;const t=AC.currentTime+at,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);env(o,t,dur,g);o.start(t);o.stop(t+dur+.03)}
+function noise(at,dur,freq,g){if(!au())return;if(!nb){nb=AC.createBuffer(1,Math.round(AC.sampleRate*.25),AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ const t=AC.currentTime+at,s=AC.createBufferSource(),q=AC.createBiquadFilter();s.buffer=nb;q.type='bandpass';q.frequency.value=freq;q.Q.value=3;s.connect(q);env(q,t,dur,g);s.start(t);s.stop(t+dur+.03)}
+const SFX={crank:()=>{for(let i=0;i<7;i++)noise(i*.12,.06,1400,.8)},drop:()=>{tone(160,0,.18,'triangle',.2,70);tone(1319,.12,.35,'sine',.1)},open:()=>{noise(0,.09,900,.35);tone(380,0,.22,'sine',.16,950)},
+ fan:r=>{const n=[[523,659,784],[523,659,784,1047],[523,659,784,1047,1319,1568,2093]][r];n.forEach((f,i)=>tone(f,.25+i*.09,.35,'triangle',.13));if(r===2)[1047,1319,1568].forEach(f=>tone(f,.95,1.2,'triangle',.07))}};
 let step='',waitT=0,spinT=0,got;
 const open=h=>{$('ov').innerHTML=h;$('ov').classList.add('on');const x=$('ov').querySelector('.go');if(x)x.focus({preventScroll:true})};
 const btn=l=>`<button class="go">${l}</button>`;
-function show(k,l){const f=find(k);step='r';open(`<div class="pl pop ${f.r}">${pic(f.it)}</div><span class="rar ${f.r}">${RAR[f.r]}</span><h2>${f.it[0]}</h2><p>${ITEMS[f.i][2]}<br>${f.it[1]}</p>${btn(l)}`)}
+/* l はボタンの名前。無ければ引いた直後で、そのまま帰れるボタンも出す */
+function show(k,l){const f=find(k);step='r';open(`<div class="pl pop ${f.r}">${pic(f.it)}</div><span class="rar ${f.r}">${RAR[f.r]}</span><h2>${f.it[0]}</h2><p>${ITEMS[f.i][2]}<br>${f.it[1]}</p>${l?btn(l):'<button class="go hm">ファミクエに もどる</button><button class="go sub">図鑑を見る</button>'}`)}
 /* 待ちきれずにあきらめた後で届いたら、画面が空いていれば見せ、ふさがっていれば黙って図鑑に足す */
 function drawn(k){const ok=!!find(k);if(step!=='w'&&!(ok&&step==='m')){if(ok&&!own.has(k)&&k!==got){left--;own.add(k);draw()}return}clearTimeout(waitT);
  if(!ok){step='m';open(mach+'<p>いまは 引けませんでした。もう一度ためしてください</p>'+btn('もう一度')+'<button class="x">やめる</button>');return}
- got=k;step='o';setTimeout(()=>{step='c';open(`<div class="pop">${cap}</div>`+btn('あける'))},Math.max(0,900-(performance.now()-spinT)))}
-const spin=()=>{step='w';spinT=performance.now();open(`<div class="spin">${mach}</div>`);waitT=setTimeout(()=>drawn(null),12000);send('draw')};
+ got=k;step='o';setTimeout(()=>{step='c';SFX.drop();open(`<div class="pop">${cap}</div>`+btn('あける'))},Math.max(0,900-(performance.now()-spinT)))}
+const spin=()=>{step='w';SFX.crank();spinT=performance.now();open(`<div class="spin">${mach}</div>`);waitT=setTimeout(()=>drawn(null),12000);send('draw')};
 const close=()=>{step='';$('ov').classList.remove('on');draw()};
 $('gb').onclick=()=>{if(left>0&&!step)spin()};
-$('ov').onclick=ev=>{if(ev.target.closest('.x'))return close();
- if(step==='c'){left--;own.add(got);cur=find(got).i;draw();show(got,'図鑑を見る')}
+$('ov').onclick=ev=>{if(ev.target.closest('.x'))return close();if(ev.target.closest('.hm'))return leave();
+ if(step==='c'){left--;own.add(got);cur=find(got).i;draw();SFX.open();SFX.fan(R3.indexOf(find(got).r));show(got)}
  else if(step==='m'){if(ev.target.closest('.go'))spin()}
  else if(step==='r')close()};
 /* ---------- ファミクエに もどる ---------- */
