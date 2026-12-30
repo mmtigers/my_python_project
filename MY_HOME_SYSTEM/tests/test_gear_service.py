@@ -345,6 +345,7 @@ def test_plush_kinds_match_the_plush_app():
     listed = re.search(r"const GACHA=\[([^\]]+)\]", html)
     assert listed is not None
     assert re.findall(r"'(\w+)'", listed.group(1)) == list(PLUSH_KINDS)
+    assert len(PLUSH_KINDS) == len(set(PLUSH_KINDS)) == 61
     # 絵の定義が抜けていると、引いた瞬間に画面が止まる。
     drawn = set(re.findall(r"(\w+):\['[^']+','(?:#\w{6}|head|body|neck|back)'", html))
     assert set(PLUSH_KINDS) <= drawn

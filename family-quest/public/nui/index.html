@@ -63,10 +63,13 @@ const rope=(d,c,w)=>pa(d,'none',`stroke="#6b4a3a" stroke-width="${w+8}" stroke-l
 const puff=(x,y,rx,ry,n,r,c)=>{let a='',b='';for(let i=0;i<n;i++){const t=i/n*6.2832,X=(x+rx*Math.cos(t)).toFixed(1),Y=(y+ry*Math.sin(t)).toFixed(1);a+=el(X,Y,r,r,c,L);b+=el(X,Y,r-2,r-2,c)}return a+el(x,y,rx,ry,c)+b};// もこもこ
 /* ---------- ぬいぐるみ: [なまえ, からだの色, おなかの色] ---------- */
 const P={kuma:['くまさん','#d9a066','#f6dcb8'],usagi:['うさぎさん','#fbf0ea','#f9c6c9'],neko:['ねこさん','#f3c06b','#fff1d6'],inu:['わんちゃん','#f3e2c8','#fffaf0'],panda:['パンダさん','#fdfaf4','#ffffff'],hiyoko:['ひよこさん','#ffd95a','#fff0b0'],zou:['ぞうさん','#a9c4de','#d6e6f3'],
-risu:['りすさん','#cf8a50','#fbe6c8'],hitsuji:['ひつじさん','#fbe3cf','#fffaf2'],penguin:['ペンギンさん','#5d7fae','#fffdf8'],koala:['コアラさん','#b3b8c4','#e9ebf0'],kitsune:['きつねさん','#ee9a4d','#fffaf0'],hamster:['ハムスターさん','#f6d3a0','#fffaf2'],buta:['ぶたさん','#f9b9c2','#fdd9de'],lion:['ライオンさん','#f6c65f','#fff0c8'],unicorn:['ユニコーンさん','#fbf7ff','#f1e4fb']};
-const DARK={panda:'#5f5350'},FEET={hiyoko:'#f59a3c',penguin:'#f59a3c'},MANE=['#f7a8c4','#c3a6e8','#9fd3ea'];
+risu:['りすさん','#cf8a50','#fbe6c8'],hitsuji:['ひつじさん','#fbe3cf','#fffaf2'],penguin:['ペンギンさん','#5d7fae','#fffdf8'],koala:['コアラさん','#b3b8c4','#e9ebf0'],kitsune:['きつねさん','#ee9a4d','#fffaf0'],hamster:['ハムスターさん','#f6d3a0','#fffaf2'],buta:['ぶたさん','#f9b9c2','#fdd9de'],lion:['ライオンさん','#f6c65f','#fff0c8'],unicorn:['ユニコーンさん','#fbf7ff','#f1e4fb'],
+shirokuma:['しろくまさん','#fafcff','#dcebf5'],tora:['とらさん','#f9b24f','#fff3dc'],kaeru:['かえるさん','#93d272','#eaf8d5'],saru:['おさるさん','#b97f50','#fbe0c6'],ushi:['うしさん','#fffaf4','#fdeee6'],uma:['おうまさん','#c98d5a','#f5e0c6'],kirin:['きりんさん','#fad675','#fff3cd'],kaba:['かばさん','#b7a8d6','#ddd3ec'],koarikui:['こありくいさん','#f7e2bd','#fff6e4'],azarashi:['あざらしさん','#eef3f8','#ffffff'],harinezumi:['はりねずみさん','#fbe3c4','#fff6e8'],dragon:['ドラゴンの あかちゃん','#8fd6bb','#fff3c4']};
+const DARK={panda:'#5f5350',koarikui:'#6a5550'},FEET={hiyoko:'#f59a3c',penguin:'#f59a3c',ushi:'#8a6a5c',uma:'#7a4f36',kirin:'#a8683c'},MANE=['#f7a8c4','#c3a6e8','#9fd3ea'];
 const round=(a,b,x=72,y=62,r=30)=>two(s=>el(mx(s,x),y,r,r,G(a),L)+el(mx(s,x),y+3,r*.52,r*.52,b));
 const peak=(a,b)=>two(s=>pa(`M${mx(s,78)} 100Q${mx(s,86)} 32 ${mx(s,72)} 24 ${mx(s,46)} 28 ${mx(s,12)} 60Z`,G(a),L)+pa(`M${mx(s,66)} 74Q${mx(s,70)} 48 ${mx(s,64)} 43 ${mx(s,52)} 46 ${mx(s,36)} 62Z`,b));
+const side=(s,a,b)=>`<g transform="rotate(${s*18} ${mx(s,92)} 100)">${el(mx(s,98),98,28,16,G(a),L)+el(mx(s,100),99,16,8,b)}</g>`;// よこに たれた みみ
+const spike=(x,y,rx,ry,n,h,c)=>{let d='';for(let i=0;i<n*2;i++){const t=i/n*3.1416,q=i%2?h:0;d+=(i?'L':'M')+(x+(rx+q)*Math.cos(t)).toFixed(1)+' '+(y+(ry+q)*Math.sin(t)).toFixed(1)}return pa(d+'Z',G(c),L)};// とげとげ
 const ears={
 kuma:round,usagi:(a,b)=>two(s=>`<g transform="rotate(${s*9} ${mx(s,42)} 60)">${el(mx(s,42),24,23,60,G(a),L)+el(mx(s,42),28,11,42,b)}</g>`),
 neko:a=>peak(a,'#f8b9bd'),kitsune:a=>peak(a,'#fff1e0')+two(s=>pa(`M${mx(s,81)} 58Q${mx(s,82)} 32 ${mx(s,72)} 24 ${mx(s,60)} 25 ${mx(s,46)} 34 ${mx(s,66)} 40 ${mx(s,81)} 58Z`,'#7a4a34')),
@@ -78,13 +81,33 @@ penguin:()=>'',koala:(a)=>two(s=>puff(mx(s,84),84,21,21,9,13,a)+el(mx(s,82),88,1
 hamster:(a)=>round('#e6a765','#f8b9bd',62,58,23),
 buta:a=>two(s=>pa(`M${mx(s,78)} 82Q${mx(s,92)} 38 ${mx(s,82)} 26 ${mx(s,46)} 26 ${mx(s,24)} 54Z`,G(a),L)+pa(`M${mx(s,82)} 27Q${mx(s,84)} 54 ${mx(s,62)} 60 ${mx(s,52)} 44 ${mx(s,50)} 32Z`,'#f093a2')),
 lion:(a,b)=>puff(150,122,86,76,14,27,'#c97a3d')+round(a,b,68,64,24),
-unicorn:a=>pa('M72 66Q20 92 40 150 26 188 62 214 92 180 84 140Z',G(MANE[1]),L)+pa('M66 84Q30 116 52 160 44 184 66 200',"none",`stroke="${MANE[2]}" stroke-width="11" stroke-linecap="round"`)+two(s=>pa(`M${mx(s,66)} 80Q${mx(s,74)} 32 ${mx(s,60)} 22 ${mx(s,38)} 34 ${mx(s,30)} 60Z`,G(a),L)+pa(`M${mx(s,58)} 64Q${mx(s,62)} 44 ${mx(s,56)} 38 ${mx(s,46)} 46 ${mx(s,42)} 60Z`,'#f8b9bd'))};
+unicorn:a=>pa('M72 66Q20 92 40 150 26 188 62 214 92 180 84 140Z',G(MANE[1]),L)+pa('M66 84Q30 116 52 160 44 184 66 200',"none",`stroke="${MANE[2]}" stroke-width="11" stroke-linecap="round"`)+two(s=>pa(`M${mx(s,66)} 80Q${mx(s,74)} 32 ${mx(s,60)} 22 ${mx(s,38)} 34 ${mx(s,30)} 60Z`,G(a),L)+pa(`M${mx(s,58)} 64Q${mx(s,62)} 44 ${mx(s,56)} 38 ${mx(s,46)} 46 ${mx(s,42)} 60Z`,'#f8b9bd')),
+shirokuma:()=>round('#fafcff','#c9dcea'),tora:(a,b)=>round(a,b,68,60,28),kaeru:a=>two(s=>el(mx(s,56),78,31,31,G(a),L)),
+saru:(a,b)=>two(s=>el(mx(s,94),118,27,29,G(a),L)+el(mx(s,95),119,15,18,b)),
+ushi:a=>two(s=>pa(`M${mx(s,62)} 66Q${mx(s,88)} 54 ${mx(s,80)} 22 ${mx(s,58)} 26 ${mx(s,36)} 54Z`,G('#f3ddb0'),L)+side(s,a,'#f8b9bd')),
+uma:a=>pa('M150 30Q88 24 70 66 34 96 50 150 40 190 74 210 96 180 86 140Z',G('#6e4a38'),L)+two(s=>pa(`M${mx(s,68)} 80Q${mx(s,76)} 30 ${mx(s,60)} 18 ${mx(s,38)} 32 ${mx(s,30)} 60Z`,G(a),L)+pa(`M${mx(s,59)} 64Q${mx(s,63)} 42 ${mx(s,56)} 35 ${mx(s,46)} 44 ${mx(s,42)} 60Z`,'#f3c3b0')),
+kirin:a=>two(s=>pa(`M${mx(s,42)} 64 ${mx(s,36)} 12 ${mx(s,22)} 12 ${mx(s,20)} 60Z`,G(a),L)+el(mx(s,29),6,14,13,G('#a8683c'),L)+side(s,a,'#f7c9b0')),
+kaba:a=>two(s=>el(mx(s,62),54,20,20,G(a),L)+el(mx(s,62),56,10,10,'#f0b6cc')),
+koarikui:a=>two(s=>el(mx(s,76),66,22,24,G(a),L)+el(mx(s,76),68,11,13,'#d9a58c')),azarashi:()=>'',
+harinezumi:()=>spike(150,126,96,88,22,20,'#9a6a4a'),
+dragon:a=>two(s=>pa(`M${mx(s,54)} 66Q${mx(s,78)} 40 ${mx(s,66)} 4 ${mx(s,40)} 16 ${mx(s,30)} 54Z`,G('#fff0c0'),L)+pa(`M${mx(s,78)} 92 ${mx(s,128)} 72 ${mx(s,116)} 104 ${mx(s,130)} 128 ${mx(s,108)} 134 ${mx(s,104)} 154 ${mx(s,80)} 144Z`,G('#f7a8b8'),L))+pa('M130 54 136 22 150 38 164 22 170 54Z',G('#f7a8b8'),L)};
 // しっぽなど、からだの うしろ
 const tail={neko:a=>rope('M206 292Q262 288 256 236',mix(a,'#a0522d',.08),17),inu:()=>rope('M204 286Q244 276 246 244','#b57b4f',17),
 risu:a=>pa('M196 306Q270 326 284 262 296 196 250 184 214 180 216 212 240 214 236 242 230 268 196 270Z',G(a),L)+pa('M262 206Q276 232 264 266 252 292 228 296','none','stroke="#fbe6c8" stroke-width="9" stroke-linecap="round"'),
 kitsune:a=>pa('M198 304Q258 322 280 272 296 226 270 196 262 232 236 244 208 256 198 304Z',G(a),L)+pa('M270 196Q296 226 283 264 262 262 252 236 266 220 270 196Z','#fffaf0',L),
 lion:a=>rope('M206 294Q256 296 258 250',a,11)+pa('M258 254Q234 236 258 210 284 234 258 254Z',G('#c97a3d'),L),buta:()=>rope('M208 280Q236 288 238 270 236 256 226 264 224 280 250 272','#f9b9c2',6),
-unicorn:()=>pa('M200 296Q250 330 270 280 292 270 272 226 250 214 232 246 226 270 200 272Z',G(MANE[0]),L)+pa('M216 290Q256 296 260 244','none',`stroke="${MANE[2]}" stroke-width="10" stroke-linecap="round"`)};
+unicorn:()=>pa('M200 296Q250 330 270 280 292 270 272 226 250 214 232 246 226 270 200 272Z',G(MANE[0]),L)+pa('M216 290Q256 296 260 244','none',`stroke="${MANE[2]}" stroke-width="10" stroke-linecap="round"`),
+shirokuma:()=>el(212,298,15,14,G('#fafcff'),L),tora:a=>rope('M206 292Q262 288 256 232',a,17)+pa('M233 280 241 291M250 262 262 268M248 242 263 242','none','stroke="#7a4a2a" stroke-width="7" stroke-linecap="round"'),
+saru:a=>rope('M204 292Q262 300 262 250 256 218 236 230 230 246 244 250',a,11),ushi:()=>rope('M206 292Q254 290 252 244','#fffaf4',8)+el(252,236,12,17,G('#8a6a5c'),L),
+uma:()=>pa('M200 290Q234 262 262 284 282 310 262 336 246 326 236 306 216 312 200 290Z',G('#6e4a38'),L),kirin:a=>rope('M206 292Q252 290 252 248',a,8)+el(252,240,11,16,G('#a8683c'),L),
+kaba:a=>rope('M208 286Q228 284 232 268',a,9),koarikui:a=>pa('M196 306Q262 330 278 268 284 232 262 218 246 250 224 262Z',G(a),L),
+azarashi:a=>pa('M204 300Q236 282 262 262 270 284 254 296 272 304 268 322 236 326 204 316Z',G(a),L),harinezumi:()=>spike(150,256,68,66,18,17,'#9a6a4a'),
+dragon:a=>two(s=>pa(`M${mx(s,40)} 236 ${mx(s,96)} 186 ${mx(s,128)} 206 ${mx(s,112)} 222 ${mx(s,118)} 244 ${mx(s,94)} 244 ${mx(s,84)} 264 ${mx(s,44)} 258Z`,G('#c9ecdf'),L))+pa('M198 300Q244 324 262 288L250 284 274 262 286 294 274 292Q258 338 196 318Z',G(a),L)};
+// からだの もよう(服の下)
+const pat={koarikui:()=>pa('M112 208Q150 222 188 208 214 226 213 262L190 300Q184 262 170 250H130Q116 262 110 300L87 262Q86 226 112 208Z',G('#6a5550'),L),
+kirin:()=>[[100,238,10],[200,240,11],[98,274,8],[204,278,9]].map(([x,y,r])=>el(x,y,r,r*.8,'#c98a4a')).join(''),ushi:()=>el(196,240,15,20,'#8a6a5c')+el(100,284,11,15,'#8a6a5c'),
+tora:()=>two(s=>pa(`M${mx(s,62)} 246 ${mx(s,44)} 250M${mx(s,63)} 270 ${mx(s,44)} 270`,'none','stroke="#7a4a2a" stroke-width="7" stroke-linecap="round"'))};
+const EYE={kaeru:[54,91],kaba:[32,110],ushi:[33,116],koarikui:[38,122]};
 const muz=b=>el(150,150,33,23,G(b)),line=`fill="none" ${L}`;
 const whisk=two(s=>`<path d="M${mx(s,72)} 141 ${mx(s,96)} 136M${mx(s,72)} 153 ${mx(s,96)} 156" ${line} stroke-width="3"/>`);
 const face={
@@ -97,13 +120,30 @@ penguin:b=>pa('M150 86Q126 58 98 80 70 108 92 152 116 192 150 192 184 192 208 15
 kitsune:b=>two(s=>pa(`M150 128Q${mx(s,34)} 128 ${mx(s,86)} 116 ${mx(s,88)} 168 ${mx(s,40)} 190 ${mx(s,18)} 197 150 197Z`,b)),
 hamster:b=>pa('M62 118Q60 54 122 46 144 60 146 96 150 104 154 96 156 60 178 46 240 54 238 118 216 104 196 118H104Q84 104 62 118Z','#e6a765')+two(s=>el(mx(s,42),154,38,30,b))+el(150,150,26,24,b),
 buta:()=>'',lion:muz,
-unicorn:b=>el(150,160,46,30,G('#fde3ec'))+pa('M136 60 150 -34 164 60Z',G('#ffd34d'),L)+`<path d="M141 32 158 22M138 50 162 36M146 8 154 2" stroke="#d99a2e" stroke-width="4" stroke-linecap="round"/>`+pa('M104 56Q124 30 152 50 178 42 186 66 164 62 154 78 136 66 122 84 116 64 104 56Z',G(MANE[0]),L)};
+unicorn:b=>el(150,160,46,30,G('#fde3ec'))+pa('M136 60 150 -34 164 60Z',G('#ffd34d'),L)+`<path d="M141 32 158 22M138 50 162 36M146 8 154 2" stroke="#d99a2e" stroke-width="4" stroke-linecap="round"/>`+pa('M104 56Q124 30 152 50 178 42 186 66 164 62 154 78 136 66 122 84 116 64 104 56Z',G(MANE[0]),L),
+shirokuma:b=>muz(b),tora:b=>pa('M150 48V76M130 50 135 70M170 50 165 70M66 116 86 120M64 140 82 140M234 116 214 120M236 140 218 140','none','stroke="#7a4a2a" stroke-width="8" stroke-linecap="round"')+muz(b),
+kaeru:a=>two(s=>el(mx(s,55),82,25,25,'#93d272')+el(mx(s,54),90,20,20,'#fff','stroke="#6b4a3a" stroke-width="3"')),
+saru:b=>pa('M150 88Q126 64 100 84 80 108 94 142 104 188 150 190 196 188 206 142 220 108 200 84 174 64 150 88Z',G(b)),
+ushi:()=>pa('M178 50Q226 58 234 108 224 150 190 146 162 126 166 88 164 62 178 50Z','#8a6a5c')+el(150,164,50,30,G('#f9bcc4'),L),
+uma:b=>pa('M141 62Q150 50 159 62L166 146H134Z','#fff6ea')+el(150,164,48,30,G(b))+pa('M112 50Q132 22 168 36 190 46 178 72 164 60 156 82 142 64 128 80 122 60 112 50Z',G('#6e4a38'),L),
+kirin:b=>[[92,84,12],[210,86,13],[150,62,11],[78,148,8],[224,150,8],[122,58,6],[184,64,7]].map(([x,y,r])=>el(x,y,r,r*.85,'#c98a4a')).join('')+el(150,164,48,29,G(b)),
+kaba:b=>el(150,168,68,37,G(b),L),koarikui:()=>two(s=>pa(`M${mx(s,12)} 116Q${mx(s,34)} 92 ${mx(s,82)} 92 ${mx(s,88)} 116 ${mx(s,62)} 134 ${mx(s,36)} 152 ${mx(s,12)} 116Z`,'#8f756b')),
+azarashi:()=>el(126,68,8,6,'#c3cedb')+el(152,58,9,6,'#c3cedb')+el(176,70,7,5,'#c3cedb')+two(s=>el(mx(s,30),96,7,5,'#8f9bab')),
+harinezumi:()=>pa('M58 124Q62 52 150 40 238 52 242 124L222 104 212 118 196 90 182 108 166 82 150 102 134 82 118 108 104 90 88 118 78 104Z',G('#9a6a4a'),L)+two(s=>el(mx(s,72),92,15,15,G('#fbe3c4'),L)+el(mx(s,72),93,7,7,'#f8b9bd')),
+dragon:b=>el(150,162,46,27,G(b))};
 const mouth=(y,c,r=10)=>pa(`M${150-r} ${y}Q150 ${y-r*.6} ${150+r} ${y} ${150+r*.7} ${y+r*.9} 150 ${y+r*.9} ${150-r*.7} ${y+r*.9} ${150-r} ${y}Z`,c)+`<path d="M150 ${y+8}V${y+14}M137 ${y+14}Q143 ${y+24} 150 ${y+15} 157 ${y+24} 163 ${y+14}" ${line} stroke-width="3.5"/>`;
 const beak=pa('M130 143Q150 124 170 143 150 166 130 143Z',G('#f59a3c'),L)+pa('M134 143Q150 150 166 143','none','stroke="#6b4a3a" stroke-width="3" stroke-linecap="round"');
 const nose=k=>k==='hiyoko'||k==='penguin'?beak:k==='zou'?rope('M150 140Q146 176 160 186 176 192 182 176','#b6cde4',22)+`<path d="M142 158 157 156M145 172 159 167" stroke="#8aa9c8" stroke-width="3" stroke-linecap="round"/>`
  :k==='koala'?el(150,142,15,21,G('#5f5560'),L)+el(145,133,4,6,'#fff','opacity=".5"')+`<path d="M138 172Q150 182 162 172" ${line} stroke-width="3.5"/>`
  :k==='buta'?el(150,146,27,19,G('#f39aa8'),L)+el(141,146,4.5,7,'#a8505e')+el(159,146,4.5,7,'#a8505e')+`<path d="M140 174Q150 182 160 174" ${line} stroke-width="3.5"/>`
  :k==='unicorn'?el(136,154,3.5,4.5,'#c98aa0')+el(164,154,3.5,4.5,'#c98aa0')+`<path d="M138 168Q150 179 162 168" ${line} stroke-width="3.5"/>`
+ :k==='kaeru'?`<path d="M104 142Q150 184 196 142" ${line} stroke-width="4.5"/>`+el(144,126,2.5,3,'#4f8a3a')+el(156,126,2.5,3,'#4f8a3a')
+ :k==='saru'?el(144,146,3,4,'#8a5a40')+el(156,146,3,4,'#8a5a40')+`<path d="M126 162Q150 184 174 162" ${line} stroke-width="4"/>`
+ :/^(ushi|uma|kirin)$/.test(k)?el(134,157,4,6,'#a8685c')+el(166,157,4,6,'#a8685c')+`<path d="M136 174Q150 186 164 174" ${line} stroke-width="3.5"/>`
+ :k==='kaba'?el(128,150,5,7,'#7d6b9e')+el(172,150,5,7,'#7d6b9e')+`<path d="M132 180V192H143V182M168 180V192H157V182" fill="#fff" ${L} stroke-width="2.5"/><path d="M106 172Q150 190 194 172" ${line} stroke-width="4"/>`
+ :k==='koarikui'?pa('M134 122Q132 150 136 184 150 202 164 184 168 150 166 122Z',G('#f7e2bd'))+pa('M133 142Q132 164 136 184 150 202 164 184 168 164 167 142','none',L)+el(150,186,10,8,G('#4d3c38'),L)
+ :k==='azarashi'?two(s=>el(mx(s,16),160,20,16,G('#ffffff'),'stroke="#b9c5d2" stroke-width="2.5"')+[[12,158],[20,163],[24,155]].map(([x,y])=>el(mx(s,x),y,1.8,1.8,'#8f9bab')).join(''))+el(150,147,11,8,G('#4d4a55'),L)
+ :k==='dragon'?el(138,152,3.5,4.5,'#5aa88a')+el(162,152,3.5,4.5,'#5aa88a')+pa('M164 172 170 184 176 169Z','#fff','stroke="#6b4a3a" stroke-width="2.5" stroke-linejoin="round"')+`<path d="M124 166Q150 184 178 166" ${line} stroke-width="3.5"/>`
  :(k==='risu'||k==='hamster'?`<path d="M144 156H156V166Q150 169 144 166Z" fill="#fff" ${L} stroke-width="2.5"/>`:'')+mouth(140,/usagi|neko|hitsuji|hamster/.test(k)?'#ef8f97':'#5a3d33');
 /* ---------- 服: [なまえ, ばしょ, うしろ, まえ, そで, たなの絵(ふつうの向きだと分かりにくいもの)] ---------- */
 const sleeve=(f,d='M65 262Q60 204 86 204 112 204 107 262 86 270 65 262Z',o='')=>`<g transform="rotate(32 86 244)">${pa(d,f,L)}${o}</g><g transform="translate(300) scale(-1 1) rotate(32 86 244)">${pa(d,f,L)}${o}</g>`;
@@ -115,6 +155,10 @@ const wing=s=>pa(`M${mx(s,30)} 238Q${mx(s,118)} 138 ${mx(s,141)} 206 ${mx(s,146)
 const frill=(d,c='#fff',w=6)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const bow=(x,y,z,c)=>`<g transform="translate(${x} ${y}) scale(${z})">${pa('M0 0-46-26Q-60 0-44 26ZM0 0 46-26Q60 0 44 26Z',G(c),L)}<path d="M-14-3-32-9M-14 5-30 11M14-3 32-9M14 5 30 11" stroke="${mix(c,'#6b2030',.35)}" stroke-width="3.5" stroke-linecap="round"/>${el(0,0,13,14,G(mix(c,'#ffffff',.25)),L)}</g>`;
 const HEM='M68 298Q82 286 95 304 109 292 123 310 137 298 150 313 163 298 177 310 191 292 205 304 218 286 232 298';
+// 服の形で切りぬいて もようを入れ、ふちを描き直す
+$('gd').insertAdjacentHTML('beforeend',`<clipPath id="cS"><path d="${SHIRT}"/></clipPath><clipPath id="cG"><path d="${GOWN}"/></clipPath>`);
+const cut=(id,d,c,o)=>pa(d,G(c))+`<g clip-path="url(#${id})">${o}</g>`+pa(d,'none',L);
+const heart=(x,y,z,c,o='')=>`<path transform="translate(${x} ${y}) scale(${z})" d="M0 10Q-16-2-9-9-3-13 0-5 3-13 9-9 16-2 0 10Z" fill="${c}" ${o}/>`;
 const C={
 ribbon:['リボン','head','',bow(150,50,1,'#ef6b7b')],
 crown:['かんむり','head','',pa('M102 64 94 16 126 38 150 2 174 38 206 16 198 64Q150 76 102 64Z',G('#ffcf3f'),L)+frill('M106 56Q150 67 194 56','#fff3bf',5)+el(150,40,8,10,G('#ef5b72'),'stroke="#6b4a3a" stroke-width="2"')+el(120,46,6,6,G('#59b7c9'))+el(180,46,6,6,G('#59b7c9'))+[[94,14],[150,1],[206,14]].map(([x,y])=>el(x,y,7,7,G('#ffe58a'),L)).join('')],
@@ -136,16 +180,35 @@ bowtie:['ちょうネクタイ','neck','',bow(150,214,.72,'#4f86c6')+[[128,206],
 randoseru:['ランドセル','back',pa('M66 206Q66 190 84 190H216Q234 190 234 206V296Q234 310 220 310H80Q66 310 66 296Z',G('#e0505a'),L),two(s=>pa(`M${mx(s,24)} 204 ${mx(s,40)} 204Q${mx(s,54)} 240 ${mx(s,52)} 284L${mx(s,38)} 286Q${mx(s,40)} 242 ${mx(s,24)} 204Z`,G('#e0505a'),L)),'',
  pa('M78 20Q100-2 122 20','none',`stroke="#6b4a3a" stroke-width="9" stroke-linecap="round"`)+pa('M34 44Q34 20 58 20H142Q166 20 166 44V160Q166 178 148 178H52Q34 178 34 160Z',G('#e0505a'),L)+pa('M28 50Q28 18 60 18H140Q172 18 172 50V122Q172 140 154 140H46Q28 140 28 122Z',G('#ea6068'),L)+frill('M40 52Q40 30 62 30H138Q160 30 160 52V116Q160 128 148 128H52Q40 128 40 116Z','#ffc2c4',3)+pa('M88 132H112V160H88Z',G('#ffcf5a'),L)+star(100,78,20,'#ffdc62',L)],
 cape:['マント','back',pa('M112 200Q150 186 188 200 236 238 262 314 232 304 214 326 184 310 150 328 116 310 86 326 68 304 38 314 64 238 112 200Z',G('#8a6bc9'),L)+star(66,288,8,'#ffe07a')+star(234,288,8,'#ffe07a'),pa('M106 204Q150 232 194 204L198 214Q150 246 102 214Z',G('#ffcf5a'),L)+star(150,230,13,G('#ef5b72'),L),'',
- pa('M70 24Q100 12 130 24 172 74 188 172 162 160 146 182 122 166 100 184 78 166 54 182 38 160 12 172 28 74 70 24Z',G('#8a6bc9'),L)+[[60,112],[140,112],[100,82],[100,140]].map(([x,y])=>star(x,y,11,'#ffe07a')).join('')+pa('M66 22Q100 40 134 22L138 36Q100 56 62 36Z',G('#ffcf5a'),L)+star(100,42,14,G('#ef5b72'),L)]};
-const doll=(k,w={})=>{const [,a,b]=P[k],dk=DARK[k]||a,g=s=>w[s]&&C[w[s]]||['','','','',''],wool=k==='hitsuji';
+ pa('M70 24Q100 12 130 24 172 74 188 172 162 160 146 182 122 166 100 184 78 166 54 182 38 160 12 172 28 74 70 24Z',G('#8a6bc9'),L)+[[60,112],[140,112],[100,82],[100,140]].map(([x,y])=>star(x,y,11,'#ffe07a')).join('')+pa('M66 22Q100 40 134 22L138 36Q100 56 62 36Z',G('#ffcf5a'),L)+star(100,42,14,G('#ef5b72'),L)],
+niji:['にじいろの ドレス','body','',cut('cG',GOWN,'#ffffff',['#f58f9f','#fbb870','#fde27a','#9bdc9a','#8fcbf0','#c3a6e8'].map((c,i)=>frill(`M40 ${219+i*19}Q150 ${239+i*19} 260 ${219+i*19}`,c,20)).join(''))+frill(HEM)+bow(150,218,.36,'#ffffff')+[[112,262],[186,252],[140,292],[204,288]].map(([x,y])=>star(x,y,6,'#fff')).join(''),sleeve(G('#f58f9f'),'M62 236Q56 202 86 202 116 202 110 236 86 248 62 236Z')],
+shiro:['しろい ドレス','body','',pa(GOWN,G('#fffdfb'),L)+pa('M96 254Q150 272 204 254L238 302Q220 318 204 312 190 326 170 318 150 332 130 318 110 326 96 312 80 318 62 302Z',G('#f4eefc'),L)+frill('M94 252Q150 270 206 252','#f3cf76',8)+[[104,290],[150,298],[196,290]].map(([x,y])=>star(x,y,8,'#f3cf76')).join('')+frill('M122 222Q150 238 178 222','#d8cdea',4)+flower(150,262,8,'#f8a5c0'),sleeve(G('#fffdfb'),'M62 236Q56 202 86 202 116 202 110 236 86 248 62 236Z')],
+sailor:['セーラーふく','body','',pa('M92 262Q150 276 208 262L234 300Q150 336 66 300Z',G('#4f6fae'),L)+frill('M112 276 102 308M136 280 132 318M164 280 168 318M188 276 198 308','#38518a',4)+pa('M110 204Q150 224 190 204 212 226 212 268 150 286 88 268 88 226 110 204Z',G('#ffffff'),L)+pa('M106 204Q150 224 194 204L204 224 150 256 96 224Z',G('#4f6fae'),L)+frill('M106 223 150 247 194 223','#fff',3.5)+bow(150,254,.5,'#ef5b72'),sleeve(G('#ffffff'),undefined,frill('M66 258Q86 266 106 256','#4f6fae',6))],
+apron:['エプロン','body','',pa(GOWN,G('#f9c86a'),L)+[[88,276],[216,282],[78,298],[100,240],[202,240]].map(([x,y])=>el(x,y,4.5,4.5,'#fff')).join('')+pa('M122 222H178V254Q206 262 208 302 150 324 92 302 94 262 122 254Z',G('#ffffff'),L)+frill('M96 304Q108 294 120 310 134 298 150 314 166 298 180 310 192 294 204 304','#fbd0d8',6)+frill('M124 222 114 206M176 222 186 206M94 256Q150 270 206 256','#ef7d8d',7)+heart(150,238,1,'#ef5b72')+pa('M128 274H172V290Q150 304 128 290Z','#fde3e8','stroke="#6b4a3a" stroke-width="3" stroke-linejoin="round"'),sleeve(G('#f9c86a'),'M62 236Q56 202 86 202 116 202 110 236 86 248 62 236Z')],
+santa:['サンタさんの ふく','body','',pa(SHIRT,G('#e5484d'),L)+rope('M96 304Q150 326 204 304','#fff',13)+rope('M150 222V312','#fff',11)+pa('M85 262Q150 280 215 262L216 280Q150 298 84 280Z','#5a4038',L)+`<rect x="134" y="264" width="32" height="26" rx="5" fill="${G('#ffcf3f')}" ${L}/><rect x="143" y="271" width="14" height="12" rx="2" fill="#5a4038"/>`+rope('M106 208Q150 232 194 208','#fff',14),sleeve(G('#e5484d'),undefined,rope('M70 258Q86 266 102 257','#fff',10))],
+check:['チェックの ワンピース','body','',cut('cG',GOWN,'#f28f9b',[88,118,148,178,208].map(x=>`<path d="M${150+(x-148)*.8} 200 ${150+(x-148)*1.35} 330" stroke="#fff" stroke-width="9" opacity=".55"/>`).join('')+[232,262,292].map(y=>frill(`M50 ${y-10}Q150 ${y+12} 250 ${y-10}`,'#ffffff',9).replace('/>',' opacity=".55"/>')).join('')+[103,133,163,193].map(x=>`<path d="M${150+(x-148)*.8} 200 ${150+(x-148)*1.35} 330" stroke="#c9495c" stroke-width="3"/>`).join('')+[247,277].map(y=>frill(`M50 ${y-10}Q150 ${y+12} 250 ${y-10}`,'#c9495c',3)).join(''))+pa('M112 204Q150 224 188 204 190 222 168 228L150 220 132 228Q110 222 112 204Z','#fff',L)+btn([242,262],'#fff'),sleeve(G('#f28f9b'),'M62 236Q56 202 86 202 116 202 110 236 86 248 62 236Z')],
+sweater:['ハートの セーター','body','',cut('cS',SHIRT,'#7cc4b8',frill('M80 296Q150 324 220 296','#5a9f94',16)+[96,112,128,144,160,176,192,206].map(x=>`<path d="M${x} 292V326" stroke="#7cc4b8" stroke-width="4"/>`).join('')+frill('M80 232Q150 250 220 232M80 286Q150 306 220 286','#fff',5)+[104,196].map(x=>heart(x,264,.9,'#fff')).join(''))+heart(150,266,1.9,'#ef6b7b','stroke="#6b4a3a" stroke-width="2"')+rope('M114 208Q150 230 186 208','#a5dcd3',13),sleeve(G('#7cc4b8'),undefined,frill('M67 258Q86 267 105 256','#fff',7))],
+tiara:['ティアラ','head','',pa('M88 70Q92 40 106 30L122 48Q132 14 150-10 168 14 178 48L194 30Q208 40 212 70 150 44 88 70Z',G('#fff3c9'),L)+frill('M92 66Q150 40 208 66','#f3c14f',7)+pa('M150 6 163 26 150 44 137 26Z',G('#f58fc0'),'stroke="#6b4a3a" stroke-width="3" stroke-linejoin="round"')+el(118,54,6,6,G('#7cc4ea'),'stroke="#6b4a3a" stroke-width="2.5"')+el(182,54,6,6,G('#7cc4ea'),'stroke="#6b4a3a" stroke-width="2.5"')+[[106,28],[150,-12],[194,28]].map(([x,y])=>el(x,y,6.5,6.5,G('#ffffff'),'stroke="#6b4a3a" stroke-width="3"')).join('')],
+nekomimi:['ねこみみ','head','',rope('M70 84Q90 36 150 34 210 36 230 84','#5f5350',7)+two(s=>pa(`M${mx(s,76)} 62Q${mx(s,84)} 0 ${mx(s,70)}-14 ${mx(s,46)}-6 ${mx(s,20)} 38 ${mx(s,46)} 38 ${mx(s,76)} 62Z`,G('#5f5350'),L)+pa(`M${mx(s,66)} 44Q${mx(s,71)} 12 ${mx(s,63)} 4 ${mx(s,49)} 10 ${mx(s,36)} 32 ${mx(s,52)} 34 ${mx(s,66)} 44Z`,'#f8a9b8'))+bow(94,56,.3,'#ef5b72')],
+santahat:['サンタさんの ぼうし','head','',pa('M88 56Q96-16 162-18 226-14 244 48 226 40 208 18 212 42 210 58 150 40 88 56Z',G('#e5484d'),L)+frill('M176 4Q196 6 208 18','#b4343a',5)+el(236,52,16,16,G('#fffdf8'),L)+rope('M88 66Q150 38 212 66','#fffdf8',22)],
+cook:['コックさんの ぼうし','head','',pa('M100 60 96 30Q62 26 70 0 84-20 108-12 122-32 150-26 180-32 192-12 218-20 230 0 236 28 204 30L200 60Q150 44 100 60Z',G('#fffefb'),L)+frill('M126 34 122 14M150 30V8M174 34 178 14','#d9d2cc',5)+pa('M98 48Q150 30 202 48L201 70Q150 52 99 70Z',G('#fffefb'),L)],
+katyusha:['おはなの カチューシャ','head','',rope('M68 88Q86 34 150 32 214 34 232 88','#f58fae',9)+bow(108,38,.62,'#f58fae')+[[196,44,'#fff'],[216,62,'#fff3b0']].map(([x,y,c])=>flower(x,y,8,c)).join('')],
+witch:['まほうつかいの ぼうし','head','',pa('M92 56Q118 22 130-12 150-30 196-26 186-18 180-8 186 26 208 56 150 74 92 56Z',G('#7a5fc0'),L)+el(150,60,106,20,G('#7a5fc0'),L)+pa('M97 48Q150 68 203 48L208 58Q150 76 92 58Z',G('#ffcf5a'),L)+star(150,24,15,'#ffe07a','stroke="#6b4a3a" stroke-width="2.5"')+star(176,38,6,'#ffe07a')+star(130,40,6,'#ffe07a')],
+lei:['おはなの くびかざり','neck','',rope('M96 200Q104 246 150 252 196 246 204 200','#7cc46a',5)+[[96,206,'#f8a5c0'],[106,226,'#fff'],[126,242,'#ffd35a'],[150,249,'#f27a9a'],[174,242,'#c9a9ee'],[194,226,'#fff'],[204,206,'#f8a5c0']].map(([x,y,c])=>flower(x,y,8.5,c)).join('')],
+suzu:['すずの くびわ','neck','',rope('M94 200Q150 232 206 200','#ef5b72',12)+el(150,236,19,18,G('#ffcf3f'),L)+frill('M133 234Q150 242 167 234','#6b4a3a',3)+el(150,244,4,4,'#6b4a3a')+frill('M150 246V253','#6b4a3a',3)+el(143,227,5,3,'#fff','opacity=".7"')],
+scarf:['スカーフ','neck','',pa('M150 222 126 284 148 274 160 290 170 226Z',G('#59b7c9'),L)+pa('M150 222 176 276 188 262 206 268 172 216Z',G('#59b7c9'),L)+pa('M92 194Q150 224 208 194L204 216Q150 244 96 216Z',G('#59b7c9'),L)+el(154,226,15,13,G('#7fd0de'),L)+[[112,212],[132,220],[180,218],[146,256],[186,250]].map(([x,y])=>el(x,y,3.5,3.5,'#fff')).join('')],
+chou:['ちょうちょの はね','back',two(s=>pa(`M${mx(s,24)} 244Q${mx(s,70)} 150 ${mx(s,132)} 172 ${mx(s,156)} 212 ${mx(s,112)} 248 ${mx(s,60)} 262 ${mx(s,24)} 244Z`,G('#f9a24f'),L)+pa(`M${mx(s,26)} 254Q${mx(s,96)} 246 ${mx(s,116)} 280 ${mx(s,110)} 326 ${mx(s,72)} 318 ${mx(s,40)} 296 ${mx(s,26)} 254Z`,G('#f7c45a'),L)+el(mx(s,112),206,16,18,'#fff3c0','stroke="#6b4a3a" stroke-width="3"')+el(mx(s,112),206,7,8,'#6f9fe0')+el(mx(s,84),286,11,13,'#fff3c0','stroke="#6b4a3a" stroke-width="3"')+el(mx(s,136),186,4,4,'#fff')+el(mx(s,100),312,4,4,'#fff')),''],
+rucksack:['くまさんの リュック','back',two(s=>el(mx(s,62),208,17,17,G('#c98d5a'),L))+pa('M70 222Q72 200 98 200H202Q228 200 230 222V292Q230 312 208 312H92Q70 312 70 292Z',G('#c98d5a'),L),two(s=>pa(`M${mx(s,24)} 204 ${mx(s,40)} 204Q${mx(s,54)} 240 ${mx(s,52)} 284L${mx(s,38)} 286Q${mx(s,40)} 242 ${mx(s,24)} 204Z`,G('#8fc9e8'),L)),'',
+ pa('M80 22Q100 2 120 22','none',`stroke="#6b4a3a" stroke-width="9" stroke-linecap="round"`)+el(46,34,22,22,G('#c98d5a'),L)+el(154,34,22,22,G('#c98d5a'),L)+el(46,36,11,11,'#f6dcb8')+el(154,36,11,11,'#f6dcb8')+pa('M30 78Q32 24 100 24 168 24 170 78V148Q170 178 142 178H58Q30 178 30 148Z',G('#c98d5a'),L)+el(74,76,8,9.5,'#3d2a24')+el(126,76,8,9.5,'#3d2a24')+el(77,72,3,3,'#fff')+el(129,72,3,3,'#fff')+el(100,98,24,17,'#f6dcb8')+el(100,92,7,5,'#5a3d33')+frill('M88 101Q94 109 100 101 106 109 112 101','#6b4a3a',3.5)+pa('M54 128H146V150Q146 164 130 164H70Q54 164 54 150Z',G('#f6dcb8'),L)+heart(100,146,1,'#ef6b7b')]};
+const doll=(k,w={})=>{const [,a,b]=P[k],dk=DARK[k]||a,g=s=>w[s]&&C[w[s]]||['','','','',''],wool=k==='hitsuji',[ex,ey]=EYE[k]||[32,124];
 return `<svg viewBox="0 -44 300 396" aria-hidden="true">${el(150,340,96,10,'#6b4a3a','opacity=".14"')}${g('back')[2]}${tail[k]?tail[k](a):''}
 ${two(s=>el(mx(s,38),316,30,25,G(FEET[k]||dk),L)+(FEET[k]?'':el(mx(s,38),322,14,10,k==='panda'?'#8a7b77':'#f8b9bd','opacity=".85"')))}
-${wool?puff(150,258,50,50,12,17,'#fffdf8'):el(150,258,64,64,G(a),L)+(k==='penguin'?el(150,262,48,54,G(b)):el(150,268,39,42,G(b)))}
+${wool?puff(150,258,50,50,12,17,'#fffdf8'):el(150,258,64,64,G(a),L)+(k==='penguin'?el(150,262,48,54,G(b)):el(150,268,39,42,G(b)))}${pat[k]?pat[k]():''}
 ${g('body')[3]}${g('back')[3]}
 ${two(s=>el(mx(s,64),244,19,36,G(dk),`${L} transform="rotate(${-s*32} ${mx(s,64)} 244)"`))}${g('body')[4]||''}
 ${ears[k](a,b)}${el(150,122,90,78,G(a),L)}${el(112,70,26,10,'#fff','opacity=".32" transform="rotate(-26 112 70)"')}${face[k](b)}
-${two(s=>(k==='panda'?el(mx(s,32),124,14,16,'#fff'):'')+el(mx(s,32),124,11.5,13.5,'#3d2a24')+el(mx(s,32)+4,118,4.4,4.4,'#fff')+el(mx(s,32)-4,130,2.2,2.2,'#fff','opacity=".8"')+el(mx(s,62),149,14,8.5,'#f58f8f','opacity=".5"'))}
-${nose(k)}${g('neck')[3]}${g('head')[3]}</svg>`};
+${two(s=>(/^(panda|koarikui)$/.test(k)?el(mx(s,ex),ey,14,16,'#fff'):'')+el(mx(s,ex),ey,11.5,13.5,'#3d2a24')+el(mx(s,ex)+4,ey-6,4.4,4.4,'#fff')+el(mx(s,ex)-4,ey+6,2.2,2.2,'#fff','opacity=".8"')+el(mx(s,62),149,14,8.5,'#f58f8f','opacity=".5"'))}
+${nose(k)}${g('neck')[3]}${k==='kaeru'?`<g transform="translate(0 -12)">${g('head')[3]}</g>`:g('head')[3]}</svg>`};
 const vb={head:'44 -28 212 118',body:'40 188 220 148',neck:'78 180 146 114',back:'0 166 300 166'};
 const cloth=k=>C[k][5]?`<svg viewBox="0 0 200 196" aria-hidden="true">${C[k][5]}</svg>`:`<svg viewBox="${vb[C[k][1]]}" aria-hidden="true">${C[k][2]}${C[k][3]}${C[k][4]||''}</svg>`;
 /* ---------- ガチャの きかいと カプセル ---------- */
@@ -161,7 +224,10 @@ ${pa('M74 20Q100 4 126 20L122 8Q100-8 78 8Z',G('#ffcf3f'),L)}${pa('M100 14Q82 0 
 const ball=c=>`<svg viewBox="-110 -110 220 220" aria-hidden="true" style="overflow:visible">${el(0,92,62,8,'#6b4a3a','opacity=".18"')}<g class="lo"><path d="M-80 0A80 80 0 0 0 80 0Z" fill="${G('#fff6ec')}" ${L}/>${pa('M0 58Q-28 34-19 20-9 10 0 24 9 10 19 20 28 34 0 58Z',G('#ef5b72'))}</g><g class="up"><path d="M-80 0A80 80 0 0 1 80 0Z" fill="${G(c)}" ${L}/><path d="M-56-22Q-46-52-14-60" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".8"/></g><path class="up" d="M-80 0H80" ${L}/></svg>`;
 const START=['kuma','usagi','ribbon','dress'];
 const GACHA=['neko','inu','panda','hiyoko','zou','crown','ichigo','hana','hoshi','muffler','hane',
-'risu','hitsuji','penguin','koala','kitsune','hamster','buta','lion','unicorn','mizuiro','kimono','pajama','overall','raincoat','mugiwara','beret','pearl','bowtie','randoseru','cape'];// サーバーの PLUSH_KINDS と同じ
+'risu','hitsuji','penguin','koala','kitsune','hamster','buta','lion','unicorn','mizuiro','kimono','pajama','overall','raincoat','mugiwara','beret','pearl','bowtie','randoseru','cape',
+'shirokuma','tora','kaeru','saru','ushi','uma','kirin','kaba','koarikui','azarashi','harinezumi','dragon',
+'niji','shiro','sailor','apron','santa','check','sweater','tiara','nekomimi','santahat','cook','katyusha',
+'witch','lei','suzu','scarf','chou','rucksack'];// サーバーの PLUSH_KINDS と同じ
 const own=new Set(START.concat((CFG.sp&&CFG.sp.owned||[]).filter(k=>GACHA.includes(k))));
 let left=CFG.sp&&CFG.sp.left|0;
 const KEY='famiq-nui-v1-'+CFG.u;

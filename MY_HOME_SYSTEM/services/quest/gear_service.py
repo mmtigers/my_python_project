@@ -45,6 +45,11 @@ PLUSH_KINDS = (
     "risu", "hitsuji", "penguin", "koala", "kitsune", "hamster", "buta", "lion", "unicorn",
     "mizuiro", "kimono", "pajama", "overall", "raincoat",
     "mugiwara", "beret", "pearl", "bowtie", "randoseru", "cape",
+    "shirokuma", "tora", "kaeru", "saru", "ushi", "uma", "kirin",
+    "kaba", "koarikui", "azarashi", "harinezumi", "dragon", "niji", "shiro",
+    "sailor", "apron", "santa", "check", "sweater", "tiara", "nekomimi",
+    "santahat", "cook", "katyusha", "witch", "lei", "suzu", "scarf",
+    "chou", "rucksack",
 )
 # 大人のおみやげガチャ。47都道府県×3種類で、id は「都道府県番号2けた+レア度」(例: "01n")。
 # 名前・絵・説明は public/omiyage/index.html だけが持つ。
