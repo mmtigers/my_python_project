@@ -157,6 +157,7 @@
 | [uiConstants.md](./src/lib/uiConstants.md) | 画面をまたいで共有する UI の閾値・間隔(スワイプ判定の移動量、インベントリのポーリング間隔)を1箇所に集約した定数モジュール。Issue #660 で App.tsx / FamilyLog.tsx / ApprovalList.tsx / InventoryList.tsx の直書きを寄せた。 |
 | [masterData.md](./src/lib/masterData.md) | サーバー接続エラー発生時のみ使用されるフォールバック用のダミーデータを定義・エクスポートする。 |
 | [outOfScopeReload.md](./src/lib/outOfScopeReload.md) | Service Workerのスコープ(`/quest/`)外のページ（`/camera`）向けに、`controllerchange`(Issue #362)の代わりとなる更新検知を提供する`isOutsideServiceWorkerScope`・`createUpdateChecker`を提供する（Issue #591）。 |
+| [updateReload.md](./src/lib/updateReload.md) | 新しい版が入ったときの自動の再読み込みを、遊びのあいだだけ待たせる`requestReload`・`holdReload`を提供する。 |
 | [pathSegments.md](./src/lib/pathSegments.md) | `routing.ts`の`isCameraRoute`と`outOfScopeReload.ts`の`isOutsideServiceWorkerScope`で重複していたパスセグメント分割ロジックを集約した共有ヘルパー`getPathSegments`を提供する（コードレビュー指摘対応、2026-09-10）。 |
 | [queryClient.md](./src/lib/queryClient.md) | `@tanstack/react-query`の`QueryClient`を初期化し、システム全体のデータフェッチングのデフォルト動作（再試行回数・キャッシュ期限等）を定義したインスタンスをエクスポートする。 |
 | [tapLogger.md](./src/lib/tapLogger.md) | UX改善用の画面タップログ。pointerdownをキューにため、20件/30秒/画面を隠す時にバッチ送信し、失敗時は指数バックオフとlocalStorage退避で再送する(入力値は記録しない)。 |

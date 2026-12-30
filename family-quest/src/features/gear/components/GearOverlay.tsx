@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/apiClient';
 import { useGearState } from '@/hooks/useGearState';
 import { getPlayApp } from '@/lib/playApp';
+import { holdReload } from '@/lib/updateReload';
 
 interface GearOverlayProps {
     user: User;
@@ -16,6 +17,9 @@ interface GearOverlayProps {
 
 // 歯車アプリから「ほぞんした」の返事が来ないときに、待たずに閉じるまでの時間。
 const CLOSE_FALLBACK_MS = 1000;
+
+// 中身の読み込みを待つ時間。通信が返ってこないと、もどるボタンの無い画面のまま止まるため。
+const LOAD_TIMEOUT_MS = 15 * 1000;
 
 // 同じファイルを Service Worker のスコープ(/quest/)の外で配るパス(unified_server.py の /quest_static)。
 const DIRECT_BASE_URL = '/quest_static/';
@@ -72,8 +76,7 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, o
     // 更新前の Service Worker が残っていると、遊びの代わりにファミクエ本体が返る。入れ替わるまで何度押しても
     // 開かないので、一度だけ Service Worker を通さずサーバーから直接開き直す(どの遊びも、もどるボタンの id は bk)。
     // それでも開けないとき(通信できないなど)は閉じる。「もどる」ボタンは中身の側にしか無く、画面から戻れなくなるため。
-    const handleLoad = () => {
-        if (frameRef.current?.contentDocument?.getElementById('bk')) return;
+    const handleOpenFailed = useCallback(() => {
         if (directSrc === null) {
             // クエリは、ブラウザに残った古いファイルを使わせないため。
             setDirectSrc(`${DIRECT_BASE_URL}${app.path}?t=${Date.now()}`);
@@ -81,7 +84,22 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, o
         }
         onLoadError();
         onClose();
+    }, [directSrc, app.path, onLoadError, onClose]);
+
+    const [isLoaded, setIsLoaded] = useState(false);
+    const handleLoad = () => {
+        if (frameRef.current?.contentDocument?.getElementById('bk')) setIsLoaded(true);
+        else handleOpenFailed();
     };
+
+    useEffect(() => {
+        if (isLoaded) return;
+        const id = window.setTimeout(handleOpenFailed, LOAD_TIMEOUT_MS);
+        return () => window.clearTimeout(id);
+    }, [isLoaded, handleOpenFailed]);
+
+    // 遊んでいる途中で新しい版が入っても、閉じるまで読み直さない。
+    useEffect(() => holdReload(), []);
 
     const requestClose = useCallback(() => {
         frameRef.current?.contentWindow?.postMessage({ gear: 1, t: 'save' }, window.location.origin);

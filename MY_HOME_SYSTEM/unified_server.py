@@ -662,6 +662,11 @@ if quest_dist_dir and os.path.exists(quest_dist_dir):
             needs_revalidate = target_file.endswith((".html", os.sep + "sw.js"))
             return FileResponse(target_file, headers=revalidate_headers if needs_revalidate else None)
         
+        # 拡張子のあるパスはファイルの指定なので、無ければ404にする。本体の画面を200で返すと、ビルドの入れ替え中に
+        # Service Worker が「JSファイルの中身」として保存してしまい、その端末は白い画面のまま直らなくなる。
+        if os.path.splitext(full_path)[1]:
+            return JSONResponse(status_code=404, content={"error": "Not found"}, headers={"Cache-Control": "no-store"})
+
         # なければSPAとして index.html を返す
         index_path = os.path.join(quest_dist_dir, "index.html")
         if os.path.exists(index_path):

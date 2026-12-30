@@ -20,6 +20,9 @@ export default defineConfig({
       // woff2 は public/gear/(はぐるまで あそぶ)の文字。無いと初回に文字の形が切り替わって見える。
       // webp は涼花のすごろくの絵(src/features/routine/art/)。無いと絵が遅れて出る。
       globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,mp3,woff2}'],
+      // 拡張子のあるパスには、控えに無くてもファミクエ本体を返さない(サーバーへ取りに行く)。既定のままだと、
+      // public/ に遊びを足したとき、更新前の Service Worker が残る端末で、遊びの代わりに本体が開いてしまう。
+      navigateFallbackDenylist: [/\/[^/?]+\.[^/?]+(\?|$)/],
     },
     manifest: {
       // #660: 既定では manifest.lang が "en" になるが、UI もコンテンツも日本語のため ja とする
