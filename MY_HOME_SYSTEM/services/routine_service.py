@@ -696,6 +696,81 @@ class RoutineService:
             if end < len(flow['steps']):
                 progress['steps_status'][flow['steps'][end]['key']] = 'locked'
 
+    def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:
+        """押し間違いとして、いま取り消せるステップか。
+
+        今日やらずに済み扱いになったものと、報酬をその場で渡し終えたものは取り消せない。
+        チェックリストは、次へ進む前(`_toggle_checklist_step` が受け付ける間)だけ。
+        """
+        step = flow['steps'][index]
+        if (
+            progress['steps_status'].get(step['key']) != 'done'
+            or step['key'] in progress['skipped_keys']
+            or step['checkpoint_time']
+            or any(get_step_reward(step))
+        ):
+            return False
+        if step['checklist']:
+            checklist_range = get_checklist_range(flow)
+            return checklist_range is not None and (
+                checklist_range[0] <= progress['current_step_index'] <= checklist_range[1]
+            )
+        checkpoint_idx = get_checkpoint_index(flow)
+        return checkpoint_idx is not None and index < checkpoint_idx
+
+    def undo_step(
+        self, user_id: str, flow_key: str, step_key: str, now: datetime.datetime | None = None
+    ) -> dict[str, Any]:
+        """押し間違えた完了を取り消し、更新後のフロー状態を返す。
+
+        完了と同じ `POST /complete` でのトグルにはしない。通信の遅れで二重に届いた完了報告が
+        取り消しに化けるため。締切後に取り消したものは「まだだよ」に戻り、確定済みのボーナスは変えない。
+        """
+        now = now or datetime.datetime.now(JST)
+        with _get_user_balance_lock(user_id):
+            with get_db_cursor(commit=True) as cur:
+                flow = self._flow_set_for(cur, user_id).get(flow_key)
+                if flow is None:
+                    raise HTTPException(status_code=404, detail="Unknown flow_key")
+                if not self._is_flow_started_today(flow, now):
+                    raise HTTPException(status_code=400, detail="このフローはまだ開始していません")
+                index = next((i for i, s in enumerate(flow['steps']) if s['key'] == step_key), None)
+                if index is None:
+                    raise HTTPException(status_code=404, detail="Unknown step_key")
+
+                progress = self._get_or_create_progress(
+                    cur, user_id, flow_key, flow, self._today_str(now), now
+                )
+                progress = self._apply_forced_transition(cur, user_id, flow_key, flow, progress, now)
+                if not self._can_undo_step(flow, progress, index):
+                    raise HTTPException(status_code=409, detail="いまは もどせません")
+
+                if flow['steps'][index]['checklist']:
+                    self._toggle_checklist_step(flow, progress, flow['steps'][index], flow_key, user_id)
+                else:
+                    self._undo_path_step(flow, progress, index)
+                self._save_progress(cur, progress, 'user', now.isoformat())
+                return self._serialize_flow(flow, progress, now)
+
+    def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:
+        """自由時間より前の一本道のステップを、未完了に戻す。"""
+        statuses = progress['steps_status']
+        key = flow['steps'][index]['key']
+        checkpoint_idx = get_checkpoint_index(flow)
+        assert checkpoint_idx is not None  # _can_undo_step で確認済み
+        current = progress['current_step_index']
+        if current > checkpoint_idx:
+            statuses[key] = 'remind'
+            statuses[flow['steps'][checkpoint_idx]['key']] = 'remind'
+        elif index > current:
+            # 手前のステップを先に戻してあるとき。順番が来たら、また押せるようになる。
+            statuses[key] = 'locked'
+        else:
+            statuses[flow['steps'][current]['key']] = 'locked'
+            statuses[key] = 'current'
+            progress['current_step_index'] = index
+            progress['in_free_time'] = False
+
     def _serialize_flow(self, flow: RoutineFlow, progress: Dict[str, Any], now: datetime.datetime) -> Dict[str, Any]:
         checkpoint_idx = get_checkpoint_index(flow)
         # 土日は締切時刻が変わりうる(get_effective_checkpoint_time)ため、表示用の
@@ -715,12 +790,14 @@ class RoutineService:
                 # ため配列からは外さず、フロント側が描画時に隠す。
                 "hidden": is_weekday_skip(step) and step['key'] in (progress.get('skipped_keys') or set()),
                 "status": progress['steps_status'].get(step['key'], 'locked'),
+                # 押し間違いを取り消せるか(`undo_step`)。
+                "can_undo": self._can_undo_step(flow, progress, index),
                 # 大人用フローに寄せたデイリークエスト相当のステップ個別報酬
                 # (子ども用フローのステップは常に0)。画面に「+50 G」として出す。
                 "gold": get_step_reward(step)[0],
                 "exp": get_step_reward(step)[1],
             }
-            for step in flow['steps']
+            for index, step in enumerate(flow['steps'])
         ]
         preview_bonus_gold, _preview_bonus_exp = self._compute_bonus_preview(flow, progress)
         return {

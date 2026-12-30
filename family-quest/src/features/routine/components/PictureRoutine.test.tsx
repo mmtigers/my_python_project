@@ -70,6 +70,33 @@ describe('PictureRoutine', () => {
         expect(screen.getByRole('button', { name: 'ねんね' })).toBeInTheDocument();
     });
 
+    it('間違えて押したら、道のりの花丸の絵を押して戻せる', () => {
+        const onCompleteStep = vi.fn();
+        const onUndoStep = vi.fn();
+        render(<PictureRoutine
+            flow={flow([step('handwash', 'done', { can_undo: true }), step('homework', 'current'), free('locked'), ...night('locked', 'locked', 'locked')])}
+            onCompleteStep={onCompleteStep}
+            onUndoStep={onUndoStep}
+        />);
+        fireEvent.click(screen.getByRole('button', { name: 'てを あらう（もどす）' }));
+        expect(onUndoStep).toHaveBeenCalledWith('handwash');
+        expect(onCompleteStep).not.toHaveBeenCalled();
+        expect(mocks.speak).toHaveBeenCalledWith('てを あらう、もどしたよ');
+    });
+
+    it('夜に押した昼のやり残しは残り、もう一度押すと戻せる', () => {
+        const onUndoStep = vi.fn();
+        const at = (homework: RoutineStep) => (
+            <PictureRoutine flow={flow([homework, free('remind'), ...night('done', 'current', 'current')])} onCompleteStep={vi.fn()} onUndoStep={onUndoStep} />
+        );
+        const { rerender } = render(at(step('homework', 'remind')));
+        fireEvent.click(screen.getByRole('button', { name: 'なぞりがき' }));
+        rerender(at(step('homework', 'done', { can_undo: true })));
+        vi.advanceTimersByTime(1000);
+        fireEvent.click(screen.getByRole('button', { name: 'なぞりがき' }));
+        expect(onUndoStep).toHaveBeenCalledWith('homework');
+    });
+
     it('連打しても1回だけ数える', () => {
         const onCompleteStep = vi.fn();
         const { rerender } = render(<PictureRoutine flow={flow([step('handwash', 'current'), step('snack', 'locked'), free('locked')])} onCompleteStep={onCompleteStep} />);

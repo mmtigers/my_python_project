@@ -133,6 +133,19 @@
 
 
 
+### `undo_step`
+
+* **役割**: `POST /undo`。押し間違えた完了を取り消す。`routine_service.undo_step` に委譲する。
+* 根拠: `return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)` (行番号: 47 / 抜粋: "return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)")
+* **引数/リクエスト**: `action: RoutineCompleteAction`(完了と同じ形)
+* 根拠: `return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)` (行番号: 47 / 抜粋: "return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)")
+* **戻り値/レスポンス**: 更新後のフロー状態
+* 根拠: `return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)` (行番号: 47 / 抜粋: "return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)")
+* **副作用**: `routine_service.undo_step` に伴うDBの更新
+* 根拠: `return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)` (行番号: 47 / 抜粋: "return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)")
+* **エラーハンドリング**: 本ファイル内には無い。サービスの `HTTPException` がそのまま返る
+* 根拠: `return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)` (行番号: 47 / 抜粋: "return routine_service.undo_step(action.user_id, action.flow_key, action.step_key)")
+
 ## 5. 処理フロー図
 
 以下は `POST /complete` (`complete_step`) のリクエスト処理フローです。`GET /today`も同様に単純な委譲構造のため、ここでは分岐のある`complete_step`側を図示します。

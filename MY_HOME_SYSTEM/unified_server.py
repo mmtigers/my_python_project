@@ -14,7 +14,7 @@ from typing import AsyncGenerator, Dict, List, Optional, Callable, Awaitable, Se
 
 from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -663,9 +663,15 @@ if quest_dist_dir and os.path.exists(quest_dist_dir):
             return FileResponse(index_path)
         return JSONResponse(status_code=404, content={"error": "index.html not found"})
 
-    # ルートパス (/quest, /quest/, /camera, /camera/) をハンドリング
+    # 末尾の「/」が無いと Service Worker のスコープ(/quest/)から外れ、画面だけが最新で、その中で開く
+    # ガチャなどの iframe には更新前のキャッシュが返る(ガチャの代わりに本体が開いてしまう)ため、揃える。
+    @app.get("/quest", include_in_schema=False)
+    async def redirect_quest_root(request: Request) -> RedirectResponse:
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(f"/quest/{query}", status_code=307)
+
+    # ルートパス (/quest/, /camera, /camera/) をハンドリング
     # ★変更: /camera のルートアクセスを許可
-    @app.get("/quest")
     @app.get("/quest/")
     @app.get("/camera")
     @app.get("/camera/")

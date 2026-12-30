@@ -60,7 +60,6 @@ flowchart TD
 ```mermaid
 graph TD
     PictureRoutine --> StepArt
-    PlushLauncher --> StepArt
 ```
 
 ## 7. 次のステップ（リバースエンジニアリングの提案）

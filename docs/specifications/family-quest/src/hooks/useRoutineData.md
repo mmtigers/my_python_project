@@ -271,6 +271,9 @@ graph TD
 * **（大人用フロー分離で新規追加）** `onStepReward`は`completeStepMutation`の`onSuccess`（`POST /api/routine/complete`経路）からのみ呼ばれ、`onLevelUp`のようなポーリング検知用の`useEffect`側の経路は持たない。これはバックエンドの`granted_gold`/`granted_exp`が付与を行ったレスポンスでのみ非0になり、`GET /api/routine/today`では常に0だからである（`routineDataSchema.md`参照）。したがって「本人の完了操作なしにステップ個別報酬が入る」経路は存在しない。
 * 根拠: (行番号: 73〜81)
 
+* `undoStep(flowKey, stepKey)` は完了と同じミューテーションで `POST /api/routine/undo` を呼び、応答の反映とキャッシュの無効化も同じに行う。
+* 根拠: `const undoStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey, true);` (行番号: 128 / 抜粋: "const undoStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey, true);")
+
 ### 追加・変更（2026-12-30: とくべつガチャ）
 
 * ステップの完了時に `gearState` も取り直し、歯車のカードの表示をすぐ変える。

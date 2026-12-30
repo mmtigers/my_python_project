@@ -16,6 +16,8 @@ const routineStepSchema = z.object({
     // 配列からは外れず(current_step_indexとの対応のため)、描画側が隠す。旧サーバー応答に備えoptional。
     hidden: z.boolean().optional(),
     status: z.enum(['locked', 'current', 'done', 'remind']),
+    // 押し間違いを取り消せるか(POST /api/routine/undo)。旧サーバー応答に備えoptional。
+    can_undo: z.boolean().optional(),
     // ステップ個別の即時報酬。大人用フロー(routine_data.py DAD/MOM_ROUTINE_FLOWS)で、
     // 生活動線そのものだったデイリークエストをすごろくへ寄せた分の gold/exp が入る。
     // 子ども用フローのステップは常に0(報酬はチェックポイント通過ボーナスのみ)。

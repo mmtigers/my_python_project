@@ -44,10 +44,12 @@ def spa_client(tmp_path, monkeypatch):
         importlib.reload(unified_server)
 
 
-def test_quest_root_serves_index_html(spa_client):
-    res = spa_client.get("/quest")
-    assert res.status_code == 200
-    assert "Quest App" in res.text
+def test_quest_without_trailing_slash_redirects_into_service_worker_scope(spa_client):
+    """/quest のままだと、中で開くガチャの iframe に更新前のキャッシュが返ることがあるため。"""
+    res = spa_client.get("/quest?a=1", follow_redirects=False)
+    assert res.status_code == 307
+    assert res.headers["location"] == "/quest/?a=1"
+    assert "Quest App" in spa_client.get("/quest").text
 
 
 def test_quest_trailing_slash_serves_index_html(spa_client):

@@ -10,12 +10,11 @@
 ## 関連ドキュメント
 
 * [../features/routine/components/PictureRoutine.md](../features/routine/components/PictureRoutine.md) - 利用側
-* [../features/gear/components/PlushLauncher.md](../features/gear/components/PlushLauncher.md) - 利用側
 
 ## 2. ファイルの概要
 
 * 文字がまだ読めない子の画面かどうかの判定と、すごろくのステップごとの絵・言葉を持つ。
-* 根拠: `const PICTURE_UI_USER_IDS = ['daughter'];` (行番号: 6 / 抜粋: "const PICTURE_UI_USER_IDS = ['daughter'];")
+* 根拠: `const PICTURE_UI_USER_IDS = ['daughter'];` (行番号: 5 / 抜粋: "const PICTURE_UI_USER_IDS = ['daughter'];")
 
 ## 3. 外部依存関係
 
@@ -24,7 +23,6 @@
 | 名称 | 種類 | 用途 | 根拠 |
 | --- | --- | --- | --- |
 | `User` | 型 | 引数 | 根拠: `import { User } from '@/types';` (行番号: 1 / 抜粋: "import { User } from '@/types';") |
-| `RoutineFlowState` | 型 | 引数 | 根拠: `import { RoutineFlowState } from './routineDataSchema';` (行番号: 2 / 抜粋: "import { RoutineFlowState } from './routineDataSchema';") |
 
 ### ブラックボックスとなる外部要素
 
@@ -37,64 +35,49 @@
 ### `isPictureUser`
 
 * **役割**: 絵で操作する画面を出す人かを返す。涼花だけ。
-* 根拠: `export const isPictureUser =` (行番号: 8 / 抜粋: "export const isPictureUser =")
+* 根拠: `export const isPictureUser =` (行番号: 7 / 抜粋: "export const isPictureUser =")
 * **引数/リクエスト**: `user`（`user_id` を持つもの）
-* 根拠: `export const isPictureUser =` (行番号: 8 / 抜粋: "export const isPictureUser =")
+* 根拠: `export const isPictureUser =` (行番号: 7 / 抜粋: "export const isPictureUser =")
 * **戻り値/レスポンス**: `boolean`
-* 根拠: `export const isPictureUser =` (行番号: 8 / 抜粋: "export const isPictureUser =")
+* 根拠: `export const isPictureUser =` (行番号: 7 / 抜粋: "export const isPictureUser =")
 * **副作用**: なし
-* 根拠: `export const isPictureUser =` (行番号: 8 / 抜粋: "export const isPictureUser =")
+* 根拠: `export const isPictureUser =` (行番号: 7 / 抜粋: "export const isPictureUser =")
 * **エラーハンドリング**: なし
-* 根拠: `export const isPictureUser =` (行番号: 8 / 抜粋: "export const isPictureUser =")
+* 根拠: `export const isPictureUser =` (行番号: 7 / 抜粋: "export const isPictureUser =")
 
 ### `StepPicture`
 
 * **役割**: 絵と言葉の組の型。
-* 根拠: `export interface StepPicture {` (行番号: 10 / 抜粋: "export interface StepPicture {")
+* 根拠: `export interface StepPicture {` (行番号: 9 / 抜粋: "export interface StepPicture {")
 * **引数/リクエスト**: 該当なし
-* 根拠: `export interface StepPicture {` (行番号: 10 / 抜粋: "export interface StepPicture {")
+* 根拠: `export interface StepPicture {` (行番号: 9 / 抜粋: "export interface StepPicture {")
 * **戻り値/レスポンス**: `art`（`StepArt` の絵の名前）と `word`
-* 根拠: `    art: string;` (行番号: 12 / 抜粋: "    art: string;")
+* 根拠: `    art: string;` (行番号: 11 / 抜粋: "    art: string;")
 * **副作用**: なし
-* 根拠: `export interface StepPicture {` (行番号: 10 / 抜粋: "export interface StepPicture {")
+* 根拠: `export interface StepPicture {` (行番号: 9 / 抜粋: "export interface StepPicture {")
 * **エラーハンドリング**: なし
-* 根拠: `export interface StepPicture {` (行番号: 10 / 抜粋: "export interface StepPicture {")
+* 根拠: `export interface StepPicture {` (行番号: 9 / 抜粋: "export interface StepPicture {")
 
 ### `getStepPicture`
 
 * **役割**: ステップの絵と言葉を返す。
-* 根拠: `export const getStepPicture =` (行番号: 36 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 35 / 抜粋: "export const getStepPicture =")
 * **引数/リクエスト**: `step`（`key` と `label`）
-* 根拠: `export const getStepPicture =` (行番号: 36 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 35 / 抜粋: "export const getStepPicture =")
 * **戻り値/レスポンス**: `StepPicture`。登録の無いステップは元の名前
-* 根拠: `({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });` (行番号: 37 / 抜粋: "({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });")
+* 根拠: `({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });` (行番号: 36 / 抜粋: "({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });")
 * **副作用**: なし
-* 根拠: `export const getStepPicture =` (行番号: 36 / 抜粋: "export const getStepPicture =")
+* 根拠: `export const getStepPicture =` (行番号: 35 / 抜粋: "export const getStepPicture =")
 * **エラーハンドリング**: なし
-* 根拠: `export const getStepPicture =` (行番号: 36 / 抜粋: "export const getStepPicture =")
-
-### `getPicturesBeforePlay`
-
-* **役割**: 遊べるようになるまでに残っているものの絵を返す。
-* 根拠: `export const getPicturesBeforePlay =` (行番号: 42 / 抜粋: "export const getPicturesBeforePlay =")
-* **引数/リクエスト**: `pm`（夕方のすごろく。無くてもよい）
-* 根拠: `export const getPicturesBeforePlay =` (行番号: 42 / 抜粋: "export const getPicturesBeforePlay =")
-* **戻り値/レスポンス**: 絵の配列。夕方の開始前は夜の準備の絵1つ
-* 根拠: `if (!pm?.started) return [NIGHT];` (行番号: 43 / 抜粋: "if (!pm?.started) return [NIGHT];")
-* **副作用**: なし
-* 根拠: `export const getPicturesBeforePlay =` (行番号: 42 / 抜粋: "export const getPicturesBeforePlay =")
-* **エラーハンドリング**: なし
-* 根拠: `export const getPicturesBeforePlay =` (行番号: 42 / 抜粋: "export const getPicturesBeforePlay =")
+* 根拠: `export const getStepPicture =` (行番号: 35 / 抜粋: "export const getStepPicture =")
 
 ## 5. 処理フロー図
 
 ```mermaid
 flowchart TD
-    A(["getPicturesBeforePlay"]) --> B{"夕方のすごろくが始まった?"}
-    B -- "まだ" --> C(["夜の準備の絵"])
-    B -- "始まった" --> D{"なぞりがきが残り、夜の前?"}
-    D -- "はい" --> E(["なぞりがきだけ"])
-    D -- "いいえ" --> F(["残っているもの全部"])
+    A(["getStepPicture"]) --> B{"言葉の登録がある?"}
+    B -- "はい" --> C(["登録した言葉"])
+    B -- "いいえ" --> D(["ステップの元の名前"])
 ```
 
 ## 6. 依存関係図
@@ -102,7 +85,6 @@ flowchart TD
 ```mermaid
 graph TD
     PictureRoutine --> getStepPicture
-    PlushLauncher --> getPicturesBeforePlay --> getStepPicture
 ```
 
 ## 7. 次のステップ（リバースエンジニアリングの提案）
@@ -114,7 +96,7 @@ graph TD
 ## 8. 保守上の注意点
 
 * ステップを足したら、ここの言葉と `StepArt` の絵も足す。足さなくても星で表示され、操作はできる。
-* 根拠: `const STEP_WORDS: Record<string, string> = {` (行番号: 17 / 抜粋: "const STEP_WORDS: Record<string, string> = {")
+* 根拠: `const STEP_WORDS: Record<string, string> = {` (行番号: 16 / 抜粋: "const STEP_WORDS: Record<string, string> = {")
 
 ## 9. 不明事項一覧
 

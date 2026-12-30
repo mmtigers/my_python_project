@@ -8,6 +8,8 @@ import { getPlayApp } from '@/lib/playApp';
 interface GearOverlayProps {
     user: User;
     onClose: () => void;
+    // 中身が開けなかったとき。
+    onLoadError: () => void;
     // 遊んでいる途中で遊べなくなったとき(すごろくのチェックを外した・日付が変わった)。
     onTimeUp: () => void;
 }
@@ -24,7 +26,7 @@ const isGearMessage = (data: unknown, type: string): boolean =>
  * 設定は iframe の name で渡す。URLのクエリにすると Service Worker のプリキャッシュに
  * 一致せず、代わりにファミクエ本体の index.html が返ってしまうため使わない。
  */
-const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) => {
+const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, onTimeUp }) => {
     const frameRef = useRef<HTMLIFrameElement>(null);
     const gear = useGearState(user.user_id);
     const app = getPlayApp(user);
@@ -62,10 +64,13 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) =>
         return () => window.removeEventListener('message', handleMessage);
     }, [onClose, drawSpecial]);
 
-    // 通信できないときなど、遊びの中身が開けなければ閉じる。「もどる」ボタンは中身の側にしか
+    // 通信できないときや、更新直後に古い Service Worker がファミクエ本体を返したときは閉じる。「もどる」ボタンは中身の側にしか
     // 無いので、そのままだと画面から戻れなくなる(どの遊びも、もどるボタンの id は bk)。
     const handleLoad = () => {
-        if (!frameRef.current?.contentDocument?.getElementById('bk')) onClose();
+        if (!frameRef.current?.contentDocument?.getElementById('bk')) {
+            onLoadError();
+            onClose();
+        }
     };
 
     const requestClose = useCallback(() => {

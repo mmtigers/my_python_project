@@ -70,8 +70,8 @@ export const useRoutineData = (
     }, [data, onLevelUp]);
 
     const completeStepMutation = useMutation({
-        mutationFn: async ({ flowKey, stepKey }: { flowKey: 'am' | 'pm'; stepKey: string }) => {
-            const raw = await apiClient.post('/api/routine/complete', {
+        mutationFn: async ({ flowKey, stepKey, undo }: { flowKey: 'am' | 'pm'; stepKey: string; undo?: boolean }) => {
+            const raw = await apiClient.post(undo ? '/api/routine/undo' : '/api/routine/complete', {
                 user_id: userId,
                 flow_key: flowKey,
                 step_key: stepKey,
@@ -112,9 +112,9 @@ export const useRoutineData = (
     // App.tsx・FamilyDashboard.tsxの両方に一字一句同じ形で重複していた
     // (handleRoutineStepComplete)。onLevelUpと同じ「呼び出し元のコールバックを
     // 受け取る」形にし、ここへ集約する。
-    const completeStep = async (flowKey: 'am' | 'pm', stepKey: string) => {
+    const sendStep = async (flowKey: 'am' | 'pm', stepKey: string, undo?: boolean) => {
         try {
-            await completeStepMutation.mutateAsync({ flowKey, stepKey });
+            await completeStepMutation.mutateAsync({ flowKey, stepKey, undo });
             return { success: true };
         } catch (e) {
             const detail = e instanceof Error ? e.message : String(e);
@@ -123,12 +123,17 @@ export const useRoutineData = (
         }
     };
 
+    const completeStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey);
+    // 押し間違えた完了を取り消す。
+    const undoStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey, true);
+
     return {
         flows: data?.flows,
         date: data?.date,
         isLoading,
         error,
         completeStep,
+        undoStep,
         isCompleting: completeStepMutation.isPending,
     };
 };

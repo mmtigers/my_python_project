@@ -1,6 +1,6 @@
 // 「きょうのすごろく」の、文字が読めない子用の画面。すすみ方は RoutineFlow と同じで、見せ方だけを
 // 「大きな絵を押すと、花丸が付いて声が出る」に変えている。
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
 import { getStepPicture } from '@/lib/pictureUi';
 import { speak } from '@/lib/speech';
@@ -9,6 +9,8 @@ import StepArt from './StepArt';
 interface PictureRoutineProps {
     flow: RoutineFlowState;
     onCompleteStep: (stepKey: string) => void;
+    // 押し間違えた完了を取り消す。
+    onUndoStep?: (stepKey: string) => void;
     isCompleting?: boolean;
     // 横画面の4人パネル用に小さく表示する。
     compact?: boolean;
@@ -45,14 +47,25 @@ const PictureTile: React.FC<{
     );
 };
 
-/** 昼の道のり。どこまで来たかと、次に何があるかを小さな絵で見せる。何の絵か分かるよう、まだのものも色は残す。 */
-const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> = ({ steps, compact }) => (
-    <div aria-hidden="true" className="flex items-center justify-center gap-1.5">
+/** 昼の道のり。どこまで来たかと、次に何があるかを小さな絵で見せる。何の絵か分かるよう、まだのものも色は残す。
+ * 花丸の付いた絵は、押すと取り消せる。 */
+const PictureRoad: React.FC<{
+    steps: RoutineStep[];
+    compact: boolean;
+    disabled: boolean;
+    onUndo: (step: RoutineStep) => void;
+}> = ({ steps, compact, disabled, onUndo }) => (
+    <div className="flex items-center justify-center gap-1.5">
         {steps.map((step, index) => (
             <React.Fragment key={step.key}>
-                {index > 0 && <span className="h-1 w-2 rounded bg-gray-500" />}
-                <span
-                    className={`relative ${compact ? 'h-10 w-10' : 'h-16 w-16'} ${{
+                {index > 0 && <span aria-hidden="true" className="h-1 w-2 rounded bg-gray-500" />}
+                <button
+                    type="button"
+                    aria-label={`${getStepPicture(step).word}（もどす）`}
+                    aria-hidden={!step.can_undo}
+                    disabled={disabled || !step.can_undo}
+                    onClick={() => onUndo(step)}
+                    className={`relative block ${compact ? 'h-10 w-10' : 'h-16 w-16'} ${{
                         done: '',
                         current: 'rounded-2xl ring-4 ring-yellow-400',
                         remind: 'opacity-50',
@@ -63,7 +76,7 @@ const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> = ({ ste
                     {step.status === 'done' && (
                         <span className={`absolute -right-1.5 -top-1.5 leading-none ${compact ? 'text-xl' : 'text-3xl'}`}>💮</span>
                     )}
-                </span>
+                </button>
             </React.Fragment>
         ))}
     </div>
@@ -77,8 +90,10 @@ const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {
     return done;
 };
 
-const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, isCompleting, compact = false }) => {
+const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, onUndoStep, isCompleting, compact = false }) => {
     const lastTapRef = useRef(0);
+    // 夜に押した昼のやり残し。押しても絵を残しておき、間違えたときにもう一度押して戻せるようにする。
+    const [caughtUpKeys, setCaughtUpKeys] = useState<string[]>([]);
     if (!flow.started || flow.is_complete) return null;
 
     const steps = flow.steps.filter((step) => !step.hidden);
@@ -91,7 +106,13 @@ const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, i
         const now = Date.now();
         if (now - lastTapRef.current < REPEAT_TAP_MS) return;
         lastTapRef.current = now;
+        if (step.status === 'done' && !step.is_checklist) {
+            speak(`${getStepPicture(step).word}、もどしたよ`);
+            onUndoStep?.(step.key);
+            return;
+        }
         if (step.status !== 'done') speak(praise(flow, step));
+        if (step.status === 'remind' && !step.is_checklist) setCaughtUpKeys((keys) => [...keys, step.key]);
         onCompleteStep(step.key);
     };
     // 「ねんね」を押すとこの画面は終わる。なぞりがきが残ったまま押すと、その日はもう遊べなくなるので、先に終わらせてもらう。
@@ -104,14 +125,15 @@ const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, i
     if (!isChecklistOpen) {
         return (
             <div className="flex flex-col gap-3 rounded-2xl border border-purple-700 bg-purple-950/50 p-3">
-                <PictureRoad steps={steps.slice(0, checkpointIndex + 1)} compact={compact} />
+                <PictureRoad steps={steps.slice(0, checkpointIndex + 1)} compact={compact} disabled={!!isCompleting} onUndo={handleTap} />
                 {hero}
             </div>
         );
     }
 
     // 朝と夜は、順番のない絵を並べる。昼にやり残したもの(remind)も、ここで終わらせられる。
-    const leftovers = steps.filter((step) => !step.is_checklist && !step.is_checkpoint && step.status === 'remind');
+    const leftovers = steps.filter((step) => !step.is_checklist && !step.is_checkpoint
+        && (step.status === 'remind' || (step.can_undo && caughtUpKeys.includes(step.key))));
     return (
         <div className="flex flex-col gap-3 rounded-2xl border border-yellow-700 bg-yellow-950/40 p-3">
             {hero}

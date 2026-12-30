@@ -1,11 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@/types';
 import type { GearState } from '@/lib/gameDataSchema';
 
-const mocks = vi.hoisted(() => ({ gear: null as unknown, speak: vi.fn() }));
+const mocks = vi.hoisted(() => ({ gear: null as unknown }));
 vi.mock('@/hooks/useGearState', () => ({ useGearState: () => mocks.gear }));
-vi.mock('@/lib/speech', () => ({ speak: mocks.speak }));
 
 import PlushLauncher from './PlushLauncher';
 
@@ -14,11 +13,10 @@ const OPEN: GearState = { date: '2026-11-10', can_play: true, daily_limit_second
 const show = (gear: GearState | null) => {
     mocks.gear = gear;
     const onOpen = vi.fn();
-    const view = render(<PlushLauncher user={DAUGHTER} onOpen={onOpen} pmFlow={undefined} />);
+    const view = render(<PlushLauncher user={DAUGHTER} onOpen={onOpen} />);
     return { onOpen, ...view };
 };
 
-beforeEach(() => { mocks.speak.mockClear(); });
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 
 describe('PlushLauncher', () => {
@@ -32,11 +30,8 @@ describe('PlushLauncher', () => {
         expect(second.onOpen).toHaveBeenCalledTimes(1);
     });
 
-    it('まだのときは開かず、声で理由を伝える', () => {
-        const { onOpen } = show({ ...OPEN, can_play: false });
-        fireEvent.click(screen.getByRole('button'));
-        expect(onOpen).not.toHaveBeenCalled();
-        expect(mocks.speak).toHaveBeenCalledWith('えの ところが おわったら あそべるよ');
+    it('まだ遊べず、ガチャも引けないときは何も出さない', () => {
+        expect(show({ ...OPEN, can_play: false }).container).toBeEmptyDOMElement();
     });
 
     it('使いきった後は「また あした」にする。歯車で遊んだ記録とは混ざらない', () => {

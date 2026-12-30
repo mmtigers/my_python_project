@@ -73,6 +73,8 @@ interface RoutineFlowProps {
     flowKey: 'am' | 'pm';
     flow: RoutineFlowState;
     onCompleteStep: (stepKey: string) => void;
+    /** 押し間違えた完了を取り消す。 */
+    onUndoStep?: (stepKey: string) => void;
     isCompleting?: boolean;
     compact?: boolean;
     /** Issue #718: 大人(role_adult)には「まだだよ」を出さない。
@@ -92,9 +94,29 @@ interface RoutineFlowProps {
 }
 
 // 自由時間中は別画面(既存のクエスト選択UI)に任せ、ここでは現在地バナーだけを表示する。
-export const RoutineFreeTimeBanner: React.FC<{ flowKey: 'am' | 'pm'; flow: RoutineFlowState }> = ({ flowKey, flow }) => {
+const UndoButton: React.FC<{ step: RoutineStep; onUndo: (stepKey: string) => void; disabled: boolean }> = ({ step, onUndo, disabled }) => (
+    <button
+        type="button"
+        aria-label={`${step.label}を もどす`}
+        onClick={() => onUndo(step.key)}
+        disabled={disabled}
+        className="ml-auto flex-none rounded-full border border-gray-500 bg-gray-800/60 px-3 py-1 text-[11px] font-bold text-gray-200 disabled:opacity-50"
+    >
+        もどす
+    </button>
+);
+
+export const RoutineFreeTimeBanner: React.FC<{
+    flowKey: 'am' | 'pm';
+    flow: RoutineFlowState;
+    onUndoStep?: (stepKey: string) => void;
+    isCompleting?: boolean;
+}> = ({ flowKey, flow, onUndoStep, isCompleting }) => {
     if (!flow.started || !flow.in_free_time) return null;
     const theme = THEME[flowKey];
+    // 最後の1つを押し間違えると一覧が閉じてしまうので、ここからも戻せるようにする。
+    const undoable = flow.steps.filter((step) => step.can_undo);
+    const last = undoable[undoable.length - 1];
     return (
         <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${theme.banner}`}>
             <Star size={16} className={theme.text} />
@@ -104,11 +126,12 @@ export const RoutineFreeTimeBanner: React.FC<{ flowKey: 'am' | 'pm'; flow: Routi
                     <div className="text-gray-300 truncate">{flow.checkpoint_time} になったら次へ進むよ</div>
                 )}
             </div>
+            {last && onUndoStep && <UndoButton step={last} onUndo={onUndoStep} disabled={!!isCompleting} />}
         </div>
     );
 };
 
-const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep, isCompleting, compact, isAdult }) => {
+const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep, onUndoStep, isCompleting, compact, isAdult }) => {
     if (!flow.started) return null;
     const theme = THEME[flowKey];
 
@@ -122,7 +145,7 @@ const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep
     }
 
     if (flow.in_free_time) {
-        return <RoutineFreeTimeBanner flowKey={flowKey} flow={flow} />;
+        return <RoutineFreeTimeBanner flowKey={flowKey} flow={flow} onUndoStep={onUndoStep} isCompleting={isCompleting} />;
     }
 
     // チェックリスト項目(順不同でチェックできる、例: 朝の準備5項目・寝る準備4項目)は
@@ -177,6 +200,7 @@ const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep
                 checkpointTime={flow.checkpoint_time}
                 isLast={step.key === lastPathKey}
                 onComplete={() => onCompleteStep(step.key)}
+                onUndo={onUndoStep}
                 isCompleting={!!isCompleting}
                 compact={!!compact}
                 isAdult={!!isAdult}
@@ -292,10 +316,11 @@ const RoutineStepRow: React.FC<{
     checkpointTime: string | null;
     isLast: boolean;
     onComplete: () => void;
+    onUndo?: (stepKey: string) => void;
     isCompleting: boolean;
     compact: boolean;
     isAdult: boolean;
-}> = ({ flowKey, step, checkpointTime, isLast, onComplete, isCompleting, compact, isAdult }) => {
+}> = ({ flowKey, step, checkpointTime, isLast, onComplete, onUndo, isCompleting, compact, isAdult }) => {
     const theme = THEME[flowKey];
     const Icon = ICONS[step.icon_key] || Star;
     // Issue #718: 追いつき完了の可否は status === 'remind' のまま(catchUp)。
@@ -370,6 +395,7 @@ const RoutineStepRow: React.FC<{
                                 いまやった！
                             </button>
                         )}
+                        {step.can_undo && onUndo && <UndoButton step={step} onUndo={onUndo} disabled={isCompleting} />}
                     </div>
                 )}
             </div>
