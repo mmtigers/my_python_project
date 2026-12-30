@@ -396,15 +396,17 @@ def get_checklist_range(flow: RoutineFlow) -> Optional[Tuple[int, int]]:
     return indices[0], indices[-1] + 1
 
 
-def get_effective_checkpoint_time(step: RoutineStep, now: datetime.datetime) -> Optional[str]:
+def get_effective_checkpoint_time(
+    step: RoutineStep, now: datetime.datetime, user_id: Optional[str] = None
+) -> Optional[str]:
     """`now`が休日か平日かに応じた、そのステップの実際のチェックポイント締切時刻を返す。
 
     休日(土日・国民の祝日・家の休み)はweekend_checkpoint_timeを使い、その上書きが
     無ければ平日のcheckpoint_timeをそのまま使う(例: 朝の出発締切は平日7:50・休日12:00)。
     平日は曜日ごとの上書き(weekday_checkpoint_overrides。例: 智矢の金曜は19:00)が
-    あればそれを使う。
+    あればそれを使う。休日は `user_id` の人にとっての休日で判定する。
     """
-    if is_offday(now):
+    if is_offday(now, user_id):
         if step['weekend_checkpoint_time']:
             return step['weekend_checkpoint_time']
         return step['checkpoint_time']

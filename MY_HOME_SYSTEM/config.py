@@ -1069,6 +1069,9 @@ WEATHER_LONGITUDE: float = _get_float_env("WEATHER_LONGITUDE", 135.40)
 SCHOOL_BREAK_PERIODS: tuple[tuple[_date, _date], ...] = (
     (_date(2026, 12, 30), _date(2027, 1, 7)),  # 2026年度の冬休み
 )
+# 学校の長期休みでも仕事がある人。長期休みを休日に数えず、土日と祝日だけを休みにする
+# (すごろくと、その人だけが対象のクエストに効く。要件確認済み、2026-12-30)。
+SCHOOL_BREAK_WORKING_USER_IDS: frozenset[str] = frozenset({"dad"})
 _extra_holiday_dates_str: str = os.getenv("EXTRA_HOLIDAY_DATES", "")
 _extra_holiday_dates: set = {
     _date.fromordinal(_day)

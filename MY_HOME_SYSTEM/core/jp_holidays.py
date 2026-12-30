@@ -24,7 +24,7 @@
     get_national_holidays(year) : その年の {date: 祝日名} を返す
     get_holiday_name(d)         : その日の祝日名(家の休みなら"家の休み")、平日ならNone
     is_national_holiday(d)      : 国民の祝日(振替休日・国民の休日を含む)か
-    is_offday(d)                : ファミクエ上の「休日」(土日 or 祝日 or 家の休み)か
+    is_offday(d, user_id)       : ファミクエ上の「休日」(土日 or 祝日 or 家の休み)か。人を渡せばその人の休日
     is_school_break(d)          : 学校の長期休み(config.SCHOOL_BREAK_PERIODS)の期間中か
     get_offday_reason(d)        : 休日である理由の表示名("土曜"/"敬老の日"等)、平日ならNone
     offday_run_anchor(d)        : 連休の起点日(休日なら遡った直前の登校日、登校日ならその日自身)
@@ -163,8 +163,11 @@ def get_holiday_name(value: DateLike) -> str | None:
     return _holidays_for_year(target.year).get(target)
 
 
-def is_offday(value: DateLike) -> bool:
+def is_offday(value: DateLike, user_id: str | None = None) -> bool:
     """ファミクエ上の「休日」か(土日 / 国民の祝日 / 家の休み)。
+
+    `user_id` を渡すと、その人にとっての休日かを返す。学校の長期休みでも仕事がある人
+    (config.SCHOOL_BREAK_WORKING_USER_IDS)は、長期休みの間は土日と祝日だけが休日になる。
 
     すごろくのスキップ・チェックポイント時刻、デイリークエストの曜日判定、
     YouTubeごほうび券の日次上限は、いずれもこの1つの判定を共有する。
@@ -172,6 +175,8 @@ def is_offday(value: DateLike) -> bool:
     target = _as_date(value)
     if target.weekday() in WEEKEND_DAYS:
         return True
+    if user_id in config.SCHOOL_BREAK_WORKING_USER_IDS and is_school_break(target):
+        return is_national_holiday(target)
     return get_holiday_name(target) is not None
 
 

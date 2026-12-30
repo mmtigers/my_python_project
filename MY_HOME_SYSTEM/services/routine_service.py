@@ -63,7 +63,7 @@ class RoutineService:
         trigger = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
         return now >= trigger
 
-    def _carryover_lookback_dates(self, now: datetime.datetime) -> List[str]:
+    def _carryover_lookback_dates(self, now: datetime.datetime, user_id: str) -> List[str]:
         """weekend_carryoverステップについて、完了済みか確認すべき過去日付を返す。
 
         今日が休日のとき、連休の初日側へ遡り「連休直前の平日」までを対象にする
@@ -76,14 +76,14 @@ class RoutineService:
         EXTRA_HOLIDAY_DATES で長い休みを設定した場合に、宿題が延々と「繰越で不要」に
         なり続けないための歯止め。
         """
-        if not is_offday(now):
+        if not is_offday(now, user_id):
             return []
         dates: list[str] = []
         for delta in range(1, self._CARRYOVER_MAX_LOOKBACK_DAYS + 1):
             day = now - datetime.timedelta(days=delta)
             dates.append(self._today_str(day))
             # 連休直前の平日(学校がある日)まで含めたら打ち切る。
-            if not is_offday(day):
+            if not is_offday(day, user_id):
                 break
         return dates
 
@@ -110,14 +110,14 @@ class RoutineService:
         リセットは休日だけ出す) — ある。
         """
         skip_keys: Set[str] = set()
-        if not is_offday(now):
+        if not is_offday(now, user_id):
             for step in flow['steps']:
                 if is_weekday_skip(step):
                     skip_keys.add(step['key'])
             return skip_keys
-        lookback_dates = self._carryover_lookback_dates(now)
+        lookback_dates = self._carryover_lookback_dates(now, user_id)
         in_school_break = is_school_break(now)
-        is_before_school_day = not is_offday(now + datetime.timedelta(days=1))
+        is_before_school_day = not is_offday(now + datetime.timedelta(days=1), user_id)
         for step in flow['steps']:
             if step['weekend_skip']:
                 skip_keys.add(step['key'])
@@ -528,7 +528,7 @@ class RoutineService:
             progress['_tv_unlock_reason'] = "夕方の一本道を締切後に完了(追いつき)"
 
     def _is_forced_transition_due(
-        self, flow: RoutineFlow, progress: dict[str, Any], now: datetime.datetime
+        self, user_id: str, flow: RoutineFlow, progress: dict[str, Any], now: datetime.datetime
     ) -> bool:
         """このフローに「締切超過による強制遷移」を今すぐ適用すべきかを、**読み取りだけで**判定する。
 
@@ -545,7 +545,7 @@ class RoutineService:
         # checkpoint_time を持つため get_effective_checkpoint_time は None にならない
         # (weekend_checkpoint_time が無ければ checkpoint_time にフォールバックする)。
         # routine_data.py 側の定義変更で破れうるため assert で明示する。
-        checkpoint_time = get_effective_checkpoint_time(checkpoint_step, now)
+        checkpoint_time = get_effective_checkpoint_time(checkpoint_step, now, user_id)
         assert checkpoint_time is not None, (
             f"flow={flow.get('title')!r} step={checkpoint_step.get('key')!r} は "
             "get_checkpoint_index に選ばれたのに checkpoint_time を持たない"
@@ -575,7 +575,7 @@ class RoutineService:
         'remind'になった一本道のステップは締切後も完了報告でき(complete_step)、
         全部終えた時点で自由時間が'done'になりTVが解錠される。
         """
-        if not self._is_forced_transition_due(flow, progress, now):
+        if not self._is_forced_transition_due(user_id, flow, progress, now):
             return progress
 
         # _is_forced_transition_due が True を返した時点でチェックポイントは必ず存在する。
@@ -749,7 +749,7 @@ class RoutineService:
                     self._revoke_step_reward(cur, user_id, flow['steps'][index])
                     self._undo_path_step(flow, progress, index)
                 self._save_progress(cur, progress, 'user', now.isoformat())
-                result = self._serialize_flow(flow, progress, now)
+                result = self._serialize_flow(user_id, flow, progress, now)
 
         self._sync_linked_quests(user_id, flow_key, step_key, result)
         return result
@@ -834,12 +834,14 @@ class RoutineService:
             progress['current_step_index'] = index
             progress['in_free_time'] = False
 
-    def _serialize_flow(self, flow: RoutineFlow, progress: Dict[str, Any], now: datetime.datetime) -> Dict[str, Any]:
+    def _serialize_flow(
+        self, user_id: str, flow: RoutineFlow, progress: Dict[str, Any], now: datetime.datetime
+    ) -> Dict[str, Any]:
         checkpoint_idx = get_checkpoint_index(flow)
         # 土日は締切時刻が変わりうる(get_effective_checkpoint_time)ため、表示用の
         # checkpoint_timeも「今日」時点の実際の時刻をnowから解決する。
         checkpoint_time = (
-            get_effective_checkpoint_time(flow['steps'][checkpoint_idx], now) if checkpoint_idx is not None else None
+            get_effective_checkpoint_time(flow['steps'][checkpoint_idx], now, user_id) if checkpoint_idx is not None else None
         )
         steps_out = [
             {
@@ -927,7 +929,7 @@ class RoutineService:
                     flows_out[flow_key] = {"started": False, "title": flow['title']}
                     continue
                 progress = self._read_progress(cur, user_id, flow_key, flow, date_str, now)
-                flows_out[flow_key] = self._serialize_flow(flow, progress, now)
+                flows_out[flow_key] = self._serialize_flow(user_id, flow, progress, now)
 
         return {"date": date_str, "flows": flows_out}
 
@@ -1066,7 +1068,7 @@ class RoutineService:
             row = self._fetch_progress_row(cur, user_id, flow_key, date_str)
             if row is None:
                 return True
-            if self._is_forced_transition_due(flow, self._row_to_progress(row, flow), now):
+            if self._is_forced_transition_due(user_id, flow, self._row_to_progress(row, flow), now):
                 return True
         return False
 
@@ -1234,7 +1236,7 @@ class RoutineService:
                 # 通過処理まで済ませ、フロントが追加のポーリングを待たずに済むようにする。
                 progress = self._apply_forced_transition(cur, user_id, flow_key, flow, progress, now)
 
-                result = self._serialize_flow(flow, progress, now)
+                result = self._serialize_flow(user_id, flow, progress, now)
                 # このリクエスト限りのフラグ(granted_gold / leveled_up と同じ慣習)。
                 # 取り出したら消して、progress が再利用されても持ち越さないようにする。
                 tv_unlock_reason = progress.pop('_tv_unlock_reason', None)
