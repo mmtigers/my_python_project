@@ -32,6 +32,11 @@ SPECIAL_GEAR_KINDS = (
     "patrol", "fireeng", "shovel", "rocket", "moon", "saturn",
     "dino", "kabuto", "kuwagata", "kame", "tako", "lion",
     "sushi", "burger", "hotcake", "tokei", "compass", "pinwheel",
+    "ambulance", "bus", "dump", "plane", "heli", "loco",
+    "ship", "bicycle", "shark", "whale", "crab", "penguin",
+    "panda", "tiger", "frog", "ladybug", "dragonfly", "owl",
+    "ramen", "curry", "icecream", "cake", "onigiri", "apple",
+    "ferris", "fan", "koma", "tire", "roulette", "darts",
 )
 # 涼花のガチャの中身(ぬいぐるみと服)。public/nui/index.html の GACHA と揃えること(同上)。
 PLUSH_KINDS = (
