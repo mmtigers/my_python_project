@@ -1,7 +1,6 @@
 # MY_HOME_SYSTEM/tests/test_gear_service.py
 """「はぐるまで あそぶ」の可否と1日の持ち時間の回帰テスト(要件確認済み、2026-12-30)。"""
 import datetime
-import json
 import random
 import re
 from collections import Counter
@@ -129,17 +128,58 @@ def test_undrawn_chance_is_kept_for_a_week(son):
     assert _left(AFTERNOON + datetime.timedelta(days=7)) == 0
 
 
-def test_carried_over_homework_does_not_count(son):
+NIGHT_STEPS = ("dinner", "bath", "nightclothes", "nightteeth")
+
+
+@pytest.mark.parametrize(
+    ("user_id", "friday_steps", "weekend_steps"),
+    [
+        ("son", ("handwash", "unpack", "homework"), ("piano",)),
+        ("daughter", ("handwash", "snack", "homework"), ()),
+    ],
+)
+def test_weekend_without_homework_gives_a_draw_after_the_night_steps(isolated_db, user_id, friday_steps, weekend_steps):
+    """金曜に宿題を終えて土日に出なくても、土日それぞれ1回引ける(要件確認済み、2026-12-30)。"""
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO quest_users (user_id, name, job_class, level, exp, gold, role) "
+            "VALUES (?, ?, 'Novice', 1, 0, 100, 'role_child')",
+            (user_id, user_id),
+        )
     friday = datetime.datetime(2026, 11, 13, 16, 0, tzinfo=JST)
-    saturday = friday + datetime.timedelta(days=1)
-    _do_homework(friday)
-    routine_service.process_deadlines(saturday)  # 土曜の行を作る(宿題は繰り越しでdone)
-    with get_db_cursor() as cur:
-        row = cur.execute(
-            "SELECT steps_status FROM routine_progress WHERE flow_key='pm' AND progress_date='2026-11-14'"
-        ).fetchone()
-    assert json.loads(row["steps_status"])["homework"] == "done"
-    assert _left(saturday) == 1  # 金曜の1回だけ
+    for step in friday_steps:
+        routine_service.complete_step(user_id, "pm", step, now=friday)
+    draw_special_gear(user_id, friday)
+
+    for days in (1, 2):
+        noon = friday + datetime.timedelta(days=days)
+        night = noon.replace(hour=18, minute=30)
+        for step in weekend_steps:
+            routine_service.complete_step(user_id, "pm", step, now=noon)
+        assert get_gear_state(user_id, noon)["special_draws_left"] == 0  # 済み扱いの宿題だけでは引けない
+        routine_service.process_deadlines(night)
+        remaining = [*NIGHT_STEPS, *(("tomorrow_prep",) if user_id == "son" else ())]
+        for step in remaining:
+            assert get_gear_state(user_id, night)["special_draws_left"] == 0
+            routine_service.complete_step(user_id, "pm", step, now=night)
+        state = get_gear_state(user_id, night)
+        assert (state["can_play"], state["special_draws_left"]) == (True, 1)
+        draw_special_gear(user_id, night)
+        assert get_gear_state(user_id, night)["special_draws_left"] == 0
+
+
+def test_weekend_with_homework_gives_only_one_draw(son):
+    """土日に宿題が残っていれば、これまでどおり宿題で引ける。夜まで終えても増えない。"""
+    saturday = datetime.datetime(2026, 11, 14, 16, 0, tzinfo=JST)
+    for step in ("homework", "piano"):
+        routine_service.complete_step("son", "pm", step, now=saturday)
+    draw_special_gear("son", saturday)
+    night = saturday.replace(hour=18, minute=30)
+    routine_service.process_deadlines(night)
+    for step in (*NIGHT_STEPS, "tomorrow_prep"):
+        routine_service.complete_step("son", "pm", step, now=night)
+    state = get_gear_state("son", night)
+    assert (state["can_play"], state["special_draws_left"]) == (True, 0)
 
 
 def test_all_kinds_come_without_duplicates_then_stop(son):

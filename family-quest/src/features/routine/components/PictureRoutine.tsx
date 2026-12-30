@@ -4,7 +4,7 @@ import React, { useRef } from 'react';
 import { RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
 import { getStepPicture } from '@/lib/pictureUi';
 import { speak } from '@/lib/speech';
-import StepPictureIcon from './StepPictureIcon';
+import StepArt from './StepArt';
 
 interface PictureRoutineProps {
     flow: RoutineFlowState;
@@ -23,13 +23,8 @@ const PictureTile: React.FC<{
     disabled: boolean;
     onTap: (step: RoutineStep) => void;
 }> = ({ step, size, disabled, onTap }) => {
-    const { emoji, word } = getStepPicture(step);
+    const { art, word } = getStepPicture(step);
     const isDone = step.status === 'done';
-    const sizeClass = {
-        hero: 'w-full py-6 text-[7rem]',
-        normal: 'aspect-square text-7xl',
-        compact: 'aspect-square text-5xl',
-    }[size];
     return (
         <button
             type="button"
@@ -37,12 +32,12 @@ const PictureTile: React.FC<{
             aria-pressed={isDone}
             disabled={disabled}
             onClick={() => onTap(step)}
-            className={`relative flex flex-col items-center justify-center gap-1 rounded-3xl border-4 transition-transform active:scale-95 ${sizeClass} ${isDone
+            className={`relative block w-full rounded-3xl border-4 p-1 transition-transform active:scale-95 ${size === 'hero' ? 'mx-auto max-w-[15rem]' : ''} ${isDone
                 ? 'bg-amber-200 border-yellow-400'
                 : 'bg-amber-50 border-white'}`}
         >
-            <StepPictureIcon emoji={emoji} />
-            <span className="text-xs font-bold text-gray-600">{word}</span>
+            <span className="block aspect-square overflow-hidden rounded-2xl"><StepArt name={art} /></span>
+            <span className="block py-0.5 text-xs font-bold text-gray-600">{word}</span>
             {isDone && (
                 <span aria-hidden="true" className={`absolute right-0 top-0 leading-none ${size === 'compact' ? 'text-4xl' : 'text-6xl'}`}>💮</span>
             )}
@@ -50,21 +45,24 @@ const PictureTile: React.FC<{
     );
 };
 
-/** 昼の道のり。どこまで来たかと、次に何があるかを小さな絵で見せる。 */
+/** 昼の道のり。どこまで来たかと、次に何があるかを小さな絵で見せる。何の絵か分かるよう、まだのものも色は残す。 */
 const PictureRoad: React.FC<{ steps: RoutineStep[]; compact: boolean }> = ({ steps, compact }) => (
     <div aria-hidden="true" className="flex items-center justify-center gap-1.5">
         {steps.map((step, index) => (
             <React.Fragment key={step.key}>
                 {index > 0 && <span className="h-1 w-2 rounded bg-gray-500" />}
                 <span
-                    className={`flex items-center justify-center rounded-full ${compact ? 'h-9 w-9 text-lg' : 'h-14 w-14 text-3xl'} ${{
-                        done: 'bg-amber-200',
-                        current: 'bg-white ring-4 ring-yellow-400',
-                        remind: 'bg-gray-700 opacity-60 grayscale',
-                        locked: 'bg-gray-700 opacity-60 grayscale',
+                    className={`relative ${compact ? 'h-10 w-10' : 'h-16 w-16'} ${{
+                        done: '',
+                        current: 'rounded-2xl ring-4 ring-yellow-400',
+                        remind: 'opacity-50',
+                        locked: 'opacity-50',
                     }[step.status]}`}
                 >
-                    <StepPictureIcon emoji={getStepPicture(step).emoji} />
+                    <span className="block h-full overflow-hidden rounded-2xl"><StepArt name={getStepPicture(step).art} /></span>
+                    {step.status === 'done' && (
+                        <span className={`absolute -right-1.5 -top-1.5 leading-none ${compact ? 'text-xl' : 'text-3xl'}`}>💮</span>
+                    )}
                 </span>
             </React.Fragment>
         ))}

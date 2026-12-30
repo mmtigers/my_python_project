@@ -8,35 +8,35 @@ const PICTURE_UI_USER_IDS = ['daughter'];
 export const isPictureUser = (user: Pick<User, 'user_id'>): boolean => PICTURE_UI_USER_IDS.includes(user.user_id);
 
 export interface StepPicture {
-    // 歯ブラシ(🪥)は新しい絵文字で、古い端末では四角になる。'toothbrush' は自前の絵で描く。
-    emoji: string;
+    // 絵の名前(StepArt.tsx の ART)。
+    art: string;
     // おうちの人用の小さな文字と、読み上げる言葉。
     word: string;
 }
 
-const STEP_PICTURES: Record<string, StepPicture> = {
-    meal: { emoji: '🍚', word: 'あさごはん' },
-    clothes: { emoji: '👕', word: 'おきがえ' },
-    wash: { emoji: '🧼', word: 'かおを あらう' },
-    teeth: { emoji: 'toothbrush', word: 'はみがき' },
-    toilet: { emoji: '🚽', word: 'トイレ' },
-    print: { emoji: '🖍️', word: 'プリント' },
-    handwash: { emoji: '💧', word: 'てを あらう' },
-    snack: { emoji: '🍪', word: 'おやつ' },
-    homework: { emoji: '✏️', word: 'なぞりがき' },
-    free: { emoji: '⭐', word: 'じゆうじかん' },
-    dinner: { emoji: '🍛', word: 'ばんごはん' },
-    bath: { emoji: '🛁', word: 'おふろ' },
-    nightclothes: { emoji: '🌙', word: 'パジャマ' },
-    nightteeth: { emoji: 'toothbrush', word: 'はみがき' },
-    sleep: { emoji: '🛏️', word: 'ねんね' },
+const STEP_WORDS: Record<string, string> = {
+    meal: 'あさごはん',
+    clothes: 'おきがえ',
+    wash: 'かおを あらう',
+    teeth: 'はみがき',
+    toilet: 'トイレ',
+    print: 'プリント',
+    handwash: 'てを あらう',
+    snack: 'おやつ',
+    homework: 'なぞりがき',
+    free: 'じゆうじかん',
+    dinner: 'ばんごはん',
+    bath: 'おふろ',
+    nightclothes: 'パジャマ',
+    nightteeth: 'はみがき',
+    sleep: 'ねんね',
 };
 
-/** ステップの絵。あとから増えたステップは、絵が無くても星と元の名前で押せる。 */
+/** ステップの絵と言葉。あとから増えたステップは、絵が無くても星と元の名前で押せる。 */
 export const getStepPicture = (step: { key: string; label: string }): StepPicture =>
-    STEP_PICTURES[step.key] ?? { emoji: '⭐', word: step.label };
+    ({ art: step.key, word: STEP_WORDS[step.key] ?? step.label });
 
-const NIGHT: StepPicture = { emoji: '🌃', word: 'よるの じゅんび' };
+const NIGHT: StepPicture = { art: 'night', word: 'よるの じゅんび' };
 
 /** 遊べるようになるまでに残っているもの。なぞりがきが先で、終わったら夜のチェックリスト。 */
 export const getPicturesBeforePlay = (pm: RoutineFlowState | undefined): StepPicture[] => {

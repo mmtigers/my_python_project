@@ -93,7 +93,7 @@
 | 仕様書 | 概要 |
 | --- | --- |
 | [PictureRoutine.md](./src/features/routine/components/PictureRoutine.md) | 文字が読めない子用の、絵のすごろく |
-| [StepPictureIcon.md](./src/features/routine/components/StepPictureIcon.md) | すごろくの絵1つ |
+| [StepArt.md](./src/features/routine/components/StepArt.md) | すごろくの絵1つ |
 
 ## src/features/quest/context
 
