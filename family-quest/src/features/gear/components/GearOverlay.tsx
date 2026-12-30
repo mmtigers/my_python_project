@@ -17,6 +17,9 @@ interface GearOverlayProps {
 // 歯車アプリから「ほぞんした」の返事が来ないときに、待たずに閉じるまでの時間。
 const CLOSE_FALLBACK_MS = 1000;
 
+// 同じファイルを Service Worker のスコープ(/quest/)の外で配るパス(unified_server.py の /quest_static)。
+const DIRECT_BASE_URL = '/quest_static/';
+
 const isGearMessage = (data: unknown, type: string): boolean =>
     typeof data === 'object' && data !== null &&
     (data as { gear?: unknown }).gear === 1 && (data as { t?: unknown }).t === type;
@@ -30,6 +33,8 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, o
     const frameRef = useRef<HTMLIFrameElement>(null);
     const gear = useGearState(user.user_id);
     const app = getPlayApp(user);
+    // 普段のURLで開けなかったときに、代わりに開く直接のURL(nullなら普段のURL)。
+    const [directSrc, setDirectSrc] = useState<string | null>(null);
 
     // 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。
     const [frame, setFrame] = useState<{ name: string; canPlay: boolean } | null>(null);
@@ -64,13 +69,18 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, o
         return () => window.removeEventListener('message', handleMessage);
     }, [onClose, drawSpecial]);
 
-    // 通信できないときや、更新直後に古い Service Worker がファミクエ本体を返したときは閉じる。「もどる」ボタンは中身の側にしか
-    // 無いので、そのままだと画面から戻れなくなる(どの遊びも、もどるボタンの id は bk)。
+    // 更新前の Service Worker が残っていると、遊びの代わりにファミクエ本体が返る。入れ替わるまで何度押しても
+    // 開かないので、一度だけ Service Worker を通さずサーバーから直接開き直す(どの遊びも、もどるボタンの id は bk)。
+    // それでも開けないとき(通信できないなど)は閉じる。「もどる」ボタンは中身の側にしか無く、画面から戻れなくなるため。
     const handleLoad = () => {
-        if (!frameRef.current?.contentDocument?.getElementById('bk')) {
-            onLoadError();
-            onClose();
+        if (frameRef.current?.contentDocument?.getElementById('bk')) return;
+        if (directSrc === null) {
+            // クエリは、ブラウザに残った古いファイルを使わせないため。
+            setDirectSrc(`${DIRECT_BASE_URL}${app.path}?t=${Date.now()}`);
+            return;
         }
+        onLoadError();
+        onClose();
     };
 
     const requestClose = useCallback(() => {
@@ -89,10 +99,12 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, o
         <div role="dialog" aria-modal="true" aria-label={app.title} className="fixed inset-0 z-50 bg-[#1f4fd1]">
             {frame !== null && (
                 <iframe
+                    // src だけ替えると端末の「戻る」の履歴が増えるので、作り直す。
+                    key={directSrc ?? 'default'}
                     ref={frameRef}
                     title={app.title}
                     name={frame.name}
-                    src={`${import.meta.env.BASE_URL}${app.path}`}
+                    src={directSrc ?? `${import.meta.env.BASE_URL}${app.path}`}
                     allow="autoplay"
                     onLoad={handleLoad}
                     className="block w-full h-full border-0"

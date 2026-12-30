@@ -64,17 +64,26 @@ describe('GearOverlay', () => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('中身が開けなかったときは閉じる(もどるボタンが中身の側にしか無いため)', () => {
+    it('中身が開けなかったら Service Worker を通さず開き直し、それでもだめなら閉じる', () => {
         const onClose = vi.fn();
         const onLoadError = vi.fn();
         render(<GearOverlay user={SON} onClose={onClose} onLoadError={onLoadError} onTimeUp={vi.fn()} />);
         const content = document.implementation.createHTMLDocument();
         content.body.innerHTML = '<button id="bk"></button>';
-        vi.spyOn(frame(), 'contentDocument', 'get').mockImplementation(() => content);
+        const spy = vi.spyOn(HTMLIFrameElement.prototype, 'contentDocument', 'get').mockImplementation(() => content);
         fireEvent.load(frame());
-        expect(onClose).not.toHaveBeenCalled();
+        expect(frame().getAttribute('src')).toBe(`${import.meta.env.BASE_URL}gear/index.html`);
+
         content.body.innerHTML = '';
+        const name = frame().name;
         fireEvent.load(frame());
+        expect(frame().getAttribute('src')).toMatch(/^\/quest_static\/gear\/index\.html\?t=\d+$/);
+        expect(frame().name).toBe(name);
+        expect(onLoadError).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+
+        fireEvent.load(frame());
+        spy.mockRestore();
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(onLoadError).toHaveBeenCalledTimes(1);
     });

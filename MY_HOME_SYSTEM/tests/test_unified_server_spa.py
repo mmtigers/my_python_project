@@ -29,6 +29,9 @@ def spa_client(tmp_path, monkeypatch):
     dist_dir.mkdir()
     (dist_dir / "index.html").write_text("<html><body>Quest App</body></html>")
     (dist_dir / "app.js").write_text("console.log('app');")
+    (dist_dir / "sw.js").write_text("// sw")
+    (dist_dir / "omiyage").mkdir()
+    (dist_dir / "omiyage" / "index.html").write_text("<html><body>Souvenir</body></html>")
 
     monkeypatch.setenv("QUEST_DIST_DIR", str(dist_dir))
     importlib.reload(config)
@@ -68,6 +71,25 @@ def test_existing_static_asset_is_served_directly(spa_client):
     res = spa_client.get("/quest/app.js")
     assert res.status_code == 200
     assert "console.log" in res.text
+
+
+@pytest.mark.parametrize("path, expected", [
+    ("/quest/", "no-cache"),
+    ("/quest/some/route", "no-cache"),
+    ("/quest/index.html", "no-cache"),
+    ("/quest/sw.js", "no-cache"),
+    ("/quest/app.js", None),
+])
+def test_html_and_service_worker_are_always_revalidated(spa_client, path, expected):
+    """更新前の画面や Service Worker が、ブラウザや途中の経路に残らないこと。"""
+    assert spa_client.get(path).headers.get("cache-control") == expected
+
+
+def test_play_app_is_served_outside_service_worker_scope(spa_client):
+    """GearOverlay.tsx が、更新前の Service Worker を避けて開き直すのに使うパス。"""
+    res = spa_client.get("/quest_static/omiyage/index.html?t=1")
+    assert res.status_code == 200
+    assert "Souvenir" in res.text
 
 
 def test_unknown_spa_route_falls_back_to_index_html(spa_client):
