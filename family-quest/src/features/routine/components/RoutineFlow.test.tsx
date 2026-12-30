@@ -306,7 +306,7 @@ describe('押し間違いを戻す', () => {
     });
 });
 
-describe('RoutineFlow (road: 智矢の昼)', () => {
+describe('RoutineFlow (road: 昼の道のり)', () => {
     afterEach(() => cleanup());
 
     const step = (key: string, over: Partial<RoutineStep>): RoutineStep => ({
@@ -340,6 +340,13 @@ describe('RoutineFlow (road: 智矢の昼)', () => {
         expect(screen.queryByRole('button', { name: '完了！' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: '宿題を もどす' }));
         expect(onUndoStep).toHaveBeenCalledWith('homework');
+    });
+
+    it('その場でもらえるゴールドがあるステップは、金額も出す(ママの「夕食を作る」)', () => {
+        const paid = steps.map((s) => (s.key === 'piano' ? { ...s, label: '夕食を作る', gold: 150 } : s));
+        render(<RoutineFlow road isAdult flowKey="pm" flow={{ ...day, steps: paid }} onCompleteStep={vi.fn()} />);
+        expect(screen.getByText('夕食を作る')).toBeInTheDocument();
+        expect(screen.getByText('150')).toBeInTheDocument();
     });
 
     it('夜と朝は、今までどおりのチェックリスト', () => {

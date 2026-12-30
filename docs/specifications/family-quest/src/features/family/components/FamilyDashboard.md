@@ -176,9 +176,9 @@
 * 涼花のパネルだけ、すごろくを `PictureRoutine` で出す。遊び・ガチャの入口は `PlayLauncher` が人ごとに出し分ける。
 * 根拠: `<PlayLauncher user={user}` (行番号: 247 / 抜粋: "<PlayLauncher user={user}")
 
-### 追加・変更（2026-12-30: 智矢の昼の画面）
+### 追加・変更（2026-12-30: 昼の道のりの画面）
 
-* `RoutineFlow` と `RoutineFreeTimeBanner` に `road` を渡し、智矢の昼だけ道のりの表示にする。
+* `RoutineFlow` と `RoutineFreeTimeBanner` に `road` を渡し、智矢とパパ・ママの昼だけ道のりの表示にする。
 * 根拠: `road={isRoadUser(user)}` (行番号: 241 / 抜粋: "road={isRoadUser(user)}")
 
 ## 5. 処理フロー図
