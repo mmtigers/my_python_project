@@ -68,13 +68,17 @@ def test_endpoint_uses_jst_date_and_writes_nothing(son, api_client):
     }
 
 
-# --- 遊べるのは夜のすごろくが全部終わってから ---
+# --- 遊べるのは宿題と夜のすごろくが全部終わってから ---
 def test_can_play_after_the_whole_night_checklist(son):
     night = AFTERNOON.replace(hour=18)
+    routine_service.process_deadlines(night)
     steps = ["dinner", "bath", "nightclothes", "nightteeth", "tomorrow_prep"]
     for step in steps:
         assert get_gear_state("son", night)["can_play"] is False
         routine_service.complete_step("son", "pm", step, now=night)
+    # 宿題が残っていれば遊べない。遅れて終えれば、その場で遊べるようになる。
+    assert get_gear_state("son", night)["can_play"] is False
+    routine_service.complete_step("son", "pm", "homework", now=night)
     assert get_gear_state("son", night)["can_play"] is True
 
     routine_service.complete_step("son", "pm", "sleep", now=night)
