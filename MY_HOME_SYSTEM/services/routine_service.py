@@ -18,7 +18,7 @@ import config
 import game_logic
 from core import sound_manager
 from routine_data import (
-    FULL_BONUS_EXP, FULL_BONUS_GOLD, RoutineFlow, RoutineStep,
+    FULL_BONUS_EXP, FULL_BONUS_GOLD, STEP_LINKED_QUESTS, RoutineFlow, RoutineStep,
     get_checklist_range, get_checkpoint_index, get_effective_checkpoint_time,
     get_flow_set, get_step_reward, is_weekday_skip,
 )
@@ -749,7 +749,49 @@ class RoutineService:
                     self._revoke_step_reward(cur, user_id, flow['steps'][index])
                     self._undo_path_step(flow, progress, index)
                 self._save_progress(cur, progress, 'user', now.isoformat())
-                return self._serialize_flow(flow, progress, now)
+                result = self._serialize_flow(flow, progress, now)
+
+        self._sync_linked_quests(user_id, flow_key, step_key, result)
+        return result
+
+    def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:
+        """押したステップに対応するクエスト(STEP_LINKED_QUESTS)を、申請または取り下げる。
+
+        残高ロックとトランザクションを自分で取る処理を呼ぶので、すごろくのコミット後に呼ぶこと。
+        申請できない日・申請済み・前の日に終えている場合は、クエスト側の判定に任せて何もしない。
+        すごろくの記録は済んでいるので、ここで失敗しても押した人にはエラーを返さない。
+        """
+        if flow_key != 'pm':
+            return
+        # quest_service は user_service 経由でこのモジュールを読むので、先頭で import すると循環する。
+        from services.quest.quest_service import QuestService
+
+        statuses = {step['key']: step['status'] for step in flow_state['steps']}
+        for quest_id, step_keys in STEP_LINKED_QUESTS.get(user_id, {}).items():
+            if step_key not in step_keys:
+                continue
+            try:
+                if all(statuses.get(key) == 'done' for key in step_keys):
+                    QuestService().process_complete_quest(user_id, quest_id)
+                else:
+                    self._withdraw_linked_quest(user_id, quest_id)
+            except HTTPException as e:
+                logger.info(f"Linked Quest Skipped: User={user_id}, Quest={quest_id}, Reason={e.detail}")
+            except Exception:
+                logger.exception(f"❌ すごろくに連動するクエストを処理できませんでした: User={user_id}, Quest={quest_id}")
+
+    def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:
+        """今日申請して、まだ承認されていないものだけを取り下げる。承認済みの報酬は変えない。"""
+        from services.quest.approval_service import ApprovalService  # 循環 import を避ける(上と同じ)
+
+        with get_db_cursor() as cur:
+            row = cur.execute(
+                "SELECT id FROM quest_history WHERE user_id = ? AND quest_id = ? AND status = 'pending' "
+                "AND substr(completed_at, 1, 10) = ? ORDER BY id DESC LIMIT 1",
+                (user_id, quest_id, get_now_iso()[:10]),
+            ).fetchone()
+        if row:
+            ApprovalService().process_cancel_quest(user_id, row['id'])
 
     def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:
         """取り消すステップの報酬を残高から戻す。使ってしまって足りないときは409で断る。
@@ -1200,6 +1242,7 @@ class RoutineService:
         # ここはコミット済み・ロック解放済み。ここで初めて不可逆な副作用を起こす。
         if tv_unlock_reason:
             switchbot_service.trigger_tv_unlock(tv_unlock_reason)
+        self._sync_linked_quests(user_id, flow_key, step_key, result)
         return result
 
 

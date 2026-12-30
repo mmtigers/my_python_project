@@ -12,7 +12,7 @@ const show = (user_id: string, role: string, draws: number | null) => {
         : { date: '2026-11-10', can_play: true, daily_limit_seconds: 300, special_draws_left: draws, special_kinds: ['26n'] };
     const user = { user_id, name: user_id, role, level: 1, exp: 0, gold: 0 } as User;
     const onOpen = vi.fn();
-    const view = render(<PlayLauncher user={user} onOpen={onOpen} pmFlow={undefined} />);
+    const view = render(<PlayLauncher user={user} onOpen={onOpen} />);
     return { user, onOpen, ...view };
 };
 afterEach(cleanup);

@@ -16,7 +16,7 @@ import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from '../../rou
 import PictureRoutine from '../../routine/components/PictureRoutine';
 import PlayLauncher from '../../gear/components/PlayLauncher';
 import { selectRoutineFlow } from '@/lib/routineDataSchema';
-import { isPictureUser } from '@/lib/pictureUi';
+import { isPictureUser, isRoadUser } from '@/lib/pictureUi';
 import { useSound } from '@/hooks/useSound';
 import { useToast } from '@/context/useToast';
 import { useQuestActivity } from '../../quest/context/useQuestActivity';
@@ -238,12 +238,13 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                         isCompleting={isCompletingRoutine}
                         compact
                         isAdult={isParentUser(user)}
+                        road={isRoadUser(user)}
                     />
                 ))}
 
                 {tab === 'quest' && (
                     <div className={`empty:hidden ${activeRoutineKey ? 'mt-2' : 'mb-2'}`}>
-                        <PlayLauncher user={user} onOpen={onOpenGear} pmFlow={routineFlows?.pm} compact />
+                        <PlayLauncher user={user} onOpen={onOpenGear} compact />
                     </div>
                 )}
 
@@ -265,6 +266,8 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                                       flow={routineFlows[freeTimeRoutineKey]}
                                       onUndoStep={(stepKey) => undoRoutineStep(freeTimeRoutineKey, stepKey)}
                                       isCompleting={isCompletingRoutine}
+                                      road={isRoadUser(user)}
+                                      compact
                                     />
                                 )}
                             </div>

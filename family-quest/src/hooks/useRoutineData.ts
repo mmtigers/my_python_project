@@ -80,7 +80,7 @@ export const useRoutineData = (
         },
         // 他の端末で先に押されていた・返事だけ届かなかったときに、画面を実際の状態へ合わせる。
         onError: () => queryClient.invalidateQueries({ queryKey: ['routineToday', userId] }),
-        onSuccess: (res, { flowKey, undo }) => {
+        onSuccess: (res, { flowKey, stepKey, undo }) => {
             // 取り直しが届くまで古い表示のままだと、押した項目が「まだ」に見えてもう一度押され、
             // チェックが外れてしまう。応答をそのまま画面に反映する。レベルアップと報酬は
             // 下で通知するので、上の useEffect と二重にならないよう外しておく。
@@ -98,7 +98,10 @@ export const useRoutineData = (
             // カード(useGameData)側のキャッシュも無効化しないと所持ゴールドの表示が
             // 次のリフェッチまで古いままになる。
             // 取り消しでは、もらった報酬が減ることがある。
-            if (undo) queryClient.invalidateQueries({ queryKey: ['gameData'] });
+            // 智矢の宿題と明日の準備では、サーバーがクエストも申請する(親の承認待ちに出す)。
+            if (undo || stepKey === 'homework' || stepKey === 'tomorrow_prep') {
+                queryClient.invalidateQueries({ queryKey: ['gameData'] });
+            }
             if (res.granted_gold || res.granted_exp) {
                 queryClient.invalidateQueries({ queryKey: ['gameData'] });
                 onStepReward?.({ gold: res.granted_gold, exp: res.granted_exp });

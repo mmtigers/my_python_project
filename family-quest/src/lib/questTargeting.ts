@@ -12,7 +12,13 @@
 // 今後も使わない)により削除した。
 import { Quest, User } from '@/types';
 
+// すごろくの「宿題」「明日の準備」を終えるとサーバーが申請するので、一覧には出さないクエスト
+// (MY_HOME_SYSTEM/routine_data.py の STEP_LINKED_QUESTS と同じ id。宿題と明日の準備、土日の宿題)。
+const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];
+
 export function isQuestVisibleToUser(quest: Quest, user: User): boolean {
+    if (ROUTINE_LINKED_QUEST_IDS.some((id) => id === quest.quest_id)) return false;
+
     const target = quest.target_user;
     if (!target || target === 'all') return true;
 

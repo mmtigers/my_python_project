@@ -33,10 +33,25 @@
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
+### `ROUTINE_LINKED_QUEST_IDS`
+
+* **役割**: 一覧に出さないクエストのid。`MY_HOME_SYSTEM/routine_data.py` の `STEP_LINKED_QUESTS` と揃える。
+* 根拠: `const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];` (行番号: 17 / 抜粋: "const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];")
+* **引数/リクエスト**: 該当なし
+* 根拠: `const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];` (行番号: 17 / 抜粋: "const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];")
+* **戻り値/レスポンス**: `number[]`
+* 根拠: `const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];` (行番号: 17 / 抜粋: "const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];")
+* **副作用**: なし
+* 根拠: `const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];` (行番号: 17 / 抜粋: "const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];")
+* **エラーハンドリング**: なし
+* 根拠: `const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];` (行番号: 17 / 抜粋: "const ROUTINE_LINKED_QUEST_IDS = [1021, 1023];")
+
 ### `isQuestVisibleToUser` (export関数)
 
+* **（2026-12-30で追加）** すごろくの「宿題」「明日の準備」と一緒にサーバーが申請するクエスト（`ROUTINE_LINKED_QUEST_IDS`）は、誰に対しても`false`。
+* 根拠: `if (ROUTINE_LINKED_QUEST_IDS.some((id) => id === quest.quest_id)) return false;` (行番号: 20 / 抜粋: "if (ROUTINE_LINKED_QUEST_IDS.some((id) => id === quest.quest_id)) return false;")
 * **役割**: `quest.target_user`の値に応じて、`user`にとってそのクエストが対象かどうかを判定する。`target_user`が未設定または`'all'`なら常に対象。`'siblings'`（兄妹連携クエスト）なら`user.role === 'role_child'`のときのみ対象。それ以外は`target_user`が`user.user_id`と完全一致するときのみ対象（個別指名）。**（Q-M3/F-M5・Issue #371で削除）** 以前あった`'role_'`で始まる値（例: `'role_adult'`）を`user.role`との完全一致で対象とする分岐は削除された。理由は本ファイル冒頭のコメントおよび§2参照。
-* 根拠: (行番号: 15〜24 / 抜粋: "export function isQuestVisibleToUser(quest: Quest, user: User): boolean {\n    const target = quest.target_user;\n    if (!target || target === 'all') return true;\n\n    if (target === 'siblings') {\n        // 兄妹連携クエスト: 対象は子ども(role_child)全員\n        return user.role === 'role_child';\n    }\n    return target === user.user_id;\n}")
+* 根拠: (行番号: 19〜30 / 抜粋: "export function isQuestVisibleToUser(quest: Quest, user: User): boolean {\n    if (ROUTINE_LINKED_QUEST_IDS.some((id) => id === quest.quest_id)) return false;\n\n    const target = quest.target_user;\n    if (!target || target === 'all') return true;\n\n    if (target === 'siblings') {\n        // 兄妹連携クエスト: 対象は子ども(role_child)全員\n        return user.role === 'role_child';\n    }\n    return target === user.user_id;\n}")
 
 * **引数/リクエスト**: `quest: Quest`, `user: User`
 * **戻り値/レスポンス**: `boolean`
@@ -47,7 +62,9 @@
 
 ```mermaid
 flowchart TD
-    In([isQuestVisibleToUser quest, user]) --> HasTarget{"target_user が未設定 または 'all' ?"}
+    In([isQuestVisibleToUser quest, user]) --> IsLinked{"すごろくと連動するクエスト ?"}
+    IsLinked -- はい --> False0["false を返す"]
+    IsLinked -- いいえ --> HasTarget{"target_user が未設定 または 'all' ?"}
     HasTarget -- はい --> True1["true を返す"]
     HasTarget -- いいえ --> IsSiblings{"target_user === 'siblings' ?"}
     IsSiblings -- はい --> RoleChild{"user.role === 'role_child' ?"}

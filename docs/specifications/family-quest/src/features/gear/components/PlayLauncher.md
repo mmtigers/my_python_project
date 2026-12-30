@@ -16,7 +16,7 @@
 ## 2. ファイルの概要
 
 * すごろくのあとの遊び・ガチャの入口を、人ごとに出し分ける。
-* 根拠: `/** すごろくのあとの遊び・ガチャの入口を、人ごとに出し分ける(開くアプリは lib/playApp.ts)。 */` (行番号: 17 / 抜粋: "/** すごろくのあとの遊び・ガチャの入口を、人ごとに出し分ける(開くアプリは lib/playApp.ts)。 */")
+* 根拠: `/** すごろくのあとの遊び・ガチャの入口を、人ごとに出し分ける(開くアプリは lib/playApp.ts)。 */` (行番号: 15 / 抜粋: "/** すごろくのあとの遊び・ガチャの入口を、人ごとに出し分ける(開くアプリは lib/playApp.ts)。 */")
 
 ## 3. 外部依存関係
 
@@ -28,10 +28,9 @@
 | `User` | 型 | Props | 根拠: `import { User } from '@/types';` (行番号: 2 / 抜粋: "import { User } from '@/types';") |
 | `isPictureUser` | 関数 | 涼花の判定 | 根拠: `import { isPictureUser } from '@/lib/pictureUi';` (行番号: 3 / 抜粋: "import { isPictureUser } from '@/lib/pictureUi';") |
 | `isParentUser` | 関数 | 大人の判定 | 根拠: `import { isParentUser } from '@/lib/userRole';` (行番号: 4 / 抜粋: "import { isParentUser } from '@/lib/userRole';") |
-| `isHomeworkPending / RoutineFlowState` | 関数・型 | 宿題が目の前にあるか | 根拠: `import { isHomeworkPending, RoutineFlowState } from '@/lib/routineDataSchema';` (行番号: 5 / 抜粋: "import { isHomeworkPending, RoutineFlowState } from '@/lib/routineDataSchema';") |
-| `GearLauncher` | コンポーネント | 入口 | 根拠: `import GearLauncher from './GearLauncher';` (行番号: 6 / 抜粋: "import GearLauncher from './GearLauncher';") |
-| `PlushLauncher` | コンポーネント | 入口 | 根拠: `import PlushLauncher from './PlushLauncher';` (行番号: 7 / 抜粋: "import PlushLauncher from './PlushLauncher';") |
-| `SouvenirLauncher` | コンポーネント | 入口 | 根拠: `import SouvenirLauncher from './SouvenirLauncher';` (行番号: 8 / 抜粋: "import SouvenirLauncher from './SouvenirLauncher';") |
+| `GearLauncher` | コンポーネント | 入口 | 根拠: `import GearLauncher from './GearLauncher';` (行番号: 5 / 抜粋: "import GearLauncher from './GearLauncher';") |
+| `PlushLauncher` | コンポーネント | 入口 | 根拠: `import PlushLauncher from './PlushLauncher';` (行番号: 6 / 抜粋: "import PlushLauncher from './PlushLauncher';") |
+| `SouvenirLauncher` | コンポーネント | 入口 | 根拠: `import SouvenirLauncher from './SouvenirLauncher';` (行番号: 7 / 抜粋: "import SouvenirLauncher from './SouvenirLauncher';") |
 
 ### ブラックボックスとなる外部要素
 
@@ -44,28 +43,28 @@
 ### `PlayLauncherProps`
 
 * **役割**: Props の型定義。
-* 根拠: `interface PlayLauncherProps {` (行番号: 10 / 抜粋: "interface PlayLauncherProps {")
-* **引数/リクエスト**: `user`・`onOpen`・`pmFlow`・`compact`（任意）
-* 根拠: `    pmFlow: RoutineFlowState | undefined;` (行番号: 13 / 抜粋: "    pmFlow: RoutineFlowState | undefined;")
+* 根拠: `interface PlayLauncherProps {` (行番号: 9 / 抜粋: "interface PlayLauncherProps {")
+* **引数/リクエスト**: `user`・`onOpen`・`compact`（任意）
+* 根拠: `interface PlayLauncherProps {` (行番号: 9 / 抜粋: "interface PlayLauncherProps {")
 * **戻り値/レスポンス**: 該当なし
-* 根拠: `interface PlayLauncherProps {` (行番号: 10 / 抜粋: "interface PlayLauncherProps {")
+* 根拠: `interface PlayLauncherProps {` (行番号: 9 / 抜粋: "interface PlayLauncherProps {")
 * **副作用**: なし
-* 根拠: `interface PlayLauncherProps {` (行番号: 10 / 抜粋: "interface PlayLauncherProps {")
+* 根拠: `interface PlayLauncherProps {` (行番号: 9 / 抜粋: "interface PlayLauncherProps {")
 * **エラーハンドリング**: なし
-* 根拠: `interface PlayLauncherProps {` (行番号: 10 / 抜粋: "interface PlayLauncherProps {")
+* 根拠: `interface PlayLauncherProps {` (行番号: 9 / 抜粋: "interface PlayLauncherProps {")
 
 ### `PlayLauncher`
 
 * **役割**: その人の入口を描く。
-* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 18 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
+* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 16 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
 * **引数/リクエスト**: `PlayLauncherProps`
-* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 18 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
+* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 16 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
 * **戻り値/レスポンス**: 3つの入口のどれか1つ
-* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 18 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
+* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 16 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
 * **副作用**: なし
-* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 18 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
+* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 16 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
 * **エラーハンドリング**: なし
-* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 18 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
+* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 16 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
 
 ## 5. 処理フロー図
 
@@ -98,10 +97,8 @@ graph TD
 ## 8. 保守上の注意点
 
 * 人ごとの分岐は `getPlayApp` と揃える。
-* 根拠: `(開くアプリは lib/playApp.ts)` (行番号: 17 / 抜粋: "(開くアプリは lib/playApp.ts)")
+* 根拠: `(開くアプリは lib/playApp.ts)` (行番号: 15 / 抜粋: "(開くアプリは lib/playApp.ts)")
 
-* すごろくの状態（`pmFlow`）を使うのは歯車の入口だけ。
-* 根拠: `if (isPictureUser(user)) return <PlushLauncher user={user} onOpen={onOpen} compact={compact} />;` (行番号: 20 / 抜粋: "if (isPictureUser(user)) return <PlushLauncher user={user} onOpen={onOpen} compact={compact} />;")
 
 ## 9. 不明事項一覧
 

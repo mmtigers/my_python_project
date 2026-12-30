@@ -34,14 +34,10 @@ describe('GearLauncher', () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    it('遊べない時間は押せず、理由を出す', () => {
+    it('ガチャも遊びもできないときは出さない', () => {
         mocks.gear = { ...OPEN, can_play: false };
-        const { rerender } = render(<GearLauncher user={SON} onOpen={vi.fn()} homeworkPending />);
-        expect(screen.getByRole('button')).toBeDisabled();
-        expect(screen.getByText('しゅくだいが おわったら ガチャが ひけるよ')).toBeInTheDocument();
-
-        rerender(<GearLauncher user={SON} onOpen={vi.fn()} compact />);
-        expect(screen.getByText('よるの すごろくが ぜんぶ おわったら あそべるよ')).toBeInTheDocument();
+        const { container } = render(<GearLauncher user={SON} onOpen={vi.fn()} />);
+        expect(container).toBeEmptyDOMElement();
     });
 
     it('とくべつガチャが引けるときは、遊べない時間でも開ける', () => {

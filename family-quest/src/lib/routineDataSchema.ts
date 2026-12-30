@@ -80,10 +80,6 @@ export const isRoutineFlowBlocking = (flow: RoutineFlowState | undefined): flow 
 export const isRoutineFlowFreeTime = (flow: RoutineFlowState | undefined): flow is RoutineActiveFlow =>
     !!flow && flow.started && flow.in_free_time;
 
-// 今いるステップが「宿題」か。歯車の入口で「何をすればガチャが引けるか」を出すのに使う。
-export const isHomeworkPending = (flow: RoutineFlowState | undefined): boolean =>
-    isRoutineFlowBlocking(flow) && flow.steps.some((step) => step.key === 'homework' && step.status !== 'done');
-
 export type RoutineFlowsMap = RoutineTodayResponse['flows'];
 
 export interface SelectedRoutineFlow {
