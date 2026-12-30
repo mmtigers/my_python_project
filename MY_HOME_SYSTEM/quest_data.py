@@ -102,7 +102,10 @@ QUESTS = [
     # ------------------------------------------
     # A-2. 通常：パパ (Dad)
     # ------------------------------------------
-    {'id': 10, 'title': '会社勤務 (通常)', 'type': 'daily', 'required': True, 'target': 'dad', 'category': 'work', 'difficulty': 'C', 'exp': 200, 'gold': 100, 'icon': '🏢', 'days': '0,1,2,3,4', 'desc': '家族の生活基盤を守るための戦い'},
+    # id=10「会社勤務 (通常)」(平日のみ、exp200/gold100)は、パパ用の「きょうのすごろく」
+    # (routine_data.py DAD_ROUTINE_FLOWS の 'work'「お仕事」ステップ)と同じことを2回押す
+    # ことになるため廃止し、報酬をステップへ移設した(要件確認済み、2026-12-30)。
+    # 残業の日の id=11(special)はそのまま残る。
     # id=12「キッチンリセット」・id=13「リビングリセット」(どちらも土日のみ、
     # exp80/gold50)は、パパ用の「きょうのすごろく」(routine_data.py
     # DAD_ROUTINE_FLOWS の pm フロー、weekday_skip=True の2ステップ)へ移設した

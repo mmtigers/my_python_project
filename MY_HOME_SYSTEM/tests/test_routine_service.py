@@ -1590,14 +1590,26 @@ class TestStepRewards:
         assert state['granted_exp'] == 0
         assert _user_balance('son')[:2] == (0, 0)
 
-    def test_dad_steps_have_no_step_reward(self, isolated_db):
-        """パパの「お仕事」はデイリークエスト id=10「会社勤務」が報酬を持ち続けるため、
-        すごろく側のステップには報酬を持たせない(二重計上を避ける)。"""
+    def test_work_grants_the_retired_quest_reward_and_undo_takes_it_back(self, isolated_db):
+        """旧クエスト id=10「会社勤務(通常)」と同額(exp200/gold100)が入り、もどすと戻る。"""
         _seed_user(user_id='dad', role='role_adult', gold=0, exp=0)
+        before = _user_balance('dad')
         state = routine_service.complete_step('dad', 'pm', 'work', now=_at(14, 0))
-        assert state['granted_gold'] == 0
-        assert state['granted_exp'] == 0
-        assert _user_balance('dad')[:2] == (0, 0)
+        assert state['granted_gold'] == 100
+        assert state['granted_exp'] == 200
+        assert _user_balance('dad')[0] == 100
+
+        routine_service.undo_step('dad', 'pm', 'work', now=_at(14, 1))
+        assert _user_balance('dad') == before
+
+    def test_work_reported_after_the_deadline_still_grants_the_reward(self, isolated_db):
+        """仕事が締切(17:30)を過ぎて終わった日も、後から押せば同じ額が入る。"""
+        _seed_user(user_id='dad', role='role_adult', gold=0, exp=0)
+        _state_after_deadlines('dad', now=_at(17, 31))
+        gold_before = _user_balance('dad')[0]
+        state = routine_service.complete_step('dad', 'pm', 'work', now=_at(20, 0))
+        assert state['granted_gold'] == 100
+        assert _user_balance('dad')[0] == gold_before + 100
 
     def test_cook_dinner_grants_the_retired_quest_reward(self, isolated_db):
         """旧クエスト id=21「夕食を作る」と同額(exp150/gold150)がその場で入る。"""
@@ -1696,7 +1708,7 @@ class TestDadWeekdayWeekendSplit:
         routine_service.complete_step('dad', 'pm', 'work', now=_at(14, 0))
         _state_after_deadlines('dad', now=_at(17, 31))  # チェックポイント通過
         gold, _exp, _level = _user_balance('dad')
-        assert gold == 150  # 満額(ステップ個別報酬は平日のステップには無い)
+        assert gold == 250  # 満額150 + 「お仕事」の個別報酬100
 
     def test_weekend_bonus_is_zero_when_nothing_is_done(self, isolated_db):
         """土日に何もしなければボーナスは0になる。
@@ -1796,16 +1808,17 @@ class TestRetiredQuestsAreGone:
         ids = {q['id'] for q in quest_data.QUESTS}
         assert 21 not in ids    # 夕食を作る(ママ) → MOM_ROUTINE_FLOWS の cook_dinner へ
         assert 1006 not in ids  # 幼稚園の連絡帳記入 → 現在行っていないため廃止
+        assert 10 not in ids    # 会社勤務(パパ) → DAD_ROUTINE_FLOWS の work へ
         assert 12 not in ids    # キッチンリセット(パパ) → DAD_ROUTINE_FLOWS の土日ステップへ
         assert 13 not in ids    # リビングリセット(パパ) → 同上
         assert 1100 not in ids  # 【朝】毎朝ミッション → amの朝の準備チェックリストへ統合
         assert 1105 not in ids  # 【夜】就寝ミッション → pmの「就寝」ステップへ報酬ごと移設
 
     def test_quests_not_moved_to_routine_remain(self):
-        """パパの会社勤務は「お仕事」ステップと併存する(ステップ側が報酬を持たない)。"""
+        """残業の日の「会社勤務(高負荷・残業)」は、すごろくに無いのでクエストのまま残す。"""
         import quest_data
         by_id = {q['id']: q for q in quest_data.QUESTS}
-        assert 10 in by_id
+        assert 11 in by_id
 
 
 class TestSkippedKeysPersistence:

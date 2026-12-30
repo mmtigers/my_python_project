@@ -247,9 +247,9 @@ def _build_adult_flows(pm_path_steps: List[RoutineStep]) -> dict[str, RoutineFlo
 
 
 # パパ: 平日の昼は「お仕事」だけ(要件確認済み)。pmフローは14:00開始で、その時刻は
-# まだ勤務中のため一本道の先頭に置く。報酬は既存デイリークエスト id=10「会社勤務
-# (通常)」がそのまま持ち続けるため、このステップ自体は gold/exp を持たない
-# (二重計上を避ける)。「帰宅・手洗い」「ひと休み」は置かない。
+# まだ勤務中のため一本道の先頭に置く。旧デイリークエスト id=10「会社勤務(通常)」
+# (平日のみ、exp200/gold100)は、同じことを2回押すことになるため quest_data.QUESTS から
+# 退役させ、報酬をここへ移設した(要件確認済み、2026-12-30)。「帰宅・手洗い」「ひと休み」は置かない。
 #
 # 土日は勤務が無いので「お仕事」をスキップするが、それだけだとチェックポイントより
 # 前のステップが0個になり、何もせずに満額ボーナスが入ってしまう(要件確認済み: 土日は
@@ -257,7 +257,7 @@ def _build_adult_flows(pm_path_steps: List[RoutineStep]) -> dict[str, RoutineFlo
 # 「リビングリセット」(どちらも土日のみ、exp80/gold50)を quest_data.QUESTS から
 # 退役させてここへ移設し、weekday_skip=True で土日だけ出るようにした。
 DAD_ROUTINE_FLOWS = _build_adult_flows([
-    {'key': 'work', 'label': 'お仕事', 'icon_key': 'work', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': True, 'weekend_carryover': False, 'checklist': False},
+    {'key': 'work', 'label': 'お仕事', 'icon_key': 'work', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': True, 'weekend_carryover': False, 'checklist': False, 'gold': 100, 'exp': 200},
     {'key': 'kitchen_reset', 'label': 'キッチンリセット', 'icon_key': 'kitchen', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': False, 'checklist': False, 'weekday_skip': True, 'gold': 50, 'exp': 80},
     {'key': 'living_reset', 'label': 'リビングリセット', 'icon_key': 'living', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': False, 'checklist': False, 'weekday_skip': True, 'gold': 50, 'exp': 80},
 ])
