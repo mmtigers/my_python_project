@@ -38,6 +38,8 @@ HOLIDAY_LIMIT_MINUTES = 90
 EXTENSION_QUEST_ID = 901
 EXTENSION_MINUTES_PER_QUEST = 30
 EXTENSION_MAX_PER_DAY = 2
+# 券は20時をまたぐと使えないので、夜に走らせても結果が変わらないように固定する(#658)。
+WEEKDAY_MORNING_UTC = "2026-09-28T01:00:00"   # JST 2026-09-28(月) 10:00
 
 
 def _seed_user(user_id: str) -> None:
@@ -163,6 +165,7 @@ def test_non_youtube_ticket_is_not_affected_by_cooldown(isolated_db):
     assert service.use_item("son", other_id)["status"] == "consumed"
 
 
+@freeze_time(WEEKDAY_MORNING_UTC)
 def test_cooldown_expires_after_configured_duration(isolated_db):
     _seed()
     service = qs_module.InventoryService()
@@ -242,6 +245,7 @@ class TestGracePeriodBeforeEnforcement:
         monkeypatch.setattr(qs_module.config, "YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM", future_date)
         return future_date
 
+    @freeze_time(WEEKDAY_MORNING_UTC)
     def test_use_item_is_not_blocked_before_enforce_date(self, isolated_db, monkeypatch):
         self._set_enforce_from_in_future(monkeypatch)
         _seed()
@@ -505,6 +509,7 @@ class TestDailyLimitGracePeriod:
         monkeypatch.setattr(qs_module.config, "YOUTUBE_DAILY_LIMIT_ENFORCE_FROM", future_date)
         return future_date
 
+    @freeze_time(WEEKDAY_MORNING_UTC)
     def test_use_item_is_not_blocked_before_enforce_date(self, isolated_db, monkeypatch):
         self._set_enforce_from_in_future(monkeypatch)
         # クールダウン側で弾かれないよう、こちらも施行前にしておく
