@@ -149,6 +149,7 @@ QUESTS = [
     # 「翌日が休日の登校日」(金曜・祝前日)だけ表示し、完了するまで休日区間の間は出し続ける。
     # 次の登校日には出さない(平日の宿題 id=1021 に切り替わる)。完了済みかどうかは週ではなく
     # 「休日区間に入る前の登校日」以降の完了履歴で判定する(core.jp_holidays.offday_run_anchor)。
+    # 学校の長期休み(config.SCHOOL_BREAK_PERIODS)の間だけは毎日申請できる。
     {'id': 1023, 'title': '土日の宿題', 'type': 'daily', 'required': True, 'target': 'son', 'category': 'study', 'difficulty': 'C', 'exp': 120, 'gold': 170, 'icon': '📚', 'reset_period': 'offday_run', 'desc': '休みの前の日から休みの間に、週末の宿題をクリアしよう'},
     # {'id': 30, 'title': '学校の宿題', 'type': 'special', 'target': 'son', 'category': 'study', 'difficulty': 'C', 'exp': 80, 'gold': 120, 'icon': '📝', 'desc': '宿題をクリアだ！'},
     # {'id': 1025, 'title': '小学校に行く', 'type': 'daily', 'target': 'son', 'category': 'study', 'difficulty': 'C', 'exp': 40, 'gold': 100, 'icon': '🏢','days': '0,1,2,3,4', 'desc': '小学校に歩いて行こう'},

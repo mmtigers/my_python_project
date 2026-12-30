@@ -81,8 +81,8 @@ export const useRoutineData = (
         // 他の端末で先に押されていた・返事だけ届かなかったときに、画面を実際の状態へ合わせる。
         onError: () => queryClient.invalidateQueries({ queryKey: ['routineToday', userId] }),
         onSuccess: (res, { flowKey, stepKey, undo }) => {
-            // 取り直しが届くまで古い表示のままだと、押した項目が「まだ」に見えてもう一度押され、
-            // チェックが外れてしまう。応答をそのまま画面に反映する。レベルアップと報酬は
+            // 取り直しが届くまで古い表示のままだと、押した項目が「まだ」に見えてもう一度
+            // 押されてしまう。応答をそのまま画面に反映する。レベルアップと報酬は
             // 下で通知するので、上の useEffect と二重にならないよう外しておく。
             queryClient.setQueryData<RoutineTodayResponse>(['routineToday', userId], (old) => old && {
                 ...old,

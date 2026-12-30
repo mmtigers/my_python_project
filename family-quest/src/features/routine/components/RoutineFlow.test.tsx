@@ -19,7 +19,7 @@ const amFlow: RoutineActiveFlow = {
     granted_gold: 0,
     granted_exp: 0,
     steps: [
-        { key: 'wash', label: '顔を洗う', icon_key: 'wash', is_checkpoint: false, is_checklist: true, status: 'done', gold: 0, exp: 0 },
+        { key: 'wash', label: '顔を洗う', icon_key: 'wash', is_checkpoint: false, is_checklist: true, status: 'done', can_undo: true, gold: 0, exp: 0 },
         { key: 'meal', label: '朝ごはん', icon_key: 'meal', is_checkpoint: false, is_checklist: true, status: 'current', gold: 0, exp: 0 },
         { key: 'clothes', label: '着替える', icon_key: 'clothes', is_checkpoint: false, is_checklist: true, status: 'remind', gold: 0, exp: 0 },
         { key: 'free', label: '自由時間', icon_key: 'free', is_checkpoint: true, is_checklist: false, status: 'locked', gold: 0, exp: 0 },
@@ -40,10 +40,43 @@ describe('RoutineFlow', () => {
 
     it('lets an already-checked checklist item be tapped again to toggle it off', () => {
         const onCompleteStep = vi.fn();
-        render(<RoutineFlow flowKey="am" flow={amFlow} onCompleteStep={onCompleteStep} />);
+        const onUndoStep = vi.fn();
+        render(<RoutineFlow flowKey="am" flow={amFlow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} />);
 
         fireEvent.click(screen.getByRole('button', { name: /顔を洗う/ }));
-        expect(onCompleteStep).toHaveBeenCalledWith('wash');
+        expect(onUndoStep).toHaveBeenCalledWith('wash');
+        expect(onCompleteStep).not.toHaveBeenCalled();
+    });
+
+    it('続けて2回押しても、付けたばかりのチェックを外さない(少し待てば外せる)', () => {
+        let now = 10_000;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+        const onCompleteStep = vi.fn();
+        const onUndoStep = vi.fn();
+        const checked: RoutineActiveFlow = {
+            ...amFlow,
+            steps: amFlow.steps.map((s) => (s.key === 'meal' ? { ...s, status: 'done', can_undo: true } : s)),
+        };
+        const view = (flow: RoutineActiveFlow, busy: boolean) =>
+            <RoutineFlow flowKey="am" flow={flow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} isCompleting={busy} />;
+        const tapMeal = () => {
+            const event = new MouseEvent('click', { bubbles: true });
+            Object.defineProperty(event, 'timeStamp', { value: now });
+            fireEvent(screen.getByRole('button', { name: /朝ごはん/ }), event);
+        };
+        const { rerender } = render(view(amFlow, false));
+        tapMeal();
+        rerender(view(amFlow, true));
+        now += 2000; // 返事が遅れて届く
+        rerender(view(checked, false));
+        now += 400;
+        tapMeal();
+        expect(onCompleteStep).toHaveBeenCalledTimes(1);
+        expect(onUndoStep).not.toHaveBeenCalled();
+        now += 800;
+        tapMeal();
+        expect(onUndoStep).toHaveBeenCalledWith('meal');
+        clock.mockRestore();
     });
 
     it('hides a step the server marked hidden (weekday-skipped holiday-only item)', () => {
@@ -142,8 +175,8 @@ describe('RoutineFlow (pm evening checklist)', () => {
     it('lets night checklist items be tapped in any order', () => {
         const onCompleteStep = vi.fn();
         render(<RoutineFlow flowKey="pm" flow={pmFlow} onCompleteStep={onCompleteStep} />);
-        fireEvent.click(screen.getByRole('button', { name: /お風呂/ }));
-        expect(onCompleteStep).toHaveBeenCalledWith('bath');
+        fireEvent.click(screen.getByRole('button', { name: /歯磨き/ }));
+        expect(onCompleteStep).toHaveBeenCalledWith('nightteeth');
     });
 
     it('does not show a departure-bonus chip for a checklist positioned after the checkpoint', () => {

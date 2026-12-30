@@ -29,6 +29,17 @@ from services.quest.locks import JST, _get_user_balance_lock, logger
 # 涼花もrole_childだが、TV操作の対象は智矢のクリアに限定したい)。
 TV_UNLOCK_TARGET_USER_ID = 'son'
 
+# すごろくの1日が切り替わる時刻(時)。amフローの開始と同じ。0時を過ぎてから布団に入る日も
+# 「就寝」を押せて、押し間違いも戻せるよう、これより前は前の日の続きとして扱う(要件確認済み、2026-12-30)。
+ROUTINE_DAY_START_HOUR = 5
+
+
+def to_routine_now(now: datetime.datetime) -> datetime.datetime:
+    """すごろくの日付・締切の判定に使う時刻を返す。0時〜5時は、前の日の最後の時刻になる。"""
+    if now.hour >= ROUTINE_DAY_START_HOUR:
+        return now
+    return (now - datetime.timedelta(days=1)).replace(hour=23, minute=59, second=59, microsecond=0)
+
 
 class RoutineService:
     # weekend_carryover の遡り上限(日)。通常の3〜5連休を賄いつつ、
@@ -263,7 +274,7 @@ class RoutineService:
         """DB保存済みの状態(`_saved_steps_status`)との差分を routine_step_events へ追記する。
 
         _save_progress からのみ呼ばれる。steps_status を書き換える箇所
-        (_toggle_checklist_step・complete_stepの非チェックリスト分岐・
+        (_set_checklist_step・complete_stepの非チェックリスト分岐・
         _apply_forced_transition)は最終的に必ず _save_progress を経由するため、
         ここ1箇所で全ての遷移を捕捉できる。
         """
@@ -620,12 +631,15 @@ class RoutineService:
         )
         return progress
 
-    def _toggle_checklist_step(
+    def _set_checklist_step(
         self, flow: RoutineFlow, progress: Dict[str, Any], target_step: Dict[str, Any],
-        flow_key: str, user_id: str,
+        flow_key: str, user_id: str, *, done: bool,
     ) -> None:
-        """checklist=Trueなステップを順不同でチェック/チェック解除する(要件: 朝の準備・
-        寝る準備は好きな順にチェックでき、間違えたら取り消せるようにしたい)。
+        """checklist=Trueなステップを順不同でチェック(done=True)/チェック解除(False)する(要件:
+        朝の準備・寝る準備は好きな順にチェックでき、間違えたら取り消せるようにしたい)。
+
+        押すたびに反転させると、続けて2回押したときや、別の端末の古い画面から押したときに
+        チェックが外れてしまうため、どちらにしたいかを呼び出し側が渡す。既にその状態なら何もしない。
 
         チェックリストのブロック(get_checklist_range)は、amではフロー先頭(その直後に
         出発チェックポイントが続く)、pmではチェックポイント通過後(その直後は単に
@@ -633,12 +647,12 @@ class RoutineService:
         境界(boundary)になる。境界を既に過ぎている(current_step_indexが境界より後、
         =amなら出発済み・pmなら就寝を完了済み)場合は変更を拒否する。ブロックが
         まだ'locked'(シーケンシャルな進行がまだそこに到達していない)状態での
-        トグルも同様に拒否する。
+        変更も同様に拒否する。
         チェックリスト全項目が'done'になった/でなくなったタイミングで、フローの
         現在地(current_step_index)・in_free_timeをブロックの前後にまとめて進める/戻す。
 
         （毎朝ミッション統合で追加）amフローのチェックリスト(朝の準備)が新たに
-        全項目達成状態へ遷移した瞬間(既に全達成だった状態からのトグルでは発火しない)、
+        全項目達成状態へ遷移した瞬間(既に全達成だった状態からでは発火しない)、
         対象ユーザーが智矢(TV_UNLOCK_TARGET_USER_ID)であれば、旧quest_id=1100
         「毎朝ミッション」(廃止済み、routine_data.py参照)の承認時と同じTV電源ON処理
         (switchbot_service.trigger_tv_unlock)を呼ぶ。涼花も子供(role_child)だが、
@@ -664,11 +678,14 @@ class RoutineService:
         if progress['current_step_index'] < start or progress['steps_status'].get(key) == 'locked':
             raise HTTPException(status_code=400, detail="まだこのステップには進んでいません")
 
+        if (progress['steps_status'].get(key) == 'done') == done:
+            return
+
         checklist_keys = [flow['steps'][i]['key'] for i in range(start, end)]
         was_all_done = all(progress['steps_status'].get(k) == 'done' for k in checklist_keys)
 
-        # 'current'=未チェック(いつでもチェック可能)、'done'=チェック済み、の2値をトグルする。
-        progress['steps_status'][key] = 'current' if progress['steps_status'].get(key) == 'done' else 'done'
+        # 'current'=未チェック(いつでもチェック可能)、'done'=チェック済み。
+        progress['steps_status'][key] = 'done' if done else 'current'
 
         all_done = all(progress['steps_status'].get(k) == 'done' for k in checklist_keys)
         if (
@@ -699,7 +716,7 @@ class RoutineService:
     def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:
         """押し間違いとして、いま取り消せるステップか。
 
-        今日やらずに済み扱いになったものは取り消せない。チェックリストは、次へ進む前(`_toggle_checklist_step` が受け付ける間)だけ。
+        今日やらずに済み扱いになったものは取り消せない。チェックリストは、次へ進む前(`_set_checklist_step` が受け付ける間)だけ。
         """
         step = flow['steps'][index]
         if (
@@ -720,11 +737,12 @@ class RoutineService:
     ) -> dict[str, Any]:
         """押し間違えた完了を取り消し、更新後のフロー状態を返す。
 
-        完了と同じ `POST /complete` でのトグルにはしない。通信の遅れで二重に届いた完了報告が
+        完了と同じ `POST /complete` で反転させない。通信の遅れで二重に届いた完了報告が
         取り消しに化けるため。締切後に取り消したものは「まだだよ」に戻り、確定済みのボーナスは変えない。
         その場で渡した報酬は返してもらう(`_revoke_step_reward`)。
         """
-        now = now or datetime.datetime.now(JST)
+        tapped_at = now or datetime.datetime.now(JST)
+        now = to_routine_now(tapped_at)
         with _get_user_balance_lock(user_id):
             with get_db_cursor(commit=True) as cur:
                 flow = self._flow_set_for(cur, user_id).get(flow_key)
@@ -744,20 +762,23 @@ class RoutineService:
                     raise HTTPException(status_code=409, detail="いまは もどせません")
 
                 if flow['steps'][index]['checklist']:
-                    self._toggle_checklist_step(flow, progress, flow['steps'][index], flow_key, user_id)
+                    self._set_checklist_step(flow, progress, flow['steps'][index], flow_key, user_id, done=False)
                 else:
                     self._revoke_step_reward(cur, user_id, flow['steps'][index])
                     self._undo_path_step(flow, progress, index)
-                self._save_progress(cur, progress, 'user', now.isoformat())
+                self._save_progress(cur, progress, 'user', tapped_at.isoformat())
                 result = self._serialize_flow(user_id, flow, progress, now)
 
-        self._sync_linked_quests(user_id, flow_key, step_key, result)
+        if now == tapped_at:
+            self._sync_linked_quests(user_id, flow_key, step_key, result)
         return result
 
     def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:
         """押したステップに対応するクエスト(STEP_LINKED_QUESTS)を、申請または取り下げる。
 
         残高ロックとトランザクションを自分で取る処理を呼ぶので、すごろくのコミット後に呼ぶこと。
+        クエストの日付は0時で変わるので、0時〜5時(前の日のすごろくの続き)には呼ばないこと。
+        呼ぶと次の日の分として申請され、次の日の宿題を申請できなくなる。
         申請できない日・申請済み・前の日に終えている場合は、クエスト側の判定に任せて何もしない。
         すごろくの記録は済んでいるので、ここで失敗しても押した人にはエラーを返さない。
         """
@@ -919,7 +940,7 @@ class RoutineService:
         ユーザーがステップを完了報告した時点では `complete_step` が同じ
         `_apply_forced_transition` を通すため、操作に対する応答は従来どおり即時。
         """
-        now = now or datetime.datetime.now(JST)
+        now = to_routine_now(now or datetime.datetime.now(JST))
         date_str = self._today_str(now)
         flows_out: Dict[str, Any] = {}
         with get_db_cursor() as cur:  # commit=False(読み取り専用)
@@ -1044,14 +1065,30 @@ class RoutineService:
         """指定ユーザーが今まさに自由時間中かどうかを返す(要件確認済み、2026-09-23:
 
         YouTube視聴は自由時間中のみ許可する)。当日開始済みのフロー(am/pm)のうち、
-        いずれかが自由時間(in_free_time)であれば True。朝も夕もまだ自由時間に
-        入っていなければ False。
+        いずれかが自由時間(in_free_time)であれば True。
+
+        昼のやること(宿題など)を締切後に終えた日は、「就寝」を押すまで自由時間とみなす
+        (要件確認済み、2026-12-30。テレビはつくのに券だけ断られていたため)。20時以降に
+        使えないことは inventory_service が判定する。締切までに終えた日は、今までどおり締切まで。
         """
         state = self.get_today_state(user_id, now)
-        return any(
-            flow.get('started') and flow.get('in_free_time')
-            for flow in state['flows'].values()
-        )
+        flows = state['flows']
+        if any(flow.get('started') and flow.get('in_free_time') for flow in flows.values()):
+            return True
+        pm = flows.get('pm', {})
+        if not pm.get('started') or pm['is_complete']:
+            return False
+        free_key = next((s['key'] for s in pm['steps'] if s['is_checkpoint'] and s['status'] == 'done'), None)
+        if free_key is None:
+            return False
+        # 締切までに終えていれば、締切処理が自由時間を'done'にした記録がある(_apply_forced_transition)。
+        with get_db_cursor() as cur:
+            finished_in_time = cur.execute(
+                "SELECT 1 FROM routine_step_events WHERE user_id=? AND flow_key='pm' AND progress_date=? "
+                "AND step_key=? AND to_status='done' AND source='forced_transition' LIMIT 1",
+                (user_id, state['date'], free_key),
+            ).fetchone()
+        return finished_in_time is None
 
     def _has_pending_deadline_work(
         self, cur, user_id: str, flows: dict[str, RoutineFlow], date_str: str, now: datetime.datetime
@@ -1157,6 +1194,8 @@ class RoutineService:
         # **TV 解錠が二度発火する**。approval_service._process_approve_quest_locked
         # (および #544 の inventory_service)と同じパターンへ揃える。
         tv_unlock_reason: str | None = None
+        tapped_at = now or datetime.datetime.now(JST)
+        now = to_routine_now(tapped_at)
         with _get_user_balance_lock(user_id):
             with get_db_cursor(commit=True) as cur:
                 # フローの内容はユーザー(子ども/パパ/ママ)によって異なるため、
@@ -1166,7 +1205,6 @@ class RoutineService:
                     raise HTTPException(status_code=404, detail="Unknown flow_key")
                 flow = flows[flow_key]
 
-                now = now or datetime.datetime.now(JST)
                 if not self._is_flow_started_today(flow, now):
                     raise HTTPException(status_code=400, detail="このフローはまだ開始していません")
 
@@ -1197,9 +1235,9 @@ class RoutineService:
                     self._complete_remind_step(cur, user_id, flow_key, flow, progress, target_step)
                 elif target_step['checklist']:
                     # チェックリストのステップは、そのブロックに進行が到達していれば
-                    # (='locked'でなければ)順不同でチェック/チェック解除できる
-                    # (要件: 朝の準備・寝る準備は好きな順で良い)。
-                    self._toggle_checklist_step(flow, progress, target_step, flow_key, user_id)
+                    # (='locked'でなければ)順不同でチェックできる
+                    # (要件: 朝の準備・寝る準備は好きな順で良い)。外すのは undo_step だけ。
+                    self._set_checklist_step(flow, progress, target_step, flow_key, user_id, done=True)
                 else:
                     current_step = flow['steps'][idx]
                     if current_step['key'] != step_key:
@@ -1229,7 +1267,7 @@ class RoutineService:
                         ):
                             # Issue #737 (AUDIT-007): コミット後に発火する(下記参照)
                             progress['_tv_unlock_reason'] = "夕方の自由時間開始(宿題・明日の準備完了)"
-                self._save_progress(cur, progress, 'user', now.isoformat())
+                self._save_progress(cur, progress, 'user', tapped_at.isoformat())
 
                 # 直後にチェックポイントへ到達し、かつ既に締切時刻を過ぎている場合
                 # (例: 出遅れて自由時間に入った瞬間には既に7:50だった)、この場で
@@ -1244,7 +1282,8 @@ class RoutineService:
         # ここはコミット済み・ロック解放済み。ここで初めて不可逆な副作用を起こす。
         if tv_unlock_reason:
             switchbot_service.trigger_tv_unlock(tv_unlock_reason)
-        self._sync_linked_quests(user_id, flow_key, step_key, result)
+        if now == tapped_at:
+            self._sync_linked_quests(user_id, flow_key, step_key, result)
         return result
 
 

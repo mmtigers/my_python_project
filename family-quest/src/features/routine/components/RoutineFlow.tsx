@@ -5,7 +5,7 @@
 // 自由時間の終了(チェックポイント)だけはサーバー側で時刻ベースに強制通過させる
 // (services/routine_service.py)ため、このコンポーネントには手動で進める手段を
 // 持たせず、現在のステップの完了報告のみを行う。
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Bell, Check, Clock, Coins, LucideIcon } from 'lucide-react';
 import {
     Droplet, UtensilsCrossed, Shirt, Sparkles, Star,
@@ -304,7 +304,8 @@ const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep
                         steps={checklistSteps}
                         previewBonusGold={checklistAffectsBonus ? flow.preview_bonus_gold : null}
                         fullBonusGold={flow.bonus_full_gold}
-                        onToggleStep={onCompleteStep}
+                        onCompleteStep={onCompleteStep}
+                        onUndoStep={onUndoStep}
                         isCompleting={!!isCompleting}
                         compact={!!compact}
                         isAdult={!!isAdult}
@@ -344,12 +345,27 @@ const RoutineChecklistBlock: React.FC<{
     steps: RoutineStep[];
     previewBonusGold: number | null;
     fullBonusGold: number;
-    onToggleStep: (stepKey: string) => void;
+    onCompleteStep: (stepKey: string) => void;
+    onUndoStep?: (stepKey: string) => void;
     isCompleting: boolean;
     compact: boolean;
     isAdult: boolean;
-}> = ({ flowKey, steps, previewBonusGold, fullBonusGold, onToggleStep, isCompleting, compact, isAdult }) => {
+}> = ({ flowKey, steps, previewBonusGold, fullBonusGold, onCompleteStep, onUndoStep, isCompleting, compact, isAdult }) => {
     const theme = THEME[flowKey];
+    // 続けて2回押したとき、付けたばかりのチェックを外さない。返事が届いてからも同じ間隔だけ待つ。
+    const lastTapRef = useRef({ key: '', at: 0 });
+    useEffect(() => {
+        if (!isCompleting) lastTapRef.current.at = performance.now();
+    }, [isCompleting]);
+
+    const tap = (event: React.MouseEvent, step: RoutineStep) => {
+        const last = lastTapRef.current;
+        if (last.key === step.key && event.timeStamp - last.at < REPEAT_TAP_MS) return;
+        lastTapRef.current = { key: step.key, at: event.timeStamp };
+        if (step.status !== 'done') onCompleteStep(step.key);
+        else if (step.can_undo) onUndoStep?.(step.key);
+    };
+
     return (
         <div className={`rounded-2xl border p-4 mb-4 ${theme.spotlight}`}>
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -366,7 +382,7 @@ const RoutineChecklistBlock: React.FC<{
                         key={step.key}
                         flowKey={flowKey}
                         step={step}
-                        onToggle={() => onToggleStep(step.key)}
+                        onTap={(event) => tap(event, step)}
                         isCompleting={isCompleting}
                         compact={compact}
                         isAdult={isAdult}
@@ -380,11 +396,11 @@ const RoutineChecklistBlock: React.FC<{
 const RoutineChecklistItem: React.FC<{
     flowKey: 'am' | 'pm';
     step: RoutineStep;
-    onToggle: () => void;
+    onTap: (event: React.MouseEvent) => void;
     isCompleting: boolean;
     compact: boolean;
     isAdult: boolean;
-}> = ({ flowKey, step, onToggle, isCompleting, compact, isAdult }) => {
+}> = ({ flowKey, step, onTap, isCompleting, compact, isAdult }) => {
     const theme = THEME[flowKey];
     const Icon = ICONS[step.icon_key] || Star;
     const checked = step.status === 'done';
@@ -403,7 +419,7 @@ const RoutineChecklistItem: React.FC<{
     return (
         <button
             type="button"
-            onClick={onToggle}
+            onClick={onTap}
             disabled={isCompleting}
             className={`flex items-center gap-3 w-full rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-50 ${rowClass}`}
         >

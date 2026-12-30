@@ -17,7 +17,7 @@ const flow = (steps: RoutineStep[]): RoutineActiveFlow => ({
 });
 const free = (status: RoutineStep['status']) => step('free', status, { is_checkpoint: true });
 const night = (...statuses: RoutineStep['status'][]) =>
-    ['dinner', 'bath', 'nightteeth'].map((key, i) => step(key, statuses[i], { is_checklist: true }));
+    ['dinner', 'bath', 'nightteeth'].map((key, i) => step(key, statuses[i], { is_checklist: true, can_undo: statuses[i] === 'done' }));
 
 // 声は、記録の結果を待ってから出る。
 const settle = () => act(async () => { await Promise.resolve(); });
@@ -46,9 +46,11 @@ describe('PictureRoutine', () => {
 
     it('夜は全部の絵を好きな順に押せて、昼にやり残したものも押せる', async () => {
         const onCompleteStep = vi.fn();
+        const onUndoStep = vi.fn();
         render(<PictureRoutine
             flow={flow([step('homework', 'remind'), free('remind'), ...night('done', 'done', 'current'), step('sleep', 'locked')])}
             onCompleteStep={onCompleteStep}
+            onUndoStep={onUndoStep}
         />);
         expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')))
             .toEqual(['ばんごはん', 'おふろ', 'はみがき', 'なぞりがき']);
@@ -57,7 +59,8 @@ describe('PictureRoutine', () => {
         expect(mocks.speak).toHaveBeenCalledWith('はみがき、できたね！ ぜんぶ できた！');
         vi.advanceTimersByTime(1000);
         fireEvent.click(screen.getByRole('button', { name: 'ばんごはん' })); // 花丸を外すときは、ほめない
-        expect(onCompleteStep.mock.calls).toEqual([['nightteeth'], ['dinner']]);
+        expect(onCompleteStep.mock.calls).toEqual([['nightteeth']]);
+        expect(onUndoStep.mock.calls).toEqual([['dinner']]);
         await settle();
         expect(mocks.speak).toHaveBeenCalledTimes(1);
     });

@@ -117,12 +117,14 @@ const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, o
         const now = Date.now();
         if (now - lastTapRef.current < REPEAT_TAP_MS) return;
         lastTapRef.current = now;
-        if (step.status === 'done' && !step.is_checklist) {
-            if (onUndoStep) void send(onUndoStep, step, `${getStepPicture(step).word}、もどしたよ`);
+        if (step.status === 'done') {
+            // 夜と朝の絵は、花丸が消えるのが目の前で見えるので、声は出さない。
+            const message = step.is_checklist ? undefined : `${getStepPicture(step).word}、もどしたよ`;
+            if (onUndoStep && step.can_undo) void send(onUndoStep, step, message);
             return;
         }
         if (step.status === 'remind' && !step.is_checklist) setCaughtUpKeys((keys) => [...keys, step.key]);
-        void send(onCompleteStep, step, step.status !== 'done' ? praise(flow, step) : undefined);
+        void send(onCompleteStep, step, praise(flow, step));
     };
 
     // 「ねんね」を押し終えたら、その絵だけを残す。押し間違いは、ここから戻せる。

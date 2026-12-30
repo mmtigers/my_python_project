@@ -26,8 +26,8 @@
 
 ## 2. ファイルの概要
 
-デイリールーティン(すごろく形式の生活導線UI)のサービス層。ファイル冒頭のdocstringが述べる通り、`routers/routine_router.py`はパース・検証のみを行いロジックはここに委譲するというCLAUDE.mdのレイヤリング規約に従う。`quest_users`テーブル(gold/exp/level)への書き込みを伴うため、`services/quest/locks.py`のユーザー残高ロックを`quest_service`と共用し、クエスト完了/承認と同一ユーザーへの並行更新によるlost updateを防ぐ設計である。ユーザーごと・フロー(`am`/`pm`)ごと・日付ごとの進捗を`routine_progress`テーブルに保持し、チェックポイント時刻を過ぎた際に未完了ステップを「まだだよ(remind)」に変えつつ達成率に応じたボーナス(gold/exp)を按分付与する「強制切替」ロジック(`_apply_forced_transition`)が本ファイルの中核である。**（土日対応で変更）** チェックポイントの締切時刻は`routine_data.get_effective_checkpoint_time(step, now)`で解決するようになり、`now`が休日であれば`weekend_checkpoint_time`（設定されていれば）を、それ以外は従来通り`checkpoint_time`を使う。**（祝日対応で変更）** この「休日」および本ファイル内のスキップ判定は、`now.weekday()`による土日判定ではなく`core.jp_holidays.is_offday`(土日 + 国民の祝日 + `config.EXTRA_HOLIDAY_DATES`の「家の休み」)に統一された。以前は祝日が平日として扱われ、朝の締切が7:50のまま・パパの「お仕事」ステップが出る等、祝日でも平日の画面になっていた。この解決は`_apply_forced_transition`(締切判定)と`_serialize_flow`(レスポンス表示用の`checkpoint_time`算出)の両方で行われる。**（休日PM微修正で追加）** さらに、`routine_data.RoutineStep`に新設された`weekend_skip`(土日はステップ自体を不要とする)・`weekend_carryover`(前日以前の完了実績を引き継いで不要とする)の2フラグを解釈する処理が本ファイルに追加された。土日のみ、フロー生成時(`_get_or_create_progress`)に`_resolve_skip_keys`でスキップ対象のステップkey集合を求め、`_empty_statuses`がそれらを最初から`'done'`として扱う初期状態を組み立てる。`weekend_carryover`対象ステップについては`_carryover_lookback_dates`(**祝日対応で変更**: 連休の初日側へ遡り「連休直前の平日」までを対象にする。土曜なら[金]、日曜なら[土,金]と従来どおりで、月曜が祝日の3連休なら[日,土,金]のように連休の長さに追従する)で遡るべき日付を求め、`_was_done_on_any_date`がその日付の`routine_progress`行の`steps_status`を実際に参照して判定する。ステップ完了(`complete_step`)や強制切替(`_apply_forced_transition`)で次のステップへ進める際にスキップ済みステップを飛ばす処理は共通ヘルパー`_next_active_index`に切り出されている。**（朝の準備チェックリスト化で追加、夜の切り替え/寝る準備チェックリスト化で一般化）** `routine_data.RoutineStep`に新設された`checklist`フィールド(順不同でチェックできるグループの一員かどうか)を解釈する処理も本ファイルに追加された。以前は`checklist=True`のブロックが「フロー先頭」に固定されている前提で書かれていたが(`am`にしかチェックリストが無く、その直後がチェックポイントだったため)、`pm`フローのチェックポイント通過後(寝る準備4項目)にもチェックリストを置く要件に伴い、`routine_data.get_checklist_range(flow)`が返す`(開始index, 終了index+1)`を軸にした汎用的な実装に一般化された。新設の`_activate_block(flow, statuses, index)`は「`index`のステップに進行が到達した」ことを表現する共通処理で、それが単独ステップなら`'current'`にするだけだが、`checklist=True`なグループの一員なら`get_checklist_range`が返す範囲全体を一括で`'current'`にする。`_empty_statuses`(フロー生成時の初期化)・`_apply_forced_transition`(チェックポイント通過後の次ステップ活性化)・`complete_step`の逐次ステップ分岐(通常ステップ完了後の次ステップ活性化)の3箇所全てが、この`_activate_block`を経由するようになったことで、チェックリストが「フロー先頭」「チェックポイント通過後」のどちらに置かれていても同じコードで正しく動作する。`complete_step`は対象ステップが`checklist=True`なら現在地(`current_step_index`)と無関係に`_toggle_checklist_step`へ処理を委譲し、`'current'`⇔`'done'`のトグルとチェックリスト全項目達成時の「ブロック直後のステップ」への遷移(またはその巻き戻し)を行う。**（夜の切り替え/寝る準備チェックリスト化で変更）** この「ブロック直後のステップ」は`am`では出発チェックポイント(`free`)だが、`pm`では単なる`sleep`(就寝、チェックポイントではない)であるため、`_toggle_checklist_step`の実装も「チェックポイントの前後」という特化した表現から「チェックリストブロックの境界(boundary)の前後」という一般化された表現に書き直され、境界に到達していない(まだ`'locked'`)ブロックへのトグルを拒否するガードも新設された。達成率に応じたボーナス按分の比率計算(`_eligible_done_ratio`)は`_apply_forced_transition`と、チェックポイント通過前でも常にライブ表示できる新設の`_compute_bonus_preview`(`_serialize_flow`の`preview_bonus_gold`が使う)の両方から共有される共通ヘルパーとして切り出された(この計算式自体は`checklist`がチェックポイントの前にあるか後にあるかを意識しないため、`pm`のチェックポイント通過後チェックリストが追加された今回の変更でも計算式自体に変更は無い)。公開メソッドは`get_today_state`(状態取得)と`complete_step`(ステップ完了/チェックリストのトグル)の2つで、モジュールレベルシングルトン`routine_service`としてインスタンス化され`routine_router.py`から直接importされる(CLAUDE.mdのDI非導入方針・モジュールレベルシングルトンパターンに従う)。**（TV対象を智矢個人へ限定する修正で追加）** `_toggle_checklist_step`(朝の準備チェックリスト全達成)・`complete_step`(夕方フリータイム到達)双方のTV自動ONトリガーは、当初`services.quest.locks.ROLE_CHILD`との比較(`role`が子供かどうか)で対象者を判定していたが、涼花(`daughter`)も`role_child`でありTV操作の対象に含まれてしまうため、モジュールレベル定数`TV_UNLOCK_TARGET_USER_ID`(値`'son'`)との`user_id`比較に置き換えられた。これに伴い`from services.quest.locks import ...`から`ROLE_CHILD`のimportは削除され、`complete_step`冒頭のユーザー存在確認クエリも`role`列取得(`SELECT role FROM ...`)から存在確認のみ(`SELECT 1 FROM ...`)に戻された。**（ステップ遷移の追記記録で追加）** `routine_progress.steps_status`はステップごとの現在の状態しか持たず、時刻は行全体の`updated_at`しかないため、「何時何分にどのステップを終えたか」は保存されていなかった。これを補うため、状態遷移を追記専用テーブル`routine_step_events`(`migrations/0011_add_routine_step_events.sql`)へ記録する処理が追加された。記録は`_save_progress`が呼ぶ`_record_step_events`の1箇所に集約されており、`steps_status`を書き換える3経路(`_toggle_checklist_step`・`complete_step`の逐次ステップ分岐・`_apply_forced_transition`)はいずれも最終的に`_save_progress`を経由するため、この1箇所で全ての遷移を捕捉できる。差分検出の基準として`_row_to_progress`が`_saved_steps_status`(DB保存済みの`steps_status`の複製)をprogress辞書に持たせ、`_save_progress`は保存のたびにこれを更新するため、1リクエスト内で`_save_progress`が複数回走っても(`complete_step`は保存後に再度`_apply_forced_transition`を通す)同じ遷移が二重に記録されることはない。各イベントには`source`列(`'user'`=ユーザー操作、`'forced_transition'`=締切超過による強制遷移、`'carryover_skip'`=土日スキップ/繰越により当日は実施せずdone扱いになったもの)が付き、集計側が自発的な達成と自動的な状態変化を区別できる。`occurred_at`には`updated_at`(`get_now_iso()`)ではなく呼び出し元が持つ`now`の`isoformat()`が使われる。既存の`steps_status`のスキーマ・読み取り経路は一切変更されていない。
-根拠: [モジュールdocstring] (行番号: 3-8 / 抜粋: "routers/routine_router.py はパース・検証のみを行い、ロジックはここに委譲する\n(CLAUDE.mdのレイヤリング規約)。quest_users(gold/exp/level)への書き込みを伴うため、\nservices/quest/locks.py の user balance lock を quest_service と共用し、\nクエスト完了/承認と同一ユーザーへの並行更新によるlost updateを防ぐ。")、[モジュールレベルシングルトン] (行番号: 1251 / 抜粋: "routine_service = RoutineService()")、[休日PM微修正の中核メソッド群] (行番号: 101-122, 132-149, 151-161 / 抜粋: "def _resolve_skip_keys(self, cur, user_id: str, flow_key: str, flow: RoutineFlow, now: datetime.datetime) -> Set[str]:", "def _empty_statuses(self, flow: RoutineFlow, skip_keys: Set[str]) -> Tuple[Dict[str, str], int]:", "def _next_active_index(self, flow: RoutineFlow, statuses: Dict[str, str], start_index: int) -> int:")、[朝の準備チェックリスト化の中核メソッド群、毎朝ミッション統合で3件目のシグネチャが変更] (行番号: 395-420, 437-446, 623-694 / 抜粋: "def _eligible_done_ratio(self, flow: RoutineFlow, progress: Dict[str, Any]) -> float:", "def _compute_bonus_preview(self, flow: RoutineFlow, progress: Dict[str, Any]) -> Tuple[int, int]:", "def _toggle_checklist_step(\n        self, flow: RoutineFlow, progress: Dict[str, Any], target_step: Dict[str, Any],\n        flow_key: str, user_id: str,\n    ) -> None:")、[夜の切り替え/寝る準備チェックリスト化の中核メソッド] (行番号: 163-190 / 抜粋: "def _activate_block(self, flow: RoutineFlow, statuses: Dict[str, str], index: int) -> None:")、[ステップ遷移の追記記録の中核メソッド群] (行番号: 239-260, 262, 369-393 / 抜粋: "def _insert_step_events(\n        self, cur, progress: Dict[str, Any], changes: List[Tuple[str, Optional[str], str]],\n        source: str, occurred_at: str,\n    ) -> None:", "def _record_step_events(self, cur, progress: Dict[str, Any], source: str, occurred_at: str) -> None:", "def _save_progress(\n        self, cur, progress: Dict[str, Any], source: str, occurred_at: str\n    ) -> None:")
+デイリールーティン(すごろく形式の生活導線UI)のサービス層。ファイル冒頭のdocstringが述べる通り、`routers/routine_router.py`はパース・検証のみを行いロジックはここに委譲するというCLAUDE.mdのレイヤリング規約に従う。`quest_users`テーブル(gold/exp/level)への書き込みを伴うため、`services/quest/locks.py`のユーザー残高ロックを`quest_service`と共用し、クエスト完了/承認と同一ユーザーへの並行更新によるlost updateを防ぐ設計である。ユーザーごと・フロー(`am`/`pm`)ごと・日付ごとの進捗を`routine_progress`テーブルに保持し、チェックポイント時刻を過ぎた際に未完了ステップを「まだだよ(remind)」に変えつつ達成率に応じたボーナス(gold/exp)を按分付与する「強制切替」ロジック(`_apply_forced_transition`)が本ファイルの中核である。**（土日対応で変更）** チェックポイントの締切時刻は`routine_data.get_effective_checkpoint_time(step, now)`で解決するようになり、`now`が休日であれば`weekend_checkpoint_time`（設定されていれば）を、それ以外は従来通り`checkpoint_time`を使う。**（祝日対応で変更）** この「休日」および本ファイル内のスキップ判定は、`now.weekday()`による土日判定ではなく`core.jp_holidays.is_offday`(土日 + 国民の祝日 + `config.EXTRA_HOLIDAY_DATES`の「家の休み」)に統一された。以前は祝日が平日として扱われ、朝の締切が7:50のまま・パパの「お仕事」ステップが出る等、祝日でも平日の画面になっていた。この解決は`_apply_forced_transition`(締切判定)と`_serialize_flow`(レスポンス表示用の`checkpoint_time`算出)の両方で行われる。**（休日PM微修正で追加）** さらに、`routine_data.RoutineStep`に新設された`weekend_skip`(土日はステップ自体を不要とする)・`weekend_carryover`(前日以前の完了実績を引き継いで不要とする)の2フラグを解釈する処理が本ファイルに追加された。土日のみ、フロー生成時(`_get_or_create_progress`)に`_resolve_skip_keys`でスキップ対象のステップkey集合を求め、`_empty_statuses`がそれらを最初から`'done'`として扱う初期状態を組み立てる。`weekend_carryover`対象ステップについては`_carryover_lookback_dates`(**祝日対応で変更**: 連休の初日側へ遡り「連休直前の平日」までを対象にする。土曜なら[金]、日曜なら[土,金]と従来どおりで、月曜が祝日の3連休なら[日,土,金]のように連休の長さに追従する)で遡るべき日付を求め、`_was_done_on_any_date`がその日付の`routine_progress`行の`steps_status`を実際に参照して判定する。ステップ完了(`complete_step`)や強制切替(`_apply_forced_transition`)で次のステップへ進める際にスキップ済みステップを飛ばす処理は共通ヘルパー`_next_active_index`に切り出されている。**（朝の準備チェックリスト化で追加、夜の切り替え/寝る準備チェックリスト化で一般化）** `routine_data.RoutineStep`に新設された`checklist`フィールド(順不同でチェックできるグループの一員かどうか)を解釈する処理も本ファイルに追加された。以前は`checklist=True`のブロックが「フロー先頭」に固定されている前提で書かれていたが(`am`にしかチェックリストが無く、その直後がチェックポイントだったため)、`pm`フローのチェックポイント通過後(寝る準備4項目)にもチェックリストを置く要件に伴い、`routine_data.get_checklist_range(flow)`が返す`(開始index, 終了index+1)`を軸にした汎用的な実装に一般化された。新設の`_activate_block(flow, statuses, index)`は「`index`のステップに進行が到達した」ことを表現する共通処理で、それが単独ステップなら`'current'`にするだけだが、`checklist=True`なグループの一員なら`get_checklist_range`が返す範囲全体を一括で`'current'`にする。`_empty_statuses`(フロー生成時の初期化)・`_apply_forced_transition`(チェックポイント通過後の次ステップ活性化)・`complete_step`の逐次ステップ分岐(通常ステップ完了後の次ステップ活性化)の3箇所全てが、この`_activate_block`を経由するようになったことで、チェックリストが「フロー先頭」「チェックポイント通過後」のどちらに置かれていても同じコードで正しく動作する。`complete_step`は対象ステップが`checklist=True`なら現在地(`current_step_index`)と無関係に`_set_checklist_step`へ処理を委譲し、`'current'`⇔`'done'`のトグルとチェックリスト全項目達成時の「ブロック直後のステップ」への遷移(またはその巻き戻し)を行う。**（夜の切り替え/寝る準備チェックリスト化で変更）** この「ブロック直後のステップ」は`am`では出発チェックポイント(`free`)だが、`pm`では単なる`sleep`(就寝、チェックポイントではない)であるため、`_set_checklist_step`の実装も「チェックポイントの前後」という特化した表現から「チェックリストブロックの境界(boundary)の前後」という一般化された表現に書き直され、境界に到達していない(まだ`'locked'`)ブロックへのトグルを拒否するガードも新設された。達成率に応じたボーナス按分の比率計算(`_eligible_done_ratio`)は`_apply_forced_transition`と、チェックポイント通過前でも常にライブ表示できる新設の`_compute_bonus_preview`(`_serialize_flow`の`preview_bonus_gold`が使う)の両方から共有される共通ヘルパーとして切り出された(この計算式自体は`checklist`がチェックポイントの前にあるか後にあるかを意識しないため、`pm`のチェックポイント通過後チェックリストが追加された今回の変更でも計算式自体に変更は無い)。公開メソッドは`get_today_state`(状態取得)と`complete_step`(ステップ完了/チェックリストのトグル)の2つで、モジュールレベルシングルトン`routine_service`としてインスタンス化され`routine_router.py`から直接importされる(CLAUDE.mdのDI非導入方針・モジュールレベルシングルトンパターンに従う)。**（TV対象を智矢個人へ限定する修正で追加）** `_set_checklist_step`(朝の準備チェックリスト全達成)・`complete_step`(夕方フリータイム到達)双方のTV自動ONトリガーは、当初`services.quest.locks.ROLE_CHILD`との比較(`role`が子供かどうか)で対象者を判定していたが、涼花(`daughter`)も`role_child`でありTV操作の対象に含まれてしまうため、モジュールレベル定数`TV_UNLOCK_TARGET_USER_ID`(値`'son'`)との`user_id`比較に置き換えられた。これに伴い`from services.quest.locks import ...`から`ROLE_CHILD`のimportは削除され、`complete_step`冒頭のユーザー存在確認クエリも`role`列取得(`SELECT role FROM ...`)から存在確認のみ(`SELECT 1 FROM ...`)に戻された。**（ステップ遷移の追記記録で追加）** `routine_progress.steps_status`はステップごとの現在の状態しか持たず、時刻は行全体の`updated_at`しかないため、「何時何分にどのステップを終えたか」は保存されていなかった。これを補うため、状態遷移を追記専用テーブル`routine_step_events`(`migrations/0011_add_routine_step_events.sql`)へ記録する処理が追加された。記録は`_save_progress`が呼ぶ`_record_step_events`の1箇所に集約されており、`steps_status`を書き換える3経路(`_set_checklist_step`・`complete_step`の逐次ステップ分岐・`_apply_forced_transition`)はいずれも最終的に`_save_progress`を経由するため、この1箇所で全ての遷移を捕捉できる。差分検出の基準として`_row_to_progress`が`_saved_steps_status`(DB保存済みの`steps_status`の複製)をprogress辞書に持たせ、`_save_progress`は保存のたびにこれを更新するため、1リクエスト内で`_save_progress`が複数回走っても(`complete_step`は保存後に再度`_apply_forced_transition`を通す)同じ遷移が二重に記録されることはない。各イベントには`source`列(`'user'`=ユーザー操作、`'forced_transition'`=締切超過による強制遷移、`'carryover_skip'`=土日スキップ/繰越により当日は実施せずdone扱いになったもの)が付き、集計側が自発的な達成と自動的な状態変化を区別できる。`occurred_at`には`updated_at`(`get_now_iso()`)ではなく呼び出し元が持つ`now`の`isoformat()`が使われる。既存の`steps_status`のスキーマ・読み取り経路は一切変更されていない。
+根拠: [モジュールdocstring] (行番号: 3-8 / 抜粋: "routers/routine_router.py はパース・検証のみを行い、ロジックはここに委譲する\n(CLAUDE.mdのレイヤリング規約)。quest_users(gold/exp/level)への書き込みを伴うため、\nservices/quest/locks.py の user balance lock を quest_service と共用し、\nクエスト完了/承認と同一ユーザーへの並行更新によるlost updateを防ぐ。")、[モジュールレベルシングルトン] (行番号: 1290 / 抜粋: "routine_service = RoutineService()")、[休日PM微修正の中核メソッド群] (行番号: 112-141, 143-160, 162-172 / 抜粋: "def _resolve_skip_keys(self, cur, user_id: str, flow_key: str, flow: RoutineFlow, now: datetime.datetime) -> Set[str]:", "def _empty_statuses(self, flow: RoutineFlow, skip_keys: Set[str]) -> Tuple[Dict[str, str], int]:", "def _next_active_index(self, flow: RoutineFlow, statuses: Dict[str, str], start_index: int) -> int:")、[朝の準備チェックリスト化の中核メソッド群、毎朝ミッション統合で3件目のシグネチャが変更] (行番号: 406-431, 448-457, 634-714 / 抜粋: "def _eligible_done_ratio(self, flow: RoutineFlow, progress: Dict[str, Any]) -> float:", "def _compute_bonus_preview(self, flow: RoutineFlow, progress: Dict[str, Any]) -> Tuple[int, int]:", "def _set_checklist_step(\n        self, flow: RoutineFlow, progress: Dict[str, Any], target_step: Dict[str, Any],\n        flow_key: str, user_id: str, *, done: bool,\n    ) -> None:")、[夜の切り替え/寝る準備チェックリスト化の中核メソッド] (行番号: 174-201 / 抜粋: "def _activate_block(self, flow: RoutineFlow, statuses: Dict[str, str], index: int) -> None:")、[ステップ遷移の追記記録の中核メソッド群] (行番号: 250-271, 273, 380-404 / 抜粋: "def _insert_step_events(\n        self, cur, progress: Dict[str, Any], changes: List[Tuple[str, Optional[str], str]],\n        source: str, occurred_at: str,\n    ) -> None:", "def _record_step_events(self, cur, progress: Dict[str, Any], source: str, occurred_at: str) -> None:", "def _save_progress(\n        self, cur, progress: Dict[str, Any], source: str, occurred_at: str\n    ) -> None:")
 
 **（大人用フロー分離で追加）** 従来、本ファイルは`routine_data.ROUTINE_FLOWS`(単一のフロー定義)を全ユーザーで共用しており、保護者(`role_adult`)にも子ども向けのステップ(宿題・明日の準備)が返っていた。現在は新設の`_flow_set_for(cur, user_id)`が`quest_users`から`role`を取得し(`_get_user_row`)、`routine_data.get_flow_set(user_id, role)`でそのユーザーに出すべきフローセットを解決する。`get_today_state`・`complete_step`はいずれもこの解決結果を走査・参照するようになり、`complete_step`の`flow_key`妥当性チェックも「モジュール定数`ROUTINE_FLOWS`にキーがあるか」ではなく「そのユーザーのフローセットにキーがあるか」という判定に変わった(このためチェックの位置がメソッド冒頭からDBカーソル取得後へ移動している)。併せて、ステップが持つ`gold`/`exp`(`routine_data.get_step_reward`)をその場で付与する`_grant_step_reward`が追加された(**就寝ミッションの移設で対象拡大**: 当初は大人用フローのタスクステップだけだったが、現在は子ども用フローの`sleep`「就寝」も報酬を持つ)。付与は`complete_step`の逐次ステップ分岐(対象ステップを`'done'`にした直後)でのみ行われ、チェックポイント通過ボーナス(`_apply_forced_transition`)とは別枠で加算される。付与額はレスポンスの`granted_gold`/`granted_exp`として、各ステップの定義上の報酬額はステップ出力の`gold`/`exp`として、それぞれフロントエンドへ返る。
 
@@ -50,12 +50,12 @@
 | `fastapi.HTTPException` | 外部パッケージ | ユーザー未存在・不正なフロー/ステップ指定時のHTTPエラー送出 | 根拠: [インポート宣言] (行番号: 12 / 抜粋: "from fastapi import HTTPException") |
 | `core.utils.get_now_iso` | ローカルモジュール | **（Issue #664 で変更）** 以前は Deprecated Facade である `common` 経由で参照していた。`common.py` の廃止に伴い実体を直接importする | 根拠: `from core.utils import get_now_iso` (行番号: 14 / 抜粋: "from core.utils import get_now_iso") |
 | `core.database.get_db_cursor` | ローカルモジュール | **（Issue #664 で変更）** 以前は Deprecated Facade である `common` 経由で参照していた。`common.py` の廃止に伴い実体を直接importする | 根拠: `from core.database import get_db_cursor` (行番号: 15 / 抜粋: "from core.database import get_db_cursor") |
-| `config`（毎朝ミッション統合で追加） | ローカルモジュール | `config.TV_PLUG_DEVICE_ID`の参照(`_toggle_checklist_step`のTV解錠トリガー条件) | 根拠: [インポート宣言] (行番号: 17 / 抜粋: "import config") |
+| `config`（毎朝ミッション統合で追加） | ローカルモジュール | `config.TV_PLUG_DEVICE_ID`の参照(`_set_checklist_step`のTV解錠トリガー条件) | 根拠: [インポート宣言] (行番号: 17 / 抜粋: "import config") |
 | `game_logic` | ローカルモジュール | `game_logic.GameLogic.calc_level_progress`によるレベル/経験値計算 | 根拠: [インポート宣言] (行番号: 18 / 抜粋: "import game_logic") |
 | `core.sound_manager` | ローカルモジュール | レベルアップ時の効果音再生(`sound_manager.play("level_up")`) | 根拠: [インポート宣言] (行番号: 19 / 抜粋: "from core import sound_manager") |
 | `core.jp_holidays` (`is_offday`)（祝日対応で新規追加） | ローカルモジュール | 休日(土日 + 国民の祝日 + `config.EXTRA_HOLIDAY_DATES`)判定。`_resolve_skip_keys`・`_carryover_lookback_dates`が使用 | 根拠: [インポート宣言] (行番号: 16 / 抜粋: "from core.jp_holidays import is_offday") |
-| `routine_data` (`FULL_BONUS_EXP`, `FULL_BONUS_GOLD`, `STEP_LINKED_QUESTS`, `RoutineFlow`, `RoutineStep`, `get_checklist_range`, `get_checkpoint_index`, `get_effective_checkpoint_time`, `get_flow_set`, `get_step_reward`, `is_weekday_skip`) | ローカルモジュール | **（大人用フロー分離で変更）**ユーザーごとのフローセット解決関数`get_flow_set`(`ROUTINE_FLOWS`の直接importは廃止)・**（大人用フロー分離で新規追加）**ステップ個別報酬の取得関数`get_step_reward`と`_grant_step_reward`の引数型`RoutineStep`・完走ボーナス満額定数・チェックポイントインデックス取得関数・**（土日対応で新規追加）**曜日に応じた実効チェックポイント時刻の解決関数・**（祝日対応で削除）**土曜/日曜判定用の`WEEKEND_DAYS`のimportは、休日判定が`core.jp_holidays.is_offday`へ移ったため廃止された・**（夜の切り替え/寝る準備チェックリスト化で新規追加）**`checklist=True`な連続ブロックの範囲を取得する`get_checklist_range`(`_activate_block`/`_toggle_checklist_step`が使用) | 根拠: [インポート宣言] (行番号: 20-24 / 抜粋: "from routine_data import (\n    FULL_BONUS_EXP, FULL_BONUS_GOLD, RoutineFlow, RoutineStep,\n    get_checklist_range, get_checkpoint_index, get_effective_checkpoint_time,\n    get_flow_set, get_step_reward,\n)") |
-| `services.switchbot_service`（毎朝ミッション統合で追加） | ローカルモジュール | `switchbot_service.trigger_tv_unlock`の呼び出し(`_toggle_checklist_step`が朝の準備チェックリスト全項目達成時にTV電源をONにする。詳細は[switchbot_service.md](./switchbot_service.md)参照) | 根拠: [インポート宣言] (行番号: 25 / 抜粋: "from services import switchbot_service") |
+| `routine_data` (`FULL_BONUS_EXP`, `FULL_BONUS_GOLD`, `STEP_LINKED_QUESTS`, `RoutineFlow`, `RoutineStep`, `get_checklist_range`, `get_checkpoint_index`, `get_effective_checkpoint_time`, `get_flow_set`, `get_step_reward`, `is_weekday_skip`) | ローカルモジュール | **（大人用フロー分離で変更）**ユーザーごとのフローセット解決関数`get_flow_set`(`ROUTINE_FLOWS`の直接importは廃止)・**（大人用フロー分離で新規追加）**ステップ個別報酬の取得関数`get_step_reward`と`_grant_step_reward`の引数型`RoutineStep`・完走ボーナス満額定数・チェックポイントインデックス取得関数・**（土日対応で新規追加）**曜日に応じた実効チェックポイント時刻の解決関数・**（祝日対応で削除）**土曜/日曜判定用の`WEEKEND_DAYS`のimportは、休日判定が`core.jp_holidays.is_offday`へ移ったため廃止された・**（夜の切り替え/寝る準備チェックリスト化で新規追加）**`checklist=True`な連続ブロックの範囲を取得する`get_checklist_range`(`_activate_block`/`_set_checklist_step`が使用) | 根拠: [インポート宣言] (行番号: 20-24 / 抜粋: "from routine_data import (\n    FULL_BONUS_EXP, FULL_BONUS_GOLD, RoutineFlow, RoutineStep,\n    get_checklist_range, get_checkpoint_index, get_effective_checkpoint_time,\n    get_flow_set, get_step_reward,\n)") |
+| `services.switchbot_service`（毎朝ミッション統合で追加） | ローカルモジュール | `switchbot_service.trigger_tv_unlock`の呼び出し(`_set_checklist_step`が朝の準備チェックリスト全項目達成時にTV電源をONにする。詳細は[switchbot_service.md](./switchbot_service.md)参照) | 根拠: [インポート宣言] (行番号: 25 / 抜粋: "from services import switchbot_service") |
 | `services.quest.locks` (`JST`, `_get_user_balance_lock`, `logger`) | ローカルモジュール | JST(日本標準時)定数、ユーザー単位のプロセス内排他ロック取得関数、`quest_service`と共有するロガー。**（TV対象を智矢個人へ限定する修正で変更）** 以前はここに子供ユーザーを表す`ROLE_CHILD`定数(TV解錠トリガーの対象者判定に使用)も含まれていたが、判定がモジュールレベル定数`TV_UNLOCK_TARGET_USER_ID`によるuser_id比較に変わったためimportから削除された | 根拠: [インポート宣言] (行番号: 26 / 抜粋: "from services.quest.locks import JST, _get_user_balance_lock, logger") |
 
 ### ブラックボックスとなる外部要素
@@ -65,7 +65,7 @@
 | `core.database.get_db_cursor(commit=True)`の内部実装 | SQLiteのロック再試行・WALモード設定・例外時ロールバック等の具体的な実装は`core/database.py`側にあり本ファイルからは不明。 | [with文] (行番号: 390, 416 / 抜粋: "with get_db_cursor(commit=True) as cur:") |
 | `core.utils.get_now_iso()`の出力形式 | 生成されるISO文字列の具体的なフォーマット(タイムゾーン表記等)が本ファイルからは不明。 | [関数呼び出し] (行番号: 162, 171, 188, 226 / 抜粋: "now_iso = get_now_iso()") |
 | `game_logic.GameLogic.calc_level_progress`の内部計算式 | レベルアップに必要な経験値テーブル等の計算ロジックの詳細は不明。詳細は[game_logic.md](./game_logic.md)参照。 | [関数呼び出し] (参照: RoutineService._grant_bonus / 抜粋: "game_logic.GameLogic.calc_level_progress(\n            user['level'], user['exp'], exp\n        )") |
-| `sound_manager.play`の実際の音声再生手段 | 音声ファイルの実体・再生失敗時の挙動が不明。詳細は[sound_manager.md](./sound_manager.md)参照。 | [関数呼び出し] (行番号: 460 / 抜粋: "sound_manager.play(\"level_up\")") |
+| `sound_manager.play`の実際の音声再生手段 | 音声ファイルの実体・再生失敗時の挙動が不明。詳細は[sound_manager.md](./sound_manager.md)参照。 | [関数呼び出し] (行番号: 471 / 抜粋: "sound_manager.play(\"level_up\")") |
 | `_get_user_balance_lock`の内部実装(`RefCountedLockRegistry`) | 参照カウント付きロックレジストリの具体的な排他制御実装は`core/utils.py`側にあり不明。詳細は[quest_locks.md](./quest_locks.md)参照。 | [with文] (行番号: 389, 415 / 抜粋: "with _get_user_balance_lock(user_id):") |
 | `routine_progress`テーブルのスキーマ全体 | 本ファイルはSQL文中でカラム名を参照するのみで、テーブル定義自体(制約・インデックス・デフォルト値)は`migrations/0010_add_routine_progress.sql`にあり、マイグレーションは仕様書ドリフト規約の対象外のため直接引用にとどめる(§8参照)。 | [SQL文] (行番号: 147-149, 162-171 / 抜粋: "SELECT * FROM routine_progress WHERE user_id=? AND flow_key=? AND progress_date=?") |
 | `routine_progress`テーブルの日付をまたいだ検索クエリ | **（休日PM微修正で新規追加）** `_was_done_on_any_date`が発行する`IN (...)`クエリ自体は本ファイルに実装されているが、これが前提とする`progress_date`カラムのフォーマット('YYYY-MM-DD'文字列比較で正しく日付一致する前提)や、`user_id`/`flow_key`/`progress_date`の組がユニークであることの保証は`migrations/0010_add_routine_progress.sql`側のテーブル定義に依存し本ファイルからは不明。 | [SQL文] (行番号: 81-84 / 抜粋: "f\"SELECT steps_status FROM routine_progress \"  # nosec B608\n            f\"WHERE user_id=? AND flow_key=? AND progress_date IN ({placeholders})\",") |
@@ -74,7 +74,7 @@
 
 ### `TV_UNLOCK_TARGET_USER_ID`（モジュールレベル定数、TV対象を智矢個人へ限定する修正で新規追加）
 
-* **役割**: TV自動ON(`_toggle_checklist_step`の朝の準備チェックリスト全達成トリガー、`complete_step`の夕方フリータイム到達トリガー)の対象ユーザーを固定するための`user_id`定数。値は`'son'`(智矢)。それ以前は`services.quest.locks.ROLE_CHILD`との比較(`role_child`かどうか)で判定していたが、涼花(`daughter`)も`role_child`であり対象に含まれてしまうため、TV操作の対象を智矢個人のクリアに限定する目的で`role`ではなく固定の`user_id`との比較に変更された。
+* **役割**: TV自動ON(`_set_checklist_step`の朝の準備チェックリスト全達成トリガー、`complete_step`の夕方フリータイム到達トリガー)の対象ユーザーを固定するための`user_id`定数。値は`'son'`(智矢)。それ以前は`services.quest.locks.ROLE_CHILD`との比較(`role_child`かどうか)で判定していたが、涼花(`daughter`)も`role_child`であり対象に含まれてしまうため、TV操作の対象を智矢個人のクリアに限定する目的で`role`ではなく固定の`user_id`との比較に変更された。
 * 根拠: [定数定義とコメント] (行番号: 28-30 / 抜粋: "# TV自動ON/OFFの対象を智矢個人に限定するための固定user_id(要件確認済み:\n# 涼花もrole_childだが、TV操作の対象は智矢のクリアに限定したい)。\nTV_UNLOCK_TARGET_USER_ID = 'son'")
 
 
@@ -98,7 +98,7 @@
 ### `RoutineService` (クラス)
 
 * **役割**: デイリールーティンの状態取得・ステップ完了処理をまとめるサービスクラス。全メソッドがインスタンスメソッドとして定義され、モジュール末尾で単一のシングルトン`routine_service`としてインスタンス化される。
-* 根拠: [クラス定義] (行番号: 33 / 抜粋: "class RoutineService:")、[シングルトン化] (行番号: 1251 / 抜粋: "routine_service = RoutineService()")
+* 根拠: [クラス定義] (行番号: 44 / 抜粋: "class RoutineService:")、[シングルトン化] (行番号: 1290 / 抜粋: "routine_service = RoutineService()")
 
 
 * **引数/リクエスト**: 該当なし(クラス定義自体はコンストラクタを持たず、`object`のデフォルト`__init__`を使用)
@@ -121,13 +121,13 @@
 ### `_get_user_row`（大人用フロー分離で新規追加）
 
 * **役割**: `quest_users`から対象ユーザーの行(`user_id`・`role`)を取得し、存在しなければ`HTTPException(404, "User not found")`を送出する。docstringによれば、フローセットの振り分け(子ども用/大人用)に`role`が要るため、以前の`SELECT 1`による存在確認から実カラムの取得へ変更された。
-* 根拠: [メソッド定義] (行番号: 38-49 / 抜粋: "def _get_user_row(self, cur, user_id: str):\n        \"\"\"quest_users の行(role含む)を返す。存在しなければ404。\n\n        フローセットの振り分け(子ども用/大人用)に role が要るため、以前の\n        `SELECT 1` による存在確認からカラム取得へ変更している。\n        \"\"\"\n        user = cur.execute(\n            \"SELECT user_id, role FROM quest_users WHERE user_id=?\", (user_id,)\n        ).fetchone()\n        if not user:\n            raise HTTPException(status_code=404, detail=\"User not found\")\n        return user")
+* 根拠: [メソッド定義] (行番号: 49-60 / 抜粋: "def _get_user_row(self, cur, user_id: str):\n        \"\"\"quest_users の行(role含む)を返す。存在しなければ404。\n\n        フローセットの振り分け(子ども用/大人用)に role が要るため、以前の\n        `SELECT 1` による存在確認からカラム取得へ変更している。\n        \"\"\"\n        user = cur.execute(\n            \"SELECT user_id, role FROM quest_users WHERE user_id=?\", (user_id,)\n        ).fetchone()\n        if not user:\n            raise HTTPException(status_code=404, detail=\"User not found\")\n        return user")
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`
 * 根拠: [メソッドシグネチャ] (行番号: 32)
 
 * **戻り値/レスポンス**: `quest_users`の行(`user_id`・`role`列を持つ`sqlite3.Row`)
-* 根拠: [return文] (行番号: 49 / 抜粋: "        return user")
+* 根拠: [return文] (行番号: 60 / 抜粋: "        return user")
 
 * **副作用**: `quest_users`への`SELECT`(読み取りのみ)
 * 根拠: [メソッド本体] (行番号: 39-44)
@@ -140,13 +140,13 @@
 ### `_flow_set_for`（大人用フロー分離で新規追加）
 
 * **役割**: そのユーザーに出すべきフローセット(`flow_key -> RoutineFlow`)を返す。`_get_user_row`でユーザー行を取得し(=存在確認も兼ねる)、その`role`とともに`routine_data.get_flow_set(user_id, user['role'])`へ委譲する。`get_today_state`・`complete_step`の両公開メソッドが、以前モジュール定数`ROUTINE_FLOWS`を直接参照していた箇所でこれを呼ぶ。
-* 根拠: [メソッド定義] (行番号: 51-54 / 抜粋: "def _flow_set_for(self, cur, user_id: str) -> Dict[str, RoutineFlow]:\n        \"\"\"そのユーザーに出すべきフローセットを返す(存在確認も兼ねる)。\"\"\"\n        user = self._get_user_row(cur, user_id)\n        return get_flow_set(user_id, user['role'])")
+* 根拠: [メソッド定義] (行番号: 62-65 / 抜粋: "def _flow_set_for(self, cur, user_id: str) -> Dict[str, RoutineFlow]:\n        \"\"\"そのユーザーに出すべきフローセットを返す(存在確認も兼ねる)。\"\"\"\n        user = self._get_user_row(cur, user_id)\n        return get_flow_set(user_id, user['role'])")
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`
 * 根拠: [メソッドシグネチャ] (行番号: 45)
 
 * **戻り値/レスポンス**: `Dict[str, RoutineFlow]`(キーは`'am'`/`'pm'`)
-* 根拠: [return文] (行番号: 54 / 抜粋: "        return get_flow_set(user_id, user['role'])")
+* 根拠: [return文] (行番号: 65 / 抜粋: "        return get_flow_set(user_id, user['role'])")
 
 * **副作用**: `_get_user_row`経由の`SELECT`(読み取りのみ)
 * 根拠: [メソッド本体] (行番号: 47-48)
@@ -159,7 +159,7 @@
 ### `_today_str`
 
 * **役割**: 渡された`datetime`を`'%Y-%m-%d'`形式の文字列に変換する。
-* 根拠: [メソッド定義] (行番号: 56-57 / 抜粋: "def _today_str(self, now: datetime.datetime) -> str:\n        return now.strftime('%Y-%m-%d')")
+* 根拠: [メソッド定義] (行番号: 67-68 / 抜粋: "def _today_str(self, now: datetime.datetime) -> str:\n        return now.strftime('%Y-%m-%d')")
 
 
 * **引数/リクエスト**: `now: datetime.datetime`
@@ -167,7 +167,7 @@
 
 
 * **戻り値/レスポンス**: `str`(`'YYYY-MM-DD'`形式)
-* 根拠: [戻り値] (行番号: 57 / 抜粋: "return now.strftime('%Y-%m-%d')")
+* 根拠: [戻り値] (行番号: 68 / 抜粋: "return now.strftime('%Y-%m-%d')")
 
 
 * **副作用**: なし
@@ -182,7 +182,7 @@
 ### `_is_flow_started_today`
 
 * **役割**: 指定フローが「本日」開始済みかどうかを判定する。渡された`now`の曜日(`now.weekday()`)がフローの`day_of_week`に含まれず対象外の場合は`False`。**（土日対応で変更）** `day_of_week`は`am`/`pm`両フローとも`ALL_DAYS`(月〜日)になったため、本メソッドの曜日チェック自体は実質的に常に通過するが、実装は変更されておらず引き続き`flow['day_of_week']`を参照する。対象曜日であれば、フローの`start_trigger_time`('HH:MM')と同じ時:分:0秒0マイクロ秒に設定した`now`と比較し、`now`がその時刻以降であれば`True`を返す。
-* 根拠: [メソッド定義] (行番号: 59-64 / 抜粋: "def _is_flow_started_today(self, flow: RoutineFlow, now: datetime.datetime) -> bool:\n        if now.weekday() not in flow['day_of_week']:\n            return False\n        hour, minute = map(int, flow['start_trigger_time'].split(':'))\n        trigger = now.replace(hour=hour, minute=minute, second=0, microsecond=0)\n        return now >= trigger")
+* 根拠: [メソッド定義] (行番号: 70-75 / 抜粋: "def _is_flow_started_today(self, flow: RoutineFlow, now: datetime.datetime) -> bool:\n        if now.weekday() not in flow['day_of_week']:\n            return False\n        hour, minute = map(int, flow['start_trigger_time'].split(':'))\n        trigger = now.replace(hour=hour, minute=minute, second=0, microsecond=0)\n        return now >= trigger")
 
 
 * **引数/リクエスト**: `flow: RoutineFlow`, `now: datetime.datetime`
@@ -190,7 +190,7 @@
 
 
 * **戻り値/レスポンス**: `bool`
-* 根拠: [戻り値] (行番号: 61, 64 / 抜粋: "return False", "return now >= trigger")
+* 根拠: [戻り値] (行番号: 61, 75 / 抜粋: "return False", "return now >= trigger")
 
 
 * **副作用**: なし
@@ -205,7 +205,7 @@
 ### `_carryover_lookback_dates`（休日PM微修正で新規追加）
 
 * **役割**: `weekend_carryover`ステップについて、完了済みかどうかを確認すべき過去日付のリストを、`now`から計算して返す。**（祝日対応で変更）** 以前は曜日で固定(土曜なら前日、日曜なら前日・前々日、平日は空)していたが、`now`が休日(`is_offday`)のとき前日から1日ずつ遡り、「休日でない日(連休直前の平日)」を1件含めた時点で打ち切るループに一般化された。結果は土曜なら[金]、日曜なら[土, 金]と従来と一致し、月曜が祝日の3連休なら[日, 土, 金]、祝日が金曜なら[木]のように連休の長さへ追従する。平日は空リストを返す。遡りはクラス定数`_CARRYOVER_MAX_LOOKBACK_DAYS`(7)で打ち切られ、コメントに「年末年始のように EXTRA_HOLIDAY_DATES で長い休みを設定した場合に、宿題が延々と『繰越で不要』になり続けないための歯止め」と理由が明記されている。日付は`self._today_str(...)`で`'YYYY-MM-DD'`形式の文字列に変換される。
-* 根拠: [メソッド定義・docstring] (行番号: 66-78 / 抜粋: "def _carryover_lookback_dates(self, now: datetime.datetime, user_id: str) -> List[str]:")、[クラス定数] (行番号: 36 / 抜粋: "    _CARRYOVER_MAX_LOOKBACK_DAYS = 7")
+* 根拠: [メソッド定義・docstring] (行番号: 77-99 / 抜粋: "def _carryover_lookback_dates(self, now: datetime.datetime, user_id: str) -> List[str]:")、[クラス定数] (行番号: 47 / 抜粋: "    _CARRYOVER_MAX_LOOKBACK_DAYS = 7")
 
 
 * **引数/リクエスト**: `now: datetime.datetime`
@@ -228,7 +228,7 @@
 ### `_was_done_on_any_date`（休日PM微修正で新規追加）
 
 * **役割**: 指定ユーザー・フロー・ステップキーについて、渡された`dates`(日付文字列のリスト)のいずれかの`routine_progress`行で、そのステップが`'done'`だったかどうかを判定する。`dates`が空リストの場合は問い合わせを行わず`False`を返す。空でなければ、`IN (...)`句で該当する全ての日付の行を一括取得し、各行の`steps_status`(JSON TEXT)をデコードして`.get(key) == 'done'`を`any()`で判定する。
-* 根拠: [メソッド定義] (行番号: 90-99 / 抜粋: "def _was_done_on_any_date(self, cur, user_id: str, flow_key: str, key: str, dates: List[str]) -> bool:\n        if not dates:\n            return False\n        placeholders = ','.join('?' for _ in dates)\n        rows = cur.execute(\n            f\"SELECT steps_status FROM routine_progress \"  # nosec B608\n            f\"WHERE user_id=? AND flow_key=? AND progress_date IN ({placeholders})\",\n            (user_id, flow_key, *dates),\n        ).fetchall()\n        return any(json.loads(row['steps_status']).get(key) == 'done' for row in rows)")
+* 根拠: [メソッド定義] (行番号: 101-110 / 抜粋: "def _was_done_on_any_date(self, cur, user_id: str, flow_key: str, key: str, dates: List[str]) -> bool:\n        if not dates:\n            return False\n        placeholders = ','.join('?' for _ in dates)\n        rows = cur.execute(\n            f\"SELECT steps_status FROM routine_progress \"  # nosec B608\n            f\"WHERE user_id=? AND flow_key=? AND progress_date IN ({placeholders})\",\n            (user_id, flow_key, *dates),\n        ).fetchall()\n        return any(json.loads(row['steps_status']).get(key) == 'done' for row in rows)")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`flow_key: str`、`key: str`(ステップキー)、`dates: List[str]`
@@ -236,7 +236,7 @@
 
 
 * **戻り値/レスポンス**: `bool` — いずれかの日付で`key`が`'done'`であれば`True`
-* 根拠: [戻り値] (行番号: 91〜92, 99 / 抜粋: "if not dates:\n            return False", "return any(json.loads(row['steps_status']).get(key) == 'done' for row in rows)")
+* 根拠: [戻り値] (行番号: 102〜103, 110 / 抜粋: "if not dates:\n            return False", "return any(json.loads(row['steps_status']).get(key) == 'done' for row in rows)")
 
 
 * **副作用**: なし(`routine_progress`テーブルへの`SELECT`のみで書き込みは行わない)
@@ -251,7 +251,7 @@
 ### `_resolve_skip_keys`（休日PM微修正で新規追加）
 
 * **役割**: 今日(`now`)においてスキップ(達成済み扱い)すべきステップのkey集合を返す。**（祝日対応で変更）** 土日かどうかの判定(`now.weekday() in WEEKEND_DAYS`)は`core.jp_holidays.is_offday(now)`(土日 + 国民の祝日 + 家の休み)に置き換えられた。休日の場合、フローの各ステップについて、`weekend_skip`が真であれば無条件にスキップ対象とし、`weekend_carryover`が真であれば`_carryover_lookback_dates(now)`で求めた日付のいずれかで`_was_done_on_any_date`が`True`を返す場合にのみスキップ対象とする。**（平日スキップ対応で変更）** 以前は平日なら常に空集合を返して早期returnしていたが、`routine_data.is_weekday_skip(step)`(任意フィールド`weekday_skip`)が真のステップを平日のスキップ対象に加えるようになった。これはパパの「キッチンリセット」「リビングリセット」を休日にだけ出すためのもので、平日側はDBを参照しない(繰越判定が無いため`_carryover_lookback_dates`/`_was_done_on_any_date`を呼ばない)点が休日側と異なる。
-* 根拠: [メソッド定義・docstring] (行番号: 101-122 / 抜粋: "def _resolve_skip_keys(self, cur, user_id: str, flow_key: str, flow: RoutineFlow, now: datetime.datetime) -> Set[str]:")
+* 根拠: [メソッド定義・docstring] (行番号: 112-141 / 抜粋: "def _resolve_skip_keys(self, cur, user_id: str, flow_key: str, flow: RoutineFlow, now: datetime.datetime) -> Set[str]:")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`flow_key: str`、`flow: RoutineFlow`、`now: datetime.datetime`
@@ -259,7 +259,7 @@
 
 
 * **戻り値/レスポンス**: `Set[str]` — スキップ対象ステップのkey集合(平日なら常に空集合)
-* 根拠: [戻り値] (行番号: 110-122 / 抜粋: "        skip_keys: Set[str] = set()\n        if not is_offday(now, user_id):\n            for step in flow['steps']:\n                if is_weekday_skip(step):\n                    skip_keys.add(step['key'])\n            return skip_keys\n        lookback_dates = self._carryover_lookback_dates(now)\n        for step in flow['steps']:\n            if step['weekend_skip']:\n                skip_keys.add(step['key'])\n            elif step['weekend_carryover'] and self._was_done_on_any_date(cur, user_id, flow_key, step['key'], lookback_dates):\n                skip_keys.add(step['key'])\n        return skip_keys")
+* 根拠: [戻り値] (行番号: 121-133 / 抜粋: "        skip_keys: Set[str] = set()\n        if not is_offday(now, user_id):\n            for step in flow['steps']:\n                if is_weekday_skip(step):\n                    skip_keys.add(step['key'])\n            return skip_keys\n        lookback_dates = self._carryover_lookback_dates(now)\n        for step in flow['steps']:\n            if step['weekend_skip']:\n                skip_keys.add(step['key'])\n            elif step['weekend_carryover'] and self._was_done_on_any_date(cur, user_id, flow_key, step['key'], lookback_dates):\n                skip_keys.add(step['key'])\n        return skip_keys")
 
 
 * **副作用**: なし(内部で呼ぶ`_was_done_on_any_date`が`SELECT`を行うのみ)
@@ -274,7 +274,7 @@
 ### `_empty_statuses`（朝の準備チェックリスト化で再度シグネチャ・戻り値の組み立て方を変更、夜の切り替え/寝る準備チェックリスト化で`_activate_block`委譲に単純化）
 
 * **役割**: フローの全ステップに対する初期`steps_status`辞書と、初期の`current_step_index`を組み立てて`(statuses, current_index)`のタプルで返す。**（休日PM微修正で変更）** `skip_keys`に含まれるステップは(位置に関わらず)`'done'`として扱われる。**（夜の切り替え/寝る準備チェックリスト化で全面的に簡素化）** 以前は「`checklist=True`かつ未スキップのステップが残っていれば、そのブロック全体を`'current'`にして即座に返す」という、チェックリストがフロー先頭にある前提のロジックを本メソッド自身が持っていたが、この判定・活性化を新設の`_activate_block`(§4参照)へ委譲する形に書き直された。現在の実装は、まず全ステップを`skip_keys`に含まれるものは`'done'`、それ以外は仮に`'locked'`とする辞書を組み立て、`self._next_active_index(flow, statuses, 0)`で最初の非`'done'`ステップのインデックス(`current_index`)を求め、`self._activate_block(flow, statuses, current_index)`でそのステップ(それが`checklist=True`なブロックの一員なら、ブロック全体)を`'current'`にする。この委譲により、チェックリストがフロー先頭にある`am`(`current_index`がチェックリストの先頭を指し、ブロック全体が一括で`'current'`になる)・チェックリストが存在しない、またはチェックリストがフロー先頭以外にある`pm`(`current_index`は単に最初の非スキップステップを指し、`_activate_block`はそのステップだけを`'current'`にする。`pm`のチェックリストは`free`チェックポイントより後にあるため、フロー開始時点ではまだ`'locked'`のままになる)のいずれも同じコードで正しく初期化される。全ステップが`'done'`扱いの場合、`current_index`は`len(flow['steps'])`(フロー完了扱い)になり、`_activate_block`は何もしない。
-* 根拠: [メソッド定義・docstring] (行番号: 132-149 / 抜粋: "def _empty_statuses(self, flow: RoutineFlow, skip_keys: Set[str]) -> Tuple[Dict[str, str], int]:\n        \"\"\"スキップ分を'done'扱いにしたうえで初期状態を組み立てる。\n\n        スキップされていない最初のステップを`_activate_block`で'current'にする\n        (そのステップがchecklist=Trueなグループの一員なら、グループ全体を同時に\n        'current'にする。例: 朝の準備5項目はフロー先頭のチェックリストなので、\n        フロー開始時点でグループ全体が一括で着手可能になる)。\n\n        戻り値は(steps_status, current_step_index)。全ステップがスキップ済みの場合の\n        current_step_indexはlen(flow['steps'])(=フロー完了扱い)になる。\n        \"\"\"")
+* 根拠: [メソッド定義・docstring] (行番号: 143-160 / 抜粋: "def _empty_statuses(self, flow: RoutineFlow, skip_keys: Set[str]) -> Tuple[Dict[str, str], int]:\n        \"\"\"スキップ分を'done'扱いにしたうえで初期状態を組み立てる。\n\n        スキップされていない最初のステップを`_activate_block`で'current'にする\n        (そのステップがchecklist=Trueなグループの一員なら、グループ全体を同時に\n        'current'にする。例: 朝の準備5項目はフロー先頭のチェックリストなので、\n        フロー開始時点でグループ全体が一括で着手可能になる)。\n\n        戻り値は(steps_status, current_step_index)。全ステップがスキップ済みの場合の\n        current_step_indexはlen(flow['steps'])(=フロー完了扱い)になる。\n        \"\"\"")
 
 
 * **引数/リクエスト**: `flow: RoutineFlow`、`skip_keys: Set[str]`
@@ -282,7 +282,7 @@
 
 
 * **戻り値/レスポンス**: `Tuple[Dict[str, str], int]` — (ステップキー→`'done'`/`'current'`/`'locked'`の辞書、`_activate_block`で活性化した後の`current_step_index`。フロー先頭がチェックリストの一員ならブロック先頭のインデックス、そうでなければ最初の未スキップステップのインデックス、全て`'done'`なら`len(flow['steps'])`)
-* 根拠: [戻り値] (行番号: 143-149 / 抜粋: "statuses: Dict[str, str] = {\n            step['key']: ('done' if step['key'] in skip_keys else 'locked')\n            for step in flow['steps']\n        }\n        current_index = self._next_active_index(flow, statuses, 0)\n        self._activate_block(flow, statuses, current_index)\n        return statuses, current_index")
+* 根拠: [戻り値] (行番号: 154-160 / 抜粋: "statuses: Dict[str, str] = {\n            step['key']: ('done' if step['key'] in skip_keys else 'locked')\n            for step in flow['steps']\n        }\n        current_index = self._next_active_index(flow, statuses, 0)\n        self._activate_block(flow, statuses, current_index)\n        return statuses, current_index")
 
 
 * **副作用**: なし
@@ -297,7 +297,7 @@
 ### `_next_active_index`（休日PM微修正で新規追加）
 
 * **役割**: `start_index`以降のステップを順に見て、`statuses`で既に`'done'`になっている(=スキップ済み、または朝の準備チェックリスト化以降はチェックリストの一括達成で先回りして`'done'`にされた)ステップを飛ばし、最初の非`'done'`ステップのインデックスを返す(全て`'done'`なら`len(flow['steps'])`)。`complete_step`でステップ完了後に次のステップへ進める処理、および`_apply_forced_transition`でチェックポイント通過後に次のステップへ進める処理の両方で、スキップ済みステップを`'current'`へ誤って書き戻さないようにするために使われる(§8参照)。本メソッド自体のコード内容は夜の切り替え/寝る準備チェックリスト化による変更を受けていない(`_empty_statuses`の簡素化に伴いファイル内の行番号のみが移動した)。
-* 根拠: [メソッド定義・docstring] (行番号: 151-161 / 抜粋: "def _next_active_index(self, flow: RoutineFlow, statuses: Dict[str, str], start_index: int) -> int:\n        \"\"\"start_index以降で、スキップ済み('done'が既に立っている)ステップを飛ばした\n        最初のステップのインデックスを返す(無ければlen(flow['steps']))。\n\n        現状はチェックポイント以前のステップしかweekend_skip/weekend_carryoverの\n        対象にしていないが、以降のステップが対象になった場合にも安全なようにする。\n        \"\"\"")
+* 根拠: [メソッド定義・docstring] (行番号: 162-172 / 抜粋: "def _next_active_index(self, flow: RoutineFlow, statuses: Dict[str, str], start_index: int) -> int:\n        \"\"\"start_index以降で、スキップ済み('done'が既に立っている)ステップを飛ばした\n        最初のステップのインデックスを返す(無ければlen(flow['steps']))。\n\n        現状はチェックポイント以前のステップしかweekend_skip/weekend_carryoverの\n        対象にしていないが、以降のステップが対象になった場合にも安全なようにする。\n        \"\"\"")
 
 
 * **引数/リクエスト**: `flow: RoutineFlow`、`statuses: Dict[str, str]`、`start_index: int`
@@ -305,7 +305,7 @@
 
 
 * **戻り値/レスポンス**: `int` — `start_index`以降で最初に`'done'`でないステップのインデックス、全て`'done'`なら`len(flow['steps'])`
-* 根拠: [戻り値] (行番号: 158-161 / 抜粋: "idx = start_index\n        while idx < len(flow['steps']) and statuses.get(flow['steps'][idx]['key']) == 'done':\n            idx += 1\n        return idx")
+* 根拠: [戻り値] (行番号: 169-172 / 抜粋: "idx = start_index\n        while idx < len(flow['steps']) and statuses.get(flow['steps'][idx]['key']) == 'done':\n            idx += 1\n        return idx")
 
 
 * **副作用**: なし
@@ -320,7 +320,7 @@
 ### `_activate_block`（夜の切り替え/寝る準備チェックリスト化で新規追加）
 
 * **役割**: `index`のステップを`'current'`にする、「進行がそこに到達した」ことを表す共通処理。`index`が指すステップが`checklist=False`(通常の逐次ステップ)なら、そのステップ単体を`'current'`にするだけ。`checklist=True`(チェックリストブロックの一員)なら、`routine_data.get_checklist_range(flow)`でブロックの範囲`(start, end)`を取得し、その範囲内のうち既に`'done'`でないステップ全てを一括で`'current'`にする(要件: チェックリストは順不同で全項目同時に着手できる)。`index`がフロー完了(`len(flow['steps'])`以上)を指す場合は何もしない。このメソッドが新設される以前は、「チェックリスト全体を一括で`'current'`にする」処理が`_empty_statuses`にのみインライン実装されており、チェックリストがフロー先頭にある前提で書かれていたため、`_apply_forced_transition`(チェックポイント通過後の活性化)や`complete_step`(逐次ステップ完了後の活性化)がチェックリストブロックの先頭に到達するケース(`pm`のチェックポイント通過後チェックリストがこれに当たる)には対応していなかった。本メソッドへ共通化したことで、`_empty_statuses`・`_apply_forced_transition`・`complete_step`の3箇所全てが同じロジックでチェックリストブロックの活性化を扱えるようになった。
-* 根拠: [メソッド定義・docstring] (行番号: 163-190 / 抜粋: "def _activate_block(self, flow: RoutineFlow, statuses: Dict[str, str], index: int) -> None:\n        \"\"\"indexのステップを'current'にする(進行がそこに到達した合図)。\n\n        indexがchecklist=Trueなグループの一員なら、グループ全体(未doneの項目のみ)を\n        同時に'current'にする(要件: チェックリストは順不同で全項目同時に着手できる)。\n        フロー完了(index >= len(flow['steps']))なら何もしない。\n        \"\"\"")
+* 根拠: [メソッド定義・docstring] (行番号: 174-201 / 抜粋: "def _activate_block(self, flow: RoutineFlow, statuses: Dict[str, str], index: int) -> None:\n        \"\"\"indexのステップを'current'にする(進行がそこに到達した合図)。\n\n        indexがchecklist=Trueなグループの一員なら、グループ全体(未doneの項目のみ)を\n        同時に'current'にする(要件: チェックリストは順不同で全項目同時に着手できる)。\n        フロー完了(index >= len(flow['steps']))なら何もしない。\n        \"\"\"")
 
 
 * **引数/リクエスト**: `flow: RoutineFlow`、`statuses: Dict[str, str]`、`index: int`
@@ -343,7 +343,7 @@
 ### `_row_to_progress`（ステップ遷移の追記記録・スキップ分の按分除外で戻り値のキーを追加）
 
 * **役割**: `routine_progress`テーブルのDB行(`row`)を、`steps_status`をJSONデコード済みの辞書として展開したアプリケーション内部表現(`Dict[str, Any]`)に変換する。**（ステップ遷移の追記記録で追加）** `routine_step_events`への追記に必要な識別子(`user_id`/`flow_key`/`progress_date`)と、差分検出の基準となる`_saved_steps_status`(`steps_status`と同じ内容だが別オブジェクト。同じJSON文字列を2回`json.loads`して生成する)も戻り値に含めるようになった。**（スキップ分の按分除外で追加）** さらに`skipped_keys`(`migrations/0012_add_routine_progress_skipped_keys.sql`で追加した`routine_progress.skipped_keys`列のJSON配列を`set`に変換したもの)も含める。`_eligible_done_ratio`がボーナス按分の母数からスキップ分を除くために使う。
-* 根拠: [メソッド定義] (行番号: 214-237 / 抜粋: "def _row_to_progress(self, row) -> Dict[str, Any]:\n        return {\n            'id': row['id'],", "'user_id': row['user_id'],\n            'flow_key': row['flow_key'],\n            'progress_date': row['progress_date'],", "'_saved_steps_status': json.loads(row['steps_status']),")
+* 根拠: [メソッド定義] (行番号: 225-248 / 抜粋: "def _row_to_progress(self, row) -> Dict[str, Any]:\n        return {\n            'id': row['id'],", "'user_id': row['user_id'],\n            'flow_key': row['flow_key'],\n            'progress_date': row['progress_date'],", "'_saved_steps_status': json.loads(row['steps_status']),")
 
 
 * **引数/リクエスト**: `row`(型ヒントなし。SQLite行オブジェクト、キーアクセス`row['id']`等が可能な前提)
@@ -366,7 +366,7 @@
 ### `_insert_step_events`（ステップ遷移の追記記録で新規追加）
 
 * **役割**: 受け取った状態遷移のリストを`routine_step_events`テーブルへ`executemany`で追記する。`changes`が空なら何もせず早期returnする。docstringが述べる通り追記専用であり、既存の読み取り経路には一切影響しない。
-* 根拠: [メソッド定義] (行番号: 239-260 / 抜粋: "def _insert_step_events(\n        self, cur, progress: Dict[str, Any], changes: List[Tuple[str, Optional[str], str]],\n        source: str, occurred_at: str,\n    ) -> None:", "if not changes:\n            return\n        cur.executemany(\"\"\"\n            INSERT INTO routine_step_events\n                (user_id, flow_key, progress_date, step_key, from_status, to_status, source, occurred_at)\n            VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+* 根拠: [メソッド定義] (行番号: 250-271 / 抜粋: "def _insert_step_events(\n        self, cur, progress: Dict[str, Any], changes: List[Tuple[str, Optional[str], str]],\n        source: str, occurred_at: str,\n    ) -> None:", "if not changes:\n            return\n        cur.executemany(\"\"\"\n            INSERT INTO routine_step_events\n                (user_id, flow_key, progress_date, step_key, from_status, to_status, source, occurred_at)\n            VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`progress: Dict[str, Any]`(`user_id`/`flow_key`/`progress_date`を参照)、`changes: List[Tuple[str, Optional[str], str]]`(`(step_key, from_status, to_status)`のリスト)、`source: str`、`occurred_at: str`
@@ -388,8 +388,8 @@
 
 ### `_record_step_events`（ステップ遷移の追記記録で新規追加）
 
-* **役割**: `progress['_saved_steps_status']`(DB保存済みの状態)と`progress['steps_status']`(現在の状態)を突き合わせ、値が変わったステップだけを`(key, 変更前, 変更後)`として抽出し`_insert_step_events`へ渡す。docstringが述べる通り`_save_progress`からのみ呼ばれ、`steps_status`を書き換える3経路(`_toggle_checklist_step`・`complete_step`の非チェックリスト分岐・`_apply_forced_transition`)はいずれも最終的に`_save_progress`を経由するため、ここ1箇所で全ての遷移を捕捉できる。
-* 根拠: [メソッド定義] (行番号: 262-276 / 抜粋: "def _record_step_events(self, cur, progress: Dict[str, Any], source: str, occurred_at: str) -> None:", "saved = progress.get('_saved_steps_status') or {}\n        changes = [\n            (key, saved.get(key), to_status)\n            for key, to_status in progress['steps_status'].items()\n            if saved.get(key) != to_status\n        ]")
+* **役割**: `progress['_saved_steps_status']`(DB保存済みの状態)と`progress['steps_status']`(現在の状態)を突き合わせ、値が変わったステップだけを`(key, 変更前, 変更後)`として抽出し`_insert_step_events`へ渡す。docstringが述べる通り`_save_progress`からのみ呼ばれ、`steps_status`を書き換える3経路(`_set_checklist_step`・`complete_step`の非チェックリスト分岐・`_apply_forced_transition`)はいずれも最終的に`_save_progress`を経由するため、ここ1箇所で全ての遷移を捕捉できる。
+* 根拠: [メソッド定義] (行番号: 273-287 / 抜粋: "def _record_step_events(self, cur, progress: Dict[str, Any], source: str, occurred_at: str) -> None:", "saved = progress.get('_saved_steps_status') or {}\n        changes = [\n            (key, saved.get(key), to_status)\n            for key, to_status in progress['steps_status'].items()\n            if saved.get(key) != to_status\n        ]")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`progress: Dict[str, Any]`、`source: str`、`occurred_at: str`
@@ -401,7 +401,7 @@
 
 
 * **副作用**: `_insert_step_events`経由での`routine_step_events`への`INSERT`。
-* 根拠: [呼び出し] (行番号: 276 / 抜粋: "self._insert_step_events(cur, progress, changes, source, occurred_at)")
+* 根拠: [呼び出し] (行番号: 287 / 抜粋: "self._insert_step_events(cur, progress, changes, source, occurred_at)")
 
 
 * **エラーハンドリング**: なし(`try`/`except`は存在しない。`_saved_steps_status`が欠けている場合は`progress.get(...) or {}`により空辞書として扱われ、全ステップが変更扱いになる)
@@ -412,11 +412,11 @@
 ### `_fetch_progress_row`（Issue #738 / AUDIT-008 で新規追加）
 
 * **役割**: 指定ユーザー・フロー・日付の`routine_progress`行を1件`SELECT`して返す(無ければ`None`)。読み取り専用経路(`_read_progress`・`_has_pending_deadline_work`)と書き込み経路(`_get_or_create_progress`)が同じクエリを重複して持たないための切り出し。
-* 根拠: [メソッド定義] (行番号: 278-282 / 抜粋: "def _fetch_progress_row(self, cur, user_id: str, flow_key: str, date_str: str):")
+* 根拠: [メソッド定義] (行番号: 289-293 / 抜粋: "def _fetch_progress_row(self, cur, user_id: str, flow_key: str, date_str: str):")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`flow_key: str`、`date_str: str`
-* 根拠: [メソッド定義] (行番号: 278 / 抜粋: "def _fetch_progress_row(self, cur, user_id: str, flow_key: str, date_str: str):")
+* 根拠: [メソッド定義] (行番号: 289 / 抜粋: "def _fetch_progress_row(self, cur, user_id: str, flow_key: str, date_str: str):")
 
 
 * **戻り値/レスポンス**: `sqlite3.Row`または`None`(型注釈は無い)
@@ -435,7 +435,7 @@
 ### `_build_initial_progress`（Issue #738 / AUDIT-008 で新規追加）
 
 * **役割**: 当日行がまだ無いときの初期状態を**DBに書かずに**組み立てて返す。`_get_or_create_progress`に直接書かれていた初期化処理(`_resolve_skip_keys`→`_empty_statuses`→`in_free_time`の算出)をそのまま切り出したもので、戻り値は`_row_to_progress`と同じ形(ただし`id`は`None`、`bonus_gold`/`bonus_exp`は`0`、`_saved_steps_status`は空dict)。書き込み経路(`_get_or_create_progress`)はこれをそのまま`INSERT`し、読み取り専用経路(`get_today_state`→`_read_progress`)は永続化せず表示だけに使う。
-* 根拠: [メソッド定義・docstring] (行番号: 284-311 / 抜粋: "def _build_initial_progress(", "当日行がまだ無いときの初期状態を、**DBに書かずに**組み立てる。")
+* 根拠: [メソッド定義・docstring] (行番号: 295-322 / 抜粋: "def _build_initial_progress(", "当日行がまだ無いときの初期状態を、**DBに書かずに**組み立てる。")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`flow_key: str`、`flow: RoutineFlow`、`date_str: str`、`now: datetime.datetime`
@@ -458,7 +458,7 @@
 ### `_read_progress`（Issue #738 / AUDIT-008 で新規追加）
 
 * **役割**: 当日の進捗を**読み取り専用**で返す。行があれば`_row_to_progress`、無ければ`_build_initial_progress`の結果を返す。docstringによれば、`GET /api/routine/today`が15秒間隔で叩かれるため、行の`INSERT`を伴う`_get_or_create_progress`をこの経路では使わない(行の作成はスケジューラ経由の`process_deadlines`、またはユーザー操作の`complete_step`が行う)。
-* 根拠: [メソッド定義・docstring] (行番号: 313-325 / 抜粋: "def _read_progress(", "Issue #738 (AUDIT-008): `GET /api/routine/today` は15秒ポーリングで叩かれる")
+* 根拠: [メソッド定義・docstring] (行番号: 324-336 / 抜粋: "def _read_progress(", "Issue #738 (AUDIT-008): `GET /api/routine/today` は15秒ポーリングで叩かれる")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`flow_key: str`、`flow: RoutineFlow`、`date_str: str`、`now: datetime.datetime`
@@ -481,7 +481,7 @@
 ### `_get_or_create_progress`（休日PM微修正で引数・初期状態の計算ロジックを変更、ステップ遷移の追記記録で繰越スキップの記録を追加、スキップ分の按分除外でINSERT列を追加）
 
 * **役割**: 指定ユーザー・フロー・日付の`routine_progress`行を取得する。存在しなければ新規行をINSERTしてから取得し直す。**（休日PM微修正で変更）** 以前は初期状態を`_empty_statuses(flow)`のみから固定値(`current_step_index=0`, `in_free_time=0`)で組み立てていたが、新たに`now`引数を受け取り、`_resolve_skip_keys(cur, user_id, flow_key, flow, now)`でスキップ対象のkey集合を求め、それを`_empty_statuses(flow, skip_keys)`に渡して`(statuses, current_index)`を得るようになった。`in_free_time`は、算出された`current_index`のステップが(スキップの結果、または**朝の準備チェックリスト化で追加**されたチェックリスト全項目スキップの結果)最初からチェックポイントステップになっている場合に備え、`current_index`がステップ数未満かつそのステップに`checkpoint_time`が設定されているかどうかから計算する(通常は`False`になる)。INSERT文の`current_step_index`/`in_free_time`はこれら計算値を使うようにプレースホルダ化された(以前は`0`/`0`のリテラルだった)。**（ステップ遷移の追記記録で追加）** 行を新規作成した場合、`skip_keys`に含まれるステップ(土日スキップ・繰越により当日は実施していないのに`'done'`で始まるもの)を`from_status=None`/`to_status='done'`/`source='carryover_skip'`として`_insert_step_events`で記録する。`'current'`への活性化は「進行がそこへ到達しただけ」でありコメント上も記録対象外とされている。行が既に存在する場合(`if row:`の早期return)はこの記録を行わない。**（スキップ分の按分除外で追加）** 同じ`skip_keys`をINSERT時に`routine_progress.skipped_keys`列へJSON配列(`json.dumps(sorted(skip_keys))`)としても保存する。スキップ判定は行の作成時に一度だけ確定し、以降は再計算せずこの確定値を参照する。 **（Issue #738 / AUDIT-008 で変更）** 行の`SELECT`は`_fetch_progress_row`へ、初期状態の算出は`_build_initial_progress`へ切り出され、本メソッドはその結果を`INSERT`する役割だけになった(計算内容・INSERT列は変更なし)。あわせて、本メソッドの呼び出し元から`get_today_state`が外れ、`complete_step`と新設の`_process_user_deadlines`(スケジューラ経由)の2箇所になった。
-* 根拠: [メソッド定義] (行番号: 327-367 / 抜粋: "def _get_or_create_progress(\n        self, cur, user_id: str, flow_key: str, flow: RoutineFlow, date_str: str, now: datetime.datetime\n    ) -> Dict[str, Any]:\n        row = cur.execute(\n            \"SELECT * FROM routine_progress WHERE user_id=? AND flow_key=? AND progress_date=?\",\n            (user_id, flow_key, date_str),\n        ).fetchone()\n        if row:\n            return self._row_to_progress(row)")、[スキップ解決・初期状態計算] (行番号: 293-298 / 抜粋: "skip_keys = self._resolve_skip_keys(cur, user_id, flow_key, flow, now)\n        statuses, current_index = self._empty_statuses(flow, skip_keys)\n        # スキップの結果、初期状態から既にチェックポイントに到達している場合\n        # (現状は起こらないが、将来handwash以外もweekend_skip化された場合に備える)、\n        # complete_stepと同じくin_free_timeも合わせて立てる。\n        in_free_time = current_index < len(flow['steps']) and bool(flow['steps'][current_index]['checkpoint_time'])")
+* 根拠: [メソッド定義] (行番号: 338-378 / 抜粋: "def _get_or_create_progress(\n        self, cur, user_id: str, flow_key: str, flow: RoutineFlow, date_str: str, now: datetime.datetime\n    ) -> Dict[str, Any]:\n        row = cur.execute(\n            \"SELECT * FROM routine_progress WHERE user_id=? AND flow_key=? AND progress_date=?\",\n            (user_id, flow_key, date_str),\n        ).fetchone()\n        if row:\n            return self._row_to_progress(row)")、[スキップ解決・初期状態計算] (行番号: 304-309 / 抜粋: "skip_keys = self._resolve_skip_keys(cur, user_id, flow_key, flow, now)\n        statuses, current_index = self._empty_statuses(flow, skip_keys)\n        # スキップの結果、初期状態から既にチェックポイントに到達している場合\n        # (現状は起こらないが、将来handwash以外もweekend_skip化された場合に備える)、\n        # complete_stepと同じくin_free_timeも合わせて立てる。\n        in_free_time = current_index < len(flow['steps']) and bool(flow['steps'][current_index]['checkpoint_time'])")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`flow_key: str`、`flow: RoutineFlow`、`date_str: str`、**（休日PM微修正で追加）**`now: datetime.datetime`
@@ -504,7 +504,7 @@
 ### `_save_progress`（ステップ遷移の追記記録でシグネチャ変更・イベント記録を追加）
 
 * **役割**: 渡された`progress`(内部表現)の内容で`routine_progress`テーブルの該当行(`id`一致)を`UPDATE`する。`steps_status`は`json.dumps(..., ensure_ascii=False)`で再エンコードし、`updated_at`は`get_now_iso()`で更新する。**（ステップ遷移の追記記録で追加）** `UPDATE`の前に`_record_step_events`を呼んで状態遷移を`routine_step_events`へ追記し、`UPDATE`の後に`progress['_saved_steps_status']`を現在の`steps_status`の複製で更新する。docstringが述べる通り、`updated_at`に`get_now_iso()`を使う既存挙動は変えず、イベントの`occurred_at`だけは呼び出し元から渡された`occurred_at`を使う(テストが`now`を注入する設計のため)。
-* 根拠: [メソッド定義] (行番号: 369-393 / 抜粋: "def _save_progress(\n        self, cur, progress: Dict[str, Any], source: str, occurred_at: str\n    ) -> None:", "self._record_step_events(cur, progress, source, occurred_at)\n        cur.execute(\"\"\"\n            UPDATE routine_progress", "progress['_saved_steps_status'] = dict(progress['steps_status'])")
+* 根拠: [メソッド定義] (行番号: 380-404 / 抜粋: "def _save_progress(\n        self, cur, progress: Dict[str, Any], source: str, occurred_at: str\n    ) -> None:", "self._record_step_events(cur, progress, source, occurred_at)\n        cur.execute(\"\"\"\n            UPDATE routine_progress", "progress['_saved_steps_status'] = dict(progress['steps_status'])")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`progress: Dict[str, Any]`、**（ステップ遷移の追記記録で追加）**`source: str`、`occurred_at: str`
@@ -516,7 +516,7 @@
 
 
 * **副作用**: `routine_progress`テーブルへの`UPDATE`実行。**（ステップ遷移の追記記録で追加）** `_record_step_events`経由での`routine_step_events`への`INSERT`、および`progress['_saved_steps_status']`の書き換え(呼び出し元が持つ辞書を破壊的に更新する)。
-* 根拠: [UPDATE文] (行番号: 251-260)、[イベント記録] (行番号: 379 / 抜粋: "self._record_step_events(cur, progress, source, occurred_at)")、[保存済み状態の更新] (行番号: 393 / 抜粋: "progress['_saved_steps_status'] = dict(progress['steps_status'])")
+* 根拠: [UPDATE文] (行番号: 251-260)、[イベント記録] (行番号: 390 / 抜粋: "self._record_step_events(cur, progress, source, occurred_at)")、[保存済み状態の更新] (行番号: 404 / 抜粋: "progress['_saved_steps_status'] = dict(progress['steps_status'])")
 
 
 * **エラーハンドリング**: なし
@@ -524,14 +524,14 @@
 
 
 * **呼び出し元**: `_apply_forced_transition`(`source='forced_transition'`、`occurred_at=now.isoformat()`)と`complete_step`(`source='user'`、`occurred_at=now.isoformat()`)の2箇所。
-* 根拠: [呼び出し] (行番号: 608, 1090 / 抜粋: "self._save_progress(cur, progress, 'forced_transition', now.isoformat())", "self._save_progress(cur, progress, 'user', now.isoformat())")
+* 根拠: [呼び出し] (行番号: 619, 1090 / 抜粋: "self._save_progress(cur, progress, 'forced_transition', now.isoformat())", "self._save_progress(cur, progress, 'user', now.isoformat())")
 
 
 
 ### `_eligible_done_ratio`（朝の準備チェックリスト化で新規追加）
 
 * **役割**: チェックポイントより前の「当日やるべきステップ」のうち、`'done'`であるものの割合(0.0〜1.0)を返す。チェックポイントを持たないフローは常に`1.0`(満額)を返す。**（スキップ分の按分除外で変更）** スキップ(`weekend_skip`/`weekend_carryover`/`weekday_skip`)によって最初から`'done'`扱いで始まったステップは、`progress['skipped_keys']`(`migrations/0012_add_routine_progress_skipped_keys.sql`で追加した列を`_row_to_progress`が読み出したもの)を使って分子だけでなく**分母からも除外**される。以前はこれらを分母にも分子にも含めていたため、当日何もチェックしていなくてもスキップ件数の分だけボーナスが入っていた(例: パパの土日`pm`は「お仕事」が`weekend_skip`でスキップされるため、一切チェックしなくても`1/3`=50Goldが入っていた)。また、除外の結果「当日やるべきステップ」が0件になった場合は、以前のゼロ除算回避の`1.0`(満額)ではなく`0.0`を返す — 「達成すべきものが無かった」のであって「満額に値する達成をした」わけではないため。**（朝の準備チェックリスト化で追加）** この計算式自体は以前`_apply_forced_transition`にインライン実装されていたものを、`_compute_bonus_preview`(表示用のライブプレビュー)とも共有できるよう独立したヘルパーとして切り出したものであり、`checklist=True`かどうかを一切意識しない(`steps_status`の値が`'done'`かどうかだけを見る)ため、チェックリストのトグルによる`'done'`のセットも自動的に正しく反映される。
-* 根拠: [メソッド定義・docstring] (行番号: 395-420 / 抜粋: "def _eligible_done_ratio(self, flow: RoutineFlow, progress: Dict[str, Any]) -> float:\n        \"\"\"チェックポイントより前の「当日やるべきステップ」のうち、'done'の割合を返す。\n\n        スキップ(weekend_skip / weekend_carryover / weekday_skip)で最初からdone扱いに\n        なったステップは、分子だけでなく**分母からも除く**(migrations/0012の\n        skipped_keys)。")
+* 根拠: [メソッド定義・docstring] (行番号: 406-431 / 抜粋: "def _eligible_done_ratio(self, flow: RoutineFlow, progress: Dict[str, Any]) -> float:\n        \"\"\"チェックポイントより前の「当日やるべきステップ」のうち、'done'の割合を返す。\n\n        スキップ(weekend_skip / weekend_carryover / weekday_skip)で最初からdone扱いに\n        なったステップは、分子だけでなく**分母からも除く**(migrations/0012の\n        skipped_keys)。")
 
 
 * **引数/リクエスト**: `flow: RoutineFlow`、`progress: Dict[str, Any]`
@@ -554,7 +554,7 @@
 ### `_is_checkpoint_path_cleared`（自由時間の時間固定をやめる変更で新規追加）
 
 * **役割**: チェックポイントより前の一本道のステップが全て`'done'`かどうかを返す。スキップ(`weekend_skip`/`weekend_carryover`/`weekday_skip`)で最初から`'done'`扱いのステップも達成済みとして数える。締切時刻を一切参照しないのが要点で、「時間が来たから自由時間」ではなく「終わったから自由時間」を判定するために使う(要件: 自由時間の時間固定をやめる)。`_apply_forced_transition`(締切時点でチェックポイントを`'done'`にしてよいかの判定)と`_complete_remind_step`(追いつき完了で自由時間が埋まったかの判定)の両方から呼ばれる。チェックポイントを持たないフローは常に`True`。
-* 根拠: [メソッド定義・docstring] (行番号: 422-435 / 抜粋: "def _is_checkpoint_path_cleared(self, flow: RoutineFlow, progress: Dict[str, Any]) -> bool:")
+* 根拠: [メソッド定義・docstring] (行番号: 433-446 / 抜粋: "def _is_checkpoint_path_cleared(self, flow: RoutineFlow, progress: Dict[str, Any]) -> bool:")
 
 
 * **引数/リクエスト**: `flow: RoutineFlow`、`progress: Dict[str, Any]`
@@ -576,7 +576,7 @@
 ### `_complete_remind_step`（自由時間の時間固定をやめる変更で新規追加）
 
 * **役割**: 締切超過で`'remind'`(まだだよ)になった一本道のステップを、後から完了報告する「追いつき完了」。進行(`current_step_index`)は一切動かさず、そのステップだけを`'done'`にしてステップ個別報酬(`_grant_step_reward`)を付与する。その結果`_is_checkpoint_path_cleared`が`True`になったら、チェックポイント(自由時間)も`'done'`にし、締切前に到達した場合と同じくTV解錠(`switchbot_service.trigger_tv_unlock`、`pm`かつ智矢かつ`config.TV_PLUG_DEVICE_ID`設定時のみ)を行う。チェックポイント通過ボーナス(`bonus_gold`/`bonus_exp`)は締切時点の達成率で確定済みであり、追いつき完了では増えない — 締切の意味をボーナス額だけに残すため(要件: 宿題を飛ばして自由時間に入らせない一方、遅れても終わらせたなら報われてほしい)。
-* 根拠: [メソッド定義・docstring] (行番号: 490-528 / 抜粋: "def _complete_remind_step(")
+* 根拠: [メソッド定義・docstring] (行番号: 501-539 / 抜粋: "def _complete_remind_step(")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`flow_key: str`、`flow: RoutineFlow`、`progress: Dict[str, Any]`、`step: RoutineStep`
@@ -598,7 +598,7 @@
 ### `_compute_bonus_preview`（朝の準備チェックリスト化で新規追加）
 
 * **役割**: `_eligible_done_ratio`を使って「今チェックしている分」を基準にしたボーナス見込み額(`gold`, `exp`)のタプルを返す。チェックポイント通過前は「今すぐチェックポイントを迎えたらいくらもらえるか」のライブプレビューとして機能し、通過後は`_apply_forced_transition`が確定させた`ratio`と同じ計算式(`_eligible_done_ratio`)を使うため自然に同じ値へ収束する。DBを一切変更しない表示専用のヘルパーであり、`_serialize_flow`が組み立てる`preview_bonus_gold`フィールドの値の算出に使われる(要件: チェックリストを1つチェックするたびに出発ボーナスの見込み額が画面で分かるようにしたい)。
-* 根拠: [メソッド定義・docstring] (行番号: 437-446 / 抜粋: "def _compute_bonus_preview(self, flow: RoutineFlow, progress: Dict[str, Any]) -> Tuple[int, int]:\n        \"\"\"「今チェックしている分」を基準にしたボーナス見込み額(gold, exp)を返す。\n\n        チェックポイント通過前は「今チェックポイントを迎えたらいくらもらえるか」の\n        ライブプレビュー、通過後は_apply_forced_transitionが確定させたratioと同じ値に\n        自然に収束する(いずれも同じ_eligible_done_ratioを使うため)。実際の付与は\n        _apply_forced_transitionでのみ行われ、この関数はDBを変更しない(表示専用)。\n        \"\"\"")
+* 根拠: [メソッド定義・docstring] (行番号: 448-457 / 抜粋: "def _compute_bonus_preview(self, flow: RoutineFlow, progress: Dict[str, Any]) -> Tuple[int, int]:\n        \"\"\"「今チェックしている分」を基準にしたボーナス見込み額(gold, exp)を返す。\n\n        チェックポイント通過前は「今チェックポイントを迎えたらいくらもらえるか」の\n        ライブプレビュー、通過後は_apply_forced_transitionが確定させたratioと同じ値に\n        自然に収束する(いずれも同じ_eligible_done_ratioを使うため)。実際の付与は\n        _apply_forced_transitionでのみ行われ、この関数はDBを変更しない(表示専用)。\n        \"\"\"")
 
 
 * **引数/リクエスト**: `flow: RoutineFlow`、`progress: Dict[str, Any]`
@@ -621,7 +621,7 @@
 ### `_grant_bonus`
 
 * **役割**: 指定ユーザーに`gold`・`exp`を付与する。`quest_users`テーブルから該当ユーザーを取得できなければ何もせず`{"leveled_up": False, "new_level": None}`を返す。取得できた場合は`game_logic.GameLogic.calc_level_progress(user['level'], user['exp'], exp)`で新しい`level`/`exp`/レベルアップ有無を計算し、`level`・`exp`・`gold`(既存値+付与分)・`updated_at`を`UPDATE`する。レベルアップした場合は`sound_manager.play("level_up")`を呼ぶ。**（コードレビューで発覚した欠落を修正）** 以前は戻り値が`None`固定で、呼び出し元(`_apply_forced_transition`)がレベルアップの有無を一切知る手段が無く、`quest_service._apply_quest_rewards`のように`leveledUp`/`newLevel`をAPIレスポンスへ含める経路が存在しなかった(フロントは常にLEVEL UP演出を出せなかった)。`{"leveled_up": bool, "new_level": int}`を返すよう修正し、`new_level`はレベルアップの有無に関わらず付与後の実際のレベルを常に返す(`quest_service._apply_quest_rewards`と同じ規約)。
-* 根拠: [メソッド定義] (行番号: 448-461 / 抜粋: "def _grant_bonus(self, cur, user_id: str, gold: int, exp: int) -> Dict[str, Any]:\n        user = cur.execute(\"SELECT * FROM quest_users WHERE user_id=?\", (user_id,)).fetchone()\n        if not user:\n            return {\"leveled_up\": False, \"new_level\": None}")、[戻り値] (行番号: 461 / 抜粋: "return {\"leveled_up\": leveled_up, \"new_level\": new_level}")
+* 根拠: [メソッド定義] (行番号: 459-472 / 抜粋: "def _grant_bonus(self, cur, user_id: str, gold: int, exp: int) -> Dict[str, Any]:\n        user = cur.execute(\"SELECT * FROM quest_users WHERE user_id=?\", (user_id,)).fetchone()\n        if not user:\n            return {\"leveled_up\": False, \"new_level\": None}")、[戻り値] (行番号: 472 / 抜粋: "return {\"leveled_up\": leveled_up, \"new_level\": new_level}")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`gold: int`、`exp: int`
@@ -629,11 +629,11 @@
 
 
 * **戻り値/レスポンス**: `Dict[str, Any]` — `{"leveled_up": bool, "new_level": Optional[int]}`。対象ユーザーが存在しない場合は`{"leveled_up": False, "new_level": None}`。
-* 根拠: [戻り値] (行番号: 451, 461 / 抜粋: "return {\"leveled_up\": False, \"new_level\": None}", "return {\"leveled_up\": leveled_up, \"new_level\": new_level}")
+* 根拠: [戻り値] (行番号: 462, 472 / 抜粋: "return {\"leveled_up\": False, \"new_level\": None}", "return {\"leveled_up\": leveled_up, \"new_level\": new_level}")
 
 
 * **副作用**: `quest_users`テーブルへの`UPDATE`(該当ユーザーが存在する場合のみ)。レベルアップ時は`sound_manager.play("level_up")`による効果音再生。
-* 根拠: [UPDATE文] (行番号: 224-227)、[効果音再生] (行番号: 459-460 / 抜粋: "if leveled_up:\n            sound_manager.play(\"level_up\")")
+* 根拠: [UPDATE文] (行番号: 224-227)、[効果音再生] (行番号: 470-471 / 抜粋: "if leveled_up:\n            sound_manager.play(\"level_up\")")
 
 
 * **エラーハンドリング**: 対象ユーザーが存在しない場合は例外を送出せず早期リターンで`{"leveled_up": False, "new_level": None}`を返す(サイレントスキップ)。
@@ -644,7 +644,7 @@
 ### `_grant_step_reward`（大人用フロー分離で新規追加）
 
 * **役割**: ステップ個別の即時報酬(`routine_data.RoutineStep`の`gold`/`exp`)をその場で付与する。`get_step_reward(step)`が`(0, 0)`を返せば何もしない(報酬を持たないステップ——ママの`snack`「ひと休み」等——がこれにあたる)。**（就寝ミッションの移設で変更）** 以前は「子ども用フローの全ステップ」も報酬を持たない側に含まれていたが、`quest_data.py`の id=1105「【夜】就寝ミッション」(`target='all'`)を退役させた際に、その報酬(exp50/gold70)が子ども用・大人用の両`pm`フローの`sleep`「就寝」ステップへ移設されたため、現在は子ども用フローにも報酬を持つステップがある。付与自体は`_grant_bonus`を再利用し、付与額を`progress['granted_gold']`/`progress['granted_exp']`へ加算して`_serialize_flow`がレスポンスに載せられるようにする。レベルアップした場合は`progress['leveled_up']`を`True`にするが、既に立っているフラグを消さないようORで畳み込む。`new_level`は後から付与した側が最新のレベルになるため常に上書きする。docstringによれば、シーケンシャルな進行は後戻りしないため、順番どおり完了報告した「その1回」でのみ加算され二重付与は起きない。付与時は`logger.info`で`Routine Step Reward: User=..., Step=..., Gold=..., Exp=...`を出力する。
-* 根拠: [メソッド定義] (行番号: 463-488 / 抜粋: "def _grant_step_reward(self, cur, user_id: str, progress: Dict[str, Any], step: RoutineStep) -> None:")、(参照: RoutineService._grant_step_reward / 抜粋: "        gold, exp = get_step_reward(step)\n        if not gold and not exp:\n            return\n        result = self._grant_bonus(cur, user_id, gold, exp)\n        # フロント側で「+50 G」のトーストを出すための、この1レスポンス限りの加算額。\n        progress['granted_gold'] = progress.get('granted_gold', 0) + gold\n        progress['granted_exp'] = progress.get('granted_exp', 0) + exp\n        progress['leveled_up'] = bool(result['leveled_up']) or progress.get('leveled_up', False)\n        progress['new_level'] = result['new_level']")
+* 根拠: [メソッド定義] (行番号: 474-499 / 抜粋: "def _grant_step_reward(self, cur, user_id: str, progress: Dict[str, Any], step: RoutineStep) -> None:")、(参照: RoutineService._grant_step_reward / 抜粋: "        gold, exp = get_step_reward(step)\n        if not gold and not exp:\n            return\n        result = self._grant_bonus(cur, user_id, gold, exp)\n        # フロント側で「+50 G」のトーストを出すための、この1レスポンス限りの加算額。\n        progress['granted_gold'] = progress.get('granted_gold', 0) + gold\n        progress['granted_exp'] = progress.get('granted_exp', 0) + exp\n        progress['leveled_up'] = bool(result['leveled_up']) or progress.get('leveled_up', False)\n        progress['new_level'] = result['new_level']")
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`progress: Dict[str, Any]`(インプレースで書き換えられる)、`step: RoutineStep`
 * 根拠: [メソッドシグネチャ] (行番号: 326)
@@ -663,7 +663,7 @@
 ### `_is_forced_transition_due`（Issue #738 / AUDIT-008 で新規追加）
 
 * **役割**: 「締切超過による強制遷移を今すぐ適用すべきか」を**読み取りだけで**判定する述語。`_apply_forced_transition`の冒頭にあった3つのガード(チェックポイントを持たないフロー / 既に通過済み / 締切時刻に未到達)をそのまま切り出したもので、`get_effective_checkpoint_time`が`None`でないことの`assert`(Issue #761 / AUDIT-032)も一緒に移されている。スケジューラ側(`_has_pending_deadline_work`)が「書き込みが必要なユーザーだけ」を選ぶのに同じ判定を使うため、両者がずれないよう1箇所に集約されている。
-* 根拠: [メソッド定義・docstring] (行番号: 530-556 / 抜粋: "def _is_forced_transition_due(", "`_apply_forced_transition` の冒頭のガードをそのまま切り出したもの。")
+* 根拠: [メソッド定義・docstring] (行番号: 541-567 / 抜粋: "def _is_forced_transition_due(", "`_apply_forced_transition` の冒頭のガードをそのまま切り出したもの。")
 
 
 * **引数/リクエスト**: `flow: RoutineFlow`、`progress: dict[str, Any]`、`now: datetime.datetime`(DBカーソルは不要)
@@ -671,7 +671,7 @@
 
 
 * **戻り値/レスポンス**: `bool`(`True`=締切を過ぎており、かつまだ通過していない)
-* 根拠: [戻り値] (行番号: 509, 556 / 抜粋: "return False", "return now >= deadline")
+* 根拠: [戻り値] (行番号: 509, 567 / 抜粋: "return False", "return now >= deadline")
 
 
 * **副作用**: なし(DBアクセスもしない)
@@ -686,10 +686,10 @@
 ### `_apply_forced_transition`（自由時間の時間固定をやめる変更でチェックポイントの扱いを修正）
 
 * **（大人用フロー分離で変更）** チェックポイント通過ボーナス付与後の`progress['leveled_up']`への代入が、`bonus_result['leveled_up']`の単純代入から`bonus_result['leveled_up'] or progress.get('leveled_up', False)`のOR畳み込みに変わった。コメントによれば、同一リクエスト内で先に`_grant_step_reward`によるレベルアップが起きている場合にそのフラグを上書きで消さないためであり、`new_level`は後から付与した側(=こちら)が最新のレベルになるため引き続き上書きする。
-* 根拠: [ボーナス付与後のフラグ更新] (行番号: 610-615 / 抜粋: "            bonus_result = self._grant_bonus(cur, user_id, bonus_gold, bonus_exp)\n            # 同一リクエスト内で先にステップ個別報酬(_grant_step_reward)によるレベル\n            # アップが起きている場合があるため、フラグは上書きせずORで畳み込む\n            # (new_levelは後から付与した側=こちらが最新のレベルになる)。\n            progress['leveled_up'] = bonus_result['leveled_up'] or progress.get('leveled_up', False)\n            progress['new_level'] = bonus_result['new_level']")
+* 根拠: [ボーナス付与後のフラグ更新] (行番号: 621-626 / 抜粋: "            bonus_result = self._grant_bonus(cur, user_id, bonus_gold, bonus_exp)\n            # 同一リクエスト内で先にステップ個別報酬(_grant_step_reward)によるレベル\n            # アップが起きている場合があるため、フラグは上書きせずORで畳み込む\n            # (new_levelは後から付与した側=こちらが最新のレベルになる)。\n            progress['leveled_up'] = bonus_result['leveled_up'] or progress.get('leveled_up', False)\n            progress['new_level'] = bonus_result['new_level']")
 
 * **役割**: チェックポイント(自由時間の終了予定時刻)を過ぎていれば、チェックポイントより前の未完了ステップを`'remind'`(「まだだよ」)に変え、チェックポイント以前のステップの達成率に応じたボーナスを`_grant_bonus`で付与したうえで、進捗をチェックポイントの次のステップへ進める。`current_step_index`が既にチェックポイントを通過していれば何もしない(冪等)。**（Issue #738 / AUDIT-008 で変更）** docstringの「どちらからも安全に呼べる」対象が`get_today_state`(GET)・`complete_step`(POST)から、`process_deadlines`(スケジューラの定期実行)・`complete_step`(POST)へ変わった — GETは読み取り専用になったため本メソッドを呼ばない。また冒頭の3つのガードは`_is_forced_transition_due`へ切り出され、本メソッドは`if not self._is_forced_transition_due(flow, progress, now): return progress`で始まる形になった(判定内容は同一)。**（コードレビューで発覚した欠落を修正）** ボーナスを付与した場合、`_grant_bonus`の戻り値(`leveled_up`/`new_level`)を`progress['leveled_up']`/`progress['new_level']`へ積み、`_serialize_flow`のレスポンスへ反映できるようにした(以前はこの伝播が無く、レベルアップがフロントへ一切通知されなかった)。ボーナスが0の場合(達成率0)はこれらのキー自体が`progress`に追加されないため、`_serialize_flow`側は`.get(..., False)`/`.get(...)`で安全にデフォルト値を補う。**（土日対応で変更）** 締切時刻の算出が`checkpoint_step['checkpoint_time']`の直接参照から`routine_data.get_effective_checkpoint_time(checkpoint_step, now, user_id)`経由に変わり、`now`が土日であれば`weekend_checkpoint_time`(設定されていれば)を締切として使うようになった。**（休日PM微修正で変更）** チェックポイント通過後に次のステップへ進めるインデックス計算が、単純な`checkpoint_idx + 1`から`self._next_active_index(flow, progress['steps_status'], checkpoint_idx + 1)`に変わり、チェックポイント直後のステップが(将来的に)`weekend_skip`/`weekend_carryover`でスキップ済みだった場合でも、それを`'current'`へ誤って書き戻さず正しく飛ばせるようになった(現状の`pm`フローの構成では`checkpoint_idx`より後のステップはスキップ対象にならないため、実際の挙動は変わらない防御的な変更)。**（朝の準備チェックリスト化で変更）** 達成率`ratio`の計算式(`done_count / len(eligible_keys)`)が本メソッドへのインライン実装から独立ヘルパー`self._eligible_done_ratio(flow, progress)`の呼び出しに置き換わった。計算内容自体は変わっておらず、`_serialize_flow`の`preview_bonus_gold`が使う`_compute_bonus_preview`と同じロジックを共有するための切り出しである。**（夜の切り替え/寝る準備チェックリスト化で変更）** チェックポイント通過後に次ステップを`'current'`にする処理が、`next_step['key']`への直接代入から`self._activate_block(flow, progress['steps_status'], next_index)`呼び出しに置き換わった。これにより、チェックポイントの直後が(`pm`フローの`free`のように)単一の通常ステップの場合はそのステップだけが`'current'`になり、直後が`checklist=True`なブロックの先頭だった場合はブロック全体が一括で`'current'`になる — `pm`フローでチェックポイント(`free`)の直後に寝る準備4項目のチェックリストが置かれたことで、このメソッドが初めて「チェックポイント通過でチェックリストブロックを活性化する」経路を実際に通るようになった。**（画面非表示化で変更）** `am`フローは元々チェックポイント直後に単なる表示用ステップ`leave`が続いていたが削除されたため、`am`では`next_active_index(flow, statuses, checkpoint_idx + 1)`が`len(flow['steps'])`を返すようになり、`_activate_block`は`index >= len(flow['steps'])`のガードにより何もしない(そのままフロー完了=`is_complete=True`になる)。**（自由時間の時間固定をやめる変更で修正）** 締切を過ぎた時点でチェックポイントステップ(自由時間)を無条件に`'done'`にするのをやめ、`_is_checkpoint_path_cleared`が`True`のときだけ`'done'`、そうでなければ`'remind'`にするようになった。これにより「宿題を飛ばしても時間が来れば自由時間が始まる」状態が無くなり、TV解錠も締切では起こらない(TV解錠はもともと本メソッドからは呼ばれていない)。寝る準備チェックリストの活性化(`next_index`への進行と`_activate_block`)は従来どおり締切で行う — 晩ごはん・お風呂は宿題の進捗と無関係に進むため。`'remind'`になった一本道のステップは締切後も`complete_step`から完了報告でき(`_complete_remind_step`)、全部埋まった時点で自由時間が`'done'`になりTVが解錠される。`am`フローでもこの変更は効くため、朝の準備を7:50までに終えられなかった日は`free`が`'done'`ではなく`'remind'`として残る(`am`のチェックリストは追いつき完了の対象外のため、その日のうちに`'done'`へ変わることはない)。
-* 根拠: [メソッド定義・docstring] (行番号: 558-621 / 抜粋: "def _apply_forced_transition(\n        self, cur, user_id: str, flow_key: str, flow: RoutineFlow, progress: Dict[str, Any], now: datetime.datetime\n    ) -> Dict[str, Any]:\n        \"\"\"チェックポイント(自由時間の終了予定時刻)を過ぎていれば、未完了ステップを\n        「まだだよ」に変え、チェックポイントより前のステップの達成率に応じたボーナスを\n        付与したうえでチェックポイントの次のステップへ進める。\n\n        current_step_indexがチェックポイントを既に通過していれば何もしない(冪等)ため、\n        GET(状態取得)・POST(ステップ完了)のどちらからも安全に呼べる。\n        \"\"\"")、[leveled_up/new_levelの伝播] (参照: _apply_forced_transition / 抜粋: "if bonus_gold or bonus_exp:\n            bonus_result = self._grant_bonus(cur, user_id, bonus_gold, bonus_exp)\n            progress['leveled_up'] = bonus_result['leveled_up']\n            progress['new_level'] = bonus_result['new_level']")、[土日対応の締切算出] (参照: _apply_forced_transition / 抜粋: "checkpoint_step = flow['steps'][checkpoint_idx]\n        hour, minute = map(int, get_effective_checkpoint_time(checkpoint_step, now, user_id).split(':'))")、[休日PM微修正の次ステップ算出] (行番号: 603 / 抜粋: "next_index = self._next_active_index(flow, progress['steps_status'], checkpoint_idx + 1)")、[朝の準備チェックリスト化のratio共通化] (参照: _apply_forced_transition / 抜粋: "ratio = self._eligible_done_ratio(flow, progress)")、[夜の切り替え/寝る準備チェックリスト化のブロック活性化] (参照: _apply_forced_transition / 抜粋: "next_index = self._next_active_index(flow, progress['steps_status'], checkpoint_idx + 1)\n        progress['current_step_index'] = next_index\n        progress['in_free_time'] = False\n        self._activate_block(flow, progress['steps_status'], next_index)")
+* 根拠: [メソッド定義・docstring] (行番号: 569-632 / 抜粋: "def _apply_forced_transition(\n        self, cur, user_id: str, flow_key: str, flow: RoutineFlow, progress: Dict[str, Any], now: datetime.datetime\n    ) -> Dict[str, Any]:\n        \"\"\"チェックポイント(自由時間の終了予定時刻)を過ぎていれば、未完了ステップを\n        「まだだよ」に変え、チェックポイントより前のステップの達成率に応じたボーナスを\n        付与したうえでチェックポイントの次のステップへ進める。\n\n        current_step_indexがチェックポイントを既に通過していれば何もしない(冪等)ため、\n        GET(状態取得)・POST(ステップ完了)のどちらからも安全に呼べる。\n        \"\"\"")、[leveled_up/new_levelの伝播] (参照: _apply_forced_transition / 抜粋: "if bonus_gold or bonus_exp:\n            bonus_result = self._grant_bonus(cur, user_id, bonus_gold, bonus_exp)\n            progress['leveled_up'] = bonus_result['leveled_up']\n            progress['new_level'] = bonus_result['new_level']")、[土日対応の締切算出] (参照: _apply_forced_transition / 抜粋: "checkpoint_step = flow['steps'][checkpoint_idx]\n        hour, minute = map(int, get_effective_checkpoint_time(checkpoint_step, now, user_id).split(':'))")、[休日PM微修正の次ステップ算出] (行番号: 614 / 抜粋: "next_index = self._next_active_index(flow, progress['steps_status'], checkpoint_idx + 1)")、[朝の準備チェックリスト化のratio共通化] (参照: _apply_forced_transition / 抜粋: "ratio = self._eligible_done_ratio(flow, progress)")、[夜の切り替え/寝る準備チェックリスト化のブロック活性化] (参照: _apply_forced_transition / 抜粋: "next_index = self._next_active_index(flow, progress['steps_status'], checkpoint_idx + 1)\n        progress['current_step_index'] = next_index\n        progress['in_free_time'] = False\n        self._activate_block(flow, progress['steps_status'], next_index)")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`flow_key: str`、`flow: RoutineFlow`、`progress: Dict[str, Any]`、`now: datetime.datetime`
@@ -709,18 +709,20 @@
 
 
 
-### `_toggle_checklist_step`（朝の準備チェックリスト化で新規追加、夜の切り替え/寝る準備チェックリスト化でチェックポイント固定の前提を「ブロック境界」概念へ一般化、毎朝ミッション統合でシグネチャ変更・TV解錠トリガー追加)
+### `_set_checklist_step`（朝の準備チェックリスト化で新規追加、夜の切り替え/寝る準備チェックリスト化でチェックポイント固定の前提を「ブロック境界」概念へ一般化、毎朝ミッション統合でシグネチャ変更・TV解錠トリガー追加)
 
 * **役割**: `checklist=True`なステップを順不同でチェック/チェック解除する。**（夜の切り替え/寝る準備チェックリスト化で全面的に書き直し）** 以前は「チェックリストブロックはフロー先頭にあり、その直後がチェックポイントである」という`am`固有の構造を前提に、`get_checkpoint_index(flow)`だけでロック判定・全項目達成時の遷移先を決めていた。`pm`フローのチェックポイント通過後にもチェックリスト(寝る準備4項目、直後は単なる`sleep`でありチェックポイントではない)を置く要件により、この前提を`routine_data.get_checklist_range(flow)`が返す`(start, end)`を軸にした一般化された実装に書き直した。まず`get_checklist_range(flow)`でブロックの範囲を取得し(`target_step['checklist']`が`True`である以上必ず存在する。**Issue #761 / AUDIT-032 でこの不変条件を`assert`にした**)、`progress['current_step_index'] > end`(ブロックの境界=直後のステップより後まで進行済み、`am`なら出発済み・`pm`なら就寝を完了済み)であれば`HTTPException(400, "すでに次のステップに進んでいるため変更できません")`を送出して変更を拒否する。**（夜の切り替え/寝る準備チェックリスト化で新規追加）** 対象ステップの現在の状態が`'locked'`(=シーケンシャルな進行がまだそのブロックに到達していない)であれば`HTTPException(400, "まだこのステップには進んでいません")`を送出して拒否する — これは`am`では常に起こらない(チェックリストがフロー先頭にあり`_empty_statuses`が最初から全項目を`'current'`にするため)が、`pm`ではチェックポイント通過前に寝る準備の項目をチェックしようとするケースを防ぐために必要になった。これらのガードを通過すれば、まずブロック内の全ステップ(`checklist_keys`)が既に全て`'done'`かどうか(`was_all_done`)をトグル**前**に記録したうえで、対象ステップの`steps_status`を`'current'`(未チェック)⇔`'done'`(チェック済み)でトグルする。**（毎朝ミッション統合で追加）** トグル後に`all_done`(全て`'done'`か)を再計算し、`all_done`が`True`かつ`was_all_done`が`False`(＝今回のトグルで新たに全項目達成状態になった。既に全達成だった状態からのトグルや、取り消し操作では発火しない)かつ`flow_key == 'am'`(`pm`の寝る準備チェックリストは対象外)かつ`user_id == TV_UNLOCK_TARGET_USER_ID`(**TV対象を智矢個人へ限定する修正で`user_role == ROLE_CHILD`から変更**。涼花も`role_child`だが対象外で、TV操作の対象は智矢個人のクリアに限定する)かつ`config.TV_PLUG_DEVICE_ID`が設定済みであれば、`switchbot_service.trigger_tv_unlock("朝の準備チェックリスト全項目達成")`を呼ぶ。これは廃止された`quest_id=1100`「毎朝ミッション」クエスト承認時のTV電源ON処理と同等の処理を、チェックリスト全項目達成のタイミングへ移設したもの。続いて、`all_done`に応じて全て`'done'`ならば`current_step_index`をブロック境界(`end`)へ進め、境界が範囲内(`end < len(flow['steps'])`)であれば境界のステップを`'current'`にし、`in_free_time`はその境界ステップが実際にチェックポイント(`checkpoint_time`を持つ)かどうかで決める(`am`の境界は`free`でチェックポイントのため`True`、`pm`の境界は`sleep`でチェックポイントでないため`False`)。境界がフロー末尾を超える場合は`in_free_time=False`とする。1つでも未チェックが残っていれば、`current_step_index`をブロック先頭(`start`)へ戻し(全チェック済みから1つ取り消した場合の巻き戻しに対応)、`in_free_time=False`、境界のステップ(範囲内であれば)を`'locked'`に戻す。
-* 根拠: [メソッド定義・docstring] (行番号: 623-694 / 抜粋: "def _toggle_checklist_step(\n        self, flow: RoutineFlow, progress: Dict[str, Any], target_step: Dict[str, Any],\n        flow_key: str, user_id: str,\n    ) -> None:\n        \"\"\"checklist=Trueなステップを順不同でチェック/チェック解除する(要件: 朝の準備・\n        寝る準備は好きな順にチェックでき、間違えたら取り消せるようにしたい)。\n\n        チェックリストのブロック(get_checklist_range)は、amではフロー先頭(その直後に\n        出発チェックポイントが続く)、pmではチェックポイント通過後(その直後は単に\n        「就寝」)に置かれており、いずれも「ブロックの直後のステップ」がブロックの\n        境界(boundary)になる。境界を既に過ぎている(current_step_indexが境界より後、\n        =amなら出発済み・pmなら就寝を完了済み)場合は変更を拒否する。ブロックが\n        まだ'locked'(シーケンシャルな進行がまだそこに到達していない)状態での\n        トグルも同様に拒否する。\n        チェックリスト全項目が'done'になった/でなくなったタイミングで、フローの\n        現在地(current_step_index)・in_free_timeをブロックの前後にまとめて進める/戻す。\n\n        （毎朝ミッション統合で追加）amフローのチェックリスト(朝の準備)が新たに\n        全項目達成状態へ遷移した瞬間(既に全達成だった状態からのトグルでは発火しない)、\n        対象ユーザーが智矢(TV_UNLOCK_TARGET_USER_ID)であれば、旧quest_id=1100\n        「毎朝ミッション」(廃止済み、routine_data.py参照)の承認時と同じTV電源ON処理\n        (switchbot_service.trigger_tv_unlock)を呼ぶ。涼花も子供(role_child)だが、\n        TV操作の対象は智矢のクリアに限定する(要件確認済み)。pmの寝る準備チェックリストは\n        対象外。\n        \"\"\"")、[境界超過・未到達のガード] (参照: RoutineService._toggle_checklist_step / 抜粋: "checklist_range = get_checklist_range(flow)\n        assert checklist_range is not None, (", "start, end = checklist_range\n        if progress['current_step_index'] > end:\n            raise HTTPException(status_code=400, detail=\"すでに次のステップに進んでいるため変更できません\")\n\n        key = target_step['key']\n        if progress['steps_status'].get(key) == 'locked':\n            raise HTTPException(status_code=400, detail=\"まだこのステップには進んでいません\")")、[達成状態の記録とトグル本体] (行番号: 667-671 / 抜粋: "checklist_keys = [flow['steps'][i]['key'] for i in range(start, end)]\n        was_all_done = all(progress['steps_status'].get(k) == 'done' for k in checklist_keys)\n\n        # 'current'=未チェック(いつでもチェック可能)、'done'=チェック済み、の2値をトグルする。\n        progress['steps_status'][key] = 'current' if progress['steps_status'].get(key) == 'done' else 'done'")、[TV解錠トリガー（毎朝ミッション統合で追加、TV対象を智矢個人へ限定する修正でuser_id判定に変更）] (参照: _toggle_checklist_step / 抜粋: "all_done = all(progress['steps_status'].get(k) == 'done' for k in checklist_keys)\n        if (\n            all_done\n            and not was_all_done\n            and flow_key == 'am'\n            and user_id == TV_UNLOCK_TARGET_USER_ID\n            and config.TV_PLUG_DEVICE_ID\n        ):\n            switchbot_service.trigger_tv_unlock(\"朝の準備チェックリスト全項目達成\")")、[全項目達成時の遷移/巻き戻し] (行番号: 685-697 / 抜粋: "if all_done:\n            progress['current_step_index'] = end\n            if end < len(flow['steps']):\n                boundary_step = flow['steps'][end]\n                progress['steps_status'][boundary_step['key']] = 'current'\n                progress['in_free_time'] = bool(boundary_step['checkpoint_time'])\n            else:\n                progress['in_free_time'] = False\n        else:\n            progress['current_step_index'] = start\n            progress['in_free_time'] = False\n            if end < len(flow['steps']):\n                progress['steps_status'][flow['steps'][end]['key']] = 'locked'")
+* 根拠: [メソッド定義・docstring] (行番号: 634-714 / 抜粋: "def _set_checklist_step(\n        self, flow: RoutineFlow, progress: Dict[str, Any], target_step: Dict[str, Any],\n        flow_key: str, user_id: str, *, done: bool,\n    ) -> None:\n        \"\"\"checklist=Trueなステップを順不同でチェック(done=True)/チェック解除(False)する(要件:\n        朝の準備・寝る準備は好きな順にチェックでき、間違えたら取り消せるようにしたい)。\n\n        チェックリストのブロック(get_checklist_range)は、amではフロー先頭(その直後に\n        出発チェックポイントが続く)、pmではチェックポイント通過後(その直後は単に\n        「就寝」)に置かれており、いずれも「ブロックの直後のステップ」がブロックの\n        境界(boundary)になる。境界を既に過ぎている(current_step_indexが境界より後、\n        =amなら出発済み・pmなら就寝を完了済み)場合は変更を拒否する。ブロックが\n        まだ'locked'(シーケンシャルな進行がまだそこに到達していない)状態での\n        変更も同様に拒否する。\n        チェックリスト全項目が'done'になった/でなくなったタイミングで、フローの\n        現在地(current_step_index)・in_free_timeをブロックの前後にまとめて進める/戻す。\n\n        （毎朝ミッション統合で追加）amフローのチェックリスト(朝の準備)が新たに\n        全項目達成状態へ遷移した瞬間(既に全達成だった状態からのトグルでは発火しない)、\n        対象ユーザーが智矢(TV_UNLOCK_TARGET_USER_ID)であれば、旧quest_id=1100\n        「毎朝ミッション」(廃止済み、routine_data.py参照)の承認時と同じTV電源ON処理\n        (switchbot_service.trigger_tv_unlock)を呼ぶ。涼花も子供(role_child)だが、\n        TV操作の対象は智矢のクリアに限定する(要件確認済み)。pmの寝る準備チェックリストは\n        対象外。\n        \"\"\"")、[境界超過・未到達のガード] (参照: RoutineService._set_checklist_step / 抜粋: "checklist_range = get_checklist_range(flow)\n        assert checklist_range is not None, (", "start, end = checklist_range\n        if progress['current_step_index'] > end:\n            raise HTTPException(status_code=400, detail=\"すでに次のステップに進んでいるため変更できません\")\n\n        key = target_step['key']\n        if progress['steps_status'].get(key) == 'locked':\n            raise HTTPException(status_code=400, detail=\"まだこのステップには進んでいません\")")、[達成状態の記録とトグル本体] (行番号: 684-688 / 抜粋: "checklist_keys = [flow['steps'][i]['key'] for i in range(start, end)]\n        was_all_done = all(progress['steps_status'].get(k) == 'done' for k in checklist_keys)\n\n        # 'current'=未チェック(いつでもチェック可能)、'done'=チェック済み、の2値をトグルする。\n        progress['steps_status'][key] = 'current' if progress['steps_status'].get(key) == 'done' else 'done'")、[TV解錠トリガー（毎朝ミッション統合で追加、TV対象を智矢個人へ限定する修正でuser_id判定に変更）] (参照: _set_checklist_step / 抜粋: "all_done = all(progress['steps_status'].get(k) == 'done' for k in checklist_keys)\n        if (\n            all_done\n            and not was_all_done\n            and flow_key == 'am'\n            and user_id == TV_UNLOCK_TARGET_USER_ID\n            and config.TV_PLUG_DEVICE_ID\n        ):\n            switchbot_service.trigger_tv_unlock(\"朝の準備チェックリスト全項目達成\")")、[全項目達成時の遷移/巻き戻し] (行番号: 702-714 / 抜粋: "if all_done:\n            progress['current_step_index'] = end\n            if end < len(flow['steps']):\n                boundary_step = flow['steps'][end]\n                progress['steps_status'][boundary_step['key']] = 'current'\n                progress['in_free_time'] = bool(boundary_step['checkpoint_time'])\n            else:\n                progress['in_free_time'] = False\n        else:\n            progress['current_step_index'] = start\n            progress['in_free_time'] = False\n            if end < len(flow['steps']):\n                progress['steps_status'][flow['steps'][end]['key']] = 'locked'")
 
+* **（二度押し対策で変更）** 以前は呼ぶたびに状態を反転させていたため、続けて2回押したときや、別の端末の古い画面から押したときにチェックが外れていた。`done`でどちらにしたいかを受け取り、既にその状態なら何もしない。`complete_step`が`done=True`、`undo_step`が`done=False`で呼ぶ。
+* 根拠: `if (progress['steps_status'].get(key) == 'done') == done:` (行番号: 1)
 
-* **引数/リクエスト**: `flow: RoutineFlow`、`progress: Dict[str, Any]`、`target_step: Dict[str, Any]`(トグル対象の`RoutineStep`)、**（毎朝ミッション統合で追加）**`flow_key: str`(`'am'`/`'pm'`。TV解錠トリガーを`am`のみに限定するために使う)、`user_id: str`(呼び出し元ユーザーのID。**TV対象を智矢個人へ限定する修正で`user_role: Optional[str]`から変更**。以前は呼び出し元ユーザーの`role`を渡し`ROLE_CHILD`かどうかで判定していたが、涼花(`role_child`)も対象に含まれてしまうため、`TV_UNLOCK_TARGET_USER_ID`との比較に置き換えられた)
-* 根拠: [メソッド定義] (行番号: 623-694 / 抜粋: "def _toggle_checklist_step(\n        self, flow: RoutineFlow, progress: Dict[str, Any], target_step: Dict[str, Any],\n        flow_key: str, user_id: str,\n    ) -> None:")
+* **引数/リクエスト**: `flow: RoutineFlow`、`progress: Dict[str, Any]`、`target_step: Dict[str, Any]`(トグル対象の`RoutineStep`)、**（毎朝ミッション統合で追加）**`flow_key: str`(`'am'`/`'pm'`。TV解錠トリガーを`am`のみに限定するために使う)、`done: bool`(チェックするか外すか)、`user_id: str`(呼び出し元ユーザーのID。**TV対象を智矢個人へ限定する修正で`user_role: Optional[str]`から変更**。以前は呼び出し元ユーザーの`role`を渡し`ROLE_CHILD`かどうかで判定していたが、涼花(`role_child`)も対象に含まれてしまうため、`TV_UNLOCK_TARGET_USER_ID`との比較に置き換えられた)
+* 根拠: [メソッド定義] (行番号: 634-714 / 抜粋: "def _set_checklist_step(\n        self, flow: RoutineFlow, progress: Dict[str, Any], target_step: Dict[str, Any],\n        flow_key: str, user_id: str, *, done: bool,\n    ) -> None:")
 
 
 * **戻り値/レスポンス**: `None`(`progress`を直接ミューテートする破壊的メソッド)
-* 根拠: [型ヒント] (参照: _toggle_checklist_step / 抜粋: "-> None:")
+* 根拠: [型ヒント] (参照: _set_checklist_step / 抜粋: "-> None:")
 
 
 * **副作用**: 呼び出し元の`progress`辞書(`steps_status`/`current_step_index`/`in_free_time`)を直接書き換える。DBへの`UPDATE`自体は行わず、呼び出し元の`complete_step`が続けて`self._save_progress(cur, progress)`を呼ぶことで永続化される。**（毎朝ミッション統合で追加、Issue #737 / AUDIT-007 で発火位置を変更）** 条件が揃った場合、本メソッドは`switchbot_service.trigger_tv_unlock`を**直接は呼ばず**、`progress['_tv_unlock_reason']`に理由文字列を控えるだけにする。実際の発火は呼び出し元`complete_step`が**トランザクションのコミット後・ユーザー残高ロック解放後**に行う（詳細は`complete_step`の項を参照）。とくにこの経路は、発火判定の後に`_save_progress`と`_apply_forced_transition`という「例外を投げうるコード」が2つ続くため、以前は「TVだけ点いてチェックリストはロールバック」が最も起きやすかった。
@@ -728,23 +730,36 @@
 
 
 * **エラーハンドリング**: **（Issue #761 / AUDIT-032 で追加）** 冒頭で`get_checklist_range(flow)`の戻り値が`None`でないことを`assert`で表明する(不変条件の根拠は`_activate_block`のエラーハンドリング欄を参照)。続いてブロック境界を既に過ぎている場合`HTTPException(status_code=400, detail="すでに次のステップに進んでいるため変更できません")`、**（夜の切り替え/寝る準備チェックリスト化で新規追加）** 対象ステップがまだ`'locked'`(シーケンシャルな進行が未到達)の場合`HTTPException(status_code=400, detail="まだこのステップには進んでいません")`を送出する。それ以外の`try`/`except`は存在しない（`trigger_tv_unlock`自体は呼び出し元のスレッドをブロックしない非同期・Fail-Soft設計であり、本メソッド側で例外を捕捉する必要がない）。 **（繰り越し済み項目の先取り操作の修正で追加）** 現在地がまだブロックに届いていない場合(`current_step_index < start`)も、`locked`と同じ400で拒否する。連休の繰り越しで最初から`done`の「明日の準備」を昼に外すと、現在地が自由時間を飛び越え、手前のステップを終えられず、締切のボーナスも付かなくなっていたため。
-* 根拠: [例外送出] (参照: RoutineService._toggle_checklist_step / 抜粋: "checklist_range = get_checklist_range(flow)\n        assert checklist_range is not None, (", "start, end = checklist_range\n        if progress['current_step_index'] > end:\n            raise HTTPException(status_code=400, detail=\"すでに次のステップに進んでいるため変更できません\")\n\n        key = target_step['key']\n        if progress['steps_status'].get(key) == 'locked':\n            raise HTTPException(status_code=400, detail=\"まだこのステップには進んでいません\")")
-* 根拠: `if progress['current_step_index'] < start or progress['steps_status'].get(key) == 'locked':` (行番号: 664 / 抜粋: "if progress['current_step_index'] < start or progress['steps_status'].get(key) == 'locked':")
+* 根拠: [例外送出] (参照: RoutineService._set_checklist_step / 抜粋: "checklist_range = get_checklist_range(flow)\n        assert checklist_range is not None, (", "start, end = checklist_range\n        if progress['current_step_index'] > end:\n            raise HTTPException(status_code=400, detail=\"すでに次のステップに進んでいるため変更できません\")\n\n        key = target_step['key']\n        if progress['steps_status'].get(key) == 'locked':\n            raise HTTPException(status_code=400, detail=\"まだこのステップには進んでいません\")")
+* 根拠: `if progress['current_step_index'] < start or progress['steps_status'].get(key) == 'locked':` (行番号: 678 / 抜粋: "if progress['current_step_index'] < start or progress['steps_status'].get(key) == 'locked':")
 
 
 
 ### `_can_undo_step`
 
 * **役割**: 押し間違いとして取り消せるステップかを返す。今日やらずに済み扱いになったもの・自由時間は不可。チェックリストは次へ進む前だけ。
-* 根拠: `def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:` (行番号: 699 / 抜粋: "def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:")
+* 根拠: `def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:` (行番号: 716 / 抜粋: "def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:")
 * **引数/リクエスト**: `flow`・`progress`・`index`
-* 根拠: `def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:` (行番号: 699 / 抜粋: "def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:")
+* 根拠: `def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:` (行番号: 716 / 抜粋: "def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:")
 * **戻り値/レスポンス**: `bool`
-* 根拠: `def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:` (行番号: 699 / 抜粋: "def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:")
+* 根拠: `def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:` (行番号: 716 / 抜粋: "def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:")
 * **副作用**: なし
-* 根拠: `def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:` (行番号: 699 / 抜粋: "def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:")
+* 根拠: `def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:` (行番号: 716 / 抜粋: "def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:")
 * **エラーハンドリング**: なし
-* 根拠: `def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:` (行番号: 699 / 抜粋: "def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:")
+* 根拠: `def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:` (行番号: 716 / 抜粋: "def _can_undo_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> bool:")
+
+### `to_routine_now`（0時またぎの対応で追加）
+
+* **役割**: すごろくの日付・締切の判定に使う時刻を返す。0時〜5時(`ROUTINE_DAY_START_HOUR`)は、前の日の23:59:59になる。`complete_step`・`undo_step`・`get_today_state`と`gear_service`が使い、夜更かしした日も「就寝」を押せて、押し間違いも戻せるようにする。`routine_step_events`に残す時刻は、実際に押した時刻のまま。
+* 根拠: `def to_routine_now(now: datetime.datetime) -> datetime.datetime:` (行番号: 37 / 抜粋: "def to_routine_now(now: datetime.datetime) -> datetime.datetime:")
+* **引数/リクエスト**: `now`(JSTの時刻)
+* 根拠: `def to_routine_now(now: datetime.datetime) -> datetime.datetime:` (行番号: 37 / 抜粋: "def to_routine_now(now: datetime.datetime) -> datetime.datetime:")
+* **戻り値/レスポンス**: 判定に使う時刻
+* 根拠: `if now.hour >= ROUTINE_DAY_START_HOUR:` (行番号: 39 / 抜粋: "if now.hour >= ROUTINE_DAY_START_HOUR:")
+* **副作用**: なし
+* 根拠: `def to_routine_now(now: datetime.datetime) -> datetime.datetime:` (行番号: 37 / 抜粋: "def to_routine_now(now: datetime.datetime) -> datetime.datetime:")
+* **エラーハンドリング**: なし
+* 根拠: `def to_routine_now(now: datetime.datetime) -> datetime.datetime:` (行番号: 37 / 抜粋: "def to_routine_now(now: datetime.datetime) -> datetime.datetime:")
 
 ### `undo_step`
 
@@ -761,55 +776,55 @@
 
 ### `_sync_linked_quests`
 
-* **役割**: 押したステップに対応するクエスト(`STEP_LINKED_QUESTS`)を、全部終わっていれば申請し、そうでなければ取り下げる。`complete_step` と `undo_step` がコミット後に呼ぶ。
-* 根拠: `def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:` (行番号: 757 / 抜粋: "def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:")
+* **役割**: 押したステップに対応するクエスト(`STEP_LINKED_QUESTS`)を、全部終わっていれば申請し、そうでなければ取り下げる。`complete_step` と `undo_step` がコミット後に呼ぶ。0時〜5時(前の日の続き)には呼ばない。クエストの日付は0時で変わり、次の日の分として申請されてしまうため。
+* 根拠: `def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:` (行番号: 776 / 抜粋: "def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:")
 * **引数/リクエスト**: `user_id`・`flow_key`・`step_key`・`flow_state`(更新後のフロー状態)
-* 根拠: `def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:` (行番号: 757 / 抜粋: "def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:")
+* 根拠: `def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:` (行番号: 776 / 抜粋: "def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:")
 * **戻り値/レスポンス**: なし
-* 根拠: `def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:` (行番号: 757 / 抜粋: "def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:")
+* 根拠: `def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:` (行番号: 776 / 抜粋: "def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:")
 * **副作用**: `QuestService.process_complete_quest` か `_withdraw_linked_quest` を呼び、`quest_history` を変える
-* 根拠: `def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:` (行番号: 757 / 抜粋: "def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:")
+* 根拠: `def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:` (行番号: 776 / 抜粋: "def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:")
 * **エラーハンドリング**: 例外は送出せず、ログに残す(申請済みなどの `HTTPException` は info、それ以外は例外ログ)
-* 根拠: `def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:` (行番号: 757 / 抜粋: "def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:")
+* 根拠: `def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:` (行番号: 776 / 抜粋: "def _sync_linked_quests(self, user_id: str, flow_key: str, step_key: str, flow_state: dict[str, Any]) -> None:")
 
 ### `_withdraw_linked_quest`
 
 * **役割**: 今日申請して、まだ承認されていないクエストを取り下げる。承認済みは変えない。
-* 根拠: `def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:` (行番号: 783 / 抜粋: "def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:")
+* 根拠: `def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:` (行番号: 804 / 抜粋: "def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:")
 * **引数/リクエスト**: `user_id`・`quest_id`
-* 根拠: `def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:` (行番号: 783 / 抜粋: "def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:")
+* 根拠: `def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:` (行番号: 804 / 抜粋: "def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:")
 * **戻り値/レスポンス**: なし
-* 根拠: `def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:` (行番号: 783 / 抜粋: "def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:")
+* 根拠: `def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:` (行番号: 804 / 抜粋: "def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:")
 * **副作用**: `ApprovalService.process_cancel_quest` で `quest_history` の行を消す(監査行は残る)
-* 根拠: `def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:` (行番号: 783 / 抜粋: "def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:")
+* 根拠: `def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:` (行番号: 804 / 抜粋: "def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:")
 * **エラーハンドリング**: なし(呼び出し元が受ける)
-* 根拠: `def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:` (行番号: 783 / 抜粋: "def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:")
+* 根拠: `def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:` (行番号: 804 / 抜粋: "def _withdraw_linked_quest(self, user_id: str, quest_id: int) -> None:")
 
 ### `_revoke_step_reward`
 
 * **役割**: 取り消すステップの報酬(gold/exp)を残高から戻す。足りないときは、押し直すたびにゴールドが増えないよう断る。
-* 根拠: `def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:` (行番号: 796 / 抜粋: "def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:")
+* 根拠: `def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:` (行番号: 817 / 抜粋: "def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:")
 * **引数/リクエスト**: `cur`・`user_id`・`step`
-* 根拠: `def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:` (行番号: 796 / 抜粋: "def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:")
+* 根拠: `def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:` (行番号: 817 / 抜粋: "def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:")
 * **戻り値/レスポンス**: なし
-* 根拠: `def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:` (行番号: 796 / 抜粋: "def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:")
+* 根拠: `def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:` (行番号: 817 / 抜粋: "def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:")
 * **副作用**: `quest_users` の `gold`・`exp`・`level` を更新する(呼び出し元がロックを取る)
-* 根拠: `def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:` (行番号: 796 / 抜粋: "def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:")
+* 根拠: `def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:` (行番号: 817 / 抜粋: "def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:")
 * **エラーハンドリング**: ゴールドが足りないときは409
-* 根拠: `def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:` (行番号: 796 / 抜粋: "def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:")
+* 根拠: `def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:` (行番号: 817 / 抜粋: "def _revoke_step_reward(self, cur, user_id: str, step: RoutineStep) -> None:")
 
 ### `_undo_path_step`
 
 * **役割**: 一本道のステップを未完了に戻す。締切前は現在地をそこへ戻し、締切後は「まだだよ」(`remind`)と自由時間の `remind` に戻す。「就寝」は `current` に戻し、フローを未完了にする。
-* 根拠: `def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:` (行番号: 814 / 抜粋: "def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:")
+* 根拠: `def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:` (行番号: 835 / 抜粋: "def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:")
 * **引数/リクエスト**: `flow`・`progress`・`index`
-* 根拠: `def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:` (行番号: 814 / 抜粋: "def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:")
+* 根拠: `def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:` (行番号: 835 / 抜粋: "def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:")
 * **戻り値/レスポンス**: なし
-* 根拠: `def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:` (行番号: 814 / 抜粋: "def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:")
+* 根拠: `def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:` (行番号: 835 / 抜粋: "def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:")
 * **副作用**: `progress` を書き換える(保存は呼び出し元)
-* 根拠: `def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:` (行番号: 814 / 抜粋: "def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:")
+* 根拠: `def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:` (行番号: 835 / 抜粋: "def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:")
 * **エラーハンドリング**: なし
-* 根拠: `def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:` (行番号: 814 / 抜粋: "def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:")
+* 根拠: `def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:` (行番号: 835 / 抜粋: "def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:")
 
 ### `_serialize_flow`
 
@@ -817,7 +832,7 @@
 
 * **役割**: `flow`(定義)と`progress`(内部表現)から、APIレスポンス用の辞書を組み立てる。チェックポイントの有無・時刻、各ステップの`is_checkpoint`/`status`、`current_step_index`、`in_free_time`、全ステップ完了判定(`is_complete`)、ボーナスgold/expを含む。**（コードレビューで発覚した欠落を修正）** `leveled_up`/`new_level`も含めるようになった。これらは`progress`に無ければ(=このリクエストでチェックポイントを通過していなければ)`.get(..., False)`/`.get(...)`によりそれぞれ`False`/`None`にフォールバックする。**（土日対応で変更）** 第3引数`now`が追加され、レスポンスに含める`checkpoint_time`は`flow['steps'][checkpoint_idx]['checkpoint_time']`の直接参照ではなく`routine_data.get_effective_checkpoint_time(flow['steps'][checkpoint_idx], now)`で「今日」時点の実際の締切時刻(土日なら`weekend_checkpoint_time`があればそちら)を解決するようになった。**（朝の準備チェックリスト化で変更）** 各ステップの出力に`is_checklist`(`step['checklist']`をそのまま転記)が追加され、フロントエンドは`is_checkpoint`と同じ扱いでこのフラグを見てチェックボックス風のUIを出し分けられるようになった。また`self._compute_bonus_preview(flow, progress)`で算出した`preview_bonus_gold`(現在のチェック状況に基づく出発ボーナスの見込みgold、チェックポイント通過前後を問わず常に計算される)と`bonus_full_gold`(`FULL_BONUS_GOLD`の値そのもの)がレスポンスに追加された。EXP側のプレビュー(`_compute_bonus_preview`の第2戻り値)は変数`_preview_bonus_exp`で受け取るが、要件上ゴールドの見込み額のみを画面に出せば十分なためレスポンスには含めない。**（大人用フロー分離で変更）** 各ステップの出力に`gold`/`exp`(`get_step_reward(step)`の戻り値、そのステップ固有の即時報酬額。子ども用フローのステップは常に0)が追加され、フロントエンドが「+50 G」のような報酬チップを描画できるようになった。トップレベルにも`granted_gold`/`granted_exp`(`progress.get(..., 0)`)が追加された。これは`leveled_up`と同じく、ステップ個別報酬を付与した「その1回のレスポンス」でのみ非0になり、付与を行わない`GET /today`経由では常に0である。
 * **（平日の朝のプリント非表示で追加）** 各ステップに`hidden`(`is_weekday_skip(step)`かつ`progress['skipped_keys']`に含まれるときだけ`True`)を載せる。平日にスキップされた休日専用ステップをフロントが描画時に隠すための印で、`steps`の並びと`current_step_index`の対応を崩さないよう配列からは外さない。
-* 根拠: [メソッド定義] (行番号: 837-893 / 抜粋: "def _serialize_flow(\n        self, user_id: str, flow: RoutineFlow, progress: Dict[str, Any], now: datetime.datetime\n    ) -> Dict[str, Any]:\n        checkpoint_idx = get_checkpoint_index(flow)\n        # 土日は締切時刻が変わりうる(get_effective_checkpoint_time)ため、表示用の\n        # checkpoint_timeも「今日」時点の実際の時刻をnowから解決する。\n        checkpoint_time = (\n            get_effective_checkpoint_time(flow['steps'][checkpoint_idx], now) if checkpoint_idx is not None else None\n        )")、[leveled_up/new_levelのフォールバック] (行番号: 888-889 / 抜粋: "\"leveled_up\": progress.get('leveled_up', False),\n            \"new_level\": progress.get('new_level'),")、[is_checklistの転記] (参照: _serialize_flow / 抜粋: "steps_out = [\n            {\n                \"key\": step['key'],\n                \"label\": step['label'],\n                \"icon_key\": step['icon_key'],\n                \"is_checkpoint\": bool(step['checkpoint_time']),\n                \"is_checklist\": step['checklist'],\n                \"status\": progress['steps_status'].get(step['key'], 'locked'),\n            }\n            for step in flow['steps']\n        ]")、[ボーナス見込み額の算出・格納] (行番号: 867, 877-881 / 抜粋: "preview_bonus_gold, _preview_bonus_exp = self._compute_bonus_preview(flow, progress)", "# チェックリスト(例: 朝の準備)を1つチェックするたびに増えていく、出発時に\n            # もらえるゴールドの見込み額(要件: チェックした分が画面でわかるようにしたい)。\n            # チェックポイント通過前はライブプレビュー、通過後はbonus_goldと同じ値になる。\n            \"preview_bonus_gold\": preview_bonus_gold,\n            \"bonus_full_gold\": FULL_BONUS_GOLD,")
+* 根拠: [メソッド定義] (行番号: 858-916 / 抜粋: "def _serialize_flow(\n        self, user_id: str, flow: RoutineFlow, progress: Dict[str, Any], now: datetime.datetime\n    ) -> Dict[str, Any]:\n        checkpoint_idx = get_checkpoint_index(flow)\n        # 土日は締切時刻が変わりうる(get_effective_checkpoint_time)ため、表示用の\n        # checkpoint_timeも「今日」時点の実際の時刻をnowから解決する。\n        checkpoint_time = (\n            get_effective_checkpoint_time(flow['steps'][checkpoint_idx], now) if checkpoint_idx is not None else None\n        )")、[leveled_up/new_levelのフォールバック] (行番号: 909-910 / 抜粋: "\"leveled_up\": progress.get('leveled_up', False),\n            \"new_level\": progress.get('new_level'),")、[is_checklistの転記] (参照: _serialize_flow / 抜粋: "steps_out = [\n            {\n                \"key\": step['key'],\n                \"label\": step['label'],\n                \"icon_key\": step['icon_key'],\n                \"is_checkpoint\": bool(step['checkpoint_time']),\n                \"is_checklist\": step['checklist'],\n                \"status\": progress['steps_status'].get(step['key'], 'locked'),\n            }\n            for step in flow['steps']\n        ]")、[ボーナス見込み額の算出・格納] (行番号: 888, 898-902 / 抜粋: "preview_bonus_gold, _preview_bonus_exp = self._compute_bonus_preview(flow, progress)", "# チェックリスト(例: 朝の準備)を1つチェックするたびに増えていく、出発時に\n            # もらえるゴールドの見込み額(要件: チェックした分が画面でわかるようにしたい)。\n            # チェックポイント通過前はライブプレビュー、通過後はbonus_goldと同じ値になる。\n            \"preview_bonus_gold\": preview_bonus_gold,\n            \"bonus_full_gold\": FULL_BONUS_GOLD,")
 
 
 * **引数/リクエスト**: `flow: RoutineFlow`、`progress: Dict[str, Any]`、**（土日対応で追加）**`now: datetime.datetime`
@@ -839,24 +854,24 @@
 
 
 * 各ステップに `can_undo`(取り消せるか)を付ける。画面はこれを見て「もどす」を出す。
-* 根拠: `"can_undo": self._can_undo_step(flow, progress, index),` (行番号: 859 / 抜粋: ""can_undo": self._can_undo_step(flow, progress, index),")
+* 根拠: `"can_undo": self._can_undo_step(flow, progress, index),` (行番号: 880 / 抜粋: ""can_undo": self._can_undo_step(flow, progress, index),")
 
 ### `get_today_state`（Issue #738 / AUDIT-008 で読み取り専用化）
 
 * **役割**: 指定ユーザーの本日時点における全フローの状態を取得する公開メソッド(`GET /api/routine/today`の実体)。**（Issue #738 / AUDIT-008 で変更）** 以前は`_get_user_balance_lock`と`get_db_cursor(commit=True)`を取り、`_get_or_create_progress`(当日行のINSERT)・`_apply_forced_transition`(ステップ書き換え・ボーナス付与)まで行っていたが、現在はロックを取らず`get_db_cursor()`(commit=False)のみを使い、`_flow_set_for`→`_is_flow_started_today`→`_read_progress`→`_serialize_flow`の順で**読み取りだけ**を行う。当日行が無ければ`_build_initial_progress`の結果(永続化しない初期状態)がそのまま表示に使われる。docstringには、変更前に存在した4つの問題(GETが安全でない・ロック競合・無駄な書き込みとfsync・締切処理がクライアントのアクセスに依存)と、締切処理の移設先(`process_deadlines`、スケジューラが60秒ごとに呼ぶ)が明記されている。結果として締切通過の反映は最大60秒遅れうるが、ステップ完了操作(`complete_step`)は従来どおり同じ`_apply_forced_transition`を通すため操作への応答は即時である。
-* 根拠: [メソッド定義・docstring] (行番号: 897-934 / 抜粋: "def get_today_state(self, user_id: str, now: Optional[datetime.datetime] = None) -> Dict[str, Any]:", "当日の状態を**読み取り専用で**返す(Issue #738 / AUDIT-008)。")、[読み取り専用カーソル] (行番号: 925 / 抜粋: "with get_db_cursor() as cur:  # commit=False(読み取り専用)")
+* 根拠: [メソッド定義・docstring] (行番号: 918-955 / 抜粋: "def get_today_state(self, user_id: str, now: Optional[datetime.datetime] = None) -> Dict[str, Any]:", "当日の状態を**読み取り専用で**返す(Issue #738 / AUDIT-008)。")、[読み取り専用カーソル] (行番号: 946 / 抜粋: "with get_db_cursor() as cur:  # commit=False(読み取り専用)")
 
 
 * **引数/リクエスト**: `user_id: str`、`now: Optional[datetime.datetime] = None`(省略時は`datetime.datetime.now(JST)`)
-* 根拠: [メソッド定義] (行番号: 897 / 抜粋: "def get_today_state(self, user_id: str, now: Optional[datetime.datetime] = None) -> Dict[str, Any]:")、[デフォルト値解決] (参照: get_today_state / 抜粋: "now = now or datetime.datetime.now(JST)")
+* 根拠: [メソッド定義] (行番号: 918 / 抜粋: "def get_today_state(self, user_id: str, now: Optional[datetime.datetime] = None) -> Dict[str, Any]:")、[デフォルト値解決] (参照: get_today_state / 抜粋: "now = to_routine_now(now or datetime.datetime.now(JST))")
 
 
 * **戻り値/レスポンス**: `Dict[str, Any]` — `{"date": date_str, "flows": flows_out}`。`flows_out`の各値は、未開始フローなら`{"started": False, "title": flow['title']}`、開始済みなら`_serialize_flow`の戻り値。**（Issue #738 / AUDIT-008 で変更）** 書き込みを行わなくなったため、「そのリクエストでだけ立つ」性質のキー(`leveled_up`/`new_level`/`granted_gold`/`granted_exp`)はGET経路では常に初期値(`False`/`None`/`0`/`0`)になる。
-* 根拠: [戻り値] (行番号: 934 / 抜粋: "return {\"date\": date_str, \"flows\": flows_out}")、[未開始時の値] (行番号: 929 / 抜粋: "flows_out[flow_key] = {\"started\": False, \"title\": flow['title']}")、[シリアライズ] (行番号: 932 / 抜粋: "flows_out[flow_key] = self._serialize_flow(user_id, flow, progress, now)")
+* 根拠: [戻り値] (行番号: 955 / 抜粋: "return {\"date\": date_str, \"flows\": flows_out}")、[未開始時の値] (行番号: 950 / 抜粋: "flows_out[flow_key] = {\"started\": False, \"title\": flow['title']}")、[シリアライズ] (行番号: 953 / 抜粋: "flows_out[flow_key] = self._serialize_flow(user_id, flow, progress, now)")
 
 
 * **副作用**: `core.database.get_db_cursor()`(commit=False)によるDB**読み取り**のみ。ユーザー残高ロックの取得も、`routine_progress`/`quest_users`への書き込みも行わない。
-* 根拠: [with文] (行番号: 925 / 抜粋: "with get_db_cursor() as cur:  # commit=False(読み取り専用)")、[メソッド呼び出し] (行番号: 931 / 抜粋: "progress = self._read_progress(cur, user_id, flow_key, flow, date_str, now)")
+* 根拠: [with文] (行番号: 946 / 抜粋: "with get_db_cursor() as cur:  # commit=False(読み取り専用)")、[メソッド呼び出し] (行番号: 952 / 抜粋: "progress = self._read_progress(cur, user_id, flow_key, flow, date_str, now)")
 
 
 * **エラーハンドリング**: 対象ユーザーが`quest_users`テーブルに存在しない場合、`_flow_set_for`→`_get_user_row`が`HTTPException(status_code=404, detail="User not found")`を送出する(挙動・ステータスコード・メッセージは変更なし)。
@@ -867,49 +882,49 @@
 ### `get_chronicle_entries`（2026-11-16 すごろくの達成を冒険の記録に表示する変更で新規追加）
 
 * **役割**: `since_date` 以降のすごろく達成を、冒険の記録(`UserService._fetch_full_adventure_logs`)用の行として返す。フローをチェックポイント(自由時間)の前後で区間に分け、区間ごとに1行へまとめる(区間名は `_CHRONICLE_SEGMENT_LABELS`: am前半=朝のじゅんび、pm前半=帰ってからのじゅんび、pm後半=寝るまえのじゅんび。未定義の組み合わせは `flow['title']`)。その日の最終状態(`steps_status`)で `'done'` のステップだけを数え、`skipped_keys` のステップとチェックポイント自身は数えない。できたステップが0件の区間は返さない。
-* 根拠: [メソッド定義] (行番号: 947 / 抜粋: "def get_chronicle_entries(self, cur, since_date: str) -> List[Dict[str, Any]]:")、[区間ラベル] (行番号: 941 / 抜粋: "_CHRONICLE_SEGMENT_LABELS: Dict[Tuple[str, str], str] = {")、[対象の絞り込み] (行番号: 1017 / 抜粋: "targets = [s for s in steps if s['key'] not in skipped]")
+* 根拠: [メソッド定義] (行番号: 968 / 抜粋: "def get_chronicle_entries(self, cur, since_date: str) -> List[Dict[str, Any]]:")、[区間ラベル] (行番号: 962 / 抜粋: "_CHRONICLE_SEGMENT_LABELS: Dict[Tuple[str, str], str] = {")、[対象の絞り込み] (行番号: 1038 / 抜粋: "targets = [s for s in steps if s['key'] not in skipped]")
 
 * **引数/リクエスト**: `cur`(呼び出し元のDBカーソル)、`since_date: str`(`YYYY-MM-DD`)
-* 根拠: [メソッド定義] (行番号: 947 / 抜粋: "def get_chronicle_entries(self, cur, since_date: str) -> List[Dict[str, Any]]:")
+* 根拠: [メソッド定義] (行番号: 968 / 抜粋: "def get_chronicle_entries(self, cur, since_date: str) -> List[Dict[str, Any]]:")
 
 * **戻り値/レスポンス**: `List[Dict[str, Any]]`。各要素は `user_id`, `title`(区間名), `done_count`, `total_count`, `done_labels`, `gold`, `exp`, `ts`, `date`。`gold`/`exp` は区間内のステップ個別報酬の合計に、前半区間のみ `bonus_gold`/`bonus_exp` を加えたもの。`ts` は区間内で本人がチェックした最後の時刻(`routine_step_events` の `source='user' AND to_status='done'` の最大 `occurred_at`)、記録が無ければ `routine_progress.updated_at`。
-* 根拠: [ボーナス加算] (行番号: 1024 / 抜粋: "gold += row['bonus_gold']")、[時刻] (行番号: 1038 / 抜粋: "'ts': max(times) if times else row['updated_at'],")、[イベント条件] (行番号: 817 / 抜粋: "\"AND source='user' AND to_status='done' GROUP BY step_key\",")
+* 根拠: [ボーナス加算] (行番号: 1045 / 抜粋: "gold += row['bonus_gold']")、[時刻] (行番号: 1059 / 抜粋: "'ts': max(times) if times else row['updated_at'],")、[イベント条件] (行番号: 817 / 抜粋: "\"AND source='user' AND to_status='done' GROUP BY step_key\",")
 
 * **副作用**: DB読み取りのみ(`quest_users`, `routine_progress`, `routine_step_events`)。書き込み・ロック取得は行わない。
-* 根拠: [メソッド定義] (行番号: 947 / 抜粋: "def get_chronicle_entries(self, cur, since_date: str) -> List[Dict[str, Any]]:")
+* 根拠: [メソッド定義] (行番号: 968 / 抜粋: "def get_chronicle_entries(self, cur, since_date: str) -> List[Dict[str, Any]]:")
 
 * **エラーハンドリング**: 例外を送出しない。`quest_users` に存在しないユーザーの行、現在のフロー定義に無い `flow_key` の行は読み飛ばす。(Issue #1113 で変更)ステップ構成(分母・区間の境界)は**その日の `steps_status` のキーとその並び順**(行作成時の定義順)を正とし、現在のフロー定義は表示名・報酬の参照にだけ使う。そのため `routine_data.py` のステップを後から追加・削除しても過去日の記録は変わらない: 定義から消えたステップは done ならキー名をそのまま表示名にして数え(報酬は不明のため 0)、後から足したステップは分母に入らない。チェックポイント自身のキーが定義から消えた日は区間を分けられないため、全体を前半区間の1行にまとめる。
-* 根拠: [メソッド定義] (行番号: 947 / 抜粋: "def get_chronicle_entries(self, cur, since_date: str) -> List[Dict[str, Any]]:")
+* 根拠: [メソッド定義] (行番号: 968 / 抜粋: "def get_chronicle_entries(self, cur, since_date: str) -> List[Dict[str, Any]]:")
 
 
 
 ### `is_user_currently_in_free_time`（2026-09-23 要件追加）
 
 * **役割**: 指定ユーザーが**今まさに自由時間中かどうか**を返す公開メソッド。`get_today_state`の結果を流用し、当日開始済み(`started: True`)のフロー(`am`/`pm`)のうち、いずれかが自由時間(`in_free_time: True`)であれば`True`を返す。朝・夕のどちらのフローも自由時間に入っていなければ`False`。呼び出し元は`services/quest/inventory_service.py`の`InventoryService`で、YouTube等の時間消費型ごほうびの使用を自由時間中のみに制限するための判定に使われる（[quest_inventory_service.md](./quest_inventory_service.md)参照）。
-* 根拠: [メソッド定義・docstring] (行番号: 1043-1054 / 抜粋: "def is_user_currently_in_free_time(self, user_id: str, now: Optional[datetime.datetime] = None) -> bool:", "指定ユーザーが今まさに自由時間中かどうかを返す(要件確認済み、2026-09-23:")
+* 根拠: [メソッド定義・docstring] (行番号: 1064-1091 / 抜粋: "def is_user_currently_in_free_time(self, user_id: str, now: Optional[datetime.datetime] = None) -> bool:", "指定ユーザーが今まさに自由時間中かどうかを返す(要件確認済み、2026-09-23:")
 
 
 * **引数/リクエスト**: `user_id: str`、`now: Optional[datetime.datetime] = None`（`get_today_state`にそのまま渡す）
-* 根拠: [メソッド定義] (行番号: 1043 / 抜粋: "def is_user_currently_in_free_time(self, user_id: str, now: Optional[datetime.datetime] = None) -> bool:")
+* 根拠: [メソッド定義] (行番号: 1064 / 抜粋: "def is_user_currently_in_free_time(self, user_id: str, now: Optional[datetime.datetime] = None) -> bool:")
 
 
-* **戻り値/レスポンス**: `bool`。`get_today_state`が返す`flows`辞書の各値について、`started`かつ`in_free_time`が両方truthyな要素が1つでもあれば`True`。
-* 根拠: [判定本体] (行番号: 1047-1051 / 抜粋: "state = self.get_today_state(user_id, now)\n        return any(\n            flow.get('started') and flow.get('in_free_time')\n            for flow in state['flows'].values()\n        )")
+* **戻り値/レスポンス**: `bool`。`get_today_state`が返す`flows`辞書の各値について、`started`かつ`in_free_time`が両方truthyな要素が1つでもあれば`True`。無ければ、昼のやることを**締切後に**終えた日（`pm`の自由時間ステップが`'done'`で、締切処理がそれを`'done'`にした記録が`routine_step_events`に無い）なら、「就寝」を押すまで`True`。締切までに終えた日は、締切で`False`になる（取り消して押し直しても変わらない）。
+* 根拠: [判定本体] (参照: RoutineService.is_user_currently_in_free_time / 抜粋: "if any(flow.get('started') and flow.get('in_free_time') for flow in flows.values()):")
 
 
-* **副作用**: `get_today_state`と同じく読み取り専用（`core.database.get_db_cursor()`のcommit=Falseによる読み取りのみ、自身では追加のDBアクセスを行わない）。
-* 根拠: [呼び出し] (行番号: 1050 / 抜粋: "state = self.get_today_state(user_id, now)")
+* **副作用**: `get_today_state`と同じく読み取り専用（`core.database.get_db_cursor()`のcommit=Falseによる読み取りのみ、締切後に終えたかの確認に`routine_step_events`を1回読む）。
+* 根拠: [呼び出し] (行番号: 1074 / 抜粋: "state = self.get_today_state(user_id, now)")
 
 
 * **エラーハンドリング**: 独自のエラーハンドリングは無く、`get_today_state`が送出する例外（対象ユーザーが`quest_users`に存在しない場合の`HTTPException(404)`）がそのまま伝播する。
-* 根拠: [呼び出し] (行番号: 1050 / 抜粋: "state = self.get_today_state(user_id, now)")
+* 根拠: [呼び出し] (行番号: 1074 / 抜粋: "state = self.get_today_state(user_id, now)")
 
 
 
 ### `_has_pending_deadline_work`（Issue #738 / AUDIT-008 で新規追加）
 
 * **役割**: そのユーザーについて「書き込みを伴う締切処理が必要か」を読み取りだけで判定する。開始済みの各フローについて、当日行が無い(=作成が必要)か、`_is_forced_transition_due`が`True`(=強制遷移が未適用)なら`True`を返す。docstringによれば、大多数の実行はここで`False`になり、残高ロックも書き込みトランザクションも取らずに済む(Issue #738 の「書き込みの無駄」への対応。60秒ごとに走るため、SDカードへのfsyncを避ける意味がある)。
-* 根拠: [メソッド定義・docstring] (行番号: 1056-1073 / 抜粋: "def _has_pending_deadline_work(", "大多数の実行はここで False になり、残高ロックも書き込み")
+* 根拠: [メソッド定義・docstring] (行番号: 1093-1110 / 抜粋: "def _has_pending_deadline_work(", "大多数の実行はここで False になり、残高ロックも書き込み")
 
 
 * **引数/リクエスト**: `cur`(DBカーソル)、`user_id: str`、`flows: dict[str, RoutineFlow]`、`date_str: str`、`now: datetime.datetime`
@@ -932,7 +947,7 @@
 ### `_process_user_deadlines`（Issue #738 / AUDIT-008 で新規追加）
 
 * **役割**: 1ユーザー分の締切処理を行い、強制遷移を適用したフロー数を返す。まず`get_db_cursor()`(読み取り専用)で`_has_pending_deadline_work`を評価し、不要なら`0`を返して終了する。必要な場合のみ`_get_user_balance_lock(user_id)`→`get_db_cursor(commit=True)`を取り、開始済みの各フローについて`_get_or_create_progress`→`_apply_forced_transition`を実行する。`current_step_index`が変化したフロー数を数えて返す。ロックを取るのは`_grant_bonus`が`quest_users`をread-modify-writeするためで、クエスト完了・承認・購入と同じロックを共有する。
-* 根拠: [メソッド定義] (行番号: 1075-1098 / 抜粋: "def _process_user_deadlines(")、[事前判定] (参照: _process_user_deadlines / 抜粋: "with get_db_cursor() as cur:  # まず読み取りだけで必要性を判定する")、[ロックと書き込み] (参照: _process_user_deadlines / 抜粋: "with _get_user_balance_lock(user_id):")
+* 根拠: [メソッド定義] (行番号: 1112-1135 / 抜粋: "def _process_user_deadlines(")、[事前判定] (参照: _process_user_deadlines / 抜粋: "with get_db_cursor() as cur:  # まず読み取りだけで必要性を判定する")、[ロックと書き込み] (参照: _process_user_deadlines / 抜粋: "with _get_user_balance_lock(user_id):")
 
 
 * **引数/リクエスト**: `user_id: str`、`role: str | None`、`date_str: str`、`now: datetime.datetime`
@@ -940,7 +955,7 @@
 
 
 * **戻り値/レスポンス**: `int`(強制遷移を適用したフロー数。0〜2)
-* 根拠: [戻り値] (行番号: 795, 1098 / 抜粋: "return 0", "return applied")
+* 根拠: [戻り値] (行番号: 795, 1135 / 抜粋: "return 0", "return applied")
 
 
 * **副作用**: 必要と判定された場合のみ、ユーザー残高ロックの取得・解放、`routine_progress`への`INSERT`/`UPDATE`、`quest_users`への`UPDATE`(ボーナスが0でない場合)、`routine_step_events`への`INSERT`、ログ出力。不要な場合は`SELECT`のみ。
@@ -955,11 +970,11 @@
 ### `process_deadlines`（Issue #738 / AUDIT-008 で新規追加、公開メソッド）
 
 * **役割**: 全ユーザーの締切超過(チェックポイント通過)を適用する公開メソッド。`quest_users`から`(user_id, role)`の一覧を読み取り、1人ずつ`_process_user_deadlines`を呼ぶ。docstringによれば、`scheduler_boot.TASKS`に登録された`monitors/routine_deadline_job.py`が60秒ごとに`POST /api/routine/deadlines/process`を叩き、**`unified_server`のプロセス内で**この関数が動く。スケジューラは別プロセスのため`quest_users`を直接書かずHTTP APIを経由する必要がある(CLAUDE.md「並行制御は単一プロセス前提」/`reset_game.py`と同じ方針)。`now`はテスト用の注入専用で、APIからは渡せない(クライアントが締切判定の基準時刻を操作できてしまうため)。
-* 根拠: [メソッド定義・docstring] (行番号: 1100-1146 / 抜粋: "def process_deadlines(self, now: datetime.datetime | None = None) -> dict[str, Any]:", "`now` はテスト用の注入専用で、APIからは渡せない")、[ユーザー一覧の取得] (参照: process_deadlines / 抜粋: "for row in cur.execute(\"SELECT user_id, role FROM quest_users\").fetchall()")
+* 根拠: [メソッド定義・docstring] (行番号: 1137-1183 / 抜粋: "def process_deadlines(self, now: datetime.datetime | None = None) -> dict[str, Any]:", "`now` はテスト用の注入専用で、APIからは渡せない")、[ユーザー一覧の取得] (参照: process_deadlines / 抜粋: "for row in cur.execute(\"SELECT user_id, role FROM quest_users\").fetchall()")
 
 
 * **引数/リクエスト**: `now: datetime.datetime | None = None`(省略時は`datetime.datetime.now(JST)`)
-* 根拠: [メソッド定義] (行番号: 1100 / 抜粋: "def process_deadlines(self, now: datetime.datetime | None = None) -> dict[str, Any]:")、[デフォルト値解決] (参照: process_deadlines / 抜粋: "now = now or datetime.datetime.now(JST)")
+* 根拠: [メソッド定義] (行番号: 1137 / 抜粋: "def process_deadlines(self, now: datetime.datetime | None = None) -> dict[str, Any]:")、[デフォルト値解決] (参照: process_deadlines / 抜粋: "now = now or datetime.datetime.now(JST)")
 
 
 * **戻り値/レスポンス**: `dict[str, Any]` — `{"date": <YYYY-MM-DD>, "processed_users": <成功したユーザー数>, "failed_users": <失敗したユーザー数>, "transitions": <強制遷移を適用したフロー数の合計>}`
@@ -977,41 +992,41 @@
 
 ### `complete_step`（朝の準備チェックリスト化でチェックリスト/逐次の2分岐に変更、自由時間の時間固定をやめる変更で追いつき完了の分岐を追加、Issue #737 で TV 解錠の発火位置を変更）
 
-> **（Issue #737 / AUDIT-007）TV解錠はコミット後に起動する。** `switchbot_service.trigger_tv_unlock`はdaemonスレッドを起動する fire-and-forget で、**呼んだ瞬間に取り消せない物理的な副作用**である。以前は3箇所（`_complete_remind_step`・`_toggle_checklist_step`・`complete_step`の自由時間到達分岐）がいずれも`get_db_cursor(commit=True)`の`with`ブロック**内**で直接呼んでいたため、その後のコミットが失敗（`database is locked`のリトライ超過・ディスクフル）してロールバックされても**TVだけが点く**状態になりえた。さらにチェックリスト経路では`was_all_done`が「今回のDB状態」から計算されるため、ロールバック後にUIが未達成を表示してもう一度チェックすると**TV解錠が二度発火する**。現在は3箇所とも`progress['_tv_unlock_reason']`に理由を控えるだけにし、`complete_step`が`with`を抜けた後（コミット済み・ロック解放済み）で1回だけ発火する。これは`services/quest/approval_service.py`の`_process_approve_quest_locked`（および#544の`inventory_service`）と同じパターンで、**同種の修正が3箇所で行われ3箇所で漏れていた**（根本原因RC-3）ものを揃えたものである。`_tv_unlock_reason`は`granted_gold`/`leveled_up`と同じ「このリクエスト限りのフラグ」の慣習に沿い、`_serialize_flow`の戻り値には含まれない（取り出し時に`pop`する）。
-> * 根拠: [フラグの宣言とコミット後の発火] (行番号: 1159, 1245〜1246 / 抜粋: "tv_unlock_reason: str | None = None", "if tv_unlock_reason:\n            switchbot_service.trigger_tv_unlock(tv_unlock_reason)")
+> **（Issue #737 / AUDIT-007）TV解錠はコミット後に起動する。** `switchbot_service.trigger_tv_unlock`はdaemonスレッドを起動する fire-and-forget で、**呼んだ瞬間に取り消せない物理的な副作用**である。以前は3箇所（`_complete_remind_step`・`_set_checklist_step`・`complete_step`の自由時間到達分岐）がいずれも`get_db_cursor(commit=True)`の`with`ブロック**内**で直接呼んでいたため、その後のコミットが失敗（`database is locked`のリトライ超過・ディスクフル）してロールバックされても**TVだけが点く**状態になりえた。さらにチェックリスト経路では`was_all_done`が「今回のDB状態」から計算されるため、ロールバック後にUIが未達成を表示してもう一度チェックすると**TV解錠が二度発火する**。現在は3箇所とも`progress['_tv_unlock_reason']`に理由を控えるだけにし、`complete_step`が`with`を抜けた後（コミット済み・ロック解放済み）で1回だけ発火する。これは`services/quest/approval_service.py`の`_process_approve_quest_locked`（および#544の`inventory_service`）と同じパターンで、**同種の修正が3箇所で行われ3箇所で漏れていた**（根本原因RC-3）ものを揃えたものである。`_tv_unlock_reason`は`granted_gold`/`leveled_up`と同じ「このリクエスト限りのフラグ」の慣習に沿い、`_serialize_flow`の戻り値には含まれない（取り出し時に`pop`する）。
+> * 根拠: [フラグの宣言とコミット後の発火] (行番号: 1196, 1283〜1284 / 抜粋: "tv_unlock_reason: str | None = None", "if tv_unlock_reason:\n            switchbot_service.trigger_tv_unlock(tv_unlock_reason)")
 
-* **役割**: 指定ユーザーの指定フロー・指定ステップを完了(またはチェックリストならトグル)させる公開メソッド。**（大人用フロー分離で変更）** フローの内容はユーザー(子ども/パパ/ママ)によって異なるため、`flow_key`の妥当性チェックはメソッド冒頭ではなくDBカーソル取得後に移り、`self._flow_set_for(cur, user_id)`(ユーザー存在確認も兼ねる)で解決したフローセットにキーがあるかで判定するようになった。続いてフロー開始済みチェック、進捗取得(`_get_or_create_progress`)と強制切替の適用(`_apply_forced_transition`)、完了済みフロー判定の後、`step_key`に対応する`RoutineStep`を`flow['steps']`から探す(見つからなければ`HTTPException(404, "Unknown step_key")`)。**（自由時間の時間固定をやめる変更で変更）** 「完了済みフロー判定」は`step_key`解決より後ろへ移り、`'remind'`な逐次ステップ(追いつき完了の対象)であればフローを最後まで終えた後でも`400 "本日のフローは完了しています"`にならないようになった。**（朝の準備チェックリスト化で変更、自由時間の時間固定をやめる変更で3分岐へ）** ここで`target_step`の性質により処理が分岐する:
+* **役割**: 指定ユーザーの指定フロー・指定ステップを完了させる公開メソッド。**（大人用フロー分離で変更）** フローの内容はユーザー(子ども/パパ/ママ)によって異なるため、`flow_key`の妥当性チェックはメソッド冒頭ではなくDBカーソル取得後に移り、`self._flow_set_for(cur, user_id)`(ユーザー存在確認も兼ねる)で解決したフローセットにキーがあるかで判定するようになった。続いてフロー開始済みチェック、進捗取得(`_get_or_create_progress`)と強制切替の適用(`_apply_forced_transition`)、完了済みフロー判定の後、`step_key`に対応する`RoutineStep`を`flow['steps']`から探す(見つからなければ`HTTPException(404, "Unknown step_key")`)。**（自由時間の時間固定をやめる変更で変更）** 「完了済みフロー判定」は`step_key`解決より後ろへ移り、`'remind'`な逐次ステップ(追いつき完了の対象)であればフローを最後まで終えた後でも`400 "本日のフローは完了しています"`にならないようになった。**（朝の準備チェックリスト化で変更、自由時間の時間固定をやめる変更で3分岐へ）** ここで`target_step`の性質により処理が分岐する:
   - **（自由時間の時間固定をやめる変更で追加）** 逐次ステップ(`checklist=False`)かつ**チェックポイントステップ自身でない**(`checkpoint_time`が未設定)かつ現在のステータスが`'remind'`の場合は、`self._complete_remind_step(...)`へ委譲する(§4参照)。締切を過ぎて「まだだよ」になったステップを後から終わらせる経路で、進行(`current_step_index`)は動かさない。チェックリストの判定より先に評価されるため、`am`の朝の準備(チェックリスト)はこの経路に入らず、従来どおり締切後の変更が拒否される(登校時刻は動かせないため、追いつきの対象外)。**（レビュー指摘で修正）** `checkpoint_time`の除外が無いと、締切で`'remind'`になったチェックポイント(自由時間)自身を`step_key`に指定して直接完了報告でき、`_complete_remind_step`が冒頭で無条件に`'done'`を立てるため「宿題を残したまま自由時間が`'done'`」になってしまっていた。自由時間は一本道を全て終えた結果としてのみ`'done'`になるべきもので、直接指定された場合は逐次分岐側の`400 "自由時間は時間になると自動的に次へ進みます"`(進行が自由時間に居る場合)か`409`(既に先へ進んでいる場合)で従来どおり弾かれる。
-  - `checklist=True`(例: 朝の準備5項目、寝る準備4項目)の場合は、現在地(`current_step_index`)と無関係に`self._toggle_checklist_step(flow, progress, target_step, flow_key, user_id)`へ委譲し、順不同のチェック/チェック解除を行う(そのブロックに進行が到達していなければ`_toggle_checklist_step`内で拒否される、§4の`_toggle_checklist_step`参照)。**（毎朝ミッション統合で追加、TV対象を智矢個人へ限定する修正で再度変更）** `flow_key`を渡すようになったのはTV解錠トリガーを`am`のみに限定するため。当初は`user['role']`(呼び出し元ユーザーの`role`)も渡し`ROLE_CHILD`かどうかで判定していたが、涼花(`role_child`)も対象に含まれてしまうため、`user_id`をそのまま渡し`TV_UNLOCK_TARGET_USER_ID`との比較に置き換えられた。これに伴い、`complete_step`冒頭のユーザー存在確認クエリも`role`列を取得する`SELECT role FROM quest_users WHERE user_id=?`から、存在確認のみを行う`SELECT 1 FROM quest_users WHERE user_id=?`(`get_today_state`側と同じ形)に戻されている。
-  - それ以外(逐次ステップ)の場合は、以前と同じロジック——現在のステップ(`flow['steps'][idx]`)と`step_key`が一致するかのチェック(不一致なら`409`)、チェックポイントステップでないことのチェック(該当なら`400`)、`'done'`にして`self._next_active_index(flow, progress['steps_status'], idx + 1)`で次のアクティブなステップへ進める処理——を実行する。**（休日PM微修正で変更）** この`_next_active_index`呼び出し自体は、次のステップが(休日の`weekend_skip`/`weekend_carryover`により)既にスキップ済み(`'done'`)だった場合、それを`'current'`へ誤って書き戻さずさらに先のステップまで正しく飛ばすためのもの。**（夜の切り替え/寝る準備チェックリスト化で変更）** 次ステップを`'current'`にする処理が`next_step['key']`への直接代入から`self._activate_block(flow, progress['steps_status'], next_index)`呼び出しに置き換わった(`_apply_forced_transition`と同じ変更、§4の`_activate_block`参照)。現状の`ROUTINE_FLOWS`の構成では、この逐次分岐の直後がチェックリストブロックの先頭になるケースは無い(`pm`の寝る準備チェックリストはチェックポイント経由の`_apply_forced_transition`からのみ到達する)ため、実際の挙動としては単一ステップの活性化のみが起きる防御的な一般化である。**（夕方フリータイムでTV解錠を追加）** 次ステップが範囲内(`next_index < len(flow['steps'])`)であれば`entered_free_time = bool(flow['steps'][next_index]['checkpoint_time'])`を計算して`progress['in_free_time']`に反映したうえで、`entered_free_time`が`True`(＝チェックポイントステップに到達=自由時間開始)かつ`flow_key == 'pm'`(`am`はチェックリスト完了時の`_toggle_checklist_step`側で別途トリガーするため対象外)かつ`user_id == TV_UNLOCK_TARGET_USER_ID`(**TV対象を智矢個人へ限定する修正で`user['role'] == ROLE_CHILD`から変更**。涼花も`role_child`だが対象外)かつ`config.TV_PLUG_DEVICE_ID`が設定済みであれば、`switchbot_service.trigger_tv_unlock("夕方の自由時間開始(宿題・明日の準備完了)")`を呼ぶ。**（明日の準備の移設で変更）** `pm`フローでは`handwash`→`snack`→`homework`の完了(通常は`homework`完了時。土日の`weekend_skip`/`weekend_carryover`により一部が繰越/省略されていれば、それより前のステップ完了時になりうる)によって次ステップが`free`(チェックポイント)になった瞬間がこれにあたる。`tomorrow_prep`は寝る準備チェックリストへ移したため、自由時間・TV解錠の条件からは外れている。締切(17:30)超過による`_apply_forced_transition`経由の強制遷移はこの分岐を通らないため対象外だが、**（自由時間の時間固定をやめる変更で追加）** その後に残った`'remind'`を全て終えれば`_complete_remind_step`が同じTV解錠を別の理由文字列(`"夕方の一本道を締切後に完了(追いつき)"`)で呼ぶ。
+  - `checklist=True`(例: 朝の準備5項目、寝る準備4項目)の場合は、現在地(`current_step_index`)と無関係に`self._set_checklist_step(flow, progress, target_step, flow_key, user_id, done=True)`へ委譲し、順不同のチェックを行う(外すのは`undo_step`だけ)(そのブロックに進行が到達していなければ`_set_checklist_step`内で拒否される、§4の`_set_checklist_step`参照)。**（毎朝ミッション統合で追加、TV対象を智矢個人へ限定する修正で再度変更）** `flow_key`を渡すようになったのはTV解錠トリガーを`am`のみに限定するため。当初は`user['role']`(呼び出し元ユーザーの`role`)も渡し`ROLE_CHILD`かどうかで判定していたが、涼花(`role_child`)も対象に含まれてしまうため、`user_id`をそのまま渡し`TV_UNLOCK_TARGET_USER_ID`との比較に置き換えられた。これに伴い、`complete_step`冒頭のユーザー存在確認クエリも`role`列を取得する`SELECT role FROM quest_users WHERE user_id=?`から、存在確認のみを行う`SELECT 1 FROM quest_users WHERE user_id=?`(`get_today_state`側と同じ形)に戻されている。
+  - それ以外(逐次ステップ)の場合は、以前と同じロジック——現在のステップ(`flow['steps'][idx]`)と`step_key`が一致するかのチェック(不一致なら`409`)、チェックポイントステップでないことのチェック(該当なら`400`)、`'done'`にして`self._next_active_index(flow, progress['steps_status'], idx + 1)`で次のアクティブなステップへ進める処理——を実行する。**（休日PM微修正で変更）** この`_next_active_index`呼び出し自体は、次のステップが(休日の`weekend_skip`/`weekend_carryover`により)既にスキップ済み(`'done'`)だった場合、それを`'current'`へ誤って書き戻さずさらに先のステップまで正しく飛ばすためのもの。**（夜の切り替え/寝る準備チェックリスト化で変更）** 次ステップを`'current'`にする処理が`next_step['key']`への直接代入から`self._activate_block(flow, progress['steps_status'], next_index)`呼び出しに置き換わった(`_apply_forced_transition`と同じ変更、§4の`_activate_block`参照)。現状の`ROUTINE_FLOWS`の構成では、この逐次分岐の直後がチェックリストブロックの先頭になるケースは無い(`pm`の寝る準備チェックリストはチェックポイント経由の`_apply_forced_transition`からのみ到達する)ため、実際の挙動としては単一ステップの活性化のみが起きる防御的な一般化である。**（夕方フリータイムでTV解錠を追加）** 次ステップが範囲内(`next_index < len(flow['steps'])`)であれば`entered_free_time = bool(flow['steps'][next_index]['checkpoint_time'])`を計算して`progress['in_free_time']`に反映したうえで、`entered_free_time`が`True`(＝チェックポイントステップに到達=自由時間開始)かつ`flow_key == 'pm'`(`am`はチェックリスト完了時の`_set_checklist_step`側で別途トリガーするため対象外)かつ`user_id == TV_UNLOCK_TARGET_USER_ID`(**TV対象を智矢個人へ限定する修正で`user['role'] == ROLE_CHILD`から変更**。涼花も`role_child`だが対象外)かつ`config.TV_PLUG_DEVICE_ID`が設定済みであれば、`switchbot_service.trigger_tv_unlock("夕方の自由時間開始(宿題・明日の準備完了)")`を呼ぶ。**（明日の準備の移設で変更）** `pm`フローでは`handwash`→`snack`→`homework`の完了(通常は`homework`完了時。土日の`weekend_skip`/`weekend_carryover`により一部が繰越/省略されていれば、それより前のステップ完了時になりうる)によって次ステップが`free`(チェックポイント)になった瞬間がこれにあたる。`tomorrow_prep`は寝る準備チェックリストへ移したため、自由時間・TV解錠の条件からは外れている。締切(17:30)超過による`_apply_forced_transition`経由の強制遷移はこの分岐を通らないため対象外だが、**（自由時間の時間固定をやめる変更で追加）** その後に残った`'remind'`を全て終えれば`_complete_remind_step`が同じTV解錠を別の理由文字列(`"夕方の一本道を締切後に完了(追いつき)"`)で呼ぶ。
 
-  **（大人用フロー分離で追加）** 逐次ステップ分岐では、対象ステップを`'done'`にした直後に`self._grant_step_reward(cur, user_id, progress, current_step)`を呼び、そのステップが`gold`/`exp`を持つ場合(大人用フローへ寄せた旧デイリークエスト相当のステップ)に限り即時報酬を付与する。付与は次ステップへ進める処理の前に行われ、チェックリスト分岐(`_toggle_checklist_step`)には報酬付与の経路が無い(大人用フローのチェックリスト項目は`gold`/`exp`を持たないため)。
+  **（大人用フロー分離で追加）** 逐次ステップ分岐では、対象ステップを`'done'`にした直後に`self._grant_step_reward(cur, user_id, progress, current_step)`を呼び、そのステップが`gold`/`exp`を持つ場合(大人用フローへ寄せた旧デイリークエスト相当のステップ)に限り即時報酬を付与する。付与は次ステップへ進める処理の前に行われ、チェックリスト分岐(`_set_checklist_step`)には報酬付与の経路が無い(大人用フローのチェックリスト項目は`gold`/`exp`を持たないため)。
 
   どちらの分岐でも、その後`self._save_progress(cur, progress)`で永続化し、直後に締切を過ぎていた場合に備えた2回目の`_apply_forced_transition`を適用する。**（休日PM微修正で変更）** `_get_or_create_progress`呼び出しにも`now`を渡すようになった。
-* 根拠: [メソッド定義] (行番号: 1148-1248 / 抜粋: "def complete_step(\n        self, user_id: str, flow_key: str, step_key: str, now: Optional[datetime.datetime] = None\n    ) -> Dict[str, Any]:")、[フローセット解決とflow_key検証（大人用フロー分離で変更）] (参照: complete_step / 抜粋: "                # フローの内容はユーザー(子ども/パパ/ママ)によって異なるため、\n                # flow_keyの検証もユーザーを解決してから行う。\n                flows = self._flow_set_for(cur, user_id)\n                if flow_key not in flows:\n                    raise HTTPException(status_code=404, detail=\"Unknown flow_key\")\n                flow = flows[flow_key]")、[ステップ個別報酬の付与（大人用フロー分離で追加）] (行番号: 1210-1211 / 抜粋: "                    progress['steps_status'][step_key] = 'done'\n                    self._grant_step_reward(cur, user_id, progress, current_step)")、[休日PM微修正のnow伝播] (参照: complete_step / 抜粋: "progress = self._get_or_create_progress(cur, user_id, flow_key, flow, date_str, now)")、[対象ステップ探索とUnknown step_key] (行番号: 1176-1178 / 抜粋: "target_step = next((s for s in flow['steps'] if s['key'] == step_key), None)\n                if target_step is None:\n                    raise HTTPException(status_code=404, detail=\"Unknown step_key\")")、[チェックリスト分岐] (行番号: 1198-1202 / 抜粋: "if target_step['checklist']:\n                    # チェックリストのステップは、そのブロックに進行が到達していれば\n                    # (='locked'でなければ)順不同でチェック/チェック解除できる\n                    # (要件: 朝の準備・寝る準備は好きな順で良い)。\n                    self._toggle_checklist_step(flow, progress, target_step, flow_key, user_id)")、[逐次ステップ分岐] (行番号: 567-593 / 抜粋: "else:\n                    current_step = flow['steps'][idx]\n                    if current_step['key'] != step_key:\n                        raise HTTPException(status_code=409, detail=\"表示が古いようです。再読み込みしてください\")\n                    if current_step['checkpoint_time']:\n                        raise HTTPException(status_code=400, detail=\"自由時間は時間になると自動的に次へ進みます\")\n\n                    progress['steps_status'][step_key] = 'done'\n                    next_index = self._next_active_index(flow, progress['steps_status'], idx + 1)\n                    progress['current_step_index'] = next_index\n                    self._activate_block(flow, progress['steps_status'], next_index)\n                    if next_index < len(flow['steps']):\n                        entered_free_time = bool(flow['steps'][next_index]['checkpoint_time'])\n                        progress['in_free_time'] = entered_free_time")、[夕方フリータイムTV解錠トリガー（夕方フリータイムでTV解錠を追加、TV対象を智矢個人へ限定する修正でuser_id判定に変更）] (行番号: 588-594 / 抜粋: "if (\n                            entered_free_time\n                            and flow_key == 'pm'\n                            and user_id == TV_UNLOCK_TARGET_USER_ID\n                            and config.TV_PLUG_DEVICE_ID\n                        ):\n                            switchbot_service.trigger_tv_unlock(\"夕方の自由時間開始(宿題・明日の準備完了)\")")
+* 根拠: [メソッド定義] (行番号: 1185-1287 / 抜粋: "def complete_step(\n        self, user_id: str, flow_key: str, step_key: str, now: Optional[datetime.datetime] = None\n    ) -> Dict[str, Any]:")、[フローセット解決とflow_key検証（大人用フロー分離で変更）] (参照: complete_step / 抜粋: "                # フローの内容はユーザー(子ども/パパ/ママ)によって異なるため、\n                # flow_keyの検証もユーザーを解決してから行う。\n                flows = self._flow_set_for(cur, user_id)\n                if flow_key not in flows:\n                    raise HTTPException(status_code=404, detail=\"Unknown flow_key\")\n                flow = flows[flow_key]")、[ステップ個別報酬の付与（大人用フロー分離で追加）] (行番号: 1248-1249 / 抜粋: "                    progress['steps_status'][step_key] = 'done'\n                    self._grant_step_reward(cur, user_id, progress, current_step)")、[休日PM微修正のnow伝播] (参照: complete_step / 抜粋: "progress = self._get_or_create_progress(cur, user_id, flow_key, flow, date_str, now)")、[対象ステップ探索とUnknown step_key] (行番号: 1214-1216 / 抜粋: "target_step = next((s for s in flow['steps'] if s['key'] == step_key), None)\n                if target_step is None:\n                    raise HTTPException(status_code=404, detail=\"Unknown step_key\")")、[チェックリスト分岐] (行番号: 1236-1240 / 抜粋: "if target_step['checklist']:\n                    # チェックリストのステップは、そのブロックに進行が到達していれば\n                    # (='locked'でなければ)順不同でチェック/チェック解除できる\n                    # (要件: 朝の準備・寝る準備は好きな順で良い)。\n                    self._set_checklist_step(flow, progress, target_step, flow_key, user_id)")、[逐次ステップ分岐] (行番号: 567-593 / 抜粋: "else:\n                    current_step = flow['steps'][idx]\n                    if current_step['key'] != step_key:\n                        raise HTTPException(status_code=409, detail=\"表示が古いようです。再読み込みしてください\")\n                    if current_step['checkpoint_time']:\n                        raise HTTPException(status_code=400, detail=\"自由時間は時間になると自動的に次へ進みます\")\n\n                    progress['steps_status'][step_key] = 'done'\n                    next_index = self._next_active_index(flow, progress['steps_status'], idx + 1)\n                    progress['current_step_index'] = next_index\n                    self._activate_block(flow, progress['steps_status'], next_index)\n                    if next_index < len(flow['steps']):\n                        entered_free_time = bool(flow['steps'][next_index]['checkpoint_time'])\n                        progress['in_free_time'] = entered_free_time")、[夕方フリータイムTV解錠トリガー（夕方フリータイムでTV解錠を追加、TV対象を智矢個人へ限定する修正でuser_id判定に変更）] (行番号: 588-594 / 抜粋: "if (\n                            entered_free_time\n                            and flow_key == 'pm'\n                            and user_id == TV_UNLOCK_TARGET_USER_ID\n                            and config.TV_PLUG_DEVICE_ID\n                        ):\n                            switchbot_service.trigger_tv_unlock(\"夕方の自由時間開始(宿題・明日の準備完了)\")")
 
 
 * **引数/リクエスト**: `user_id: str`、`flow_key: str`、`step_key: str`、`now: Optional[datetime.datetime] = None`(省略時は`datetime.datetime.now(JST)`)
-* 根拠: [メソッド定義] (行番号: 408-410)、[デフォルト値解決] (参照: complete_step / 抜粋: "now = now or datetime.datetime.now(JST)")
+* 根拠: [メソッド定義] (行番号: 408-410)、[デフォルト値解決] (参照: complete_step / 抜粋: "tapped_at = now or datetime.datetime.now(JST)")
 
 
 * **戻り値/レスポンス**: `Dict[str, Any]`(`_serialize_flow(user_id, flow, progress, now)`の戻り値、更新後の状態)
 * 根拠: [戻り値] (参照: RoutineService.complete_step / 抜粋: "result = self._serialize_flow(user_id, flow, progress, now)")
 
 
-* **副作用**: `_get_user_balance_lock(user_id)`・`core.database.get_db_cursor(commit=True)`によるロック・トランザクション、`_get_or_create_progress`による`INSERT`(初回のみ、土日は`_resolve_skip_keys`経由の`SELECT`も伴う)、チェックリストなら`_toggle_checklist_step`による`progress`のインプレース書き換え(条件成立時は`switchbot_service.trigger_tv_unlock`も呼ぶ)、逐次ステップなら対象ステップを`'done'`・次ステップを`'current'`にする書き換えと、**（大人用フロー分離で追加）**`_grant_step_reward`によるステップ個別報酬の付与(該当ステップのみ。`quest_users`の`gold`/`exp`/`level`への`UPDATE`とログ出力を伴う)(**夕方フリータイムでTV解錠を追加**: `pm`で自由時間に到達した瞬間、条件成立時は同じく`switchbot_service.trigger_tv_unlock`を呼ぶ)、そのいずれも続く`_save_progress`による`UPDATE`で永続化される。加えて2回の`_apply_forced_transition`呼び出し(1回目: 完了処理前の状態同期、2回目: 完了直後にチェックポイントへ到達し既に締切時刻を過ぎていた場合の即時通過処理)に伴う追加の`UPDATE`・ボーナス付与・ログ出力(条件成立時)。
+* **副作用**: `_get_user_balance_lock(user_id)`・`core.database.get_db_cursor(commit=True)`によるロック・トランザクション、`_get_or_create_progress`による`INSERT`(初回のみ、土日は`_resolve_skip_keys`経由の`SELECT`も伴う)、チェックリストなら`_set_checklist_step`による`progress`のインプレース書き換え(条件成立時は`switchbot_service.trigger_tv_unlock`も呼ぶ)、逐次ステップなら対象ステップを`'done'`・次ステップを`'current'`にする書き換えと、**（大人用フロー分離で追加）**`_grant_step_reward`によるステップ個別報酬の付与(該当ステップのみ。`quest_users`の`gold`/`exp`/`level`への`UPDATE`とログ出力を伴う)(**夕方フリータイムでTV解錠を追加**: `pm`で自由時間に到達した瞬間、条件成立時は同じく`switchbot_service.trigger_tv_unlock`を呼ぶ)、そのいずれも続く`_save_progress`による`UPDATE`で永続化される。加えて2回の`_apply_forced_transition`呼び出し(1回目: 完了処理前の状態同期、2回目: 完了直後にチェックポイントへ到達し既に締切時刻を過ぎていた場合の即時通過処理)に伴う追加の`UPDATE`・ボーナス付与・ログ出力(条件成立時)。
 * 根拠: [ロック・トランザクション] (行番号: 415-416)、[1回目の強制切替] (参照: complete_step / 抜粋: "progress = self._apply_forced_transition(cur, user_id, flow_key, flow, progress, now)")、[ステップ完了/トグル処理] (行番号: 437-469)、[夕方フリータイムTV解錠トリガー] (行番号: 462-468)、[2回目の強制切替とそのコメント] (参照: complete_step / 抜粋: "# 直後にチェックポイントへ到達し、かつ既に締切時刻を過ぎている場合\n                # (例: 出遅れて自由時間に入った瞬間には既に7:50だった)、この場で\n                # 通過処理まで済ませ、フロントが追加のポーリングを待たずに済むようにする。\n                progress = self._apply_forced_transition(cur, user_id, flow_key, flow, progress, now)")
 
 
-* **エラーハンドリング**: (1) **（大人用フロー分離で変更）** `flow_key`が、そのユーザー向けに解決されたフローセット(`_flow_set_for`の戻り値)に存在しなければ`HTTPException(404, "Unknown flow_key")`。(2) 対象ユーザーが存在しなければ`HTTPException(404, "User not found")`(送出箇所は`_flow_set_for`→`_get_user_row`)。なお、**（大人用フロー分離で追加）** 保護者が子ども専用のステップ(例: `homework`)を指定した場合は、そのユーザーのフローに当該ステップが存在しないため(5)の`HTTPException(404, "Unknown step_key")`になる。(3) フローが本日まだ開始していなければ`HTTPException(400, "このフローはまだ開始していません")`。(4) 進捗の`current_step_index`が既に全ステップ数以上(完了済み)であれば`HTTPException(400, "本日のフローは完了しています")`。ただし対象が締切超過で`'remind'`になった一本道のステップ(チェックリスト・チェックポイント以外)のときは「追いつき完了」として除外し、`_complete_remind_step`へ進む。(5) **（朝の準備チェックリスト化で追加）** `step_key`が`flow['steps']`のどのキーとも一致しなければ`HTTPException(404, "Unknown step_key")`。(6) `checklist=False`の逐次ステップに限り、リクエストの`step_key`が現在のステップキーと一致しなければ`HTTPException(409, "表示が古いようです。再読み込みしてください")`。(7) 同じく逐次ステップに限り、現在のステップがチェックポイント(自由時間)であれば`HTTPException(400, "自由時間は時間になると自動的に次へ進みます")`(自由時間は時間経過による自動遷移のみで、明示的な完了操作は許可しない)。(8) **（朝の準備チェックリスト化で追加、夜の切り替え/寝る準備チェックリスト化でエラーメッセージ・条件を一般化）** `checklist=True`のステップは、そのチェックリストブロックの境界を既に過ぎていれば`_toggle_checklist_step`内で`HTTPException(400, "すでに次のステップに進んでいるため変更できません")`(以前のメッセージは`am`固有の「すでに出発済みのため変更できません」だった)。(9) **（夜の切り替え/寝る準備チェックリスト化で追加）** `checklist=True`のステップが、そのブロックにまだ進行が到達していない(`'locked'`)状態であれば`_toggle_checklist_step`内で`HTTPException(400, "まだこのステップには進んでいません")`。
-* 根拠: [flow_key検証（大人用フロー分離で変更）] (参照: complete_step / 抜粋: "                flows = self._flow_set_for(cur, user_id)\n                if flow_key not in flows:\n                    raise HTTPException(status_code=404, detail=\"Unknown flow_key\")")、[ユーザー検証] (§4の`_get_user_row`参照、行番号: 42-43)、[開始判定] (参照: complete_step / 抜粋: "if not self._is_flow_started_today(flow, now):\n                    raise HTTPException(status_code=400, detail=\"このフローはまだ開始していません\")")、[完了済み判定(追いつき完了を除く)] (参照: RoutineService.complete_step / 抜粋: "if idx >= len(flow['steps']) and not is_catch_up:\n                    raise HTTPException(status_code=400, detail=\"本日のフローは完了しています\")")、[step_key未検出] (行番号: 1179-1180 / 抜粋: "if target_step is None:\n                    raise HTTPException(status_code=404, detail=\"Unknown step_key\")")、[ステップ不一致判定] (行番号: 1205-1206 / 抜粋: "if current_step['key'] != step_key:\n                        raise HTTPException(status_code=409, detail=\"表示が古いようです。再読み込みしてください\")")、[チェックポイント判定] (行番号: 1207-1208 / 抜粋: "if current_step['checkpoint_time']:\n                        raise HTTPException(status_code=400, detail=\"自由時間は時間になると自動的に次へ進みます\")")、[チェックリストのエラーハンドリング] (§4の`_toggle_checklist_step`参照、行番号: 307-313)
+* **エラーハンドリング**: (1) **（大人用フロー分離で変更）** `flow_key`が、そのユーザー向けに解決されたフローセット(`_flow_set_for`の戻り値)に存在しなければ`HTTPException(404, "Unknown flow_key")`。(2) 対象ユーザーが存在しなければ`HTTPException(404, "User not found")`(送出箇所は`_flow_set_for`→`_get_user_row`)。なお、**（大人用フロー分離で追加）** 保護者が子ども専用のステップ(例: `homework`)を指定した場合は、そのユーザーのフローに当該ステップが存在しないため(5)の`HTTPException(404, "Unknown step_key")`になる。(3) フローが本日まだ開始していなければ`HTTPException(400, "このフローはまだ開始していません")`。(4) 進捗の`current_step_index`が既に全ステップ数以上(完了済み)であれば`HTTPException(400, "本日のフローは完了しています")`。ただし対象が締切超過で`'remind'`になった一本道のステップ(チェックリスト・チェックポイント以外)のときは「追いつき完了」として除外し、`_complete_remind_step`へ進む。(5) **（朝の準備チェックリスト化で追加）** `step_key`が`flow['steps']`のどのキーとも一致しなければ`HTTPException(404, "Unknown step_key")`。(6) `checklist=False`の逐次ステップに限り、リクエストの`step_key`が現在のステップキーと一致しなければ`HTTPException(409, "表示が古いようです。再読み込みしてください")`。(7) 同じく逐次ステップに限り、現在のステップがチェックポイント(自由時間)であれば`HTTPException(400, "自由時間は時間になると自動的に次へ進みます")`(自由時間は時間経過による自動遷移のみで、明示的な完了操作は許可しない)。(8) **（朝の準備チェックリスト化で追加、夜の切り替え/寝る準備チェックリスト化でエラーメッセージ・条件を一般化）** `checklist=True`のステップは、そのチェックリストブロックの境界を既に過ぎていれば`_set_checklist_step`内で`HTTPException(400, "すでに次のステップに進んでいるため変更できません")`(以前のメッセージは`am`固有の「すでに出発済みのため変更できません」だった)。(9) **（夜の切り替え/寝る準備チェックリスト化で追加）** `checklist=True`のステップが、そのブロックにまだ進行が到達していない(`'locked'`)状態であれば`_set_checklist_step`内で`HTTPException(400, "まだこのステップには進んでいません")`。
+* 根拠: [flow_key検証（大人用フロー分離で変更）] (参照: complete_step / 抜粋: "                flows = self._flow_set_for(cur, user_id)\n                if flow_key not in flows:\n                    raise HTTPException(status_code=404, detail=\"Unknown flow_key\")")、[ユーザー検証] (§4の`_get_user_row`参照、行番号: 42-43)、[開始判定] (参照: complete_step / 抜粋: "if not self._is_flow_started_today(flow, now):\n                    raise HTTPException(status_code=400, detail=\"このフローはまだ開始していません\")")、[完了済み判定(追いつき完了を除く)] (参照: RoutineService.complete_step / 抜粋: "if idx >= len(flow['steps']) and not is_catch_up:\n                    raise HTTPException(status_code=400, detail=\"本日のフローは完了しています\")")、[step_key未検出] (行番号: 1217-1218 / 抜粋: "if target_step is None:\n                    raise HTTPException(status_code=404, detail=\"Unknown step_key\")")、[ステップ不一致判定] (行番号: 1243-1244 / 抜粋: "if current_step['key'] != step_key:\n                        raise HTTPException(status_code=409, detail=\"表示が古いようです。再読み込みしてください\")")、[チェックポイント判定] (行番号: 1245-1246 / 抜粋: "if current_step['checkpoint_time']:\n                        raise HTTPException(status_code=400, detail=\"自由時間は時間になると自動的に次へ進みます\")")、[チェックリストのエラーハンドリング] (§4の`_set_checklist_step`参照、行番号: 307-313)
 
 
 
 ### `routine_service` (モジュールレベルシングルトン)
 
 * **役割**: `RoutineService`の唯一のインスタンス。`routine_router.py`はこの変数を直接importして両エンドポイントの処理を委譲する(CLAUDE.mdのモジュールレベルシングルトン+直接importパターン)。
-* 根拠: [インスタンス化] (行番号: 1251 / 抜粋: "routine_service = RoutineService()")
+* 根拠: [インスタンス化] (行番号: 1290 / 抜粋: "routine_service = RoutineService()")
 
 
 * **引数/リクエスト**: 該当なし
@@ -1059,16 +1074,16 @@ flowchart TD
     LogInfo --> ReturnUpdated(["return progress（更新済み）"])
 ```
 
-**（朝の準備チェックリスト化で新規追加、夜の切り替え/寝る準備チェックリスト化でチェックポイント固定の前提を「ブロック境界」概念へ一般化）** 以下は`complete_step`から`checklist=True`なステップに対してのみ呼ばれる`_toggle_checklist_step`のフローチャートです。
+**（朝の準備チェックリスト化で新規追加、夜の切り替え/寝る準備チェックリスト化でチェックポイント固定の前提を「ブロック境界」概念へ一般化）** 以下は`complete_step`から`checklist=True`なステップに対してのみ呼ばれる`_set_checklist_step`のフローチャートです。
 
 ```mermaid
 flowchart TD
-    TStart(["Start: _toggle_checklist_step(flow, progress, target_step)"]) --> TGetRange["start, end = get_checklist_range(flow)\n(target_step.checklist=Trueなので必ず存在する)"]
+    TStart(["Start: _set_checklist_step(flow, progress, target_step)"]) --> TGetRange["start, end = get_checklist_range(flow)\n(target_step.checklist=Trueなので必ず存在する)"]
     TGetRange --> TPassedCheck{"current_step_index > end?\n(ブロック境界を既に通過済み)"}
     TPassedCheck -- Yes --> TRaisePassed(["raise HTTPException(400, 'すでに次のステップに進んでいるため変更できません')"])
     TPassedCheck -- No --> TLockedCheck{"current_step_index < start、または\nsteps_status[target_step.key] == 'locked'?\n(まだそのブロックに到達していない)"}
     TLockedCheck -- Yes --> TRaiseLocked(["raise HTTPException(400, 'まだこのステップには進んでいません')"])
-    TLockedCheck -- No --> TToggle["steps_status[target_step.key] を\n'done'なら'current'へ、それ以外なら'done'へトグル"]
+    TLockedCheck -- No --> TToggle["既にdoneが指す状態なら何もせずreturn。\nそうでなければ steps_status[target_step.key] を\ndone=Trueなら'done'、Falseなら'current'にする"]
     TToggle --> TAllDoneCheck["checklist_keys = flow['steps'][start:end]の全キー\nall_done = 全てのchecklist_keysが'done'か?"]
     TAllDoneCheck -- Yes（全項目チェック済み） --> TAdvance["current_step_index = end\nend < len(steps)なら:\n  境界ステップを'current'に、\n  in_free_time = 境界ステップがcheckpoint_timeを持つか\nそれ以外: in_free_time = False"]
     TAllDoneCheck -- No（未チェックが残っている） --> TRevert["current_step_index = start（ブロック先頭）\nin_free_time = False\nend < len(steps)なら境界ステップを'locked'に設定"]
@@ -1180,7 +1195,7 @@ DBは直接書かない — Issue #738 / AUDIT-008)"]
 
 | 優先度 | ファイル名(推測可) | 理由 | 根拠 |
 | --- | --- | --- | --- |
-| 高 | `routine_data.py` | `ROUTINE_FLOWS`の実際のフロー構成(ステップ数・チェックポイント位置・開始時刻)、**（土日対応で追加）**`get_effective_checkpoint_time`の解決ロジック、**（休日PM微修正で追加）**`weekend_skip`/`weekend_carryover`がどのステップに設定されているか、**（朝の準備チェックリスト化で追加）**`checklist`がどのステップに設定されているか、**（夜の切り替え/寝る準備チェックリスト化で追加）**`get_checklist_range`がチェックリストブロックの範囲をどう算出するか、および**（大人用フロー分離で追加）**`get_flow_set`がuser_id/roleからどのフローセットを返すか・大人用フローのどのステップが`gold`/`exp`(ステップ個別報酬)を持つかを把握しないと、`_resolve_skip_keys`/`_empty_statuses`/`_activate_block`/`_toggle_checklist_step`等のロジックの入力データを正しく理解できないため。 | [routine_data.md](./routine_data.md)(本バッチ内)、[インポート宣言] (行番号: 18-21) |
+| 高 | `routine_data.py` | `ROUTINE_FLOWS`の実際のフロー構成(ステップ数・チェックポイント位置・開始時刻)、**（土日対応で追加）**`get_effective_checkpoint_time`の解決ロジック、**（休日PM微修正で追加）**`weekend_skip`/`weekend_carryover`がどのステップに設定されているか、**（朝の準備チェックリスト化で追加）**`checklist`がどのステップに設定されているか、**（夜の切り替え/寝る準備チェックリスト化で追加）**`get_checklist_range`がチェックリストブロックの範囲をどう算出するか、および**（大人用フロー分離で追加）**`get_flow_set`がuser_id/roleからどのフローセットを返すか・大人用フローのどのステップが`gold`/`exp`(ステップ個別報酬)を持つかを把握しないと、`_resolve_skip_keys`/`_empty_statuses`/`_activate_block`/`_set_checklist_step`等のロジックの入力データを正しく理解できないため。 | [routine_data.md](./routine_data.md)(本バッチ内)、[インポート宣言] (行番号: 18-21) |
 | 高 | `migrations/0010_add_routine_progress.sql` | `routine_progress`テーブルの正確なスキーマ(カラム制約・`UNIQUE`制約・インデックス)を確認し、本ファイルのSQL文(**休日PM微修正で追加**の`_was_done_on_any_date`による日付をまたいだ`IN (...)`検索を含む)が前提とする構造を検証するため(マイグレーション自体は仕様書ドリフト規約の対象外だが、コード理解のための直接参照は有用)。 | [SQL文] (行番号: 148-150, 163-172, 61-64) |
 | 中 | `services/quest/locks.py` | `_get_user_balance_lock`が実際にどのような排他制御(参照カウント付きロック)を行っているかを確認し、`quest_service`とのロック共用によるデッドロック等のリスクを評価するため。 | [quest_locks.md](./quest_locks.md)(既存)、[インポート宣言] (行番号: 23) |
 | 中 | `game_logic.py` | `calc_level_progress`のレベルアップ判定式の詳細を確認し、`_grant_bonus`が付与するボーナスがどうレベル/経験値に反映されるかを把握するため。 | [game_logic.md](./game_logic.md)(既存)、[関数呼び出し] (行番号: 221-223) |
@@ -1190,7 +1205,7 @@ DBは直接書かない — Issue #738 / AUDIT-008)"]
 
 * **[修正済み]** `pm`フローの`start_trigger_time`は、以前は「仮の既定値」「ユーザー確認事項」とコメントされた未確定の値`'15:00'`だったが、ユーザーが実際の下校/帰宅時刻として`'14:00'`を確定させた(土日も同じ)。この値は`_is_flow_started_today`の判定条件に直接使われるが、本ファイル(`routine_service.py`)側は`flow['start_trigger_time']`を`routine_data.py`から読むだけで値自体をハードコードしていないため、本ファイルの変更は不要だった。詳細は[routine_data.md](./routine_data.md)§8参照。
 * ボーナス額`FULL_BONUS_GOLD = 150`/`FULL_BONUS_EXP = 30`は、`routine_data.py`のコメントにより`quest_data.py`のREWARDS(id=11「Youtube (30:00)」、`cost_gold`)と同額になるよう意図的に設定されている。この一致はコード上強制されていないため、`quest_data.py`側でこの報酬の価格を変更した場合は、`FULL_BONUS_GOLD`(および必要なら`FULL_BONUS_EXP`)を見直す必要がある。
-* `steps_status`は`routine_progress`テーブルにJSON TEXTとして保存されており、正規化された別テーブルにはしていない。この設計判断は`migrations/0010_add_routine_progress.sql`のSQLコメントに明記されている:「ステップ数が少なく(最大6件/フロー)、進捗の可視化以外の用途で個別ステップを検索する必要が無いため、正規化した別テーブルにはせずJSONで持つ。」(同SQLファイル13-16行目)。将来的にステップ単位での検索・集計が必要になった場合は、この設計の見直しが必要になる。**（ステップ遷移の追記記録で変更)** このうち「ステップ単位の時系列での集計」については、`steps_status`の形を変えるのではなく、追記専用の別テーブル`routine_step_events`(`migrations/0011_add_routine_step_events.sql`)を並置する形で対応した。同SQLファイルのコメントが述べる通り、`_eligible_done_ratio`/`_activate_block`/`_toggle_checklist_step`/`_serialize_flow`の4箇所が`steps_status`の値を素の文字列として比較しているため、値を`{status, at}`のような構造へ変えると4箇所を同時に壊すことが理由である。したがって`steps_status`は引き続き「今どうなっているか」だけを持ち、「いつそうなったか」は`routine_step_events`にのみ存在する。
+* `steps_status`は`routine_progress`テーブルにJSON TEXTとして保存されており、正規化された別テーブルにはしていない。この設計判断は`migrations/0010_add_routine_progress.sql`のSQLコメントに明記されている:「ステップ数が少なく(最大6件/フロー)、進捗の可視化以外の用途で個別ステップを検索する必要が無いため、正規化した別テーブルにはせずJSONで持つ。」(同SQLファイル13-16行目)。将来的にステップ単位での検索・集計が必要になった場合は、この設計の見直しが必要になる。**（ステップ遷移の追記記録で変更)** このうち「ステップ単位の時系列での集計」については、`steps_status`の形を変えるのではなく、追記専用の別テーブル`routine_step_events`(`migrations/0011_add_routine_step_events.sql`)を並置する形で対応した。同SQLファイルのコメントが述べる通り、`_eligible_done_ratio`/`_activate_block`/`_set_checklist_step`/`_serialize_flow`の4箇所が`steps_status`の値を素の文字列として比較しているため、値を`{status, at}`のような構造へ変えると4箇所を同時に壊すことが理由である。したがって`steps_status`は引き続き「今どうなっているか」だけを持ち、「いつそうなったか」は`routine_step_events`にのみ存在する。
 * `_get_user_balance_lock`は`services/quest/locks.py`から`quest_service`と共用されているため、あるユーザーのルーティン完了処理(`complete_step`/`get_today_state`)とクエスト完了/承認処理は同一ユーザーに対してプロセス内で直列化される。これは`quest_users`(gold/exp/level)への読み取り→計算→書き込みという同じread-modify-writeパターンをルーティン側とクエスト側の双方が持つため、lost updateを避ける目的で意図的に共用されている(モジュールdocstring参照)。裏を返せば、同一ユーザーに対する大量のルーティン操作とクエスト操作が同時に発生すると、ロック待ちによる直列化でレイテンシが増える可能性がある。
 * `complete_step`は`_apply_forced_transition`を2回呼び出す(処理前と処理後)。2回目の呼び出しについては「直後にチェックポイントへ到達し、かつ既に締切時刻を過ぎている場合、この場で通過処理まで済ませ、フロントが追加のポーリングを待たずに済むようにする」というコメントが付されている(行番号: 471-473)。`_apply_forced_transition`自体は冪等(`current_step_index > checkpoint_idx`なら何もしない)なため、2回呼んでも二重にボーナスが付与されることはない。
 * `_grant_bonus`は対象ユーザーが`quest_users`に存在しない場合、例外を送出せずサイレントに何もしない(早期リターン)。`get_today_state`/`complete_step`自体はメソッド冒頭で別途ユーザー存在確認(`HTTPException(404)`)を行っているため、通常経路では`_grant_bonus`内のこのケースには到達しないと考えられるが、`_grant_bonus`単体としてはその前提を強制していない。
@@ -1205,11 +1220,11 @@ DBは直接書かない — Issue #738 / AUDIT-008)"]
 * **（休日PM微修正で新規追加）** `weekend_carryover`の判定(`_was_done_on_any_date`)は、`routine_progress`テーブルの`steps_status`列の値が文字通り`'done'`である行のみを「完了済み」とみなす。`_apply_forced_transition`によってチェックポイント通過時に`'remind'`(未完了のまま締切超過)に変えられたステップは対象に含まれない — つまり「金曜のチェックポイントを過ぎるまでに実際に完了操作をした場合のみ」引き継がれ、「金曜のフローが終わった(チェックポイントを通過した)」だけでは引き継がれない。この区別はテスト(`tests/test_routine_service.py`の`TestWeekendPmSkipAndCarryover.test_homework_marked_remind_on_friday_does_not_skip_saturday`)で確認済み。
 * **（休日PM微修正で新規追加）** `_carryover_lookback_dates`が返す日付は文字列(`'YYYY-MM-DD'`)であり、対応する`routine_progress`行が存在しない日付(例: 土曜のアプリを一度も開かなかった場合の土曜分の行)を指定しても、`_was_done_on_any_date`のSQLクエリは単に該当行が0件として扱われ、エラーにはならない。これにより、日曜のアクセス時に土曜分の行が無くても金曜分の行だけで正しく引き継ぎ判定ができる(テスト`test_homework_done_friday_skips_sunday_even_without_visiting_saturday`で確認済み)。
 * **（休日PM微修正で新規追加）** `_next_active_index`は`_apply_forced_transition`と`complete_step`の両方の「次のステップへ進める」処理から呼ばれる共通ヘルパーとして切り出された。これが無いと、スキップ済み(`'done'`)の次ステップへ到達した際にそのステップを無条件で`'current'`へ上書きしてしまい、既に完了扱いのはずのステップが未完了として再表示されてしまう(具体的には、土曜に`snack`を完了した直後、次ステップが`homework`で、それが金曜の完了により既に`'done'`だった場合に発生しうる)。
-* **（朝の準備チェックリスト化で新規追加）** `complete_step`は`step_key`に対応する`RoutineStep`を`flow['steps']`から`checklist`の値に関わらず毎回探索してから(`target_step`)、`checklist`の真偽で処理を分岐する設計になった。これにより、チェックリスト項目は`current_step_index`(逐次進行の「今どこか」を表す値)と完全に独立してチェック/チェック解除できる — チェックリストが1つも終わっていない状態でも5項目のどれからでもチェックでき、既にチェック済みの項目を再度チェックすれば`_toggle_checklist_step`が`'current'`へ戻す。この「探索してから分岐する」形は、既存の「`current_step_index`が指す1つのステップとだけ照合する」逐次ロジックとは別の経路であり、逐次ステップ側のロジック(現在地との一致チェック等)には変更が無い。
-* **（朝の準備チェックリスト化で新規追加、夜の切り替え/寝る準備チェックリスト化でチェックポイント固定の前提を一般化）** `_toggle_checklist_step`はブロック境界通過後(`current_step_index > end`)のトグルを`HTTPException(400)`で拒否する設計だが、この判定はメソッド呼び出し時点の`progress['current_step_index']`のみを見ており、`complete_step`内で直前に呼ばれる1回目の`_apply_forced_transition`(締切時刻を過ぎていれば強制的にチェックポイントを通過させる)の**後**に評価される。そのため、`am`のチェックリスト(朝の準備)が未完了のまま締切時刻を過ぎた状態で`complete_step`をチェックリスト項目に対して呼ぶと、1回目の`_apply_forced_transition`が先にチェックポイントを強制通過させてボーナスを確定させ、その直後に`_toggle_checklist_step`が「次のステップに進んでいる」としてリクエストを拒否する — 見た目には「締切を過ぎたらチェックできなくなる」という自然な挙動になるが、実装上は2つの独立したメソッドの呼び出し順序に依存している。`pm`の寝る準備チェックリストはチェックポイントより**後**にあるため、この特定の相互作用(締切を過ぎた瞬間にロックされる)は発生しない — `pm`のチェックポイント(`free`, 18:00)を過ぎることは、むしろ寝る準備チェックリストを`'locked'`から`'current'`へ解放する側の効果であり、ロックする側の効果ではない。
+* **（朝の準備チェックリスト化で新規追加）** `complete_step`は`step_key`に対応する`RoutineStep`を`flow['steps']`から`checklist`の値に関わらず毎回探索してから(`target_step`)、`checklist`の真偽で処理を分岐する設計になった。これにより、チェックリスト項目は`current_step_index`(逐次進行の「今どこか」を表す値)と完全に独立してチェック/チェック解除できる — チェックリストが1つも終わっていない状態でも5項目のどれからでもチェックでき、既にチェック済みの項目を再度チェックすれば`_set_checklist_step`が`'current'`へ戻す。この「探索してから分岐する」形は、既存の「`current_step_index`が指す1つのステップとだけ照合する」逐次ロジックとは別の経路であり、逐次ステップ側のロジック(現在地との一致チェック等)には変更が無い。
+* **（朝の準備チェックリスト化で新規追加、夜の切り替え/寝る準備チェックリスト化でチェックポイント固定の前提を一般化）** `_set_checklist_step`はブロック境界通過後(`current_step_index > end`)のトグルを`HTTPException(400)`で拒否する設計だが、この判定はメソッド呼び出し時点の`progress['current_step_index']`のみを見ており、`complete_step`内で直前に呼ばれる1回目の`_apply_forced_transition`(締切時刻を過ぎていれば強制的にチェックポイントを通過させる)の**後**に評価される。そのため、`am`のチェックリスト(朝の準備)が未完了のまま締切時刻を過ぎた状態で`complete_step`をチェックリスト項目に対して呼ぶと、1回目の`_apply_forced_transition`が先にチェックポイントを強制通過させてボーナスを確定させ、その直後に`_set_checklist_step`が「次のステップに進んでいる」としてリクエストを拒否する — 見た目には「締切を過ぎたらチェックできなくなる」という自然な挙動になるが、実装上は2つの独立したメソッドの呼び出し順序に依存している。`pm`の寝る準備チェックリストはチェックポイントより**後**にあるため、この特定の相互作用(締切を過ぎた瞬間にロックされる)は発生しない — `pm`のチェックポイント(`free`, 18:00)を過ぎることは、むしろ寝る準備チェックリストを`'locked'`から`'current'`へ解放する側の効果であり、ロックする側の効果ではない。
 * **（朝の準備チェックリスト化で新規追加）** `_eligible_done_ratio`/`_compute_bonus_preview`という2つの独立したヘルパーへ計算ロジックを切り出したことで、`preview_bonus_gold`(表示専用、DBを変更しない)と`_apply_forced_transition`が実際に付与する`bonus_gold`(確定値、DBに永続化される)は常に同じ計算式を共有する。これにより、チェックポイント通過の前後でユーザーに見える数値が不連続に変わる(例えばプレビューでは90だったのに通過後に別の値になる)という不整合が構造的に起こらない設計になっている。逆に言えば、`preview_bonus_gold`は`_apply_forced_transition`が実際に呼ばれたかどうかに関わらず`_serialize_flow`のたびに毎回計算し直される値であり、`routine_progress`テーブルには一切保存されない。**（夜の切り替え/寝る準備チェックリスト化で確認済み）** `pm`のチェックポイント(`free`)より後にある寝る準備チェックリストは、この`eligible_keys`(チェックポイントより前の全ステップキー)の対象外であり、寝る準備の各項目をチェックしても`preview_bonus_gold`/`bonus_gold`は一切変化しない。フロント側(`family-quest/src/features/routine/components/RoutineFlow.tsx`)はこれを踏まえ、チェックポイントより後にあるチェックリストブロックには出発ボーナスの表示チップ自体を出さない([RoutineFlow.md](../family-quest/src/features/routine/components/RoutineFlow.md)参照)。
-* **（夜の切り替え/寝る準備チェックリスト化で新規追加）** `checklist=True`のブロックが「フロー先頭」以外の位置(チェックポイント通過後)にも置けるよう一般化されたことで、チェックリストブロックには`'locked'`(まだ到達していない)という第3の初期状態が生まれた(`am`のチェックリストはフロー先頭にあるため、実際には`_empty_statuses`によって常に即座に`'current'`へ活性化され、この`'locked'`状態を経由することは無い)。`_toggle_checklist_step`はこの`'locked'`状態でのトグルを明示的に拒否する(`HTTPException(400, "まだこのステップには進んでいません")`)。この拒否パスは`pm`フロー以外では到達し得ないため、テスト(`tests/test_routine_service.py`の`TestPmEveningSplit.test_night_checklist_locked_before_checkpoint`)は`pm`フローのチェックポイント通過前に寝る準備項目をトグルしようとするケースで検証している。
-* **（夜の切り替え/寝る準備チェックリスト化で新規追加）** `_activate_block`を`_empty_statuses`・`_apply_forced_transition`・`complete_step`(逐次ステップ分岐)の3箇所から共通で呼ぶようにしたことで、「進行がindexに到達した際にそこを活性化する」というロジックが単一箇所に集約された。ただし、この一般化は`checklist=True`なブロックが「フロー内で連続する単一の塊」であるという`routine_data.get_checklist_range`の前提(routine_data.md参照)にそのまま依存しており、本ファイル側はこの前提を検証しない。将来、1つのフローに複数の独立したチェックリストブロックを置きたくなった場合、`get_checklist_range`が単一の`(start, end)`しか返さない現在の設計では対応できず、`_activate_block`・`_toggle_checklist_step`の両方を「複数ブロックのどれに`index`が属するか」を判定できる形に書き直す必要がある。
+* **（夜の切り替え/寝る準備チェックリスト化で新規追加）** `checklist=True`のブロックが「フロー先頭」以外の位置(チェックポイント通過後)にも置けるよう一般化されたことで、チェックリストブロックには`'locked'`(まだ到達していない)という第3の初期状態が生まれた(`am`のチェックリストはフロー先頭にあるため、実際には`_empty_statuses`によって常に即座に`'current'`へ活性化され、この`'locked'`状態を経由することは無い)。`_set_checklist_step`はこの`'locked'`状態でのトグルを明示的に拒否する(`HTTPException(400, "まだこのステップには進んでいません")`)。この拒否パスは`pm`フロー以外では到達し得ないため、テスト(`tests/test_routine_service.py`の`TestPmEveningSplit.test_night_checklist_locked_before_checkpoint`)は`pm`フローのチェックポイント通過前に寝る準備項目をトグルしようとするケースで検証している。
+* **（夜の切り替え/寝る準備チェックリスト化で新規追加）** `_activate_block`を`_empty_statuses`・`_apply_forced_transition`・`complete_step`(逐次ステップ分岐)の3箇所から共通で呼ぶようにしたことで、「進行がindexに到達した際にそこを活性化する」というロジックが単一箇所に集約された。ただし、この一般化は`checklist=True`なブロックが「フロー内で連続する単一の塊」であるという`routine_data.get_checklist_range`の前提(routine_data.md参照)にそのまま依存しており、本ファイル側はこの前提を検証しない。将来、1つのフローに複数の独立したチェックリストブロックを置きたくなった場合、`get_checklist_range`が単一の`(start, end)`しか返さない現在の設計では対応できず、`_activate_block`・`_set_checklist_step`の両方を「複数ブロックのどれに`index`が属するか」を判定できる形に書き直す必要がある。
 * **（ステップ遷移の追記記録で新規追加）** `routine_step_events`への記録は`_save_progress`(が呼ぶ`_record_step_events`)と`_get_or_create_progress`(繰越スキップ分)の2箇所にのみ存在する。前者は`steps_status`を書き換える全経路が必ず通る合流点であるため、新しい状態遷移のロジックを追加する際も`_save_progress`を経由する限り記録漏れは起きない。逆に、`_save_progress`を経由せずに`routine_progress`を直接`UPDATE`する経路を追加すると、その遷移だけが記録されない。
 * **（ステップ遷移の追記記録で新規追加）** 差分検出の基準である`progress['_saved_steps_status']`は`_row_to_progress`が生成し`_save_progress`が更新する、progress辞書内の内部用キーである(先頭の`_`はこの内部用途を表す)。`_serialize_flow`はこのキーを参照しないためAPIレスポンスには現れないが、progress辞書をそのままレスポンスへ流用するような変更を加える場合は除外が必要になる。
 * **（ステップ遷移の追記記録で新規追加）** イベントの`occurred_at`には`core.utils.get_now_iso()`(実時刻)ではなく、呼び出し元が持つ`now`の`isoformat()`が使われる。`get_today_state`/`complete_step`は`now`引数を省略した場合`datetime.datetime.now(JST)`を使うため通常は両者が一致するが、テストが`now`を注入した場合は注入値が記録される。一方、同じ`_save_progress`内の`routine_progress.updated_at`は従来通り`core.utils.get_now_iso()`のままであるため、`now`を注入した場合に限り両者の値は一致しない。
@@ -1217,9 +1232,9 @@ DBは直接書かない — Issue #738 / AUDIT-008)"]
 * **（大人用フロー分離で新規追加）** フローの内容がユーザーごとに異なるようになったため、`flow_key`・`step_key`の妥当性は「そのユーザーのフローセットに存在するか」でしか判定できない。`complete_step`の`flow_key`検証がメソッド冒頭からDBカーソル取得後へ移動したのはこのためであり、ユーザー解決より前にフロー定義を参照するコードを本ファイルに追加してはいけない。副次的な効果として、保護者が子ども専用ステップ(`homework`等)を指定した場合は`404 Unknown step_key`になる。
   根拠: [フローセット解決とflow_key検証] (参照: RoutineService.complete_step / 抜粋: "                # フローの内容はユーザー(子ども/パパ/ママ)によって異なるため、\n                # flow_keyの検証もユーザーを解決してから行う。\n                flows = self._flow_set_for(cur, user_id)\n                if flow_key not in flows:\n                    raise HTTPException(status_code=404, detail=\"Unknown flow_key\")")
 * **（大人用フロー分離で新規追加）** `routine_progress`は`(user_id, flow_key, progress_date)`で一意であり、`flow_key`(`'am'`/`'pm'`)は子ども用・大人用で共通のため、フローセットの分離にDBスキーマの変更は不要だった。ただしこれは「同じ`flow_key`でもユーザーによってステップkeyの集合が異なる」ことを意味し、既存行の`steps_status`には当時のフロー定義のステップkeyがそのまま残る。あるユーザーのフロー定義を後から変更した場合、その日以前の行には古いキーが残り、`_serialize_flow`は現在の定義に無いキーを無視し、逆に定義にあって行に無いキーは`'locked'`にフォールバックする(`progress['steps_status'].get(step['key'], 'locked')`)。
-  根拠: [ステップ状態のフォールバック] (行番号: 857 / 抜粋: "                \"status\": progress['steps_status'].get(step['key'], 'locked'),")
+  根拠: [ステップ状態のフォールバック] (行番号: 878 / 抜粋: "                \"status\": progress['steps_status'].get(step['key'], 'locked'),")
 * **（大人用フロー分離で新規追加）** ステップ個別報酬(`_grant_step_reward`)はチェックポイント通過ボーナスと別枠で、`complete_step`の逐次ステップ分岐からのみ付与される。したがって(1)`weekend_skip`等でスキップされ最初から`'done'`だったステップ、(2)締切超過により`_apply_forced_transition`が`'remind'`にしたステップ、(3)`GET /today`(`get_today_state`)経由の状態取得、のいずれでも報酬は入らない。「平日のみのデイリークエストを寄せた」という元の性質は、この(1)の挙動(`weekend_skip=True`なら土日は報酬なし)によって保たれている。
-  根拠: [付与箇所] (行番号: 1210-1211 / 抜粋: "                    progress['steps_status'][step_key] = 'done'\n                    self._grant_step_reward(cur, user_id, progress, current_step)")、[締切超過時のremind化] (行番号: 589-591 / 抜粋: "        for k in eligible_keys:\n            if progress['steps_status'].get(k) != 'done':\n                progress['steps_status'][k] = 'remind'"), [チェックポイントの達成判定] (参照: RoutineService._apply_forced_transition / 抜粋: "        progress['steps_status'][checkpoint_step['key']] = (")
+  根拠: [付与箇所] (行番号: 1248-1249 / 抜粋: "                    progress['steps_status'][step_key] = 'done'\n                    self._grant_step_reward(cur, user_id, progress, current_step)")、[締切超過時のremind化] (行番号: 600-602 / 抜粋: "        for k in eligible_keys:\n            if progress['steps_status'].get(k) != 'done':\n                progress['steps_status'][k] = 'remind'"), [チェックポイントの達成判定] (参照: RoutineService._apply_forced_transition / 抜粋: "        progress['steps_status'][checkpoint_step['key']] = (")
 * **（大人用フロー分離で新規追加）** `granted_gold`/`granted_exp`は`leveled_up`/`new_level`と同様、`progress`辞書に一時的に積まれるだけで`routine_progress`テーブルには永続化されない「一度きりの通知」である(`_row_to_progress`はDB行から再構築するためこれらのキーを持たない)。フロント側(`useRoutineData.ts`)もこの前提で、`POST /complete`のレスポンスが非0の場合のみトーストを出す。
   根拠: [granted_gold/granted_expの出力] (参照: RoutineService._serialize_flow / 抜粋: "            \"granted_gold\": progress.get('granted_gold', 0),\n            \"granted_exp\": progress.get('granted_exp', 0),")
 * **（スキップ分の按分除外で新規追加）** スキップされたステップが按分の母数から外れることで、「当日やるべきステップ」の件数は同じフローでも曜日・繰越状況によって変わる。1ステップあたりの重みもそれに応じて変わる(例: 子どもの`pm`は平日なら4件で1件25%、土曜で手洗いがスキップされれば3件で1件33%)。満額`FULL_BONUS_GOLD`は据え置きのため、やるべきことが少ない日は1件あたりの価値が上がる設計になっている。
@@ -1244,20 +1259,20 @@ DBは直接書かない — Issue #738 / AUDIT-008)"]
 ### 追加・変更（2026-12-30: 長期休みの宿題を毎日出す）
 
 * `_resolve_skip_keys` は、長期休みの間 `school_break_daily` のステップを繰り越しの対象にしない。`tomorrow_prep` の繰り越しは従来どおり。
-* 根拠: `elif in_school_break and step.get('school_break_daily', False):` (行番号: 124 / 抜粋: "elif in_school_break and step.get('school_break_daily', False):")
+* 根拠: `elif in_school_break and step.get('school_break_daily', False):` (行番号: 135 / 抜粋: "elif in_school_break and step.get('school_break_daily', False):")
 
 ### 追加・変更（2026-12-30: 登校前日の明日の準備）
 
 * `_resolve_skip_keys` は、翌日が休日でない日には `before_school_day` のステップを繰り越しの対象にしない。
-* 根拠: `elif is_before_school_day and step.get('before_school_day', False):` (行番号: 126 / 抜粋: "elif is_before_school_day and step.get('before_school_day', False):")
+* 根拠: `elif is_before_school_day and step.get('before_school_day', False):` (行番号: 137 / 抜粋: "elif is_before_school_day and step.get('before_school_day', False):")
 
 ### 追加・変更（2026-12-30: 涼花の絵の画面と智矢のピアノ）
 
 * `_adapt_to_flow` を追加した。当日の行を作った後にステップが増減していたら、キーごとの状態をもとに現在地を求め直す。足されたステップはスキップ扱いにする。DBには書かない。
-* 根拠: `def _adapt_to_flow(self, flow: RoutineFlow, progress: dict[str, Any]) -> None:` (行番号: 192 / 抜粋: "def _adapt_to_flow(self, flow: RoutineFlow, progress: dict[str, Any]) -> None:")
+* 根拠: `def _adapt_to_flow(self, flow: RoutineFlow, progress: dict[str, Any]) -> None:` (行番号: 203 / 抜粋: "def _adapt_to_flow(self, flow: RoutineFlow, progress: dict[str, Any]) -> None:")
 
 * `_row_to_progress` は `flow` も受け取り、読み替えた後の進み具合を返す。
-* 根拠: `def _row_to_progress(self, row, flow: RoutineFlow) -> Dict[str, Any]:` (行番号: 214 / 抜粋: "def _row_to_progress(self, row, flow: RoutineFlow) -> Dict[str, Any]:")
+* 根拠: `def _row_to_progress(self, row, flow: RoutineFlow) -> Dict[str, Any]:` (行番号: 225 / 抜粋: "def _row_to_progress(self, row, flow: RoutineFlow) -> Dict[str, Any]:")
 
 ## 10. 自己検証結果
 

@@ -59,7 +59,7 @@ class TestRoutineInChronicle:
         _seed_user()
         routine_service.complete_step('daughter', 'am', 'meal', now=_at(6, 30))
         routine_service.complete_step('daughter', 'am', 'wash', now=_at(6, 35))
-        routine_service.complete_step('daughter', 'am', 'wash', now=_at(6, 40))  # チェックを外す
+        routine_service.undo_step('daughter', 'am', 'wash', now=_at(6, 40))  # チェックを外す
 
         entries = _routine_entries(_at(7, 0))
 

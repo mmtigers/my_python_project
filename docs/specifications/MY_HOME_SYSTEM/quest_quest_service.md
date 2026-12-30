@@ -30,7 +30,7 @@
 ## 2. ファイルの概要
 
 Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）から切り出された、クエスト完了のドメインロジックを担う`QuestService`クラス1つを定義するファイル。**（Issue #662の分割で変更）** 承認・却下・取消は[quest_approval_service.md](./quest_approval_service.md)の`ApprovalService`へ、報酬付与の実体は[quest_rewards.md](./quest_rewards.md)の`apply_quest_rewards`へ移された（本クラスに残る`_apply_quest_rewards`は、テストが差し替えるseamを維持するための薄いラッパー）。周期リセット判定(`is_within_reset_period`)、連続達成ボーナス計算(`_compute_boost_from_last_completed`/`calculate_quest_boost`)、クエスト完了の実処理(`process_complete_quest`系)、兄妹連携クエスト(`target_user == 'siblings'`)の完了のカスケード処理、TVロック解除の非同期トリガー呼び出し(`switchbot_service.trigger_tv_unlock`。**毎朝ミッション統合で変更**: 以前は本クラスのプライベートメソッド`_trigger_tv_unlock`だったが、`services/routine_service.py`と共有するため`switchbot_service`側の関数へ切り出された)、クエストの出現条件判定(`_is_quest_currently_active`/`filter_active_quests`)を含む。クエスト完了処理(`process_complete_quest`)は、`user_id`単位の`_get_user_balance_lock`と、`_get_completion_lock_key`が算出するキー（通常は`(user_id, quest_id)`、兄妹連携クエストは`('__coop__', quest_id)`）への`_get_completion_lock`を常に(balance lock→completion lock)の順にネストして取得し、二重加算と経路間のlost updateを防ぐ。**（Issue #662の分割で移動）** 承認(`process_approve_quest`)・却下(`process_reject_quest`)・取消(`process_cancel_quest`)と、それらが共有する`_get_lock_user_ids_for_history`によるロック対象の特定は、本ファイルには無く`services/quest/approval_service.py`側にある。
-根拠: `class QuestService:` (行番号: 59)、`def process_complete_quest(self, user_id: str, quest_id: int) -> Dict[str, Any]:` (行番号: 194〜217)、`with _get_user_balance_lock(user_id):\n            with _get_completion_lock(self._get_completion_lock_key(user_id, quest_id)):\n                return self._process_complete_quest_locked(user_id, quest_id)` (行番号: 179〜181)
+根拠: `class QuestService:` (行番号: 59)、`def process_complete_quest(self, user_id: str, quest_id: int) -> Dict[str, Any]:` (行番号: 198〜221)、`with _get_user_balance_lock(user_id):\n            with _get_completion_lock(self._get_completion_lock_key(user_id, quest_id)):\n                return self._process_complete_quest_locked(user_id, quest_id)` (行番号: 179〜181)
 根拠: 承認・却下・取消が本ファイルに無いこと（クラス本体の定義一覧に`process_approve_quest`/`process_reject_quest`/`process_cancel_quest`/`_get_lock_user_ids_for_history`が存在しない）。移動先は[quest_approval_service.md](./quest_approval_service.md)を参照。
 
 ## 3. 外部依存関係
@@ -69,7 +69,7 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 ### `QuestService.__init__`
 
 * **役割**: インスタンス初期化時に`UserService`のインスタンスを生成し`self.user_service`へ格納する。本ファイル内で`self.user_service`が実際に参照される箇所は無い。
-* 根拠: `def __init__(self):\n        self.user_service = UserService()` (行番号: 109〜110)
+* 根拠: `def __init__(self):\n        self.user_service = UserService()` (行番号: 113〜114)
 * **引数/リクエスト**: なし
 * 根拠: (行番号: 73)
 * **戻り値/レスポンス**: なし
@@ -96,7 +96,7 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 ### `QuestService._compute_boost_from_last_completed`
 
 * **役割**: 対象クエストが`quest_type == 'daily'`かつ`day_of_week`が未設定(曜日限定でない)かつ`reset_period`が(未設定時のデフォルトの)`'daily'`の場合のみ、最終完了日(`last_completed_at`)からの経過日数に応じて取得経験値・ゴールドのボーナスを計算する(`missed_days × 10%`、最大100%)。DBアクセスを伴わない純粋関数として`calculate_quest_boost`から切り出されており、`GameSystem.get_all_view_data`のようにクエスト×ユーザーの組合せ数だけボーナスを算出する場面で、呼び出し側が全組合せ分の直近完了日時を1クエリでまとめて取得し本関数へ直接渡すことでN+1クエリを避けられる。
-* 根拠: `def _compute_boost_from_last_completed(self, quest: Any, last_completed_at: Optional[str]) -> Dict[str, int]:` (行番号: 112〜171)
+* 根拠: `def _compute_boost_from_last_completed(self, quest: Any, last_completed_at: Optional[str]) -> Dict[str, int]:` (行番号: 116〜175)
 * 根拠: `if quest['quest_type'] != 'daily':\n            return {"gold": 0, "exp": 0}` (行番号: 88〜89)、`if quest['day_of_week']:\n            return {"gold": 0, "exp": 0}` (行番号: 95〜96)、`if (quest['reset_period'] or 'daily') != 'daily':\n            return {"gold": 0, "exp": 0}` (行番号: 104〜105)
 * 根拠: `now_jst = datetime.datetime.now(JST)` (行番号: 111)
 * **引数/リクエスト**: `quest: Any`（`sqlite3.Row`または`dict`を想定）, `last_completed_at: Optional[str]`
@@ -106,12 +106,12 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 * **副作用**: なし（純粋な計算）
 * 根拠: (行番号: 76〜135)
 * **エラーハンドリング**: `last_completed_at`のISOパース失敗時は例外を捕捉してボーナスなし扱いとする。**（Issue #953）** 以前はログなしの`pass`だったが、データ異常の手がかりを残すため`logger.warning`で値を記録する
-* 根拠: [例外の捕捉と警告ログ] (行番号: 154〜155 / 抜粋: "except Exception:  # #953: 壊れた日時はボーナス無しに倒すが、データ異常の手がかりは残す")
+* 根拠: [例外の捕捉と警告ログ] (行番号: 158〜159 / 抜粋: "except Exception:  # #953: 壊れた日時はボーナス無しに倒すが、データ異常の手がかりは残す")
 
 ### `QuestService.calculate_quest_boost`
 
 * **役割**: `_compute_boost_from_last_completed`のDBアクセス付きラッパー。対象外と分かっているクエスト(daily以外・曜日限定・`reset_period≠daily`)は`_compute_boost_from_last_completed`側の早期returnガードに先立って自ら早期returnし、無駄なSELECTを避ける。対象クエストの直近の非`rejected`完了日時(`status != 'rejected'`)を`quest_history`へ1回問い合わせてから`_compute_boost_from_last_completed`に委譲する。`status = 'approved'`ではなく`status != 'rejected'`を条件とするのは、承認待ち(`pending`)の日を「サボり」と誤判定しないためである。
-* 根拠: `def calculate_quest_boost(self, cur, user_id: str, quest: Any) -> Dict[str, int]:` (行番号: 173〜192)
+* 根拠: `def calculate_quest_boost(self, cur, user_id: str, quest: Any) -> Dict[str, int]:` (行番号: 177〜196)
 * 根拠: `if quest['quest_type'] != 'daily' or quest['day_of_week'] or (quest['reset_period'] or 'daily') != 'daily':\n            return {"gold": 0, "exp": 0}` (行番号: 143〜144)
 * 根拠: `last_hist = cur.execute("""\n            SELECT completed_at FROM quest_history\n            WHERE user_id = ? AND quest_id = ? AND status != 'rejected'\n            ORDER BY completed_at DESC LIMIT 1\n        """, (user_id, quest['quest_id'])).fetchone()` (行番号: 149〜153)
 * **引数/リクエスト**: `cur`, `user_id: str`, `quest: Any`
@@ -126,7 +126,7 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 ### `QuestService.process_complete_quest`
 
 * **役割**: `user_id`単位の`_get_user_balance_lock`と、`_get_completion_lock_key(user_id, quest_id)`で算出したキーの`_get_completion_lock`を、常にこの順(balance lock→completion lock)でネストして取得したうえで、実処理を`_process_complete_quest_locked`に委譲する薄いラッパー。ロック取得前に`quest_users`の存在を確認し、存在しない`user_id`では404を返してロック辞書にエントリを作らない。
-* 根拠: `def process_complete_quest(self, user_id: str, quest_id: int) -> Dict[str, Any]:` (行番号: 194〜217)
+* 根拠: `def process_complete_quest(self, user_id: str, quest_id: int) -> Dict[str, Any]:` (行番号: 198〜221)
 * 根拠: `with core.database.get_db_cursor() as cur:\n            exists = cur.execute("SELECT 1 FROM quest_users WHERE user_id = ?", (user_id,)).fetchone()\n        if not exists:\n            raise HTTPException(status_code=404, detail="User not found")` (行番号: 174〜177)
 * 根拠: `with _get_user_balance_lock(user_id):\n            with _get_completion_lock(self._get_completion_lock_key(user_id, quest_id)):\n                return self._process_complete_quest_locked(user_id, quest_id)` (行番号: 179〜181)
 * **引数/リクエスト**: `user_id: str`, `quest_id: int`
@@ -141,7 +141,7 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 ### `QuestService._get_completion_lock_key`
 
 * **役割**: `process_complete_quest`が使用する完了ロックのキーを算出する。対象クエストの`target_user`をDBから参照し、`'siblings'`(兄妹連携クエスト)であれば`user_id`に依存しない共通キー`('__coop__', quest_id)`を返し、それ以外は`(user_id, quest_id)`を返す。この問い合わせは、実際のロック取得より前・かつ`process_complete_quest`本体とは別の`get_db_cursor`トランザクションとして実行される。
-* 根拠: `def _get_completion_lock_key(self, user_id: str, quest_id: int) -> Tuple[str, int]:` (行番号: 219〜233)
+* 根拠: `def _get_completion_lock_key(self, user_id: str, quest_id: int) -> Tuple[str, int]:` (行番号: 223〜237)
 * 根拠: `with core.database.get_db_cursor() as cur:\n            quest = cur.execute(\n                "SELECT target_user FROM quest_master WHERE quest_id = ?", (quest_id,)\n            ).fetchone()\n        if quest and quest['target_user'] == 'siblings':\n            return ('__coop__', quest_id)\n        return (user_id, quest_id)` (行番号: 191〜197)
 * **引数/リクエスト**: `user_id: str`, `quest_id: int`
 * 根拠: (行番号: 183)
@@ -155,7 +155,7 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 ### `QuestService._process_complete_quest_locked`
 
 * **役割**: クエスト完了の実処理。クエスト・ユーザーの存在確認後、対象者検証（`target_user`が`'all'`・本人の`user_id`・`'siblings'`(かつ`user['role'] == ROLE_CHILD`)のいずれでもなければ403）と出現条件検証（`_is_quest_currently_active(quest)`が`False`なら403）を行う。続いて前提クエスト(`pre_requisite_quest_id`)の達成チェック（前提クエスト自身の`reset_period`内に`status='approved'`の履歴が無ければ403）、直近の非`rejected`完了履歴からのスパムチェック（経過秒数が`quest_type`に応じた下限(`INFINITE_QUEST_COOLDOWN_SECONDS`または`SPAM_CHECK_INTERVAL_SECONDS`)未満なら429）、`quest_type != 'infinite'`の場合の周期リセットガード（`is_within_reset_period`が`True`なら400）を順に行う。ガードを通過後`calculate_quest_boost`でボーナスを計算し、`user['role'] != ROLE_ADULT`なら（`target_user == 'siblings'`の場合は`_process_coop_quest_completion`に委譲、それ以外は`quest_history`に`'pending'`で挿入して承認待ちレスポンスを返す）、`ROLE_ADULT`の場合のみ`_apply_quest_rewards`で即時に報酬を適用する。
-* 根拠: `def _process_complete_quest_locked(self, user_id: str, quest_id: int) -> Dict[str, Any]:` (行番号: 235〜267)
+* 根拠: `def _process_complete_quest_locked(self, user_id: str, quest_id: int) -> Dict[str, Any]:` (行番号: 239〜271)
 * 根拠: `is_sibling_target = quest['target_user'] == 'siblings'\n            if quest['target_user'] not in ('all', user_id) and not (\n                is_sibling_target and user['role'] == ROLE_CHILD\n            ):\n                raise HTTPException(status_code=403, detail="This quest is not available for you")\n            if not self._is_quest_currently_active(quest):\n                raise HTTPException(status_code=403, detail="This quest is not currently available")` (行番号: 277〜283)
 * 根拠: `prereq_id = quest['pre_requisite_quest_id'] if 'pre_requisite_quest_id' in quest.keys() else None\n            if prereq_id:\n                ...\n                if not (prereq_hist and prereq_hist['completed_at']\n                        and self.is_within_reset_period(prereq_hist['completed_at'], prereq_period)):\n                    raise HTTPException(status_code=403, detail="前提クエストがまだ達成されていません")` (行番号: 292〜305)
 * 根拠: `min_interval_seconds = INFINITE_QUEST_COOLDOWN_SECONDS if quest['quest_type'] == 'infinite' else SPAM_CHECK_INTERVAL_SECONDS\n                if elapsed is not None and elapsed < min_interval_seconds:\n                    raise HTTPException(status_code=429, detail="少し時間を空けてから実行してください")` (行番号: 322〜324)
@@ -166,10 +166,10 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 
 | メソッド | 役割 | 根拠 |
 | --- | --- | --- |
-| `_validate_quest_target_and_availability` | `target_user`が`'all'`・本人・`'siblings'`(子どものみ)以外なら403、出現条件(`_is_quest_currently_active`)を満たさなければ403(#163) | `def _validate_quest_target_and_availability(self, user_id: str, user: Any, quest: Any) -> None:` (行番号: 269) |
-| `_validate_prerequisite_quest` | 前提クエストの今周期の承認済み履歴が無ければ403。前提クエストがマスタに無ければ daily 扱い | `def _validate_prerequisite_quest(self, cur: Any, user_id: str, quest: Any) -> None:` (行番号: 289) |
-| `_validate_completion_interval` | 直前の(却下以外の)完了からの間隔が10秒(infinite は60秒)未満なら429(B2)、infinite 以外で周期内に完了済みなら400(M-1-3) | `def _validate_completion_interval(self, cur: Any, user_id: str, quest: Any) -> None:` (行番号: 311) |
-| `_submit_pending_completion` | 大人以外(兄妹連携を除く)の完了を`status='pending'`で`quest_history`に記録し、効果音を鳴らして承認待ちの応答を返す | `def _submit_pending_completion(` (行番号: 341) |
+| `_validate_quest_target_and_availability` | `target_user`が`'all'`・本人・`'siblings'`(子どものみ)以外なら403、出現条件(`_is_quest_currently_active`)を満たさなければ403(#163) | `def _validate_quest_target_and_availability(self, user_id: str, user: Any, quest: Any) -> None:` (行番号: 273) |
+| `_validate_prerequisite_quest` | 前提クエストの今周期の承認済み履歴が無ければ403。前提クエストがマスタに無ければ daily 扱い | `def _validate_prerequisite_quest(self, cur: Any, user_id: str, quest: Any) -> None:` (行番号: 293) |
+| `_validate_completion_interval` | 直前の(却下以外の)完了からの間隔が10秒(infinite は60秒)未満なら429(B2)、infinite 以外で周期内に完了済みなら400(M-1-3) | `def _validate_completion_interval(self, cur: Any, user_id: str, quest: Any) -> None:` (行番号: 315) |
+| `_submit_pending_completion` | 大人以外(兄妹連携を除く)の完了を`status='pending'`で`quest_history`に記録し、効果音を鳴らして承認待ちの応答を返す | `def _submit_pending_completion(` (行番号: 345) |
 
 * 根拠: `self._validate_completion_interval(cur, user_id, quest)` (行番号: 241)
 
@@ -185,7 +185,7 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 ### `QuestService._get_sibling_partner_id`
 
 * **役割**: 兄妹連携クエスト(`target_user == 'siblings'`)の完了報告者に対する「相方」の`user_id`を返す。`quest_users.role = ROLE_CHILD`のユーザーがちょうど2人（兄・妹）いることを前提とし、報告者自身を除いたもう一方のIDを返す。
-* 根拠: `def _get_sibling_partner_id(self, cur, user_id: str) -> str:` (行番号: 361〜370)
+* 根拠: `def _get_sibling_partner_id(self, cur, user_id: str) -> str:` (行番号: 365〜374)
 * 根拠: `rows = cur.execute("SELECT user_id FROM quest_users WHERE role = ?", (ROLE_CHILD,)).fetchall()\n        child_ids = [row['user_id'] for row in rows]\n        if user_id not in child_ids or len(child_ids) != 2:\n            raise HTTPException(status_code=400, detail="兄妹クエストの対象ユーザー構成が不正です")\n        return next(uid for uid in child_ids if uid != user_id)` (行番号: 313〜317)
 * **引数/リクエスト**: `cur`, `user_id: str`
 * 根拠: (行番号: 308)
@@ -199,7 +199,7 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 ### `QuestService._process_coop_quest_completion`
 
 * **役割**: 兄妹連携クエストの完了報告処理。`_get_sibling_partner_id`で相方を特定し、報告者・相方双方の`pending`な`quest_history`行を作成、後から報告者側の行に`linked_history_id`を`UPDATE`で設定して相互連結する。呼び出し元`process_complete_quest`が兄妹連携クエストを共通ロックキーで直列化するため、兄・妹がほぼ同時に完了報告しても本関数は排他的に1回ずつしか実行されない。
-* 根拠: `def _process_coop_quest_completion(self, cur, user, quest, now_iso: str, total_exp: int, total_gold: int) -> Dict[str, Any]:` (行番号: 372〜401)
+* 根拠: `def _process_coop_quest_completion(self, cur, user, quest, now_iso: str, total_exp: int, total_gold: int) -> Dict[str, Any]:` (行番号: 376〜405)
 * 根拠: `reporter_history_id = cur.lastrowid` (行番号: 330)、`cur.execute("UPDATE quest_history SET linked_history_id = ? WHERE id = ?", (partner_history_id, reporter_history_id))` (行番号: 338)
 * **引数/リクエスト**: `cur`, `user`, `quest`, `now_iso: str`, `total_exp: int`, `total_gold: int`
 * 根拠: (行番号: 319)
@@ -225,7 +225,9 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 ### `QuestService._is_quest_currently_active`
 
 * **役割**: `quest_master`1行（`dict`または`sqlite3.Row`。いずれも`[]`でのアクセスに対応）を受け取り、「今」出現・実行可能な条件を満たすかを`bool`で返す。`start_date`/`end_date`のいずれかが設定されていれば（`quest_type`を問わず）`YYYY-MM-DD`形式（`split('-')`でパース）による期間チェック、`quest_type == 'random'`の場合は`f"{今日の日付}_{quest_id}"`をシードとした`random.Random(seed).random()`が`occurrence_chance`を超えていないかの出現抽選チェックを行う。`occurrence_chance`が`None`の場合は`1.0`（常に出現）にフォールバックする。`start_time`と`end_time`が両方設定されていれば現在時刻(JST)がその範囲内か（`start_time > end_time`の場合は日付をまたぐ範囲として扱う）、`day_of_week`が設定されていれば曜日判定を行う。**（祝日対応で変更）** この曜日判定は以前`today_date.weekday() not in days_list`という直接比較だったが、祝日を休日として扱うためモジュール関数`matches_day_of_week(today_date, days_list)`の呼び出しに置き換えられた（判定規則は同関数の項を参照）。`filter_active_quests`と`_process_complete_quest_locked`の両方から呼ばれる共通ロジック。
-* 根拠: `def _is_quest_currently_active(self, quest, now: Optional[datetime.datetime] = None) -> bool:` (行番号: 414〜474)
+* 根拠: `def _is_quest_currently_active(self, quest, now: Optional[datetime.datetime] = None) -> bool:` (行番号: 418〜478)
+* **（冬休みの宿題で追加）** `is_within_reset_period`の`'offday_run'`は、学校の長期休み(`is_school_break`)の間だけ、その日に完了したかで判定する。すごろくの宿題と同じく毎日申請できる。
+* 根拠: `if is_school_break(today_jst):` (行番号: 1)
 * **（宿題の繰り越しで追加）** `reset_period == 'offday_run'`のクエストは、`day_of_week`による曜日判定の後に「今日が休日（`is_offday`）または翌日が休日」の場合だけ出現する（金曜・祝前日・休日区間の各日）。次の登校日には出ない。完了APIの検証（Issue #163）と表示フィルタで共通。`reset_period`キーが無い`dict`でも落ちず、`sqlite3.Row`でも動くよう`dict(quest).get('reset_period')`で読む（`sqlite3.Row`は`in`が値の照合になるため）。
 * 根拠: `if dict(quest).get('reset_period') == 'offday_run':\n            return is_offday(today_date) or is_offday(today_date + datetime.timedelta(days=1))` (行番号: 449〜450)
 * 根拠: `start_date = quest['start_date'] if 'start_date' in quest.keys() else None\n        end_date = quest['end_date'] if 'end_date' in quest.keys() else None\n        if start_date or end_date:` (行番号: 663〜665)
@@ -243,7 +245,7 @@ Issue #550の分割で`services/quest_service.py`（旧1572行モノリス）か
 ### `QuestService.filter_active_quests`
 
 * **役割**: クエスト一覧(`List[dict]`)を受け取り、`_is_quest_currently_active`で「今」出現しているクエストのみに絞り込む。各クエストに`days`フィールド（`day_of_week`をカンマ区切りで`int`のリストへ変換したもの、未設定なら`None`）を追加する。
-* 根拠: `def filter_active_quests(self, quests: List[dict]) -> List[dict]:` (行番号: 476〜489)
+* 根拠: `def filter_active_quests(self, quests: List[dict]) -> List[dict]:` (行番号: 480〜493)
 * 根拠: `for q in quests:\n            if not self._is_quest_currently_active(q, now):\n                continue\n            q['days'] = [int(d) for d in q['day_of_week'].split(',')] if q['day_of_week'] else None\n            filtered.append(q)` (行番号: 707〜715)
 * **引数/リクエスト**: `quests: List[dict]`
 * 根拠: (行番号: 703)

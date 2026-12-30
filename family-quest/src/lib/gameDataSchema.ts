@@ -208,6 +208,8 @@ export const inventoryResponseSchema = z.object({
     nap_block_ends_at: z.string().nullable(),
     // 休日のテレビ禁止時間帯の予告・券ロック用。平日・ロック無し環境はnull。
     tv_block: tvBlockStateSchema.nullish(),
+    // 券を使えない時間帯(平日も20時以降)。券のロックにだけ使う。更新前のサーバーでは無い。
+    youtube_block: tvBlockStateSchema.nullish(),
 });
 
 // GET /api/cameras/settings のレスポンス(camera_router.py の CameraSettingsResponse)。

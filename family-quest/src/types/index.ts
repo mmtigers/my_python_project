@@ -172,6 +172,8 @@ export interface InventoryResponse {
     nap_block_ends_at: string | null;
     // 休日のテレビ禁止時間帯(12:00〜14:00 / 20:00以降)の予告・券ロック用。平日・ロック無し環境はnull。
     tv_block?: TvBlockState | null;
+    // 券を使えない時間帯(平日も20時以降)。券のロックにだけ使う。
+    youtube_block?: TvBlockState | null;
 }
 
 export interface TvBlockState {

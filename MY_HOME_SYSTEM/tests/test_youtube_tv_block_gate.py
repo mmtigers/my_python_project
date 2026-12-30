@@ -172,6 +172,34 @@ class TestTvBlockState:
         assert inv["tv_block"]["seconds_until_next_block"] == 15 * 60
 
 
+class TestNoYoutubeAtNight:
+    """20時以降は、平日も休日も、テレビのプラグが未設定でも、YouTubeの券を使えない。2026-10-09は金曜(平日)。"""
+
+    @pytest.mark.parametrize("plug", ["tv-plug", None])
+    @pytest.mark.parametrize(("utc", "fragment"), [
+        ("2026-10-09 10:31:00", "20:00からテレビがおやすみ"),  # JST 19:31 + 30分
+        ("2026-10-09 11:00:00", "20時をすぎた"),  # JST 20:00
+        ("2026-10-09 15:30:00", "20時をすぎた"),  # JST 翌0:30
+        ("2026-10-09 19:59:00", "20時をすぎた"),  # JST 翌4:59
+        ("2026-10-10 11:00:00", "20時をすぎた"),  # JST 土曜20:00
+    ])
+    def test_rejected(self, isolated_db, monkeypatch, plug, utc, fragment):
+        monkeypatch.setattr(qs_module.config, "TV_PLUG_DEVICE_ID", plug)
+        with freeze_time(utc):
+            _assert_rejected(_seed_ticket(), fragment)
+
+    @freeze_time("2026-10-09 10:30:00")  # JST 19:30 → ちょうど20:00に終わる
+    def test_ticket_ending_at_eight_is_allowed(self, isolated_db):
+        assert _use(_seed_ticket())["status"] == "consumed"
+
+    @freeze_time("2026-10-09 12:00:00")  # JST 21:00
+    def test_weekday_night_locks_tickets_without_the_banner(self, isolated_db):
+        _seed_ticket()
+        inv = qs_module.InventoryService().get_user_inventory(USER)
+        assert inv["tv_block"] is None
+        assert inv["youtube_block"]["is_blocked"] is True
+
+
 def test_monitor_slots_match_blocked_hours():
     """tv_lock_monitor の休日スロットが TV_OFFDAY_BLOCKED_HOURS と食い違わないこと。"""
     # 解除(turnOn)は禁止明けの1分前(13:59)に打ち、14:00ちょうどに使える状態にする。

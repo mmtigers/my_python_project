@@ -93,7 +93,7 @@
 
 ### `PictureRoutine`
 
-* **役割**: 昼は道のりと今やるもの1つ、朝と夜は順番のない絵を並べる。
+* **役割**: 昼は道のりと今やるもの1つ、朝と夜は順番のない絵を並べる。花丸の付いた絵を押すと`onUndoStep`で取り消す(朝と夜の絵では声を出さない)。
 * 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 95 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
 * **引数/リクエスト**: `PictureRoutineProps`
 * 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 95 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
@@ -104,7 +104,7 @@
 * **エラーハンドリング**: 0.8秒以内の続けたタップは無視する
 * 根拠: `if (now - lastTapRef.current < REPEAT_TAP_MS) return;` (行番号: 118 / 抜粋: "if (now - lastTapRef.current < REPEAT_TAP_MS) return;")
 * なぞりがきが残っているあいだは「ねんね」の絵を出さない。押すとフローが完了してこの画面が消え、なぞりがきを押す場所が無くなり、その日のガチャと遊びができなくなるため。
-* 根拠: `const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');` (行番号: 135 / 抜粋: "const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');")
+* 根拠: `const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');` (行番号: 137 / 抜粋: "const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');")
 
 ## 5. 処理フロー図
 
@@ -147,7 +147,7 @@ graph TD
 * 声は記録の結果を待ってから出す。失敗したときは、ほめずに「もういちど おしてね」と言う。
 * 根拠: `if (result && !result.success) speak('もういちど おしてね');` (行番号: 112 / 抜粋: "if (result && !result.success) speak('もういちど おしてね');")
 * 「ねんね」の後は、その絵だけを残し、押すと戻せる。
-* 根拠: `const sleep = steps.filter((step) => step.key === 'sleep' && step.can_undo);` (行番号: 130 / 抜粋: "const sleep = steps.filter((step) => step.key === 'sleep' && step.can_undo);")
+* 根拠: `const sleep = steps.filter((step) => step.key === 'sleep' && step.can_undo);` (行番号: 132 / 抜粋: "const sleep = steps.filter((step) => step.key === 'sleep' && step.can_undo);")
 
 ## 9. 不明事項一覧
 

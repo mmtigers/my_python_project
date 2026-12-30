@@ -90,8 +90,10 @@ def _finish_pm_with_night(user_id, at):
 class TestFlowStartGating:
     def test_am_flow_not_started_before_5am(self, isolated_db):
         _seed_user()
+        # 5時までは前の日の続きなので、今日のamはまだ出ない。
         state = routine_service.get_today_state('daughter', now=_at(4, 59))
-        assert state['flows']['am']['started'] is False
+        assert state['date'] == (MONDAY - datetime.timedelta(days=1)).strftime('%Y-%m-%d')
+        assert state['flows']['pm']['started'] is True
 
     def test_am_flow_started_after_5am(self, isolated_db):
         """朝の準備5項目(チェックリスト)は順番を問わず全て最初から'current'
@@ -170,12 +172,20 @@ class TestStepCompletion:
         assert statuses['toilet'] == 'done'
 
     def test_toggling_checklist_step_off_again(self, isolated_db):
-        """一度チェックした項目は再タップで取り消せる(要件確認済み)。"""
+        """一度チェックした項目は取り消せる(要件確認済み)。"""
         _seed_user()
         routine_service.complete_step('daughter', 'am', 'wash', now=_at(6, 0))
-        state = routine_service.complete_step('daughter', 'am', 'wash', now=_at(6, 1))
+        state = routine_service.undo_step('daughter', 'am', 'wash', now=_at(6, 1))
         statuses = {s['key']: s['status'] for s in state['steps']}
         assert statuses['wash'] == 'current'
+
+    def test_second_completion_does_not_uncheck(self, isolated_db):
+        """続けて2回押したとき・別の端末の古い画面から押したときも、チェックは外れない。"""
+        _seed_user()
+        for _ in range(2):
+            state = routine_service.complete_step('daughter', 'am', 'wash', now=_at(6, 0))
+        assert {s['key']: s['status'] for s in state['steps']}['wash'] == 'done'
+        assert len(_step_events(source='user')) == 1
 
     def test_completing_all_checklist_items_advances_to_free_time(self, isolated_db):
         _seed_user()
@@ -192,7 +202,7 @@ class TestStepCompletion:
         _seed_user()
         for key in ('meal', 'clothes', 'wash', 'teeth', 'toilet'):
             routine_service.complete_step('daughter', 'am', key, now=_at(6, 0))
-        state = routine_service.complete_step('daughter', 'am', 'toilet', now=_at(6, 1))
+        state = routine_service.undo_step('daughter', 'am', 'toilet', now=_at(6, 1))
         assert state['current_step_index'] == 0
         assert state['in_free_time'] is False
         assert state['steps'][6]['status'] == 'locked'  # 'free'
@@ -345,7 +355,7 @@ class TestMorningChecklistTvUnlock:
             routine_service.complete_step('son', 'am', key, now=_at(6, 0))
         assert mock_trigger.call_count == 1
 
-        routine_service.complete_step('son', 'am', 'toilet', now=_at(6, 1))  # 取り消し
+        routine_service.undo_step('son', 'am', 'toilet', now=_at(6, 1))  # 取り消し
         assert mock_trigger.call_count == 1  # 取り消しでは発火しない
 
         routine_service.complete_step('son', 'am', 'toilet', now=_at(6, 2))  # 再チェック
@@ -824,7 +834,7 @@ class TestPmEveningSplit:
         for key in ('dinner', 'bath', 'nightclothes', 'nightteeth', 'tomorrow_prep'):
             routine_service.complete_step('child', 'pm', key, now=_at(18, 5))
 
-        state = routine_service.complete_step('child', 'pm', 'bath', now=_at(18, 10))
+        state = routine_service.undo_step('child', 'pm', 'bath', now=_at(18, 10))
         assert state['current_step_index'] == 4  # 'dinner'に巻き戻る
         assert state['steps'][9]['status'] == 'locked'  # 'sleep'
 
@@ -1325,7 +1335,7 @@ class TestStepEventRecording:
         集計側が「6:12に終えたが6:15に取り消した」を復元できるようにする。"""
         _seed_user()
         routine_service.complete_step('daughter', 'am', 'wash', now=_at(6, 12))
-        routine_service.complete_step('daughter', 'am', 'wash', now=_at(6, 15))
+        routine_service.undo_step('daughter', 'am', 'wash', now=_at(6, 15))
 
         events = _step_events(flow_key='am', source='user')
         assert [(e['from_status'], e['to_status'], e['occurred_at']) for e in events] == [

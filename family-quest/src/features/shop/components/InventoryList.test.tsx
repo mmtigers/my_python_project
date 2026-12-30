@@ -370,6 +370,30 @@ describe('InventoryList 休日のテレビおやすみ', () => {
         await waitFor(() => expect(screen.getByText('あと60分')).toBeInTheDocument());
         expect(screen.queryByText(/テレビ/)).not.toBeInTheDocument();
     });
+
+    it('平日の夜は、帯を出さずに券だけロックする(自由時間の案内より先に「また明日」)', async () => {
+        vi.mocked(apiClient.fetchInventory).mockResolvedValue(
+            inventoryResponse({
+                tv_block: null,
+                is_in_free_time: false,
+                youtube_block: {
+                    is_blocked: true, blocked_until: null, next_block_starts_at: null,
+                    seconds_until_next_block: null, windows: [{ start: '20:00', end: null }],
+                },
+            }),
+        );
+        renderWithClient(<InventoryList userId="son" />);
+        await waitFor(() => expect(screen.getByText('いまはテレビおやすみ。また明日つかおうね')).toBeInTheDocument());
+        expect(screen.queryByText('いまテレビおやすみ中')).not.toBeInTheDocument();
+    });
+
+    it('平日も、20時までに終わらない券はロックする', async () => {
+        vi.mocked(apiClient.fetchInventory).mockResolvedValue(
+            inventoryResponse({ tv_block: null, youtube_block: upcoming(15 * 60) }),
+        );
+        renderWithClient(<InventoryList userId="son" />);
+        await waitFor(() => expect(screen.getByText(/この30分の券はいまはつかえません/)).toBeInTheDocument());
+    });
 });
 
 describe('InventoryList 同じ券のまとめ表示', () => {

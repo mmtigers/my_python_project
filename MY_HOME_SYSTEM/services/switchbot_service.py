@@ -127,6 +127,10 @@ def send_device_command(device_id: str, command: str, parameter: str = "default"
 # 12:00〜14:00(昼の休憩)と20:00以降(夜)。monitors/tv_lock_monitor.py が同じ時刻に
 # プラグをオフにし、ここで自動ON(trigger_tv_unlock)も止める。
 TV_OFFDAY_BLOCKED_HOURS = ((12, 14), (20, 24))
+# 夜のおしまい(この時刻から翌朝まで)。平日も休日も、自動ONはせず、YouTubeの券も使えない
+# (要件確認済み、2026-12-30)。大人が自分でつけたテレビは、平日には切らない。
+NIGHT_START_HOUR = 20
+NIGHT_END_HOUR = 5
 
 
 def get_tv_power_watts() -> float | None:
@@ -277,6 +281,12 @@ def _tv_still_on_after_recheck(threshold: float, sleep=time.sleep) -> bool:
     return watts is not None and watts >= threshold
 
 
+def is_night(now: datetime.datetime | None = None) -> bool:
+    """夜のおしまいの時間(20:00〜翌5:00)かどうかを返す。平日・休日を問わない。"""
+    now = now or get_now_jst()
+    return now.hour >= NIGHT_START_HOUR or now.hour < NIGHT_END_HOUR
+
+
 def is_tv_blocked_now(now: datetime.datetime | None = None) -> bool:
     """休日のテレビ禁止時間帯(TV_OFFDAY_BLOCKED_HOURS)かどうかを返す。平日は常にFalse。"""
     now = now or get_now_jst()
@@ -331,6 +341,34 @@ def get_tv_block_state(now: datetime.datetime | None = None) -> dict[str, Any] |
     }
 
 
+def get_youtube_block_state(now: datetime.datetime | None = None) -> dict[str, Any]:
+    """YouTubeの券を使えない時間帯の状態を、`get_tv_block_state` と同じ形で返す。
+
+    夜(20:00〜翌5:00)は、平日も、テレビのプラグが未設定でも使えない。昼は休日のテレビ禁止時間帯に従う。
+    """
+    now = now or get_now_jst()
+    windows: list[dict[str, Any]] = [{"start": f"{NIGHT_START_HOUR:02d}:00", "end": None}]
+    if is_night(now):
+        return {
+            "is_blocked": True,
+            "blocked_until": None,
+            "next_block_starts_at": None,
+            "seconds_until_next_block": None,
+            "windows": windows,
+        }
+    tv_state = get_tv_block_state(now)
+    if tv_state is not None:
+        return tv_state
+    night_start = now.replace(hour=NIGHT_START_HOUR, minute=0, second=0, microsecond=0)
+    return {
+        "is_blocked": False,
+        "blocked_until": None,
+        "next_block_starts_at": night_start.strftime("%H:%M"),
+        "seconds_until_next_block": int((night_start - now).total_seconds()),
+        "windows": windows,
+    }
+
+
 # #1057: プラグON後に消費電力を記録するまでの待ち時間(秒、累積ではなく各回の間隔)。
 # 自由時間開始の1〜4分後に画面がつく事例で、通電時の自動オンか手動操作かを
 # ログの時刻と電力で切り分けられるようにする。
@@ -371,8 +409,8 @@ def trigger_tv_unlock(context: str) -> None:
     (本関数自体は未設定時のガードを持たない、切り出し前の挙動を踏襲)。
     `context`はログ出力にのみ使う識別用の文字列(例: "quest_id=101")。
     """
-    if is_tv_blocked_now():
-        logger.info(f"📺 TV Unlock skipped (休日のテレビ禁止時間帯): {context}")
+    if is_night() or is_tv_blocked_now():
+        logger.info(f"📺 TV Unlock skipped (夜、または休日のテレビ禁止時間帯): {context}")
         return
 
     def unlock_task():
