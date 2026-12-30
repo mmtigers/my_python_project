@@ -1,11 +1,10 @@
-// すごろくの絵(文字が読めない子用)。../art/ に「ステップの key.webp」を置くだけで使われる。
+// すごろくの絵(文字が読めない子用)。絵の置き場所は ../routineArt.ts を参照。
 import React from 'react';
-
-const ART = import.meta.glob<string>('../art/*.webp', { eager: true, query: '?url', import: 'default' });
+import { getStepArt } from '../routineArt';
 
 /** ステップの絵。まわりの枠いっぱいに広がる。絵の無い(あとから増えた)ステップは星にする。 */
 const StepArt: React.FC<{ name: string }> = ({ name }) => {
-    const src = ART[`../art/${name}.webp`];
+    const src = getStepArt(name);
     if (src) return <img src={src} alt="" draggable={false} className="block h-full w-full object-cover" />;
     return (
         <svg aria-hidden="true" viewBox="0 0 200 200" className="block h-full w-full">

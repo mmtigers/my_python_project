@@ -239,6 +239,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                         compact
                         isAdult={isParentUser(user)}
                         road={isRoadUser(user)}
+                        artOwner={user.user_id}
                     />
                 ))}
 
