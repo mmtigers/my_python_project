@@ -47,7 +47,7 @@
 
 ### `isRoadUser`
 
-* **役割**: 昼のすごろくを「道のりと、いまやること1つ」で見せる人か（`son` だけ）。
+* **役割**: 昼のすごろくを「道のりと、いまやること1つ」で見せる人か（`son`・`dad`・`mom`）。
 * 根拠: `export const isRoadUser =` (行番号: 13 / 抜粋: "export const isRoadUser =")
 * **引数/リクエスト**: `user_id` を持つオブジェクト
 * 根拠: `export const isRoadUser =` (行番号: 13 / 抜粋: "export const isRoadUser =")

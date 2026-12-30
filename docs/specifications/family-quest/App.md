@@ -350,9 +350,9 @@
 * 涼花の夕方の自由時間中は、バナーの代わりに `PictureRoutine` の道のりを出す。
 * 根拠: `{isPictureUser(currentUser) && freeTimeRoutineKey === 'pm' ? (` (行番号: 664 / 抜粋: "{isPictureUser(currentUser) && freeTimeRoutineKey === 'pm' ? (")
 
-### 追加・変更（2026-12-30: 智矢の昼の画面）
+### 追加・変更（2026-12-30: 昼の道のりの画面）
 
-* `RoutineFlow` と `RoutineFreeTimeBanner` に `road` を渡し、智矢の昼だけ道のりの表示にする。
+* `RoutineFlow` と `RoutineFreeTimeBanner` に `road` を渡し、智矢とパパ・ママの昼だけ道のりの表示にする。
 * 根拠: `road={isRoadUser(currentUser)}` (行番号: 650 / 抜粋: "road={isRoadUser(currentUser)}")
 
 ## 5. 処理フロー図

@@ -176,6 +176,7 @@ const RoutineRoad: React.FC<{
                 <div className={`text-center text-white ${compact ? 'mt-2' : 'mt-5'}`}>
                     <StepIcon iconKey={current.icon_key} className={`mx-auto text-yellow-400 ${compact ? 'h-9 w-9' : 'h-[72px] w-[72px]'}`} />
                     <div className={`font-black ${compact ? 'text-base' : 'mt-1 text-2xl'}`}>{current.label}</div>
+                    <div className="mt-1 flex justify-center empty:hidden"><RoutineStepRewardChip flowKey="pm" step={current} /></div>
                     {current.is_checkpoint ? (
                         flow.checkpoint_time && <div className={`text-purple-200 ${compact ? 'text-xs' : 'text-base'}`}>{flow.checkpoint_time} まで</div>
                     ) : (
