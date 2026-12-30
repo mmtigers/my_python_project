@@ -992,6 +992,13 @@ except ValueError as e:
     YOUTUBE_NAP_BLOCK_START = _time_of_day(0, 0)
     YOUTUBE_NAP_BLOCK_END = _time_of_day(0, 0)
 
+# 「はぐるまで あそぶ」(family-quest/public/gear/)を1日に遊べる合計時間(秒)。
+# 平日5分・土日15分(要件確認済み、2026-12-30)。土日の判定は、お昼寝ブロックなど
+# ほかの休日ルールと同じ core.jp_holidays.is_offday(土日・祝日・家の休み)に揃える。
+# 遊べる時間帯はYouTube系ごほうび券と同じ(services/quest/gear_service.py)。
+GEAR_DAILY_LIMIT_SECONDS_WEEKDAY: int = 5 * 60
+GEAR_DAILY_LIMIT_SECONDS_OFFDAY: int = 15 * 60
+
 # ==========================================
 # 15. 週次レポート設定
 # ==========================================

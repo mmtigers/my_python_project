@@ -13,9 +13,10 @@ from models.quest import (
     SyncResponse, CompleteResponse, CancelResponse, PurchaseResponse, UseItemResponse,
     QuestAction, ApproveAction, HistoryAction, RewardAction,
     UpdateUserAction, SoundTestRequest, UseItemAction, ResetUserAction, ResetUserResponse,
-    SyncMasterAction, GameDataResponse
+    SyncMasterAction, GameDataResponse, GearStateResponse
 )
 from services import switchbot_service
+from services.quest.gear_service import get_gear_state
 from services.quest_service import (
     game_system, quest_service, approval_service, shop_service, user_service, inventory_service,
     ImageTooLargeError, InvalidImageError,
@@ -136,6 +137,11 @@ def get_inventory(user_id: str):
 def get_tv_block():
     """休日のテレビおやすみ時間帯の状態(全員共通)。画面上部の常時表示用。平日・ロック無し環境はnull。"""
     return switchbot_service.get_tv_block_state()
+
+@router.get("/gear/{user_id}", response_model=GearStateResponse)
+def get_gear(user_id: str):
+    """「はぐるまで あそぶ」を今遊べるかと、今日の持ち時間。読み取り専用。"""
+    return get_gear_state(user_id)
 
 @router.post("/inventory/use", response_model=UseItemResponse)
 def use_item(action: UseItemAction):

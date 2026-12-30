@@ -1,0 +1,62 @@
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { User } from '@/types';
+import type { GearState } from '@/lib/gameDataSchema';
+
+const mocks = vi.hoisted(() => ({ gear: null as unknown }));
+vi.mock('@/hooks/useGearState', () => ({ useGearState: () => mocks.gear }));
+
+import GearOverlay from './GearOverlay';
+
+const SON = { user_id: 'son', name: 'son', role: 'role_child', level: 1, exp: 0, gold: 0 } as User;
+const OPEN: GearState = { date: '2026-11-10', can_play: true, nap_block_ends_at: null, daily_limit_seconds: 300 };
+const frame = () => screen.getByTitle('ぐるぐるギア') as HTMLIFrameElement;
+const post = (init: MessageEventInit) => act(() => { window.dispatchEvent(new MessageEvent('message', init)); });
+
+beforeEach(() => { mocks.gear = OPEN; });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe('GearOverlay', () => {
+    it('設定を name で渡し、日付が変わっても遊びの途中では作り直さない', () => {
+        const props = { user: SON, onClose: vi.fn(), onTimeUp: vi.fn() };
+        const { rerender } = render(<GearOverlay {...props} />);
+        expect(JSON.parse(frame().name)).toEqual({ u: 'son', day: '2026-11-10', limit: 300 });
+        // クエリ付きURLだと Service Worker が本体の index.html を返してしまう
+        expect(frame().getAttribute('src')).not.toContain('?');
+
+        const before = frame();
+        mocks.gear = { ...OPEN, date: '2026-11-11', daily_limit_seconds: 900 };
+        rerender(<GearOverlay {...props} />);
+        expect(frame()).toBe(before);
+        expect(JSON.parse(frame().name).day).toBe('2026-11-10');
+    });
+
+    it('歯車アプリからの「とじて」だけで閉じる', () => {
+        const onClose = vi.fn();
+        render(<GearOverlay user={SON} onClose={onClose} onTimeUp={vi.fn()} />);
+        const data = { gear: 1, t: 'close' };
+        const source = frame().contentWindow;
+        post({ data, origin: 'https://example.com', source });
+        post({ data, origin: window.location.origin, source: window });
+        post({ data: 'close', origin: window.location.origin, source });
+        expect(onClose).not.toHaveBeenCalled();
+        post({ data, origin: window.location.origin, source });
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('遊べる時間帯が終わったら、保存を頼んでから閉じる', () => {
+        vi.useFakeTimers();
+        const onClose = vi.fn();
+        const onTimeUp = vi.fn();
+        const { rerender } = render(<GearOverlay user={SON} onClose={onClose} onTimeUp={onTimeUp} />);
+        const send = vi.spyOn(frame().contentWindow!, 'postMessage').mockImplementation(() => {});
+
+        mocks.gear = { ...OPEN, can_play: false };
+        rerender(<GearOverlay user={SON} onClose={onClose} onTimeUp={onTimeUp} />);
+        expect(onTimeUp).toHaveBeenCalledTimes(1);
+        expect(send).toHaveBeenCalledWith({ gear: 1, t: 'save' }, window.location.origin);
+        expect(onClose).not.toHaveBeenCalled();
+        act(() => { vi.advanceTimersByTime(1000); });
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+});

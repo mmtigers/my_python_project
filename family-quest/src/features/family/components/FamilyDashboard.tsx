@@ -13,7 +13,8 @@ import { getQuestLockState } from '../../quest/hooks/useQuestStatus';
 import { isQuestVisibleToUser } from '@/lib/questTargeting';
 import { useRoutineData } from '@/hooks/useRoutineData';
 import RoutineFlow, { RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
-import { selectRoutineFlow } from '@/lib/routineDataSchema';
+import GearLauncher from '../../gear/components/GearLauncher';
+import { isHomeworkPending, selectRoutineFlow } from '@/lib/routineDataSchema';
 import { useSound } from '@/hooks/useSound';
 import { useToast } from '@/context/useToast';
 import { useQuestActivity } from '../../quest/context/useQuestActivity';
@@ -35,6 +36,7 @@ interface FamilyDashboardProps {
     // 型と引数だけを持たされていた。
     isApprovingAll?: boolean;
     onAvatarClick: (user: User) => void;
+    onOpenGear: (user: User) => void;
 }
 
 // 横画面(Echo Show 15等の常設デバイス)用メインレイアウト。
@@ -44,7 +46,7 @@ interface FamilyDashboardProps {
 const FamilyDashboard: React.FC<FamilyDashboardProps> = ({
     users, quests, completedQuests, pendingQuests, rewards,
     onQuestClick, onBuyReward, onApprove, onReject, onApproveAll,
-    isApprovingAll, onAvatarClick,
+    isApprovingAll, onAvatarClick, onOpenGear,
 }) => {
     const { iconFirstUserIds, userThemeColors } = useSettings();
     const { busyHistoryIds } = useQuestActivity();
@@ -104,6 +106,7 @@ const FamilyDashboard: React.FC<FamilyDashboardProps> = ({
                         onQuestClick={(q) => onQuestClick(user, q)}
                         onBuyReward={(r) => onBuyReward(user, r)}
                         onAvatarClick={() => onAvatarClick(user)}
+                        onOpenGear={onOpenGear}
                     />
                 ))}
             </div>
@@ -125,11 +128,12 @@ interface FamilyPanelProps {
     onQuestClick: (quest: Quest) => void;
     onBuyReward: (reward: Reward) => void;
     onAvatarClick: () => void;
+    onOpenGear: (user: User) => void;
 }
 
 const FamilyPanel: React.FC<FamilyPanelProps> = ({
     user, quests, completedQuests, pendingQuests, rewards, iconFirst, isActive, themeColorKey, isIdle,
-    onInteract, onQuestClick, onBuyReward, onAvatarClick,
+    onInteract, onQuestClick, onBuyReward, onAvatarClick, onOpenGear,
 }) => {
     const [tab, setTab] = useState<'quest' | 'shop' | 'inventory'>('quest');
     // #659: 表示に使うだけの横断的な状態は Context から直接読む(素通しの props を廃止)。
@@ -224,6 +228,17 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                         compact
                         isAdult={isParentUser(user)}
                     />
+                )}
+
+                {tab === 'quest' && (
+                    <div className={`empty:hidden ${activeRoutineKey ? 'mt-2' : 'mb-2'}`}>
+                        <GearLauncher
+                            user={user}
+                            onOpen={onOpenGear}
+                            homeworkPending={isHomeworkPending(routineFlows?.pm)}
+                            compact
+                        />
+                    </div>
                 )}
 
                 {tab === 'quest' && !activeRoutineKey && (

@@ -44,6 +44,11 @@
 * `TV_BLOCK_POLL_INTERVAL_MS`（30000ms）を追加。画面上部のテレビおやすみ帯のポーリング間隔で、禁止開始までの秒数はローカルでカウントダウンするためサーバーとの再同期のみの間隔。
 * 根拠: `export const TV_BLOCK_POLL_INTERVAL_MS = 30000;` (行番号: 28 / 抜粋: "export const TV_BLOCK_POLL_INTERVAL_MS = 30000;")
 
+### 追加・変更（2026-12-30: はぐるまで あそぶ）
+
+* 歯車の可否のポーリング間隔 `GEAR_POLL_INTERVAL_MS`（15000ms）を追加。
+* 根拠: `export const GEAR_POLL_INTERVAL_MS = 15000;` (行番号: 34 / 抜粋: "export const GEAR_POLL_INTERVAL_MS = 15000;")
+
 ## 5. 処理フロー図
 
 ロジックを持たない定数モジュールのため、処理フローは無い。

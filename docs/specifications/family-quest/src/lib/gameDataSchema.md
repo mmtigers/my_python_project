@@ -131,6 +131,14 @@
 * `chronicleItemSchema` に `detail: z.string().optional()` を追加(バックエンドが `type='routine'` の要素にのみ返す `detail` キーに対応)。
 * 根拠: `detail: z.string().optional(),` (行番号: 135 / 抜粋: "detail: z.string().optional(),")
 
+### 追加・変更（2026-12-30: はぐるまで あそぶ）
+
+* `GET /api/quest/gear/{user_id}` 用の `gearStateSchema` を追加。
+* 根拠: `export const gearStateSchema = z.object({` (行番号: 179 / 抜粋: "export const gearStateSchema = z.object({")
+
+* 対応する型 `GearState` を export する。
+* 根拠: `export type GearState = z.infer<typeof gearStateSchema>;` (行番号: 188 / 抜粋: "export type GearState = z.infer<typeof gearStateSchema>;")
+
 ## 5. 処理フロー図
 
 以下は`gameDataResponseSchema`のオブジェクト構成（どのサブスキーマがどのフィールドに対応するか）を示す図です。本ファイル自体は宣言のみで実行時の分岐ロジックを持たないため、他の仕様書のような条件分岐フローではなく、スキーマの合成構造を示します。

@@ -569,6 +569,11 @@
 
 ---
 
+### 追加・変更（2026-12-30: はぐるまで あそぶ）
+
+* `GET /api/quest/gear/{user_id}` のレスポンス `GearStateResponse`（`date`・`can_play`・`nap_block_ends_at`・`daily_limit_seconds`）を追加。
+* 根拠: `class GearStateResponse(BaseModel):` (行番号: 305 / 抜粋: "class GearStateResponse(BaseModel):")
+
 ## 5. 処理フロー図
 
 ※本ファイルはクラスの宣言のみで実行されるロジックを持たないため、モデル定義がロードされる静的なフローを示します。
