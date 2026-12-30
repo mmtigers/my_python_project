@@ -28,7 +28,9 @@ from services.quest.user_service import UserService
 WEEKDAY_ONLY_DAYS = frozenset({0, 1, 2, 3, 4})
 
 
-def matches_day_of_week(today_date: datetime.date, days_list: list[int]) -> bool:
+def matches_day_of_week(
+    today_date: datetime.date, days_list: list[int], user_id: str | None = None
+) -> bool:
     """quest_master.day_of_week の曜日指定が今日に合致するかを返す。
 
     祝日(国民の祝日・振替休日・config.EXTRA_HOLIDAY_DATES の「家の休み」)は
@@ -45,11 +47,13 @@ def matches_day_of_week(today_date: datetime.date, days_list: list[int]) -> bool
        「朝の会 開催」「洗車」「パパのお手伝い」等の休日向けクエストが該当する。
        日曜だけ(例: 習い事の連絡帳記入)のように片方だけの指定は、その曜日に
        実際に予定が紐づいているものなので祝日には広げない。
+
+    休日は `user_id` の人にとっての休日で判定する(渡さなければ家族共通の休日)。
     """
     days = set(days_list)
     if today_date.weekday() in days:
-        return not (days == WEEKDAY_ONLY_DAYS and is_offday(today_date))
-    return WEEKEND_DAYS <= days and is_offday(today_date)
+        return not (days == WEEKDAY_ONLY_DAYS and is_offday(today_date, user_id))
+    return WEEKEND_DAYS <= days and is_offday(today_date, user_id)
 
 
 class QuestService:
@@ -457,7 +461,8 @@ class QuestService:
 
         if quest['day_of_week']:
             days_list = [int(d) for d in quest['day_of_week'].split(',')]
-            if not matches_day_of_week(today_date, days_list):
+            # 対象が1人のクエストは、その人にとっての休日で判定する('all' 等は家族共通の休日になる)
+            if not matches_day_of_week(today_date, days_list, dict(quest).get('target_user')):
                 return False
 
         # 'offday_run'(土日の宿題): 休日、または翌日が休日の登校日(金曜・祝前日)だけ出す。

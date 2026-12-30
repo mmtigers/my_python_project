@@ -152,27 +152,27 @@
 ### `is_offday`
 
 * **役割**: ファミクエ上の「休日」か(土日 / 国民の祝日 / 家の休み)を返す、本モジュールの中心的な公開API。docstringに「すごろくのスキップ・チェックポイント時刻、デイリークエストの曜日判定、YouTubeごほうび券の日次上限は、いずれもこの1つの判定を共有する」と明記されている。土日であれば即`True`、そうでなければ`get_holiday_name`が`None`でないかで判定する。
-* 根拠: [関数定義] (行番号: 166 / 抜粋: "def is_offday(value: DateLike) -> bool:")、[判定] (行番号: 172〜175 / 抜粋: "if target.weekday() in WEEKEND_DAYS:\n        return True\n    return get_holiday_name(target) is not None")
+* 根拠: [関数定義] (行番号: 166 / 抜粋: "def is_offday(value: DateLike, user_id: str | None = None) -> bool:")、[判定] (行番号: 175〜178 / 抜粋: "if target.weekday() in WEEKEND_DAYS:\n        return True\n    return get_holiday_name(target) is not None")
 * **引数/リクエスト**: `value: DateLike`
-* 根拠: [関数シグネチャ] (行番号: 166 / 抜粋: "def is_offday(value: DateLike) -> bool:")
+* 根拠: [関数シグネチャ] (行番号: 166 / 抜粋: "def is_offday(value: DateLike, user_id: str | None = None) -> bool:")
 * **戻り値/レスポンス**: `bool`
-* 根拠: [戻り値] (行番号: 173〜175 / 抜粋: "        return True\n    return get_holiday_name(target) is not None")
+* 根拠: [戻り値] (行番号: 176〜178 / 抜粋: "        return True\n    return get_holiday_name(target) is not None")
 * **副作用**: なし
 * **エラーハンドリング**: なし
 
 ### `get_offday_reason`
 
 * **役割**: 休日である理由の表示名("土曜"/"日曜"/祝日名/"家の休み")を返す。docstringに「祝日が土日と重なっている場合は祝日名を優先する(表示・ログ用)」と明記されており、実装も`get_holiday_name`を先に評価する。平日なら`None`。
-* 根拠: [関数定義] (行番号: 184 / 抜粋: "def get_offday_reason(value: DateLike) -> str | None:")、[判定] (行番号: 183〜190 / 抜粋: "name = get_holiday_name(target)\n    if name:\n        return name")
+* 根拠: [関数定義] (行番号: 189 / 抜粋: "def get_offday_reason(value: DateLike) -> str | None:")、[判定] (行番号: 188〜195 / 抜粋: "name = get_holiday_name(target)\n    if name:\n        return name")
 * **引数/リクエスト**: `value: DateLike`
-* 根拠: [関数シグネチャ] (行番号: 184 / 抜粋: "def get_offday_reason(value: DateLike) -> str | None:")
+* 根拠: [関数シグネチャ] (行番号: 189 / 抜粋: "def get_offday_reason(value: DateLike) -> str | None:")
 * **戻り値/レスポンス**: `str | None`
 * 根拠: [戻り値] (行番号: 185〜190 / 抜粋: '        return name\n    if target.weekday() == 5:\n        return "土曜"')
 
 ### `offday_run_anchor`（宿題の繰り越しで新規追加）
 
 * **役割**: 「休日区間に入る前の登校日」を起点日として返す。今日が休日なら遡って最初の登校日（金曜→土日なら金曜、月曜祝日の3連休なら金曜）、今日が登校日ならその日自身を返す。遡りは`OFFDAY_RUN_MAX_LOOKBACK_DAYS`（7日）で打ち切り、その場合は打ち切り日を返す（年末年始のように`EXTRA_HOLIDAY_DATES`で長い休みを設定しても起点が際限なく過去へ延びないための歯止め）。`reset_period='offday_run'`の完了判定（`QuestService.is_within_reset_period`）が使う。
-* 根拠: `def offday_run_anchor(value: DateLike) -> datetime.date:` (行番号: 206)
+* 根拠: `def offday_run_anchor(value: DateLike) -> datetime.date:` (行番号: 211)
 * **引数/リクエスト**: `value: DateLike`
 * **戻り値/レスポンス**: `datetime.date`
 
@@ -279,7 +279,9 @@ graph LR
 ### 追加・変更（2026-12-30: 長期休みの宿題を毎日出す）
 
 * `is_school_break(value)` を追加。学校の長期休み（`config.SCHOOL_BREAK_PERIODS`）の期間中かを返す。期間内の土日・祝日も含む。
-* 根拠: `def is_school_break(value: DateLike) -> bool:` (行番号: 178 / 抜粋: "def is_school_break(value: DateLike) -> bool:")
+* 根拠: `def is_school_break(value: DateLike) -> bool:` (行番号: 183 / 抜粋: "def is_school_break(value: DateLike) -> bool:")
+* `is_offday(value, user_id=None)` に任意の `user_id` を追加（2026-12-30）。`config.SCHOOL_BREAK_WORKING_USER_IDS`（パパ）は、学校の長期休みの間は土日と国民の祝日だけが休日になる。渡さなければ従来どおり家族共通の休日を返す。
+* 根拠: 長期休みの分岐 (行番号: 178 / 抜粋: "    if user_id in config.SCHOOL_BREAK_WORKING_USER_IDS and is_school_break(target):")
 
 ## 10. 自己検証結果
 

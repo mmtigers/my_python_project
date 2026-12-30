@@ -378,12 +378,14 @@
 
 ### `get_effective_checkpoint_time`（土日対応で新規追加）
 
+* **（2026-12-30で変更）** 任意の第3引数`user_id`を受け取り、その人にとっての休日(`is_offday(now, user_id)`)で判定する。
+
 * **役割**: **（祝日対応で変更）** 渡された`step`について、`now`が休日(`core.jp_holidays.is_offday`が`True`。土日・国民の祝日・家の休み)かつ`step['weekend_checkpoint_time']`が真値であればその値を、そうでなければ`step['checkpoint_time']`をそのまま返す。以前の判定は`now.weekday() in WEEKEND_DAYS`で、祝日には休日用の締切(朝12:00)が適用されなかった。`services/routine_service.py`側は、チェックポイントの締切判定([routine_service.md](./routine_service.md)の`_apply_forced_transition`)とレスポンス表示用の`checkpoint_time`算出([routine_service.md](./routine_service.md)の`_serialize_flow`)の両方でこの関数を経由するようになった(以前はどちらも`step['checkpoint_time']`を直接参照していた)。**（智矢の金曜締切で追加）** 平日(`is_offday`が`False`)で`checkpoint_time`を持つステップは、任意フィールド`weekday_checkpoint_overrides`(曜日→'HH:MM')に`now.weekday()`のエントリがあればその時刻を返す。休日は従来どおり`weekend_checkpoint_time`が優先され、この上書きは見ない(金曜が祝日なら18:00)。表示・強制遷移・TV解錠・YouTube券の自由時間判定はすべてこの関数を経由するため、上書きは全経路に一貫して効く。
-* 根拠: [関数定義] (行番号: 399-415 / 抜粋: "def get_effective_checkpoint_time(step: RoutineStep, now: datetime.datetime) -> Optional[str]:")、[判定] (行番号: 407-414 / 抜粋: "    if is_offday(now):\n        if step['weekend_checkpoint_time']:\n            return step['weekend_checkpoint_time']\n        return step['checkpoint_time']\n    if step['checkpoint_time']:\n        override = step.get('weekday_checkpoint_overrides', {}).get(now.weekday())\n        if override:\n            return override")
+* 根拠: [関数定義] (行番号: 399-415 / 抜粋: "def get_effective_checkpoint_time(")、[判定] (行番号: 407-414 / 抜粋: "    if is_offday(now):\n        if step['weekend_checkpoint_time']:\n            return step['weekend_checkpoint_time']\n        return step['checkpoint_time']\n    if step['checkpoint_time']:\n        override = step.get('weekday_checkpoint_overrides', {}).get(now.weekday())\n        if override:\n            return override")
 
 
 * **引数/リクエスト**: `step: RoutineStep`, `now: datetime.datetime`
-* 根拠: [関数定義] (行番号: 399 / 抜粋: "def get_effective_checkpoint_time(step: RoutineStep, now: datetime.datetime) -> Optional[str]:")
+* 根拠: [関数定義] (行番号: 399 / 抜粋: "def get_effective_checkpoint_time(")
 
 
 * **戻り値/レスポンス**: `Optional[str]` — 実際に使うべき締切時刻('HH:MM'形式)、チェックポイントでないステップ(`checkpoint_time`も`weekend_checkpoint_time`も`None`)の場合は`None`

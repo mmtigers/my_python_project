@@ -15,6 +15,7 @@ import datetime
 import config
 import pytest
 from core.database import get_db_cursor
+from services.quest.quest_service import matches_day_of_week
 from services.routine_service import routine_service
 
 JST = datetime.timezone(datetime.timedelta(hours=9), 'JST')
@@ -253,6 +254,62 @@ class TestDadHolidayFlow:
         with pytest.raises(HTTPException) as exc_info:
             routine_service.complete_step('dad', 'pm', 'work', now=_at(HOLIDAY_MONDAY, 14, 0))
         assert exc_info.value.status_code == 409
+
+
+class TestDadWorksDuringSchoolBreak:
+    """学校の長期休みの間も、パパだけは平日扱い(土日・祝日は休み)。"""
+
+    BREAK_MONDAY = datetime.date(2027, 1, 4)
+    NEW_YEAR = datetime.date(2027, 1, 1)
+    BREAK_SATURDAY = datetime.date(2027, 1, 2)
+
+    @pytest.fixture(autouse=True)
+    def _break(self, monkeypatch):
+        days = frozenset(datetime.date(2026, 12, 30) + datetime.timedelta(days=i) for i in range(9))
+        monkeypatch.setattr(config, 'SCHOOL_BREAK_PERIODS', ((min(days), max(days)),))
+        monkeypatch.setattr(config, 'EXTRA_HOLIDAY_DATES', days)
+
+    def test_dad_gets_the_weekday_flow_and_the_reward(self, isolated_db):
+        _seed_user(user_id='dad', role='role_adult')
+        am = routine_service.get_today_state('dad', now=_at(self.BREAK_MONDAY, 6, 0))
+        assert am['flows']['am']['checkpoint_time'] == '07:50'
+        state = routine_service.get_today_state('dad', now=_at(self.BREAK_MONDAY, 14, 0))
+        assert state['flows']['pm']['checkpoint_time'] == '17:30'
+        assert _statuses(state, 'pm')['work'] == 'current'
+        assert _statuses(state, 'pm')['kitchen_reset'] == 'done'
+        done = routine_service.complete_step('dad', 'pm', 'work', now=_at(self.BREAK_MONDAY, 14, 1))
+        assert done['granted_gold'] == 100
+
+    @pytest.mark.parametrize('day', [NEW_YEAR, BREAK_SATURDAY])
+    def test_dad_is_off_on_holidays_and_weekends(self, isolated_db, day):
+        _seed_user(user_id='dad', role='role_adult')
+        state = routine_service.get_today_state('dad', now=_at(day, 14, 0))
+        assert state['flows']['pm']['checkpoint_time'] == '18:00'
+        assert _statuses(state, 'pm')['kitchen_reset'] == 'current'
+
+    @pytest.mark.parametrize('user_id, role', [('mom', 'role_adult'), ('son', 'role_child')])
+    def test_the_rest_of_the_family_stays_off(self, isolated_db, user_id, role):
+        _seed_user(user_id=user_id, role=role)
+        state = routine_service.get_today_state(user_id, now=_at(self.BREAK_MONDAY, 14, 0))
+        assert state['flows']['pm']['checkpoint_time'] == '18:00'
+        assert _statuses(state, 'pm')['handwash'] == 'done'
+
+    def test_deadline_job_uses_each_persons_own_time(self, isolated_db):
+        """17:31の締切処理は、パパだけ寝る準備へ進める(ママは18時まで)。"""
+        _seed_user(user_id='dad', role='role_adult')
+        _seed_user(user_id='mom', role='role_adult')
+        now = _at(self.BREAK_MONDAY, 17, 31)
+        routine_service.process_deadlines(now)
+        assert _statuses(routine_service.get_today_state('dad', now=now), 'pm')['work'] == 'remind'
+        assert _statuses(routine_service.get_today_state('mom', now=now), 'pm')['snack'] == 'current'
+
+    def test_quests_follow_the_target_persons_own_offday(self):
+        weekday, weekend = [0, 1, 2, 3, 4], [5, 6]
+        assert matches_day_of_week(self.BREAK_MONDAY, weekday, 'dad') is True
+        assert matches_day_of_week(self.BREAK_MONDAY, weekend, 'dad') is False
+        for target in ('son', 'mom', 'all', None):
+            assert matches_day_of_week(self.BREAK_MONDAY, weekday, target) is False
+            assert matches_day_of_week(self.BREAK_MONDAY, weekend, target) is True
 
 
 class TestExtraHolidayDatesAffectRoutine:
