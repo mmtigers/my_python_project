@@ -8,6 +8,7 @@ vi.mock('@/hooks/useGearState', () => ({ useGearState: () => mocks.gear }));
 vi.mock('@/lib/apiClient', () => ({ apiClient: { drawSpecialGear: mocks.draw } }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: mocks.invalidate }) }));
 
+import { requestReload } from '@/lib/updateReload';
 import GearOverlay from './GearOverlay';
 
 const SON = { user_id: 'son', name: 'son', role: 'role_child', level: 1, exp: 0, gold: 0 } as User;
@@ -86,6 +87,36 @@ describe('GearOverlay', () => {
         spy.mockRestore();
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(onLoadError).toHaveBeenCalledTimes(1);
+    });
+
+    it('読み込みが終わらないときも、開き直してから閉じる', () => {
+        vi.useFakeTimers();
+        const onClose = vi.fn();
+        const onLoadError = vi.fn();
+        render(<GearOverlay user={SON} onClose={onClose} onLoadError={onLoadError} onTimeUp={vi.fn()} />);
+        act(() => { vi.advanceTimersByTime(15000); });
+        expect(frame().getAttribute('src')).toContain('/quest_static/');
+        expect(onClose).not.toHaveBeenCalled();
+        act(() => { vi.advanceTimersByTime(15000); });
+        expect(onLoadError).toHaveBeenCalledTimes(1);
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('開けたあとは、時間がたっても閉じず、更新の読み直しは閉じるまで待つ', () => {
+        vi.useFakeTimers();
+        const onClose = vi.fn();
+        const reload = vi.fn();
+        const { unmount } = render(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
+        const content = document.implementation.createHTMLDocument();
+        content.body.innerHTML = '<button id="bk"></button>';
+        vi.spyOn(frame(), 'contentDocument', 'get').mockImplementation(() => content);
+        fireEvent.load(frame());
+        requestReload(reload);
+        act(() => { vi.advanceTimersByTime(60000); });
+        expect(onClose).not.toHaveBeenCalled();
+        expect(reload).not.toHaveBeenCalled();
+        unmount();
+        expect(reload).toHaveBeenCalledTimes(1);
     });
 
     it('とくべつガチャを引き、結果(だめなら null)を歯車アプリへ返す', async () => {

@@ -9,6 +9,7 @@ import { SettingsProvider } from './context/SettingsContext'
 import { ToastProvider } from './context/ToastContext'
 import ChunkErrorBoundary from './components/ui/ChunkErrorBoundary'
 import { isCameraRoute } from './lib/routing'
+import { requestReload } from './lib/updateReload'
 import { isOutsideServiceWorkerScope, createUpdateChecker } from './lib/outOfScopeReload'
 
 // CameraDashboard(hls.js含む)は /camera 専用でFamily Quest本体とは同時に使われないため、
@@ -24,6 +25,7 @@ const CameraDashboard = lazy(() => import('./features/camera/components/CameraDa
 // - 1時間ごとに registration.update() で新しい SW を明示的に取りに行く
 // - 新しい SW が有効化(skipWaiting + clientsClaim)された時点(controllerchange)で
 //   ページを自動で再読み込みし、新しい index.html/チャンク一式に切り替える
+//   (遊んでいる途中などは終わるまで待つ。lib/updateReload.ts)
 const SW_UPDATE_INTERVAL_MS = 60 * 60 * 1000;
 
 if ('serviceWorker' in navigator) {
@@ -36,12 +38,14 @@ if ('serviceWorker' in navigator) {
       hadController = true;
       return;
     }
-    window.location.reload();
+    requestReload();
   });
 }
 
 registerSW({
   immediate: true,
+  // 指定しないと、プラグインが自分で location.reload() を呼び、遊んでいる途中でも画面が閉じてしまう。
+  onNeedReload: () => requestReload(),
   onRegisteredSW(_swUrl, registration) {
     if (!registration) return;
     window.setInterval(() => {

@@ -99,6 +99,14 @@ def test_unknown_spa_route_falls_back_to_index_html(spa_client):
     assert "Quest App" in res.text
 
 
+@pytest.mark.parametrize("path", ["/quest/assets/index-old.js", "/quest/new-play/index.html", "/camera/assets/x.css"])
+def test_missing_file_is_404_instead_of_index_html(spa_client, path):
+    """本体のHTMLを200で返すと、Service Worker が壊れた控えを保存し、白い画面のまま直らなくなるため。"""
+    res = spa_client.get(path)
+    assert res.status_code == 404
+    assert res.headers["cache-control"] == "no-store"
+
+
 def test_routes_are_not_registered_when_quest_dist_dir_missing(tmp_path, monkeypatch):
     """QUEST_DIST_DIRが存在しない場合はSPAルート自体が登録されず404になること"""
     monkeypatch.setenv("QUEST_DIST_DIR", str(tmp_path / "does_not_exist"))
