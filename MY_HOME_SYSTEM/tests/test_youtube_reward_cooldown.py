@@ -131,6 +131,9 @@ def _youtube_reward_ids(monkeypatch):
     # 実行した時刻(例: CIが13:30〜15:00 JSTに走った場合)でこのファイルの全テストが
     # 落ちないよう無効化する。お昼寝そのものの検証は別ファイルで行っている。
     monkeypatch.setattr(inventory_service, "_is_within_youtube_nap_block", lambda *a, **k: False)
+    # テレビおやすみ(20:00〜等)も同じく壁時計判定で、19:30〜 JST に走ると30分券の
+    # テストが落ちる。こちらの検証は test_youtube_tv_block_gate.py が受け持つ。
+    monkeypatch.setattr(inventory_service, "_check_tv_block_for_ticket", lambda *a, **k: None)
 
 
 def test_second_youtube_ticket_is_blocked_within_cooldown(isolated_db):
