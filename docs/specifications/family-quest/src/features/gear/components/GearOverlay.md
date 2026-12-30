@@ -15,7 +15,7 @@
 ## 2. ファイルの概要
 
 * 遊びのアプリ（歯車は `public/gear/index.html`、涼花のぬいぐるみは `public/nui/index.html`）を全画面の iframe で開く。
-* 根拠: ` * 遊びのアプリ(歯車は public/gear/、ぬいぐるみは public/nui/)を全画面の iframe で開く。` (行番号: 25 / 抜粋: " * 遊びのアプリ(歯車は public/gear/、ぬいぐるみは public/nui/)を全画面の iframe で開く。")
+* 根拠: ` * 遊びのアプリ(歯車は public/gear/、ぬいぐるみは public/nui/)を全画面の iframe で開く。` (行番号: 28 / 抜粋: " * 遊びのアプリ(歯車は public/gear/、ぬいぐるみは public/nui/)を全画面の iframe で開く。")
 
 ## 3. 外部依存関係
 
@@ -34,7 +34,7 @@
 
 | 名称 | 理由 | 根拠 |
 | --- | --- | --- |
-| 遊びのアプリ本体 | 別のHTMLファイルのため | 根拠: `const app = getPlayApp(user);` (行番号: 32 / 抜粋: "const app = getPlayApp(user);") |
+| 遊びのアプリ本体 | 別のHTMLファイルのため | 根拠: `const app = getPlayApp(user);` (行番号: 35 / 抜粋: "const app = getPlayApp(user);") |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
@@ -54,15 +54,15 @@
 ### `isGearMessage`
 
 * **役割**: 受け取ったメッセージが歯車アプリの指定の種類かを判定する。
-* 根拠: `const isGearMessage = (data: unknown, type: string): boolean =>` (行番号: 20 / 抜粋: "const isGearMessage = (data: unknown, type: string): boolean =>")
+* 根拠: `const isGearMessage = (data: unknown, type: string): boolean =>` (行番号: 23 / 抜粋: "const isGearMessage = (data: unknown, type: string): boolean =>")
 * **引数/リクエスト**: `data`・`type`
-* 根拠: `const isGearMessage = (data: unknown, type: string): boolean =>` (行番号: 20 / 抜粋: "const isGearMessage = (data: unknown, type: string): boolean =>")
+* 根拠: `const isGearMessage = (data: unknown, type: string): boolean =>` (行番号: 23 / 抜粋: "const isGearMessage = (data: unknown, type: string): boolean =>")
 * **戻り値/レスポンス**: `boolean`
-* 根拠: `const isGearMessage = (data: unknown, type: string): boolean =>` (行番号: 20 / 抜粋: "const isGearMessage = (data: unknown, type: string): boolean =>")
+* 根拠: `const isGearMessage = (data: unknown, type: string): boolean =>` (行番号: 23 / 抜粋: "const isGearMessage = (data: unknown, type: string): boolean =>")
 * **副作用**: なし
-* 根拠: `const isGearMessage = (data: unknown, type: string): boolean =>` (行番号: 20 / 抜粋: "const isGearMessage = (data: unknown, type: string): boolean =>")
+* 根拠: `const isGearMessage = (data: unknown, type: string): boolean =>` (行番号: 23 / 抜粋: "const isGearMessage = (data: unknown, type: string): boolean =>")
 * **エラーハンドリング**: 想定外の形は `false`
-* 根拠: `const isGearMessage = (data: unknown, type: string): boolean =>` (行番号: 20 / 抜粋: "const isGearMessage = (data: unknown, type: string): boolean =>")
+* 根拠: `const isGearMessage = (data: unknown, type: string): boolean =>` (行番号: 23 / 抜粋: "const isGearMessage = (data: unknown, type: string): boolean =>")
 
 ### `GearOverlay`
 
@@ -71,18 +71,22 @@
 * **引数/リクエスト**: `GearOverlayProps`
 * 根拠: `const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) => {` (行番号: 27 / 抜粋: "const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) => {")
 * **戻り値/レスポンス**: 全画面の `dialog`。状態が取れるまでは iframe を出さない
-* 根拠: `{frame !== null && (` (行番号: 90 / 抜粋: "{frame !== null && (")
+* 根拠: `{frame !== null && (` (行番号: 100 / 抜粋: "{frame !== null && (")
 * **副作用**: `message` の購読、とくべつガチャのAPI呼び出し、遊べなくなったときに保存を頼む `postMessage`
-* 根拠: `window.addEventListener('message', handleMessage);` (行番号: 63 / 抜粋: "window.addEventListener('message', handleMessage);")
+* 根拠: `window.addEventListener('message', handleMessage);` (行番号: 68 / 抜粋: "window.addEventListener('message', handleMessage);")
 * **エラーハンドリング**: 同一オリジンかつこの iframe からの合図以外は無視する。保存の返事が来なければ1秒で閉じる。引けなかったときは種類の代わりに `null` を返す
-* 根拠: `if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;` (行番号: 59 / 抜粋: "if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;")
+* 根拠: `if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;` (行番号: 64 / 抜粋: "if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;")
 
 ## 5. 処理フロー図
 
 ```mermaid
 flowchart TD
     A(["GearOverlay"]) --> B["設定を固定して iframe を開く"]
-    B --> C{"閉じるきっかけ"}
+    B --> G{"もどるボタンがある?"}
+    G -- "ある" --> C{"閉じるきっかけ"}
+    G -- "無い(1回目)" --> H["/quest_static/ から直接開き直す"]
+    H --> G
+    G -- "無い(2回目)" --> I(["onLoadError と onClose"])
     C -- "歯車アプリの合図" --> D(["onClose"])
     C -- "遊べなくなった" --> E["onTimeUp と保存の依頼"]
     E --> F(["返事または1秒後に onClose"])
@@ -106,13 +110,13 @@ graph TD
 ## 8. 保守上の注意点
 
 * 設定をURLのクエリで渡さないこと。Service Worker のプリキャッシュに一致せず、本体の画面が返る。
-* 根拠: ` * 設定は iframe の name で渡す。URLのクエリにすると Service Worker のプリキャッシュに` (行番号: 26 / 抜粋: " * 設定は iframe の name で渡す。URLのクエリにすると Service Worker のプリキャッシュに")
+* 根拠: ` * 設定は iframe の name で渡す。URLのクエリにすると Service Worker のプリキャッシュに` (行番号: 29 / 抜粋: " * 設定は iframe の name で渡す。URLのクエリにすると Service Worker のプリキャッシュに")
 * 設定は開いた時点で固定する。途中で変えると iframe が作り直され、遊びが途切れる。
-* 根拠: `// 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。` (行番号: 34 / 抜粋: "// 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。")
+* 根拠: `// 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。` (行番号: 39 / 抜粋: "// 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。")
 * 遊べない時間に開いたとき（ガチャだけ引きに来たとき）は、遊べないことを理由に閉じない。
-* iframe の読み込みが終わった時点で、中身に「もどる」ボタン(`id="bk"`)が無ければ、`onLoadError` を呼んで閉じる。通信エラーの画面には戻る手段が無く、更新直後に古い Service Worker がファミクエ本体を返すと、押しても何も起きないように見えるため。遊びのアプリを増やすときは、もどるボタンの id を `bk` にする。
-* 根拠: `if (!frameRef.current?.contentDocument?.getElementById('bk')) {` (行番号: 70 / 抜粋: "if (!frameRef.current?.contentDocument?.getElementById('bk')) {")
-* 根拠: `const isTimeUp = frame?.canPlay === true && gear?.can_play === false;` (行番号: 47 / 抜粋: "const isTimeUp = frame?.canPlay === true && gear?.can_play === false;")
+* iframe の読み込みが終わった時点で、中身に「もどる」ボタン(`id="bk"`)が無ければ、一度だけ Service Worker のスコープ外の `/quest_static/` から開き直す。更新前の Service Worker が残っていると、入れ替わるまで何度開いてもファミクエ本体が返るため。それでも無ければ `onLoadError` を呼んで閉じる（通信エラーの画面には戻る手段が無いため）。遊びのアプリを増やすときは、もどるボタンの id を `bk` にする。
+* 根拠: `if (frameRef.current?.contentDocument?.getElementById('bk')) return;` (行番号: 76 / 抜粋: "if (frameRef.current?.contentDocument?.getElementById('bk')) return;")、`const DIRECT_BASE_URL = '/quest_static/';` (行番号: 21 / 抜粋: "const DIRECT_BASE_URL = '/quest_static/';")
+* 根拠: `const isTimeUp = frame?.canPlay === true && gear?.can_play === false;` (行番号: 52 / 抜粋: "const isTimeUp = frame?.canPlay === true && gear?.can_play === false;")
 
 ## 9. 不明事項一覧
 

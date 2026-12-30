@@ -40,7 +40,7 @@
 * **（Issue #829で改訂）** `config.DASHBOARD_ENABLED` が真のときだけ `routers/dashboard_router.py` をincludeする。以前はStreamlitダッシュボードを`config.DASHBOARD_INTERNAL_URL`(既定 `http://127.0.0.1:8501`)へリバースプロキシしていたが、Streamlit版は廃止され、`dashboard_router`自身がこのサーバー内でHTMLを直接組み立てて返す(外部プロセスへの中継は無い)。`config.DASHBOARD_BASE_PATH`（既定 `/dashboard`）配下へのマウントである点は変わらない。外部（スマートフォン等）からの到達はCloudflare Accessの保護下にある本サーバー経由へ一本化する構成も変わらず、コメントに **このパスを Cloudflare Access のバイパス対象に設定してはならない** と明記されている。
 * 根拠: [ダッシュボードのinclude] (行番号: 509〜511 / 抜粋: "if config.DASHBOARD_ENABLED:", "    app.include_router(dashboard_router.router, tags=[\"dashboard\"])")
 * **（Issue #829で削除）** 以前は`lifespan`の終了処理で、Streamlit中継用のhttpxコネクションプールを閉じる`dashboard_proxy_service.aclose()`を呼んでいたが、中継自体が無くなったためこの呼び出しも削除された。`dashboard_router`はDB接続等の永続リソースを自前で保持しないため、代替のクリーンアップ処理は無い。
-* 根拠: `app = FastAPI(...)` (行番号: 358 / 抜粋: "app = FastAPI("), `uvicorn.run(...)` (行番号: 732 / 抜粋: "uvicorn.run(app, host="0.0.0.0"")
+* 根拠: `app = FastAPI(...)` (行番号: 358 / 抜粋: "app = FastAPI("), `uvicorn.run(...)` (行番号: 737 / 抜粋: "uvicorn.run(app, host="0.0.0.0"")
 
 ## 3. 外部依存関係
 
@@ -62,7 +62,7 @@
 | `fastapi.staticfiles` | 外部パッケージ | 静的ファイル配信 | 根拠: `[StaticFiles]` (行番号: 16 / 抜粋: "from fastapi.staticfiles import") |
 | `fastapi.responses` | 外部パッケージ | JSON/ファイルレスポンス生成 | 根拠: `[JSONResponse, FileResponse]` (行番号: 17 / 抜粋: "from fastapi.responses import J") |
 | `fastapi.middleware.cors` | 外部パッケージ | CORS処理ミドルウェア | 根拠: `[CORSMiddleware]` (行番号: 18 / 抜粋: "from fastapi.middleware.cors im") |
-| `uvicorn` | 外部パッケージ | ASGIサーバーの起動（トップレベルではなく`_run_uvicorn_server`関数内でのローカルインポート） | 根拠: `[uvicorn]` (行番号: 729 / 抜粋: "import uvicorn") |
+| `uvicorn` | 外部パッケージ | ASGIサーバーの起動（トップレベルではなく`_run_uvicorn_server`関数内でのローカルインポート） | 根拠: `[uvicorn]` (行番号: 734 / 抜粋: "import uvicorn") |
 | `sqlite3` | 標準ライブラリ | 起動時マイグレーション適用のためのDB接続確立 | 根拠: `[sqlite3]` (行番号: 27 / 抜粋: "import sqlite3") |
 | `config` | ローカルモジュール | 設定値(`QUEST_DIST_DIR`, `SQLITE_DB_PATH`等)の取得 | 根拠: `[config]` (行番号: 29 / 抜粋: "import config") |
 | `core.logger.setup_logging` | ローカルモジュール | ロガーの初期化処理 | 根拠: `[setup_logging]` (行番号: 30 / 抜粋: "from core.logger import setup_l") |
@@ -278,19 +278,20 @@
 ### `serve_quest_spa` (エンドポイント: `GET /quest/{full_path:path}`, `GET /camera/{full_path:path}`)
 
 * **役割**: SPA(Single Page Application)向けのリクエストハンドラ。`/quest/*`と`/camera/*`の両方に同一ハンドラが登録されている。指定されたパスのファイルが存在する場合はそれを返し、存在しない場合はフォールバックとして`index.html`を返す。
-* 根拠: `async def serve_quest_spa(full_path: str):` (行番号: 649-664 / 抜粋: "async def serve_quest_spa(full_path: str):")、`@app.get("/quest/{full_path:path}")` / `@app.get("/camera/{full_path:path}")` (行番号: 367-368)
+* 根拠: `async def serve_quest_spa(full_path: str):` (行番号: 653-669 / 抜粋: "async def serve_quest_spa(full_path: str):")、`@app.get("/quest/{full_path:path}")` / `@app.get("/camera/{full_path:path}")` (行番号: 367-368)
 
 
 * **引数/リクエスト**: `full_path: str`
-* 根拠: `async def serve_quest_spa(full_path: str):` (行番号: 649 / 抜粋: "async def serve_quest_spa(full_path: str):")
+* 根拠: `async def serve_quest_spa(full_path: str):` (行番号: 653 / 抜粋: "async def serve_quest_spa(full_path: str):")
 
 
-* **戻り値/レスポンス**: `FileResponse` または `JSONResponse` (HTTP 404)
-* 根拠: `return FileResponse(target_fil` (行番号: 658 / 抜粋: "return FileResponse(target_file"), `return JSONResponse(status_code` (参照: serve_quest_spa / 抜粋: "return JSONResponse(status_code")
+* **戻り値/レスポンス**: `FileResponse` または `JSONResponse` (HTTP 404)。HTML と `sw.js` には `Cache-Control: no-cache` を付け、更新前のものがブラウザや途中の経路に残らないようにする
+* 根拠: `revalidate_headers = {"Cache-Control": "no-cache"}` (行番号: 649 / 抜粋: "revalidate_headers = {"Cache-Control": "no-cache"}")
+* 根拠: `return FileResponse(target_fil` (行番号: 663 / 抜粋: "return FileResponse(target_file, headers="), `return JSONResponse(status_code` (参照: serve_quest_spa / 抜粋: "return JSONResponse(status_code")
 
 
 * **副作用**: なし
-* 根拠: 該当関数内処理 (行番号: 649-664 / 抜粋: "async def serve_quest_spa(full_path: str):")
+* 根拠: 該当関数内処理 (行番号: 653-669 / 抜粋: "async def serve_quest_spa(full_path: str):")
 
 
 * **エラーハンドリング**: `index.html`が存在しない場合は404エラーとしてJSONレスポンスを返す。
@@ -301,32 +302,32 @@
 ### `redirect_quest_root`
 
 * **役割**: `GET /quest`。`/quest/` へ転送する。末尾の「/」が無いと Service Worker のスコープから外れ、更新直後に、中で開く iframe にだけ更新前のキャッシュ(ファミクエ本体)が返るため。
-* 根拠: `async def redirect_quest_root(request: Request) -> RedirectResponse:` (行番号: 669 / 抜粋: "async def redirect_quest_root(request: Request) -> RedirectResponse:")
+* 根拠: `async def redirect_quest_root(request: Request) -> RedirectResponse:` (行番号: 674 / 抜粋: "async def redirect_quest_root(request: Request) -> RedirectResponse:")
 * **引数/リクエスト**: `request`(クエリは引き継ぐ)
-* 根拠: `async def redirect_quest_root(request: Request) -> RedirectResponse:` (行番号: 669 / 抜粋: "async def redirect_quest_root(request: Request) -> RedirectResponse:")
+* 根拠: `async def redirect_quest_root(request: Request) -> RedirectResponse:` (行番号: 674 / 抜粋: "async def redirect_quest_root(request: Request) -> RedirectResponse:")
 * **戻り値/レスポンス**: 307の転送
-* 根拠: `async def redirect_quest_root(request: Request) -> RedirectResponse:` (行番号: 669 / 抜粋: "async def redirect_quest_root(request: Request) -> RedirectResponse:")
+* 根拠: `async def redirect_quest_root(request: Request) -> RedirectResponse:` (行番号: 674 / 抜粋: "async def redirect_quest_root(request: Request) -> RedirectResponse:")
 * **副作用**: なし
-* 根拠: `async def redirect_quest_root(request: Request) -> RedirectResponse:` (行番号: 669 / 抜粋: "async def redirect_quest_root(request: Request) -> RedirectResponse:")
+* 根拠: `async def redirect_quest_root(request: Request) -> RedirectResponse:` (行番号: 674 / 抜粋: "async def redirect_quest_root(request: Request) -> RedirectResponse:")
 * **エラーハンドリング**: なし
-* 根拠: `async def redirect_quest_root(request: Request) -> RedirectResponse:` (行番号: 669 / 抜粋: "async def redirect_quest_root(request: Request) -> RedirectResponse:")
+* 根拠: `async def redirect_quest_root(request: Request) -> RedirectResponse:` (行番号: 674 / 抜粋: "async def redirect_quest_root(request: Request) -> RedirectResponse:")
 
 ### `serve_quest_root` (エンドポイント: `GET /quest/`, `GET /camera`, `GET /camera/`)
 
 * **役割**: SPAルートパスへのアクセスに対し`index.html`を返す。`/quest/`と`/camera`系の計3パスに同一ハンドラが登録されている。
-* 根拠: `async def serve_quest_root():` (行番号: 678-682 / 抜粋: "async def serve_quest_root():")、`@app.get("/quest/")` 等3つのデコレータ (参照: serve_quest_root)
+* 根拠: `async def serve_quest_root():` (行番号: 683-687 / 抜粋: "async def serve_quest_root():")、`@app.get("/quest/")` 等3つのデコレータ (参照: serve_quest_root)
 
 
 * **引数/リクエスト**: なし
-* 根拠: `async def serve_quest_root():` (行番号: 678 / 抜粋: "async def serve_quest_root():")
+* 根拠: `async def serve_quest_root():` (行番号: 683 / 抜粋: "async def serve_quest_root():")
 
 
-* **戻り値/レスポンス**: `FileResponse` または `JSONResponse` (HTTP 404)
-* 根拠: `return FileResponse(index_path)` (参照: serve_quest_root / 抜粋: "return FileResponse(index_path)"), `return JSONResponse(status_code` (参照: serve_quest_root / 抜粋: "return JSONResponse(status_code")
+* **戻り値/レスポンス**: `FileResponse`（`Cache-Control: no-cache` 付き）または `JSONResponse` (HTTP 404)
+* 根拠: `return FileResponse(index_path, headers=revalidate_headers)` (参照: serve_quest_root / 抜粋: "return FileResponse(index_path, headers=revalidate_headers)"), `return JSONResponse(status_code` (参照: serve_quest_root / 抜粋: "return JSONResponse(status_code")
 
 
 * **副作用**: なし
-* 根拠: 該当関数内処理 (行番号: 678-682 / 抜粋: "async def serve_quest_root():")
+* 根拠: 該当関数内処理 (行番号: 683-687 / 抜粋: "async def serve_quest_root():")
 
 
 * **エラーハンドリング**: `index.html`が存在しない場合は404エラーとしてJSONレスポンスを返す。
@@ -337,11 +338,11 @@
 ### `root` (エンドポイント: `GET /`)
 
 * **役割**: 稼働状態、システム名、現在時刻を返すルートAPI。
-* 根拠: `async def root():` (行番号: 690-695 / 抜粋: "async def root():")
+* 根拠: `async def root():` (行番号: 695-700 / 抜粋: "async def root():")
 
 
 * **引数/リクエスト**: なし
-* 根拠: `async def root():` (行番号: 690 / 抜粋: "async def root():")
+* 根拠: `async def root():` (行番号: 695 / 抜粋: "async def root():")
 
 
 * **戻り値/レスポンス**: `dict` (status, system, timeキーを含む)
@@ -349,22 +350,22 @@
 
 
 * **副作用**: なし
-* 根拠: 該当関数内処理 (行番号: 690-695 / 抜粋: "async def root():")
+* 根拠: 該当関数内処理 (行番号: 695-700 / 抜粋: "async def root():")
 
 
 * **エラーハンドリング**: なし
-* 根拠: 該当関数内処理 (行番号: 690-695 / 抜粋: "async def root():")
+* 根拠: 該当関数内処理 (行番号: 695-700 / 抜粋: "async def root():")
 
 
 
 ### `health_check` (エンドポイント: `GET /health`)
 
 * **役割**: **（Issue #735 / AUDIT-005 で変更）** liveness ではなく **readiness** を返す。`lifespan`がスキーマ適用に失敗すると`app.state.migration_ok`が`False`になり、監視子プロセスを起動しないまま「プロセスは生存しているが全APIがスキーマ未適用のDBに当たって500」という状態になる。以前は無条件に`{"status": "healthy"}`を返していたため、systemd(`Type=simple`)も`server_watchdog`(`systemctl` + `pgrep`)も`health_watch`(`check_service_active`)もこの状態を「正常」と報告していた。現在は`migration_ok`が`False`のとき`503`を返し、外形監視から見分けられるようにしている。
-* 根拠: `async def health_check(request: Request) -> JSONResponse:` (行番号: 698 / 抜粋: "async def health_check(request: Request) -> JSONResponse:")
+* 根拠: `async def health_check(request: Request) -> JSONResponse:` (行番号: 703 / 抜粋: "async def health_check(request: Request) -> JSONResponse:")
 
 
 * **引数/リクエスト**: `request: Request`（`app.state`を参照するために受け取る。リクエストボディ・クエリは読まない）
-* 根拠: `async def health_check(request: Request) -> JSONResponse:` (行番号: 698 / 抜粋: "async def health_check(request: Request) -> JSONResponse:")
+* 根拠: `async def health_check(request: Request) -> JSONResponse:` (行番号: 703 / 抜粋: "async def health_check(request: Request) -> JSONResponse:")
 
 
 * **戻り値/レスポンス**: `JSONResponse`。`migration_ok`が`False`なら`503` + `{"status": "unhealthy", "reason": "migration_failed"}`、それ以外は`200` + `{"status": "healthy"}`。`app.state.migration_ok`が存在しない場合（`lifespan`を通らないテスト経路等）は`getattr`の既定値`True`により`200`。
@@ -384,7 +385,7 @@
 ### `_run_uvicorn_server`（Issue #229で追加）
 
 * **役割**: 本番起動経路（`python unified_server.py`実行時の`if __name__ == "__main__":`）のエントリポイント。`uvicorn.run(app, host="0.0.0.0", port=8000)`を呼び出す。**（Issue #229で修正）** 以前はこの箇所で`uvicorn.config.LOGGING_CONFIG`を書き換え、`"uvicorn.access"`ロガー自体のレベルを`WARNING`に固定していた。uvicornのアクセスログは常に`logger.info()`（レベル20）で出力されるため、ロガーのレベルチェックの時点でログレコードが作られず、`lifespan()`内で登録される`SilencePolicyFilter`（GETの200/304ポーリングのみを選別して抑制し、POST・エラーは残す設計）が一度も呼び出されなかった。結果、POST等の状態変更リクエストやエラーレスポンスを含め、アクセスログが本番起動経路で一切残らない状態になっていた。現在はデフォルトの`log_config`（`uvicorn.access`はINFO）をそのまま使い、レコード生成自体は妨げず`SilencePolicyFilter`に選別を委ねる。本関数への切り出しは、以前は`if __name__ == "__main__":`直下にインラインで書かれ`import`されない限り実行されずテストが困難だった処理を、単体テストで`uvicorn.run`をモックして検証できるようにするため（このロジック自体はIssue #229の修正の一部）。
-* 根拠: [関数定義とコメント] (行番号: 717-732 / 抜粋: "def _run_uvicorn_server() -> None:\n    """本番起動経路のエントリポイント(`python unified_server.py`)。\n\n    #229: 以前はここで"uvicorn.access"ロガー自体のレベルをWARNINGに固定していた。")
+* 根拠: [関数定義とコメント] (行番号: 722-737 / 抜粋: "def _run_uvicorn_server() -> None:\n    """本番起動経路のエントリポイント(`python unified_server.py`)。\n\n    #229: 以前はここで"uvicorn.access"ロガー自体のレベルをWARNINGに固定していた。")
 
 
 * **引数/リクエスト**: なし
@@ -396,7 +397,7 @@
 
 
 * **副作用**: `uvicorn.run`の呼び出し（ASGIサーバーの起動。呼び出しはブロッキングでプロセスの生存期間中戻らない）
-* 根拠: (行番号: 732 / 抜粋: "uvicorn.run(app, host="0.0.0.0", port=8000)")
+* 根拠: (行番号: 737 / 抜粋: "uvicorn.run(app, host="0.0.0.0", port=8000)")
 
 
 * **エラーハンドリング**: なし

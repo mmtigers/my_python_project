@@ -644,6 +644,10 @@ if quest_dist_dir and os.path.exists(quest_dist_dir):
     # ★変更: /camera 配下のパスもSPAのルーティングに含める
     quest_dist_dir_real = os.path.realpath(quest_dist_dir)
 
+    # 画面(HTML)と Service Worker(sw.js)は、毎回サーバーに最新かを確かめさせる。指定が無いと、ブラウザや
+    # 途中の経路(Cloudflare は .js を既定でキャッシュする)に更新前のものが残り、新しい画面に切り替わらない。
+    revalidate_headers = {"Cache-Control": "no-cache"}
+
     @app.get("/quest/{full_path:path}")
     @app.get("/camera/{full_path:path}")
     async def serve_quest_spa(full_path: str):
@@ -655,12 +659,13 @@ if quest_dist_dir and os.path.exists(quest_dist_dir):
 
         # ファイル実体があればそれを返す (画像やJSなど)
         if os.path.isfile(target_file):
-            return FileResponse(target_file)
+            needs_revalidate = target_file.endswith((".html", os.sep + "sw.js"))
+            return FileResponse(target_file, headers=revalidate_headers if needs_revalidate else None)
         
         # なければSPAとして index.html を返す
         index_path = os.path.join(quest_dist_dir, "index.html")
         if os.path.exists(index_path):
-            return FileResponse(index_path)
+            return FileResponse(index_path, headers=revalidate_headers)
         return JSONResponse(status_code=404, content={"error": "index.html not found"})
 
     # 末尾の「/」が無いと Service Worker のスコープ(/quest/)から外れ、画面だけが最新で、その中で開く
@@ -678,7 +683,7 @@ if quest_dist_dir and os.path.exists(quest_dist_dir):
     async def serve_quest_root():
         index_path = os.path.join(quest_dist_dir, "index.html")
         if os.path.exists(index_path):
-            return FileResponse(index_path)
+            return FileResponse(index_path, headers=revalidate_headers)
         return JSONResponse(status_code=404, content={"error": "index.html not found"})
 
 else:
