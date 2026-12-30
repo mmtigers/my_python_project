@@ -305,3 +305,48 @@ describe('押し間違いを戻す', () => {
         expect(screen.queryByText(/まだ：/)).not.toBeInTheDocument();
     });
 });
+
+describe('RoutineFlow (road: 智矢の昼)', () => {
+    afterEach(() => cleanup());
+
+    const step = (key: string, over: Partial<RoutineStep>): RoutineStep => ({
+        key, label: key, icon_key: key, is_checkpoint: false, is_checklist: false, status: 'done', gold: 0, exp: 0, ...over,
+    });
+    // 休日。手洗いは出番が無くて最初から済みで、明日の準備も繰り越しで済みになっている。
+    const steps = [
+        step('handwash', {}), step('homework', { label: '宿題', can_undo: true }), step('piano', { label: 'ピアノの練習', status: 'current' }),
+        step('free', { label: '自由時間', is_checkpoint: true, status: 'locked' }),
+        step('dinner', { label: '晩ごはん', is_checklist: true, status: 'locked' }), step('tomorrow_prep', { label: '明日の準備', is_checklist: true }),
+    ];
+    const day: RoutineActiveFlow = { ...pmFlow, checkpoint_time: '18:00', current_step_index: 2, steps };
+
+    it('昼は今やること1つだけを出し、続けて押しても1回しか送らない', () => {
+        const onCompleteStep = vi.fn();
+        render(<RoutineFlow road flowKey="pm" flow={day} onCompleteStep={onCompleteStep} />);
+        expect(screen.getByText('ピアノの練習')).toBeInTheDocument();
+        expect(screen.queryByText('宿題')).not.toBeInTheDocument();
+        expect(screen.queryByText('明日の準備')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /handwash/ })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: '完了！' }));
+        fireEvent.click(screen.getByRole('button', { name: '完了！' }));
+        expect(onCompleteStep.mock.calls).toEqual([['piano']]);
+    });
+
+    it('自由時間は終わりの時刻を出し、終わったマークから戻せる', () => {
+        const onUndoStep = vi.fn();
+        const free = steps.map((s) => (s.key === 'piano' ? { ...s, status: 'done' as const, can_undo: true } : s.key === 'free' ? { ...s, status: 'current' as const } : s));
+        render(<RoutineFreeTimeBanner road flowKey="pm" flow={{ ...day, steps: free, current_step_index: 3, in_free_time: true }} onUndoStep={onUndoStep} />);
+        expect(screen.getByText('18:00 まで')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: '完了！' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: '宿題を もどす' }));
+        expect(onUndoStep).toHaveBeenCalledWith('homework');
+    });
+
+    it('夜と朝は、今までどおりのチェックリスト', () => {
+        render(<RoutineFlow road flowKey="pm" flow={pmFlow} onCompleteStep={vi.fn()} />);
+        expect(screen.getByRole('button', { name: /晩ごはん/ })).toBeInTheDocument();
+        cleanup();
+        render(<RoutineFlow road flowKey="am" flow={amFlow} onCompleteStep={vi.fn()} />);
+        expect(screen.getByRole('button', { name: /朝ごはん/ })).toBeInTheDocument();
+    });
+});

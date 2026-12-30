@@ -10,7 +10,7 @@ import PictureRoutine from './features/routine/components/PictureRoutine';
 import PlayLauncher from './features/gear/components/PlayLauncher';
 import GearOverlay from './features/gear/components/GearOverlay';
 import { selectRoutineFlow } from './lib/routineDataSchema';
-import { isPictureUser } from './lib/pictureUi';
+import { isPictureUser, isRoadUser } from './lib/pictureUi';
 import { getPlayApp } from './lib/playApp';
 import { useSound } from './hooks/useSound';
 import { useLayoutMode } from './hooks/useLayoutMode';
@@ -647,12 +647,13 @@ function App() {
                   onUndoStep={(stepKey) => undoRoutineStep(activeRoutineKey, stepKey)}
                   isCompleting={isCompletingRoutine}
                   isAdult={isParentUser(currentUser)}
+                  road={isRoadUser(currentUser)}
                 />
               ))}
 
               {activeTab === 'quest' && (
                 <div className={`empty:hidden ${activeRoutineKey ? 'mt-3' : 'mb-3'}`}>
-                  <PlayLauncher user={currentUser} onOpen={openGear} pmFlow={routineFlows?.pm} />
+                  <PlayLauncher user={currentUser} onOpen={openGear} />
                 </div>
               )}
 
@@ -673,6 +674,7 @@ function App() {
                           flow={routineFlows[freeTimeRoutineKey]}
                           onUndoStep={(stepKey) => undoRoutineStep(freeTimeRoutineKey, stepKey)}
                           isCompleting={isCompletingRoutine}
+                          road={isRoadUser(currentUser)}
                         />
                       )}
                     </div>

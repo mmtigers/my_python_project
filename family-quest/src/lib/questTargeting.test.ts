@@ -12,6 +12,10 @@ const adult: User = { user_id: 'dad', name: 'まさひろ', level: 1, exp: 0, go
 const quest = (target?: string): Quest => ({ quest_id: 1, title: 'テスト', target_user: target });
 
 describe('isQuestVisibleToUser', () => {
+    it('すごろくの宿題と一緒に申請されるクエストは出さない', () => {
+        for (const quest_id of [1021, 1023]) expect(isQuestVisibleToUser({ ...quest('son'), quest_id }, child)).toBe(false);
+    });
+
     it('is visible to everyone when target_user is missing or "all"', () => {
         expect(isQuestVisibleToUser(quest(undefined), child)).toBe(true);
         expect(isQuestVisibleToUser(quest('all'), adult)).toBe(true);

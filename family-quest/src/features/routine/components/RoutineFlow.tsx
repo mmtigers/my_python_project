@@ -5,14 +5,14 @@
 // 自由時間の終了(チェックポイント)だけはサーバー側で時刻ベースに強制通過させる
 // (services/routine_service.py)ため、このコンポーネントには手動で進める手段を
 // 持たせず、現在のステップの完了報告のみを行う。
-import React from 'react';
+import React, { useRef } from 'react';
 import { Bell, Check, Clock, Coins, LucideIcon } from 'lucide-react';
 import {
     Droplet, UtensilsCrossed, Shirt, Sparkles, Star,
     Waves, Cookie, Pencil, BedDouble, Bath, ShowerHead, Backpack,
     CookingPot, Briefcase, Sofa, FileText, PackageOpen, Music,
 } from 'lucide-react';
-import { RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
+import { RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
 
 const ICONS: Record<string, LucideIcon> = {
     wash: Droplet,
@@ -91,6 +91,8 @@ interface RoutineFlowProps {
      * 「帰宅後に『いまやった！』を押す」経路ごと壊れ、ママの「夕食を作る」の
      * 個別報酬(150G/150EXP)も受け取れなくなる。 */
     isAdult?: boolean;
+    /** 昼(自由時間が終わるまで)を、道のりと「いまやること1つ」だけで見せる(lib/pictureUi.ts の isRoadUser)。 */
+    road?: boolean;
 }
 
 // 自由時間中は別画面(既存のクエスト選択UI)に任せ、ここでは現在地バナーだけを表示する。
@@ -106,13 +108,104 @@ const UndoButton: React.FC<{ step: RoutineStep; onUndo: (stepKey: string) => voi
     </button>
 );
 
+// 続けて押したとき、同じ場所に出た次のステップまで終わらせてしまわないための間隔。
+const REPEAT_TAP_MS = 800;
+
+const isDaytimePm = (flowKey: 'am' | 'pm', flow: RoutineActiveFlow): boolean =>
+    flowKey === 'pm' && flow.current_step_index <= flow.steps.findIndex((step) => step.is_checkpoint);
+
+const StepIcon: React.FC<{ iconKey: string; className: string }> = ({ iconKey, className }) => {
+    const Icon = ICONS[iconKey] || Star;
+    return <Icon aria-hidden="true" className={className} />;
+};
+
+/** 昼の道のりと、いまやること1つ。終わったマークを押すと取り消せる(PictureRoutine の昼の画面と同じ形)。 */
+const RoutineRoad: React.FC<{
+    flow: RoutineActiveFlow;
+    onCompleteStep?: (stepKey: string) => void;
+    onUndoStep?: (stepKey: string) => void;
+    isCompleting: boolean;
+    compact: boolean;
+}> = ({ flow, onCompleteStep, onUndoStep, isCompleting, compact }) => {
+    const lastTapRef = useRef(-REPEAT_TAP_MS);
+    const checkpointIndex = flow.steps.findIndex((step) => step.is_checkpoint);
+    // 済みなのに取り消せないのは、今日は出番の無いもの(休日の手洗い・給食袋、繰り越した宿題)。やったように見えるので出さない。
+    const steps = flow.steps.slice(0, checkpointIndex + 1)
+        .filter((step) => !step.hidden && (step.status !== 'done' || step.can_undo));
+    const current = steps.find((step) => step.status === 'current');
+
+    const tap = (event: React.MouseEvent, action: ((stepKey: string) => void) | undefined, step: RoutineStep) => {
+        if (event.timeStamp - lastTapRef.current < REPEAT_TAP_MS) return;
+        lastTapRef.current = event.timeStamp;
+        action?.(step.key);
+    };
+
+    return (
+        <div className={`rounded-2xl border border-purple-700 bg-purple-950/50 ${compact ? 'p-2' : 'px-3 py-4'}`}>
+            <div className="flex items-center justify-center gap-1.5">
+                {steps.map((step, index) => {
+                    const isDone = step.status === 'done';
+                    return (
+                        <React.Fragment key={step.key}>
+                            {index > 0 && <span aria-hidden="true" className="h-1 w-2 flex-none rounded bg-gray-500" />}
+                            <button
+                                type="button"
+                                aria-label={step.can_undo ? `${step.label}を もどす` : step.label}
+                                disabled={isCompleting || !step.can_undo}
+                                onClick={(event) => tap(event, onUndoStep, step)}
+                                className={`relative flex aspect-square min-w-0 flex-1 items-center justify-center rounded-full ${compact ? 'max-w-10' : 'max-w-16'} ${{
+                                    done: 'bg-purple-700 text-white',
+                                    current: 'bg-yellow-400 text-yellow-950 ring-4 ring-yellow-200',
+                                    remind: 'bg-gray-700 text-gray-400',
+                                    locked: 'bg-gray-700 text-gray-400',
+                                }[step.status]}`}
+                            >
+                                <StepIcon iconKey={step.icon_key} className="h-1/2 w-1/2" />
+                                {isDone && (
+                                    <span className={`absolute -right-1 -top-1 flex items-center justify-center rounded-full bg-green-500 ${compact ? 'h-4 w-4' : 'h-5 w-5'}`}>
+                                        <Check aria-hidden="true" size={compact ? 11 : 14} />
+                                    </span>
+                                )}
+                            </button>
+                        </React.Fragment>
+                    );
+                })}
+            </div>
+
+            {current && (
+                <div className={`text-center text-white ${compact ? 'mt-2' : 'mt-5'}`}>
+                    <StepIcon iconKey={current.icon_key} className={`mx-auto text-yellow-400 ${compact ? 'h-9 w-9' : 'h-[72px] w-[72px]'}`} />
+                    <div className={`font-black ${compact ? 'text-base' : 'mt-1 text-2xl'}`}>{current.label}</div>
+                    {current.is_checkpoint ? (
+                        flow.checkpoint_time && <div className={`text-purple-200 ${compact ? 'text-xs' : 'text-base'}`}>{flow.checkpoint_time} まで</div>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={(event) => tap(event, onCompleteStep, current)}
+                            disabled={isCompleting}
+                            className={`w-full rounded-full font-black shadow-lg disabled:opacity-50 ${compact ? 'mt-2 py-2' : 'mt-3 py-3 text-lg'} ${THEME.pm.btn}`}
+                        >
+                            完了！
+                        </button>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+};
+
 export const RoutineFreeTimeBanner: React.FC<{
     flowKey: 'am' | 'pm';
     flow: RoutineFlowState;
     onUndoStep?: (stepKey: string) => void;
     isCompleting?: boolean;
-}> = ({ flowKey, flow, onUndoStep, isCompleting }) => {
+    road?: boolean;
+    compact?: boolean;
+}> = ({ flowKey, flow, onUndoStep, isCompleting, road, compact }) => {
     if (!flow.started || !flow.in_free_time) return null;
+    if (road && isDaytimePm(flowKey, flow)) {
+        return <RoutineRoad flow={flow} onUndoStep={onUndoStep} isCompleting={!!isCompleting} compact={!!compact} />;
+    }
     const theme = THEME[flowKey];
     // 最後の1つを押し間違えると一覧が閉じてしまうので、ここからも戻せるようにする。
     const undoable = flow.steps.filter((step) => step.can_undo);
@@ -154,7 +247,7 @@ export const RoutineDoneBanner: React.FC<{
     );
 };
 
-const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep, onUndoStep, isCompleting, compact, isAdult }) => {
+const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep, onUndoStep, isCompleting, compact, isAdult, road }) => {
     if (!flow.started) return null;
     const theme = THEME[flowKey];
 
@@ -168,7 +261,11 @@ const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep
     }
 
     if (flow.in_free_time) {
-        return <RoutineFreeTimeBanner flowKey={flowKey} flow={flow} onUndoStep={onUndoStep} isCompleting={isCompleting} />;
+        return <RoutineFreeTimeBanner flowKey={flowKey} flow={flow} onUndoStep={onUndoStep} isCompleting={isCompleting} road={road} compact={compact} />;
+    }
+
+    if (road && isDaytimePm(flowKey, flow)) {
+        return <RoutineRoad flow={flow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} isCompleting={!!isCompleting} compact={!!compact} />;
     }
 
     // チェックリスト項目(順不同でチェックできる、例: 朝の準備5項目・寝る準備4項目)は

@@ -125,7 +125,7 @@ React Queryを用いて、「きょうのすごろく」機能のデータ取得
 
 * **役割**: `completeStepMutation`は`{ flowKey: 'am' | 'pm'; stepKey: string }`を受け取り、`POST /api/routine/complete`へ`{ user_id: userId, flow_key: flowKey, step_key: stepKey }`をボディとして送信し、レスポンスを`routineActiveFlowSchema.parse(raw)`でランタイム検証する`mutationFn`を持つ。**（コードレビューで発覚した欠落を修正）** 以前はこのレスポンスを無検証・無視していたが、検証結果(`res`)を`onSuccess`で受け取れるようになった。成功時(`onSuccess`)、`queryClient.invalidateQueries({ queryKey: ['routineToday', userId] })`で当該ユーザーの`routineToday`キャッシュを無効化し、**（大人用フロー分離で追加）**`res.granted_gold`または`res.granted_exp`が非0であれば`queryClient.invalidateQueries({ queryKey: ['gameData'] })`も行ったうえで`onStepReward?.({ gold: res.granted_gold, exp: res.granted_exp })`を呼び、さらに`res.leveled_up`が真かつ`res.new_level`が非nullかつ`onLevelUp`が渡されていれば`onLevelUp({ newLevel: res.new_level })`を呼ぶ。`completeStep`はこの`useMutation`を`mutateAsync`経由で呼び出す薄いラッパー関数で、呼び出し元（`RoutineFlow`コンポーネント）には`Promise<{ success: boolean; detail?: string }>`という単純な形で結果を返す。**（さらに別のコードレビューで発覚した重複を追加修正）** `completeStep`は失敗時、戻り値を返す前に`onError?.(detail)`も呼ぶようになった。以前は呼び出し元(`App.tsx`/`FamilyDashboard.tsx`)がそれぞれ`res.success`を見て自前でトーストを出す同一のラッパー関数(`handleRoutineStepComplete`)を重複して持っていた。
 * 根拠: [`useMutation`定義] (行番号: 64〜72 / 抜粋: "const completeStepMutation = useMutation({\n        mutationFn: async ({ flowKey, stepKey }: { flowKey: 'am' | 'pm'; stepKey: string }) => {\n            const raw = await apiClient.post('/api/routine/complete', {\n                user_id: userId,\n                flow_key: flowKey,\n                step_key: stepKey,\n            });\n            return routineActiveFlowSchema.parse(raw);\n        },")
-* 根拠: [`onSuccess`のステップ個別報酬通知（大人用フロー分離で追加）] (行番号: 73〜81 / 抜粋: "onSuccess: (res) => {\n            queryClient.invalidateQueries({ queryKey: ['routineToday', userId] });\n            // ステップ個別報酬はquest_users.gold/expを直接動かすため、ステータス\n            // カード(useGameData)側のキャッシュも無効化しないと所持ゴールドの表示が\n            // 次のリフェッチまで古いままになる。\n            if (res.granted_gold || res.granted_exp) {\n                queryClient.invalidateQueries({ queryKey: ['gameData'] });\n                onStepReward?.({ gold: res.granted_gold, exp: res.granted_exp });\n            }")、[`onSuccess`のonLevelUp呼び出し] (行番号: 101〜107 / 抜粋: "// #(コードレビューで発覚): 以前はレスポンスを無条件に破棄しており、\n            // チェックポイント通過ボーナスでレベルアップしても(サーバー側では\n            // quest_users.levelが更新されているのに)LEVEL UP演出が一切出なかった。\n            if (res.leveled_up && res.new_level != null && onLevelUp) {\n                onLevelUp({ newLevel: res.new_level });\n            }\n        },")
+* 根拠: [`onSuccess`のステップ個別報酬通知（大人用フロー分離で追加）] (行番号: 73〜81 / 抜粋: "onSuccess: (res) => {\n            queryClient.invalidateQueries({ queryKey: ['routineToday', userId] });\n            // ステップ個別報酬はquest_users.gold/expを直接動かすため、ステータス\n            // カード(useGameData)側のキャッシュも無効化しないと所持ゴールドの表示が\n            // 次のリフェッチまで古いままになる。\n            if (res.granted_gold || res.granted_exp) {\n                queryClient.invalidateQueries({ queryKey: ['gameData'] });\n                onStepReward?.({ gold: res.granted_gold, exp: res.granted_exp });\n            }")、[`onSuccess`のonLevelUp呼び出し] (行番号: 104〜110 / 抜粋: "// #(コードレビューで発覚): 以前はレスポンスを無条件に破棄しており、\n            // チェックポイント通過ボーナスでレベルアップしても(サーバー側では\n            // quest_users.levelが更新されているのに)LEVEL UP演出が一切出なかった。\n            if (res.leveled_up && res.new_level != null && onLevelUp) {\n                onLevelUp({ newLevel: res.new_level });\n            }\n        },")
 * 根拠: [`completeStep`ラッパー定義とonError呼び出し] (行番号: 107〜116 / 抜粋: "const completeStep = async (flowKey: 'am' | 'pm', stepKey: string) => {\n        try {\n            await completeStepMutation.mutateAsync({ flowKey, stepKey });\n            return { success: true };\n        } catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }\n    };")
 
 * **引数/リクエスト**: `completeStep(flowKey: 'am' | 'pm', stepKey: string)`。内部の`mutationFn`は`{ flowKey, stepKey }`を受け取り、リクエストボディとして`user_id`（フック引数の`userId`をそのまま使用、`null`/`undefined`チェックは行わない）・`flow_key`・`step_key`を送信する。
@@ -138,7 +138,7 @@ React Queryを用いて、「きょうのすごろく」機能のデータ取得
 * 根拠: (行番号: 67〜75)
 
 * **エラーハンドリング**: `completeStep`内の`try/catch`で`completeStepMutation.mutateAsync`が投げた例外（`apiClient.post`自体の通信エラー、または`routineActiveFlowSchema.parse(raw)`の`ZodError`のいずれも含む）を捕捉し、`e instanceof Error`なら`e.message`、そうでなければ`String(e)`を`detail`として、**追加修正**: `onError?.(detail)`を呼んでから`{ success: false, detail }`を返す。例外を呼び出し元へ再スローすることはない。`mutationFn`自体（および`apiClient.post`）に固有のエラーハンドリング（リトライ等）は本ファイルには実装されていない。
-* 根拠: (行番号: 120〜124 / 抜粋: "} catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }")
+* 根拠: (行番号: 123〜127 / 抜粋: "} catch (e) {\n            const detail = e instanceof Error ? e.message : String(e);\n            onError?.(detail);\n            return { success: false, detail };\n        }")
 
 ### 戻り値オブジェクト
 
@@ -272,12 +272,13 @@ graph TD
 * 根拠: (行番号: 73〜81)
 
 * `undoStep(flowKey, stepKey)` は完了と同じミューテーションで `POST /api/routine/undo` を呼び、応答の反映とキャッシュの無効化も同じに行う。
-* 根拠: `const undoStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey, true);` (行番号: 132 / 抜粋: "const undoStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey, true);")
+* 根拠: `const undoStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey, true);` (行番号: 135 / 抜粋: "const undoStep = (flowKey: 'am' | 'pm', stepKey: string) => sendStep(flowKey, stepKey, true);")
 
 * 失敗したときは今日の状態を取り直し、画面を実際の状態へ合わせる。
 * 根拠: `onError: () => queryClient.invalidateQueries({ queryKey: ['routineToday', userId] }),` (行番号: 82 / 抜粋: "onError: () => queryClient.invalidateQueries({ queryKey: ['routineToday', userId] }),")
 * 取り消しでは報酬が減ることがあるため、`gameData` も取り直す。
-* 根拠: `if (undo) queryClient.invalidateQueries({ queryKey: ['gameData'] });` (行番号: 101 / 抜粋: "if (undo) queryClient.invalidateQueries({ queryKey: ['gameData'] });")
+* 宿題と明日の準備の完了でも取り直す。サーバーがクエストも申請し、承認待ちが増えるため。
+* 根拠: `if (undo || stepKey === 'homework' || stepKey === 'tomorrow_prep') {` (行番号: 102 / 抜粋: "if (undo || stepKey === 'homework' || stepKey === 'tomorrow_prep') {")
 
 ### 追加・変更（2026-12-30: とくべつガチャ）
 

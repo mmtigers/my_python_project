@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { CompletedSignal, User, Quest, QuestHistory } from '@/types';
 import { CooldownRing } from '@/components/ui/CooldownRing';
 import { useQuestStatus, getQuestLockState, getQuestProcessingKey, canCancelQuest } from '../hooks/useQuestStatus';
+import { isRoadUser } from '@/lib/pictureUi';
 import { isQuestVisibleToUser } from '@/lib/questTargeting';
 import { useSound } from '@/hooks/useSound';
 import { useLongPress } from '@/hooks/useLongPress';
@@ -602,7 +603,7 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
 
     return (
         <div className={listContainerClass}>
-            {!panelMode && (
+            {!panelMode && !isRoadUser(currentUser) && (
                 <div className={headerClass}>
                     -- クエスト一覧 --
                 </div>

@@ -337,6 +337,17 @@ ROUTINE_FLOW_SETS: dict[str, dict[str, RoutineFlow]] = {
     'daughter': DAUGHTER_ROUTINE_FLOWS,
 }
 
+# user_id → {quest_id: そのクエストを満たすpmのステップ}。すごろくの宿題とクエストの宿題を別々に
+# 押させないため、ステップが全部終わったらクエストも申請する(要件確認済み、2026-12-30)。
+# クエスト側は画面に出さない(family-quest の lib/questTargeting.ts。id を変えるときは両方直す)。
+# 休日の前の日は両方が対象になる。その日に終えた宿題は休日へ繰り越されて、もう押す機会が無いため。
+STEP_LINKED_QUESTS: dict[str, dict[int, tuple[str, ...]]] = {
+    'son': {
+        1021: ('homework', 'tomorrow_prep'),  # 宿題と明日の準備(平日)
+        1023: ('homework',),  # 土日の宿題
+    },
+}
+
 ROLE_ADULT = 'role_adult'
 
 

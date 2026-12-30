@@ -6,6 +6,12 @@ const PICTURE_UI_USER_IDS = ['daughter'];
 
 export const isPictureUser = (user: Pick<User, 'user_id'>): boolean => PICTURE_UI_USER_IDS.includes(user.user_id);
 
+// 昼のすごろくを「道のりと、いまやること1つ」で見せる人(要件確認済み、2026-12-30: 智矢だけ)。
+// 文字は読めるので、絵ではなくマークと名前で出す(RoutineFlow.tsx の RoutineRoad)。
+const ROAD_UI_USER_IDS = ['son'];
+
+export const isRoadUser = (user: Pick<User, 'user_id'>): boolean => ROAD_UI_USER_IDS.includes(user.user_id);
+
 export interface StepPicture {
     // 絵の名前(StepArt.tsx の ART)。
     art: string;
