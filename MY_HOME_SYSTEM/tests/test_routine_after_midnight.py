@@ -2,7 +2,6 @@
 import datetime
 
 import pytest
-from fastapi import HTTPException
 from freezegun import freeze_time
 
 import config
@@ -44,25 +43,25 @@ def _pm(when: datetime.datetime) -> dict:
     return routine_service.get_today_state('son', now=when)['flows']['pm']
 
 
-def test_sleep_can_be_pressed_and_undone_after_midnight(son):
+def test_last_night_item_can_be_pressed_and_undone_after_midnight(son):
     routine_service.process_deadlines(now=_at(19, 18))
-    _tap(_at(19, 21), *NIGHT)
+    *keys, last = NIGHT
+    _tap(_at(19, 21), *keys)
     before = _gold()
 
-    _tap(_at(20, 0, 5), 'sleep')
+    _tap(_at(20, 0, 5), last)
     assert _pm(_at(20, 0, 6))['is_complete'] is True
-    routine_service.undo_step('son', 'pm', 'sleep', now=_at(20, 0, 7))
+    routine_service.undo_step('son', 'pm', last, now=_at(20, 0, 7))
     assert _gold() == before
-    _tap(_at(20, 4, 59), 'sleep')
+    _tap(_at(20, 4, 59), last)
     rewarded = _gold()
-    with pytest.raises(HTTPException):  # 2回目の報酬は無い
-        _tap(_at(20, 4, 59), 'sleep')
-    assert _gold() == rewarded
+    _tap(_at(20, 4, 59), last)  # 2回目の報酬は無い
+    assert _gold() == rewarded == before + 70
 
     # 記録は前の日の行に、押した時刻のまま残る。
     with get_db_cursor() as cur:
         event = cur.execute(
-            "SELECT progress_date, occurred_at FROM routine_step_events WHERE step_key = 'sleep' ORDER BY id DESC"
+            "SELECT progress_date, occurred_at FROM routine_step_events WHERE step_key = ? ORDER BY id DESC", (last,)
         ).fetchone()
     assert (event['progress_date'], event['occurred_at']) == ('2026-11-19', _at(20, 4, 59).isoformat())
 
@@ -110,8 +109,8 @@ class TestFreeTimeAfterLateHomework:
         assert routine_service.is_user_currently_in_free_time('son', now=_at(19, 18, 1)) is False
         _tap(_at(19, 18, 2), self.PATH[-1])
         assert routine_service.is_user_currently_in_free_time('son', now=_at(19, 18, 3)) is True
-        _tap(_at(19, 19), *NIGHT, 'sleep')
-        assert routine_service.is_user_currently_in_free_time('son', now=_at(19, 19, 1)) is False
+        _tap(_at(19, 19), *NIGHT)  # 夜を全部終えても続く(20時で終わる判定は inventory_service)
+        assert routine_service.is_user_currently_in_free_time('son', now=_at(19, 19, 1)) is True
 
     def test_finishing_in_time_still_ends_at_the_deadline(self, son):
         """締切までに終えた日の区切りは変えない。取り消して押し直しても延びない。"""

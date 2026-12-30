@@ -80,6 +80,9 @@ export const isRoutineFlowBlocking = (flow: RoutineFlowState | undefined): flow 
 export const isRoutineFlowFreeTime = (flow: RoutineFlowState | undefined): flow is RoutineActiveFlow =>
     !!flow && flow.started && flow.in_free_time;
 
+const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>
+    !!flow && flow.started && flow.is_complete;
+
 export type RoutineFlowsMap = RoutineTodayResponse['flows'];
 
 export interface SelectedRoutineFlow {
@@ -87,13 +90,16 @@ export interface SelectedRoutineFlow {
     activeKey: 'am' | 'pm' | null;
     // 誘導中のフローが無い場合のみ、自由時間中バナーを出すべきフローキー。
     freeTimeKey: 'am' | 'pm' | null;
+    // すごろくを出すフローキー。誘導中のものに加えて、夜は全部終えた後も出し続ける。
+    // 押し間違いを戻したり、昼のやり残しを終わらせたりできるようにするため。
+    panelKey: 'am' | 'pm' | null;
 }
 
 // App.tsx(縦画面・自分1人分)とFamilyDashboard.tsx(横画面・FamilyPanelごと)の
 // どちらも同じ「amをpmより優先する」判定を必要とするため、ここに集約する
 // (元は両ファイルに同じ三項演算子の連鎖が重複していた)。
 export const selectRoutineFlow = (flows: RoutineFlowsMap | undefined): SelectedRoutineFlow => {
-    if (!flows) return { activeKey: null, freeTimeKey: null };
+    if (!flows) return { activeKey: null, freeTimeKey: null, panelKey: null };
 
     const activeKey: 'am' | 'pm' | null = isRoutineFlowBlocking(flows.am)
         ? 'am'
@@ -109,5 +115,7 @@ export const selectRoutineFlow = (flows: RoutineFlowsMap | undefined): SelectedR
                 ? 'pm'
                 : null;
 
-    return { activeKey, freeTimeKey };
+    const isNightDone = !freeTimeKey && isRoutineFlowComplete(flows.pm);
+
+    return { activeKey, freeTimeKey, panelKey: activeKey ?? (isNightDone ? 'pm' : null) };
 };

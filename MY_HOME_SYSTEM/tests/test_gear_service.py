@@ -85,12 +85,10 @@ def test_can_play_after_the_whole_night_checklist(son):
         routine_service.complete_step("son", "pm", step, now=night)
     assert get_gear_state("son", night)["can_play"] is True
 
-    routine_service.complete_step("son", "pm", "sleep", now=night)
-    assert get_gear_state("son", night)["can_play"] is True
     assert get_gear_state("son", night + datetime.timedelta(days=1))["can_play"] is False
 
 
-# --- とくべつガチャ(「宿題」が終わった日に1回) ---
+# --- とくべつガチャ(「宿題」と、夜のチェックリスト全部で1回ずつ) ---
 def _do_homework(now):
     for step in ("handwash", "unpack", "homework"):
         routine_service.complete_step("son", "pm", step, now=now)
@@ -139,7 +137,7 @@ NIGHT_STEPS = ("dinner", "bath", "nightclothes", "nightteeth")
     ],
 )
 def test_weekend_without_homework_gives_a_draw_after_the_night_steps(isolated_db, user_id, friday_steps, weekend_steps):
-    """金曜に宿題を終えて土日に出なくても、土日それぞれ1回引ける(要件確認済み、2026-12-30)。"""
+    """金曜に宿題を終えて土日に出なくても、土日それぞれ夜の1回を引ける(要件確認済み、2026-12-30)。"""
     with get_db_cursor(commit=True) as cur:
         cur.execute(
             "INSERT INTO quest_users (user_id, name, job_class, level, exp, gold, role) "
@@ -168,18 +166,60 @@ def test_weekend_without_homework_gives_a_draw_after_the_night_steps(isolated_db
         assert get_gear_state(user_id, night)["special_draws_left"] == 0
 
 
-def test_weekend_with_homework_gives_only_one_draw(son):
-    """土日に宿題が残っていれば、これまでどおり宿題で引ける。夜まで終えても増えない。"""
-    saturday = datetime.datetime(2026, 11, 14, 16, 0, tzinfo=JST)
-    for step in ("homework", "piano"):
-        routine_service.complete_step("son", "pm", step, now=saturday)
-    draw_special_gear("son", saturday)
-    night = saturday.replace(hour=18, minute=30)
-    routine_service.process_deadlines(night)
-    for step in (*NIGHT_STEPS, "tomorrow_prep"):
-        routine_service.complete_step("son", "pm", step, now=night)
+def _finish_night(user_id, now):
+    """夜のチェックリストを全部終える。"""
+    routine_service.process_deadlines(now)
+    pm = routine_service.get_today_state(user_id, now)["flows"]["pm"]
+    for step in pm["steps"]:
+        if step["is_checklist"] and step["status"] != "done":
+            routine_service.complete_step(user_id, "pm", step["key"], now=now)
+
+
+def test_night_gives_a_second_draw_even_with_homework_left(son):
+    """昼のやり残しがあっても、夜の1回は引ける。後から宿題を終えれば昼の1回も引ける。"""
+    night = AFTERNOON.replace(hour=18)
+    _finish_night("son", night)
+    assert _left(night) == 1
+    first = draw_special_gear("son", night)["kind"]
+    assert _left(night) == 0
+    routine_service.complete_step("son", "pm", "homework", now=night)
+    assert _left(night) == 1
+    second = draw_special_gear("son", night)["kind"]
     state = get_gear_state("son", night)
-    assert (state["can_play"], state["special_draws_left"]) == (True, 0)
+    assert (state["special_draws_left"], state["special_kinds"]) == (0, [first, second])
+    with pytest.raises(HTTPException):
+        draw_special_gear("son", night)
+
+
+def test_undo_after_drawing_gives_no_extra_draw(son):
+    _do_homework(AFTERNOON)
+    night = AFTERNOON.replace(hour=18)
+    _finish_night("son", night)
+    assert _left(night) == 2
+    draw_special_gear("son", night)
+    draw_special_gear("son", night)
+    for key in ("bath", "homework"):
+        routine_service.undo_step("son", "pm", key, now=night)
+        assert _left(night) == 0
+        routine_service.complete_step("son", "pm", key, now=night)
+        assert _left(night) == 0
+    assert len(get_gear_state("son", night)["special_kinds"]) == 2
+
+
+def test_night_draw_is_not_given_for_days_before_the_release(son):
+    """反映より前の日は、宿題の1回だけ(migrations/0028 の has_night_draw)。"""
+    _do_homework(AFTERNOON)
+    night = AFTERNOON.replace(hour=18)
+    _finish_night("son", night)
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("UPDATE routine_progress SET has_night_draw = 0")
+    assert _left(night) == 1
+    # 宿題が出なかった日の1回(これまでのルール)は、そのまま引ける。
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("""UPDATE routine_progress SET skipped_keys = '["homework"]'""")
+    assert _left(night) == 0  # ピアノが残っている
+    routine_service.complete_step("son", "pm", "piano", now=night)
+    assert _left(night) == 1
 
 
 def test_all_kinds_come_without_duplicates_then_stop(son):
@@ -278,7 +318,16 @@ def test_dad_draws_after_work_on_weekdays(adults):
     _finish("dad", "work")
     assert _draws("dad") == 1
     draw_special_gear("dad", AFTERNOON)
-    assert _draws("dad") == 0  # 1日1回まで
+    assert _draws("dad") == 0  # 昼は1回まで
+
+
+@pytest.mark.parametrize("user_id", ["dad", "mom"])
+def test_adults_also_draw_after_the_night_checklist(adults, user_id):
+    night = AFTERNOON.replace(hour=21)
+    _finish_night(user_id, night)
+    assert _draws(user_id, night) == 1
+    draw_special_gear(user_id, night)
+    assert _draws(user_id, night) == 0
 
 
 def test_dad_draws_after_living_reset_on_offdays(adults):

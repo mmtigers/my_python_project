@@ -3,6 +3,7 @@
 core/migrations.py (バージョン管理されたスキーママイグレーション) のテスト。
 """
 import os
+import shutil
 import sqlite3
 import sys
 from unittest.mock import patch
@@ -11,6 +12,7 @@ import pytest
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
+from core import migrations
 from core.migrations import apply_pending_migrations, _split_statements, _strip_line_comment
 
 
@@ -258,3 +260,35 @@ class TestSplitStatementsRobustness:
 
     def test_strip_line_comment_removes_trailing_comment(self):
         assert _strip_line_comment("ALTER TABLE foo ADD COLUMN c TEXT -- 説明") == "ALTER TABLE foo ADD COLUMN c TEXT "
+
+
+def test_migration_0028_keeps_past_sleep_reward_and_closes_past_night_draws(tmp_path, monkeypatch):
+    """「就寝」で渡した報酬を渡し済みとして写し、反映より前の日には夜のガチャを付けない。"""
+    source = migrations.MIGRATIONS_DIR
+    name = "0028_add_night_clear_reward_and_second_draws.sql"
+    for filename in os.listdir(source):
+        if filename.endswith(".sql") and filename < name:
+            shutil.copy(os.path.join(source, filename), tmp_path)
+    monkeypatch.setattr(migrations, "MIGRATIONS_DIR", str(tmp_path))
+    conn = sqlite3.connect(":memory:")
+    try:
+        apply_pending_migrations(conn)
+        today = conn.execute("SELECT date('now', '+4 hours')").fetchone()[0]
+        rows = [("2026-01-10", "done"), ("2026-01-11", "locked"), (today, "done")]
+        for date, sleep in rows:
+            conn.execute(
+                "INSERT INTO routine_progress (user_id, flow_key, progress_date, steps_status, bonus_gold, created_at, updated_at) "
+                "VALUES ('son', 'pm', ?, ?, 150, 'x', 'x')",
+                (date, f'{{"bath": "done", "sleep": "{sleep}"}}'),
+            )
+        columns = "user_id, progress_date, steps_status, bonus_gold, updated_at"
+        before = conn.execute(f"SELECT {columns} FROM routine_progress ORDER BY id").fetchall()
+
+        shutil.copy(os.path.join(source, name), tmp_path)
+        apply_pending_migrations(conn)
+        assert conn.execute(f"SELECT {columns} FROM routine_progress ORDER BY id").fetchall() == before
+        assert conn.execute(
+            "SELECT clear_gold, clear_exp, has_night_draw FROM routine_progress ORDER BY id"
+        ).fetchall() == [(70, 50, 0), (0, 0, 0), (70, 50, 1)]
+    finally:
+        conn.close()

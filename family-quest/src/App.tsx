@@ -5,7 +5,7 @@ import { WifiOff, AlertTriangle } from 'lucide-react';
 import { INITIAL_USERS } from './lib/masterData';
 import { useGameData, LevelUpInfo } from './hooks/useGameData';
 import { useRoutineData } from './hooks/useRoutineData';
-import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from './features/routine/components/RoutineFlow';
+import RoutineFlow, { RoutineFreeTimeBanner } from './features/routine/components/RoutineFlow';
 import PictureRoutine from './features/routine/components/PictureRoutine';
 import PlayLauncher from './features/gear/components/PlayLauncher';
 import GearOverlay from './features/gear/components/GearOverlay';
@@ -166,7 +166,7 @@ function App() {
       showToast({ title: 'クリア！', text: `${reward.gold} G と ${reward.exp} EXP を手に入れた！`, icon: '💰' });
     }
   );
-  const { activeKey: activeRoutineKey, freeTimeKey: freeTimeRoutineKey } = selectRoutineFlow(routineFlows);
+  const { activeKey: activeRoutineKey, freeTimeKey: freeTimeRoutineKey, panelKey: panelRoutineKey } = selectRoutineFlow(routineFlows);
 
   // #393: usersが実データに揃ったら保存済みuser_idを解決し、以後のcurrentUserIdxの
   // 変化(ユーザー切替)を都度localStorageへ保存する(#552でuseCurrentUserへ抽出)。
@@ -632,19 +632,19 @@ function App() {
                 else if (info.offset.x > VIEW_SWIPE_THRESHOLD_PX && idx > 0) setActiveTab(order[idx - 1]);
               }}
             >
-              {activeTab === 'quest' && activeRoutineKey && routineFlows && (isPictureUser(currentUser) ? (
+              {activeTab === 'quest' && panelRoutineKey && routineFlows && (isPictureUser(currentUser) ? (
                 <PictureRoutine
-                  flow={routineFlows[activeRoutineKey]}
-                  onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}
-                  onUndoStep={(stepKey) => undoRoutineStep(activeRoutineKey, stepKey)}
+                  flow={routineFlows[panelRoutineKey]}
+                  onCompleteStep={(stepKey) => completeRoutineStep(panelRoutineKey, stepKey)}
+                  onUndoStep={(stepKey) => undoRoutineStep(panelRoutineKey, stepKey)}
                   isCompleting={isCompletingRoutine}
                 />
               ) : (
                 <RoutineFlow
-                  flowKey={activeRoutineKey}
-                  flow={routineFlows[activeRoutineKey]}
-                  onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}
-                  onUndoStep={(stepKey) => undoRoutineStep(activeRoutineKey, stepKey)}
+                  flowKey={panelRoutineKey}
+                  flow={routineFlows[panelRoutineKey]}
+                  onCompleteStep={(stepKey) => completeRoutineStep(panelRoutineKey, stepKey)}
+                  onUndoStep={(stepKey) => undoRoutineStep(panelRoutineKey, stepKey)}
                   isCompleting={isCompletingRoutine}
                   isAdult={isParentUser(currentUser)}
                   road={isRoadUser(currentUser)}
@@ -653,7 +653,7 @@ function App() {
               ))}
 
               {activeTab === 'quest' && (
-                <div className={`empty:hidden ${activeRoutineKey ? 'mt-3' : 'mb-3'}`}>
+                <div className={`empty:hidden ${panelRoutineKey ? 'mt-3' : 'mb-3'}`}>
                   <PlayLauncher user={currentUser} onOpen={openGear} />
                 </div>
               )}
@@ -676,25 +676,6 @@ function App() {
                           onUndoStep={(stepKey) => undoRoutineStep(freeTimeRoutineKey, stepKey)}
                           isCompleting={isCompletingRoutine}
                           road={isRoadUser(currentUser)}
-                        />
-                      )}
-                    </div>
-                  )}
-                  {!freeTimeRoutineKey && routineFlows?.pm?.started && routineFlows.pm.is_complete && (
-                    <div className="empty:hidden mb-3">
-                      {isPictureUser(currentUser) ? (
-                        <PictureRoutine
-                          flow={routineFlows.pm}
-                          onCompleteStep={(stepKey) => completeRoutineStep('pm', stepKey)}
-                          onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
-                          isCompleting={isCompletingRoutine}
-                        />
-                      ) : (
-                        <RoutineDoneBanner
-                          flow={routineFlows.pm}
-                          onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
-                          isCompleting={isCompletingRoutine}
-                          isAdult={isParentUser(currentUser)}
                         />
                       )}
                     </div>

@@ -69,12 +69,26 @@ class RoutineStep(_RoutineStepBase, total=False):
     weekday_checkpoint_overrides: dict[int, str]
 
 
-class RoutineFlow(TypedDict):
+class _RoutineFlowBase(TypedDict):
     title: str
     day_of_week: List[int]
     start_trigger_time: str  # 'HH:MM'。この時刻を過ぎると当日分の進捗が開始する
     steps: List[RoutineStep]
 
+
+class RoutineFlow(_RoutineFlowBase, total=False):
+    # チェックリストを全部終えたときの報酬。省略時は0(get_clear_reward参照)。
+    clear_gold: int
+    clear_exp: int
+
+
+# 夜のチェックリストを全部終えたときの報酬。退役した旧クエスト id=1105「【夜】就寝ミッション」
+# (全部できたらクリア。家族全員が対象)と同じ額で、以前は最後の「就寝」ステップで渡していた。
+NIGHT_CLEAR_GOLD = 70
+NIGHT_CLEAR_EXP = 50
+
+# やめたステップの表示名。過去の日の記録(冒険の記録)に出すためだけに使う。
+RETIRED_STEP_LABELS: dict[str, str] = {'sleep': '就寝'}
 
 ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
 WEEKEND_DAYS = {5, 6}
@@ -131,6 +145,8 @@ ROUTINE_FLOWS: dict[str, RoutineFlow] = {
     },
     'pm': {
         'title': '帰ってから寝るまで',
+        'clear_gold': NIGHT_CLEAR_GOLD,
+        'clear_exp': NIGHT_CLEAR_EXP,
         # 土日も同じフローを使う(要件: なるべく平日と揃える)。休日は先頭の
         # handwash・snackをスキップし、宿題は未完了なら繰り越して出す(完了済みなら自由時間から開始)。
         'day_of_week': ALL_DAYS,
@@ -164,11 +180,6 @@ ROUTINE_FLOWS: dict[str, RoutineFlow] = {
             # ただし翌日が登校日の日(日曜・連休や長期休みの最終日)は、終えていても必ず出す
             # (要件確認済み、2026-12-30: 登校前日に準備が出てこないのを防ぐ)。
             {'key': 'tomorrow_prep', 'label': '明日の準備', 'icon_key': 'tomorrow_prep', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': True, 'checklist': True, 'before_school_day': True},
-            # 退役した旧クエスト id=1105「【夜】就寝ミッション」(exp50/gold70、対象は家族全員)の
-            # 報酬をここへ移設した(quest_data.py参照)。就寝は寝る準備チェックリストを
-            # 全項目終えないと着手できないため、元クエストの「お風呂・トイレ・歯磨き・
-            # お片付け完了。全部できたらクリア！」と同じ条件になる。
-            {'key': 'sleep', 'label': '就寝', 'icon_key': 'sleep', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': False, 'checklist': False, 'gold': 70, 'exp': 50},
         ],
     },
 }
@@ -184,7 +195,7 @@ ROUTINE_FLOWS: dict[str, RoutineFlow] = {
 # 路線図UIの大人版フローを持たせて左右対称にする。
 #
 # 骨格(朝の準備チェックリスト→自由時間チェックポイント→帰宅後の一本道→自由時間
-# チェックポイント→寝る準備チェックリスト→就寝)は子ども用と意図的に揃えてあり、
+# チェックポイント→寝る準備チェックリスト)は子ども用と意図的に揃えてあり、
 # 一本道の「宿題」「明日の準備」の位置に、その人の実際の生活動線が入る。
 # 報酬を持つステップ(gold/exp)は、同じ作業のデイリークエストを quest_data.QUESTS から
 # 退役させて移設したものであり、二重計上にならないよう対で管理する。
@@ -232,15 +243,14 @@ def _build_adult_flows(pm_path_steps: List[RoutineStep]) -> dict[str, RoutineFlo
         },
         'pm': {
             'title': '帰ってから寝るまで',
+            'clear_gold': NIGHT_CLEAR_GOLD,
+            'clear_exp': NIGHT_CLEAR_EXP,
             'day_of_week': ALL_DAYS,
             'start_trigger_time': '14:00',
             'steps': [
                 *pm_path_steps,
                 {'key': 'free', 'label': '自由時間', 'icon_key': 'free', 'checkpoint_time': '17:30', 'weekend_checkpoint_time': '18:00', 'weekend_skip': False, 'weekend_carryover': False, 'checklist': False},
                 *_ADULT_PM_CHECKLIST,
-                # 子ども用フローと同じく、退役した id=1105「【夜】就寝ミッション」の報酬を
-                # ここへ移設している(元クエストは target='all' で大人も対象だった)。
-                {'key': 'sleep', 'label': '就寝', 'icon_key': 'sleep', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': False, 'checklist': False, 'gold': 70, 'exp': 50},
             ],
         },
     }
@@ -368,6 +378,11 @@ def get_flow_set(user_id: str, role: Optional[str]) -> dict[str, RoutineFlow]:
 def get_step_reward(step: RoutineStep) -> Tuple[int, int]:
     """ステップ個別の即時報酬 (gold, exp) を返す。未設定なら (0, 0)。"""
     return step.get('gold', 0), step.get('exp', 0)
+
+
+def get_clear_reward(flow: RoutineFlow) -> tuple[int, int]:
+    """チェックリストを全部終えたときの報酬 (gold, exp) を返す。未設定なら (0, 0)。"""
+    return flow.get('clear_gold', 0), flow.get('clear_exp', 0)
 
 
 def is_weekday_skip(step: RoutineStep) -> bool:

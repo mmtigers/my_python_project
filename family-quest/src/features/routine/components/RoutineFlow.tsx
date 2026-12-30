@@ -9,7 +9,7 @@ import React, { useEffect, useRef } from 'react';
 import { Bell, Check, Clock, Coins, LucideIcon } from 'lucide-react';
 import {
     Droplet, UtensilsCrossed, Shirt, Sparkles, Star,
-    Waves, Cookie, Pencil, BedDouble, Bath, ShowerHead, Backpack,
+    Waves, Cookie, Pencil, Bath, ShowerHead, Backpack,
     CookingPot, Briefcase, Sofa, FileText, PackageOpen, Music,
 } from 'lucide-react';
 import { RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
@@ -31,7 +31,6 @@ const ICONS: Record<string, LucideIcon> = {
     // トイレはlucide-reactに専用アイコンが無いため既にBathを転用しており、
     // 実際の入浴と見分けが付くようShowerHeadを充てる。
     bath: ShowerHead,
-    sleep: BedDouble,
     // 大人用フロー(routine_data.py DAD/MOM_ROUTINE_FLOWS)のタスクステップ。
     // 'meal'(UtensilsCrossed)は「食べる」側で使っているため、ママの「夕食を作る」は
     // 調理器具のCookingPotで「作る」側と見分けが付くようにする。
@@ -201,26 +200,21 @@ const RoutineRoad: React.FC<{
 
 /** 順番の無い項目を押したときの動き。押すと完了、済みのものは押すと戻る。
  *
- * 続けて2回押したとき、付けたばかりのチェックを外さない(返事が届いてからも同じ間隔だけ待つ)。
- * `layout` が変わったとき(「就寝」のタイルが出入りして並びがずれたとき)は、ずれて同じ場所に来た
- * 別の項目を押さないよう、どの項目も同じ間隔だけ受け付けない。 */
+ * 続けて2回押したとき、付けたばかりのチェックを外さない(返事が届いてからも同じ間隔だけ待つ)。 */
 const useChecklistTap = (
     isCompleting: boolean,
     onCompleteStep: (stepKey: string) => void,
     onUndoStep: ((stepKey: string) => void) | undefined,
-    layout = '',
 ) => {
-    const lastTapRef = useRef<{ key: string | null; at: number; layout: string }>({ key: '', at: 0, layout });
+    const lastTapRef = useRef({ key: '', at: 0 });
     useEffect(() => {
-        const last = lastTapRef.current;
-        if (last.layout !== layout) lastTapRef.current = { key: null, at: performance.now(), layout };
-        else if (!isCompleting) last.at = performance.now();
-    }, [isCompleting, layout]);
+        if (!isCompleting) lastTapRef.current.at = performance.now();
+    }, [isCompleting]);
 
     return (event: React.MouseEvent, step: RoutineStep) => {
         const last = lastTapRef.current;
-        if ((last.key === null || last.key === step.key) && event.timeStamp - last.at < REPEAT_TAP_MS) return;
-        lastTapRef.current = { ...last, key: step.key, at: event.timeStamp };
+        if (last.key === step.key && event.timeStamp - last.at < REPEAT_TAP_MS) return;
+        lastTapRef.current = { key: step.key, at: event.timeStamp };
         if (step.status !== 'done') onCompleteStep(step.key);
         else if (step.can_undo) onUndoStep?.(step.key);
     };
@@ -229,29 +223,26 @@ const useChecklistTap = (
 const NightTile: React.FC<{
     step: RoutineStep;
     artOwner?: string;
-    hero?: boolean;
     disabled: boolean;
     compact: boolean;
     onTap: (event: React.MouseEvent, step: RoutineStep) => void;
-}> = ({ step, artOwner, hero, disabled, compact, onTap }) => {
+}> = ({ step, artOwner, disabled, compact, onTap }) => {
     const isDone = step.status === 'done';
     const art = artOwner && getStepArt(step.key, artOwner);
-    const minHeight = hero ? 'min-h-32' : 'min-h-24';
-    const iconSize = hero ? 'h-14 w-14' : 'h-10 w-10';
     return (
         <button
             type="button"
             aria-pressed={isDone}
             disabled={disabled}
             onClick={(event) => onTap(event, step)}
-            className={`relative flex flex-col items-center justify-center gap-1.5 rounded-3xl border-[3px] p-1.5 text-white transition-transform active:scale-95 ${hero ? 'mx-auto w-3/5' : 'w-full'} ${compact ? 'min-h-16' : minHeight} ${isDone
+            className={`relative flex w-full flex-col items-center justify-center gap-1.5 rounded-3xl border-[3px] p-1.5 text-white transition-transform active:scale-95 ${compact ? 'min-h-16' : 'min-h-24'} ${isDone
                 ? 'border-purple-500 bg-purple-800'
-                : `bg-gray-800 ${hero ? 'border-yellow-400' : 'border-gray-600'}`}`}
+                : 'border-gray-600 bg-gray-800'}`}
         >
             {art
                 ? <img src={art} alt="" draggable={false} className="block aspect-square w-full rounded-2xl object-cover" />
-                : <StepIcon iconKey={step.icon_key} className={`${compact ? 'h-6 w-6' : iconSize} ${isDone ? 'text-white' : 'text-yellow-400'}`} />}
-            <span className={`flex flex-wrap items-center justify-center gap-x-1.5 font-bold leading-tight ${compact ? 'text-xs' : hero ? 'text-xl' : 'text-base'}`}>
+                : <StepIcon iconKey={step.icon_key} className={`${compact ? 'h-6 w-6' : 'h-10 w-10'} ${isDone ? 'text-white' : 'text-yellow-400'}`} />}
+            <span className={`flex flex-wrap items-center justify-center gap-x-1.5 font-bold leading-tight ${compact ? 'text-xs' : 'text-base'}`}>
                 {step.label}
                 <RoutineStepRewardChip flowKey="pm" step={step} />
             </span>
@@ -265,7 +256,7 @@ const NightTile: React.FC<{
 };
 
 /** 夜の、順番のない大きなタイル(PictureRoutine の夜の画面と同じ形)。昼のやり残しも同じ並びで終わらせられる。
- * 昼に終えたものも、押し間違いに気づいたときに戻せるよう、済みのタイルで残す。 */
+ * 昼に終えたものも、押し間違いに気づいたときに戻せるよう、済みのタイルで残す。全部終えた後も同じ画面のまま。 */
 const RoutineNight: React.FC<{
     flow: RoutineActiveFlow;
     onCompleteStep: (stepKey: string) => void;
@@ -277,18 +268,12 @@ const RoutineNight: React.FC<{
     const steps = flow.steps.filter((step) => !step.hidden);
     const daytime = steps.slice(0, steps.findIndex((step) => step.is_checkpoint))
         .filter((step) => step.status === 'remind' || step.can_undo);
-    // 寝る準備がぜんぶ終わると出る「就寝」。
-    const last = steps.find((step) => !step.is_checklist && step.status === 'current');
-    const tap = useChecklistTap(isCompleting, onCompleteStep, onUndoStep, last?.key);
-    const tile = (step: RoutineStep, hero = false) => (
-        <NightTile key={step.key} step={step} artOwner={artOwner} hero={hero} disabled={isCompleting} compact={compact} onTap={tap} />
-    );
+    const tap = useChecklistTap(isCompleting, onCompleteStep, onUndoStep);
     return (
-        <div className={`flex flex-col rounded-2xl border border-purple-700 bg-purple-950/50 ${compact ? 'gap-2 p-2' : 'gap-3 p-3'}`}>
-            {last && tile(last, true)}
-            <div className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-3'}`}>
-                {[...steps.filter((step) => step.is_checklist), ...daytime].map((step) => tile(step))}
-            </div>
+        <div className={`grid grid-cols-2 rounded-2xl border border-purple-700 bg-purple-950/50 ${compact ? 'gap-2 p-2' : 'gap-3 p-3'}`}>
+            {[...steps.filter((step) => step.is_checklist), ...daytime].map((step) => (
+                <NightTile key={step.key} step={step} artOwner={artOwner} disabled={isCompleting} compact={compact} onTap={tap} />
+            ))}
         </div>
     );
 };
@@ -323,34 +308,11 @@ export const RoutineFreeTimeBanner: React.FC<{
     );
 };
 
-/** 「就寝」を押した後の帯。押し間違いや、やり残しに気づいたときに、ここから戻せる。 */
-export const RoutineDoneBanner: React.FC<{
-    flow: RoutineFlowState;
-    onUndoStep: (stepKey: string) => void;
-    isCompleting?: boolean;
-    isAdult?: boolean;
-}> = ({ flow, onUndoStep, isCompleting, isAdult }) => {
-    const sleep = flow.started && flow.is_complete && flow.steps.find((step) => step.key === 'sleep' && step.can_undo);
-    if (!sleep) return null;
-    const left = isAdult ? [] : flow.steps.filter((step) => step.status === 'remind' && !step.is_checkpoint && !step.hidden);
-    return (
-        <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${THEME.pm.banner}`}>
-            <div className="flex-1 min-w-0">
-                <div className={`font-bold ${THEME.pm.text}`}>{sleep.label}・完了！</div>
-                {left.length > 0 && (
-                    <div className="text-gray-300">まだ：{left.map((step) => step.label).join('、')}（「もどす」で つづきが できるよ）</div>
-                )}
-            </div>
-            <UndoButton step={sleep} onUndo={onUndoStep} disabled={!!isCompleting} />
-        </div>
-    );
-};
-
 const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep, onUndoStep, isCompleting, compact, isAdult, road, artOwner }) => {
     if (!flow.started) return null;
     const theme = THEME[flowKey];
 
-    if (flow.is_complete) {
+    if (flow.is_complete && !(road && flowKey === 'pm')) {
         return (
             <div className={`rounded-2xl border p-5 text-center ${theme.spotlight}`}>
                 <div className="text-3xl mb-1">🎉</div>

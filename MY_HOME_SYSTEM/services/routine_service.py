@@ -18,8 +18,8 @@ import config
 import game_logic
 from core import sound_manager
 from routine_data import (
-    FULL_BONUS_EXP, FULL_BONUS_GOLD, STEP_LINKED_QUESTS, RoutineFlow, RoutineStep,
-    get_checklist_range, get_checkpoint_index, get_effective_checkpoint_time,
+    FULL_BONUS_EXP, FULL_BONUS_GOLD, RETIRED_STEP_LABELS, STEP_LINKED_QUESTS, RoutineFlow, RoutineStep,
+    get_checklist_range, get_checkpoint_index, get_clear_reward, get_effective_checkpoint_time,
     get_flow_set, get_step_reward, is_weekday_skip,
 )
 from services import switchbot_service
@@ -29,8 +29,8 @@ from services.quest.locks import JST, _get_user_balance_lock, logger
 # 涼花もrole_childだが、TV操作の対象は智矢のクリアに限定したい)。
 TV_UNLOCK_TARGET_USER_ID = 'son'
 
-# すごろくの1日が切り替わる時刻(時)。amフローの開始と同じ。0時を過ぎてから布団に入る日も
-# 「就寝」を押せて、押し間違いも戻せるよう、これより前は前の日の続きとして扱う(要件確認済み、2026-12-30)。
+# すごろくの1日が切り替わる時刻(時)。amフローの開始と同じ。0時を過ぎてから寝る準備を終える日も
+# 記録できて、押し間違いも戻せるよう、これより前は前の日の続きとして扱う(要件確認済み、2026-12-30)。
 ROUTINE_DAY_START_HOUR = 5
 
 
@@ -237,6 +237,9 @@ class RoutineService:
             'steps_status': json.loads(row['steps_status']),
             'bonus_gold': row['bonus_gold'],
             'bonus_exp': row['bonus_exp'],
+            # 夜が全部できたときに渡した額(migrations/0028)。取り消すときはこの額を返してもらう。
+            'clear_gold': row['clear_gold'],
+            'clear_exp': row['clear_exp'],
             # 当日「実施せずにdone扱いで始まった」ステップのkey(migrations/0012)。
             # ボーナス按分の母数から除くために使う(_eligible_done_ratio)。
             'skipped_keys': set(json.loads(row['skipped_keys'])),
@@ -317,6 +320,8 @@ class RoutineService:
             'steps_status': statuses,
             'bonus_gold': 0,
             'bonus_exp': 0,
+            'clear_gold': 0,
+            'clear_exp': 0,
             'skipped_keys': set(skip_keys),
             '_saved_steps_status': {},
         }
@@ -390,12 +395,14 @@ class RoutineService:
         self._record_step_events(cur, progress, source, occurred_at)
         cur.execute("""
             UPDATE routine_progress
-            SET current_step_index=?, in_free_time=?, steps_status=?, bonus_gold=?, bonus_exp=?, updated_at=?
+            SET current_step_index=?, in_free_time=?, steps_status=?, bonus_gold=?, bonus_exp=?,
+                clear_gold=?, clear_exp=?, updated_at=?
             WHERE id=?
         """, (
             progress['current_step_index'], int(progress['in_free_time']),
             json.dumps(progress['steps_status'], ensure_ascii=False),
             progress['bonus_gold'], progress['bonus_exp'],
+            progress['clear_gold'], progress['clear_exp'],
             get_now_iso(), progress['id'],
         ))
         # 同一リクエスト内で _save_progress が複数回呼ばれても(complete_step は
@@ -474,18 +481,16 @@ class RoutineService:
     def _grant_step_reward(self, cur, user_id: str, progress: Dict[str, Any], step: RoutineStep) -> None:
         """ステップ個別の即時報酬(routine_data.RoutineStepのgold/exp)をその場で付与する。
 
-        生活動線そのものだったデイリークエスト(例: ママの「夕食を作る」、家族全員が
-        対象だった「就寝ミッション」)をquest_data.QUESTSから「すごろく」へ寄せた分の
-        報酬。チェックポイント通過ボーナス(_apply_forced_transition)とは別枠で、
-        順番どおり完了報告した「その1回」でのみ加算される(以降そのステップは'done'の
-        ままで、シーケンシャルな進行は後戻りしないため二重付与は起きない)。
-
-        （就寝ミッションの移設で訂正）以前は「子ども用フローのステップはgold/expを
-        持たないので何もしない」と書いていたが、id=1105の移設で子ども用フローの
-        `sleep`「就寝」にもgold/expが付いたため、対象は大人用フローに限らない。
-        報酬を持たないステップに対して何もしない点は変わらない(冒頭の早期return)。
+        生活動線そのものだったデイリークエスト(例: ママの「夕食を作る」)を
+        quest_data.QUESTSから「すごろく」へ寄せた分の報酬。チェックポイント通過ボーナス
+        (_apply_forced_transition)とは別枠で、完了報告した「その1回」でのみ加算される
+        (取り消すと `_revoke_step_reward` が返してもらう)。報酬を持たないステップでは何もしない。
         """
-        gold, exp = get_step_reward(step)
+        self._grant_reward(cur, user_id, progress, *get_step_reward(step), reason=step['key'])
+
+    def _grant_reward(
+        self, cur, user_id: str, progress: dict[str, Any], gold: int, exp: int, *, reason: str
+    ) -> None:
         if not gold and not exp:
             return
         result = self._grant_bonus(cur, user_id, gold, exp)
@@ -495,8 +500,23 @@ class RoutineService:
         progress['leveled_up'] = bool(result['leveled_up']) or progress.get('leveled_up', False)
         progress['new_level'] = result['new_level']
         logger.info(
-            f"Routine Step Reward: User={user_id}, Step={step['key']}, Gold={gold}, Exp={exp}"
+            f"Routine Step Reward: User={user_id}, Step={reason}, Gold={gold}, Exp={exp}"
         )
+
+    def _settle_clear_reward(self, cur, user_id: str, flow: RoutineFlow, progress: dict[str, Any]) -> None:
+        """夜のチェックリストが全部できたら報酬を渡し、取り消して全部でなくなったら返してもらう。
+
+        渡した額は当日行に残すので、何度押し直しても渡るのは1回分だけになる。
+        """
+        gold, exp = get_clear_reward(flow)
+        done = all(progress['steps_status'].get(s['key']) == 'done' for s in flow['steps'] if s['checklist'])
+        granted = bool(progress['clear_gold'] or progress['clear_exp'])
+        if done and not granted:
+            self._grant_reward(cur, user_id, progress, gold, exp, reason='night_clear')
+            progress['clear_gold'], progress['clear_exp'] = gold, exp
+        elif granted and not done:
+            self._revoke_reward(cur, user_id, progress['clear_gold'], progress['clear_exp'], reason='night_clear')
+            progress['clear_gold'] = progress['clear_exp'] = 0
 
     def _complete_remind_step(
         self, cur, user_id: str, flow_key: str, flow: RoutineFlow,
@@ -642,10 +662,9 @@ class RoutineService:
         チェックが外れてしまうため、どちらにしたいかを呼び出し側が渡す。既にその状態なら何もしない。
 
         チェックリストのブロック(get_checklist_range)は、amではフロー先頭(その直後に
-        出発チェックポイントが続く)、pmではチェックポイント通過後(その直後は単に
-        「就寝」)に置かれており、いずれも「ブロックの直後のステップ」がブロックの
-        境界(boundary)になる。境界を既に過ぎている(current_step_indexが境界より後、
-        =amなら出発済み・pmなら就寝を完了済み)場合は変更を拒否する。ブロックが
+        出発チェックポイントが続く)、pmではチェックポイント通過後(フローの最後)に
+        置かれている。amはブロックの直後のステップが境界(boundary)になり、それを既に
+        過ぎている(出発済み)場合は変更を拒否する。pmは全部終えた後でも変更できる。ブロックが
         まだ'locked'(シーケンシャルな進行がまだそこに到達していない)状態での
         変更も同様に拒否する。
         チェックリスト全項目が'done'になった/でなくなったタイミングで、フローの
@@ -763,6 +782,7 @@ class RoutineService:
 
                 if flow['steps'][index]['checklist']:
                     self._set_checklist_step(flow, progress, flow['steps'][index], flow_key, user_id, done=False)
+                    self._settle_clear_reward(cur, user_id, flow, progress)
                 else:
                     self._revoke_step_reward(cur, user_id, flow['steps'][index])
                     self._undo_path_step(flow, progress, index)
@@ -819,7 +839,9 @@ class RoutineService:
 
         足りない分を0に切り上げて取り消すと、押し直すたびにゴールドが増えるため(クエストの取消と同じ)。
         """
-        gold, exp = get_step_reward(step)
+        self._revoke_reward(cur, user_id, *get_step_reward(step), reason=step['key'])
+
+    def _revoke_reward(self, cur, user_id: str, gold: int, exp: int, *, reason: str) -> None:
         if not gold and not exp:
             return
         user = cur.execute("SELECT level, exp, gold FROM quest_users WHERE user_id=?", (user_id,)).fetchone()
@@ -830,7 +852,7 @@ class RoutineService:
             "UPDATE quest_users SET level=?, exp=?, gold=?, updated_at=? WHERE user_id=?",
             (level, exp_left, user['gold'] - gold, get_now_iso(), user_id),
         )
-        logger.info(f"Routine Step Reward Revoked: User={user_id}, Step={step['key']}, Gold={gold}, Exp={exp}")
+        logger.info(f"Routine Step Reward Revoked: User={user_id}, Step={reason}, Gold={gold}, Exp={exp}")
 
     def _undo_path_step(self, flow: RoutineFlow, progress: dict[str, Any], index: int) -> None:
         """一本道のステップを、未完了に戻す。"""
@@ -839,11 +861,7 @@ class RoutineService:
         checkpoint_idx = get_checkpoint_index(flow)
         assert checkpoint_idx is not None  # _can_undo_step で確認済み
         current = progress['current_step_index']
-        if index > checkpoint_idx:
-            # 最後の「就寝」。すごろくが終わる前に戻る。
-            statuses[key] = 'current'
-            progress['current_step_index'] = index
-        elif current > checkpoint_idx:
+        if current > checkpoint_idx:
             statuses[key] = 'remind'
             statuses[flow['steps'][checkpoint_idx]['key']] = 'remind'
         elif index > current:
@@ -956,7 +974,7 @@ class RoutineService:
 
     # 冒険の記録(UserService._fetch_full_adventure_logs)に載せる区間の表示名。
     # フローはチェックポイント(自由時間)を境に前半/後半へ分ける。am は前半のみ、
-    # pm は「帰ってから自由時間まで」と「寝る準備〜就寝」の2区間になる。
+    # pm は「帰ってから自由時間まで」と「寝る準備」の2区間になる。
     # 1日に何十件も並んでクエスト達成の記録を埋もれさせないよう、ステップ単位ではなく
     # 区間単位に1行へまとめる。
     _CHRONICLE_SEGMENT_LABELS: Dict[Tuple[str, str], str] = {
@@ -977,7 +995,8 @@ class RoutineService:
         source='user' / to_status='done')。0011 適用前の行など記録が無ければ
         routine_progress.updated_at で代用する。
 
-        gold は実際に付与された額(区間内のステップ個別報酬 + 前半区間なら出発ボーナス)。
+        gold は実際に付与された額(区間内のステップ個別報酬 + 前半区間なら出発ボーナス、
+        後半区間なら夜が全部できたときの報酬)。
         読み取り専用で、DBは一切変更しない。
 
         ステップ構成(分母・区間の境界)はその日の steps_status のキーで決め、現在の
@@ -1011,7 +1030,8 @@ class RoutineService:
             # ステップ構成はこちらを正とし、現在の定義は表示名・報酬の参照にだけ使う。
             defined = {s['key']: s for s in flow['steps']}
             day_steps = [
-                defined.get(key) or {'key': key, 'label': key, 'checkpoint_time': None}
+                defined.get(key)
+                or {'key': key, 'label': RETIRED_STEP_LABELS.get(key, key), 'checkpoint_time': None}
                 for key in statuses
             ]
             checkpoint_idx = next(
@@ -1044,6 +1064,9 @@ class RoutineService:
                 if segment == 'before':
                     gold += row['bonus_gold']
                     exp += row['bonus_exp']
+                else:
+                    gold += row['clear_gold']
+                    exp += row['clear_exp']
                 times = [done_times[s['key']] for s in done if s['key'] in done_times]
                 label = self._CHRONICLE_SEGMENT_LABELS.get(
                     (row['flow_key'], segment), flow['title']
@@ -1067,7 +1090,7 @@ class RoutineService:
         YouTube視聴は自由時間中のみ許可する)。当日開始済みのフロー(am/pm)のうち、
         いずれかが自由時間(in_free_time)であれば True。
 
-        昼のやること(宿題など)を締切後に終えた日は、「就寝」を押すまで自由時間とみなす
+        昼のやること(宿題など)を締切後に終えた日は、そのあとずっと自由時間とみなす
         (要件確認済み、2026-12-30。テレビはつくのに券だけ断られていたため)。20時以降に
         使えないことは inventory_service が判定する。締切までに終えた日は、今までどおり締切まで。
         """
@@ -1076,7 +1099,7 @@ class RoutineService:
         if any(flow.get('started') and flow.get('in_free_time') for flow in flows.values()):
             return True
         pm = flows.get('pm', {})
-        if not pm.get('started') or pm['is_complete']:
+        if not pm.get('started'):
             return False
         free_key = next((s['key'] for s in pm['steps'] if s['is_checkpoint'] and s['status'] == 'done'), None)
         if free_key is None:
@@ -1228,7 +1251,7 @@ class RoutineService:
                     and not target_step['checkpoint_time']
                     and progress['steps_status'].get(step_key) == 'remind'
                 )
-                if idx >= len(flow['steps']) and not is_catch_up:
+                if idx >= len(flow['steps']) and not is_catch_up and not target_step['checklist']:
                     raise HTTPException(status_code=400, detail="本日のフローは完了しています")
 
                 if is_catch_up:
@@ -1238,6 +1261,7 @@ class RoutineService:
                     # (='locked'でなければ)順不同でチェックできる
                     # (要件: 朝の準備・寝る準備は好きな順で良い)。外すのは undo_step だけ。
                     self._set_checklist_step(flow, progress, target_step, flow_key, user_id, done=True)
+                    self._settle_clear_reward(cur, user_id, flow, progress)
                 else:
                     current_step = flow['steps'][idx]
                     if current_step['key'] != step_key:

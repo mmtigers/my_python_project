@@ -12,7 +12,7 @@ import { THEME_BORDER_CLASSES, THEME_RING_CLASSES } from '@/context/settingsShar
 import { getQuestLockState } from '../../quest/hooks/useQuestStatus';
 import { isQuestVisibleToUser } from '@/lib/questTargeting';
 import { useRoutineData } from '@/hooks/useRoutineData';
-import RoutineFlow, { RoutineDoneBanner, RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
+import RoutineFlow, { RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
 import PictureRoutine from '../../routine/components/PictureRoutine';
 import PlayLauncher from '../../gear/components/PlayLauncher';
 import { selectRoutineFlow } from '@/lib/routineDataSchema';
@@ -163,7 +163,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
             showToast({ title: 'クリア！', text: `${user.name}は ${reward.gold} G を手に入れた！`, icon: '💰' });
         }
     );
-    const { activeKey: activeRoutineKey, freeTimeKey: freeTimeRoutineKey } = selectRoutineFlow(routineFlows);
+    const { activeKey: activeRoutineKey, freeTimeKey: freeTimeRoutineKey, panelKey: panelRoutineKey } = selectRoutineFlow(routineFlows);
 
     // ★バグ修正: 以前はテーマカラーを isActive(直前に操作したパネル)の時だけ適用していたため、
     // 設定画面で色を選んでも、操作するまでメイン画面(横画面)に何も反映されなかった。
@@ -221,20 +221,20 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
 
             {/* パネルごとに独立スクロール(要件5) */}
             <div className="p-2 overflow-y-auto max-h-[60vh]">
-                {tab === 'quest' && activeRoutineKey && routineFlows && (isPictureUser(user) ? (
+                {tab === 'quest' && panelRoutineKey && routineFlows && (isPictureUser(user) ? (
                     <PictureRoutine
-                        flow={routineFlows[activeRoutineKey]}
-                        onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}
-                        onUndoStep={(stepKey) => undoRoutineStep(activeRoutineKey, stepKey)}
+                        flow={routineFlows[panelRoutineKey]}
+                        onCompleteStep={(stepKey) => completeRoutineStep(panelRoutineKey, stepKey)}
+                        onUndoStep={(stepKey) => undoRoutineStep(panelRoutineKey, stepKey)}
                         isCompleting={isCompletingRoutine}
                         compact
                     />
                 ) : (
                     <RoutineFlow
-                        flowKey={activeRoutineKey}
-                        flow={routineFlows[activeRoutineKey]}
-                        onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}
-                        onUndoStep={(stepKey) => undoRoutineStep(activeRoutineKey, stepKey)}
+                        flowKey={panelRoutineKey}
+                        flow={routineFlows[panelRoutineKey]}
+                        onCompleteStep={(stepKey) => completeRoutineStep(panelRoutineKey, stepKey)}
+                        onUndoStep={(stepKey) => undoRoutineStep(panelRoutineKey, stepKey)}
                         isCompleting={isCompletingRoutine}
                         compact
                         isAdult={isParentUser(user)}
@@ -244,7 +244,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                 ))}
 
                 {tab === 'quest' && (
-                    <div className={`empty:hidden ${activeRoutineKey ? 'mt-2' : 'mb-2'}`}>
+                    <div className={`empty:hidden ${panelRoutineKey ? 'mt-2' : 'mb-2'}`}>
                         <PlayLauncher user={user} onOpen={onOpenGear} compact />
                     </div>
                 )}
@@ -272,26 +272,6 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                                     />
                                 )}
                             </div>
-                        )}
-                        {!freeTimeRoutineKey && routineFlows?.pm?.started && routineFlows.pm.is_complete && (
-                          <div className="empty:hidden mb-2">
-                            {isPictureUser(user) ? (
-                              <PictureRoutine
-                                flow={routineFlows.pm}
-                                onCompleteStep={(stepKey) => completeRoutineStep('pm', stepKey)}
-                                onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
-                                isCompleting={isCompletingRoutine}
-                                compact
-                              />
-                            ) : (
-                              <RoutineDoneBanner
-                                flow={routineFlows.pm}
-                                onUndoStep={(stepKey) => undoRoutineStep('pm', stepKey)}
-                                isCompleting={isCompletingRoutine}
-                                isAdult={isParentUser(user)}
-                              />
-                            )}
-                          </div>
                         )}
                         <QuestList
                             quests={quests}

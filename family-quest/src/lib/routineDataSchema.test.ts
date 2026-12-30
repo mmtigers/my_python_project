@@ -64,26 +64,32 @@ describe('isRoutineFlowFreeTime', () => {
 
 describe('selectRoutineFlow', () => {
     it('returns nulls when flows are not loaded yet', () => {
-        expect(selectRoutineFlow(undefined)).toEqual({ activeKey: null, freeTimeKey: null });
+        expect(selectRoutineFlow(undefined)).toEqual({ activeKey: null, freeTimeKey: null, panelKey: null });
     });
 
     it('prefers am over pm when both flows are actively blocking', () => {
-        expect(selectRoutineFlow({ am: activeFlow, pm: activeFlow })).toEqual({ activeKey: 'am', freeTimeKey: null });
+        expect(selectRoutineFlow({ am: activeFlow, pm: activeFlow })).toEqual({ activeKey: 'am', freeTimeKey: null, panelKey: 'am' });
     });
 
     it('falls back to pm when only pm is blocking', () => {
-        expect(selectRoutineFlow({ am: notStarted, pm: activeFlow })).toEqual({ activeKey: 'pm', freeTimeKey: null });
+        expect(selectRoutineFlow({ am: notStarted, pm: activeFlow })).toEqual({ activeKey: 'pm', freeTimeKey: null, panelKey: 'pm' });
     });
 
     it('reports free time only when nothing is actively blocking, am preferred', () => {
-        expect(selectRoutineFlow({ am: freeTimeFlow, pm: freeTimeFlow })).toEqual({ activeKey: null, freeTimeKey: 'am' });
+        expect(selectRoutineFlow({ am: freeTimeFlow, pm: freeTimeFlow })).toEqual({ activeKey: null, freeTimeKey: 'am', panelKey: null });
     });
 
     it('never reports free time while a flow is blocking, even if the other is in free time', () => {
-        expect(selectRoutineFlow({ am: activeFlow, pm: freeTimeFlow })).toEqual({ activeKey: 'am', freeTimeKey: null });
+        expect(selectRoutineFlow({ am: activeFlow, pm: freeTimeFlow })).toEqual({ activeKey: 'am', freeTimeKey: null, panelKey: 'am' });
     });
 
     it('returns nulls when neither flow is started', () => {
-        expect(selectRoutineFlow({ am: notStarted, pm: notStarted })).toEqual({ activeKey: null, freeTimeKey: null });
+        expect(selectRoutineFlow({ am: notStarted, pm: notStarted })).toEqual({ activeKey: null, freeTimeKey: null, panelKey: null });
+    });
+
+    it('夜を全部終えた後も、すごろくを出し続ける(クエストも一緒に出す)', () => {
+        const done = { ...activeFlow, is_complete: true };
+        expect(selectRoutineFlow({ am: done, pm: done })).toEqual({ activeKey: null, freeTimeKey: null, panelKey: 'pm' });
+        expect(selectRoutineFlow({ am: done, pm: notStarted })).toEqual({ activeKey: null, freeTimeKey: null, panelKey: null });
     });
 });

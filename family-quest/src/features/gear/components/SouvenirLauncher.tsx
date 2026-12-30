@@ -10,10 +10,10 @@ interface SouvenirLauncherProps {
     compact?: boolean;
 }
 
-// 引けるようになるすごろくのステップ。判定はサーバー(gear_service.py の SOUVENIR_STEP_KEYS_BY_USER)が行う。
+// 引けるようになるところ。判定はサーバー(gear_service.py の SOUVENIR_STEP_KEYS_BY_USER)が行う。
 const DRAW_RULES: Record<string, string> = {
-    dad: '「お仕事」のあとに1回（休日は「リビングリセット」）',
-    mom: '「夕食を作る」のあとに1回',
+    dad: '「お仕事」（休日は「リビングリセット」）と、夜が全部できたら1回ずつ',
+    mom: '「夕食を作る」と、夜が全部できたら1回ずつ',
 };
 
 /** 大人の「おみやげガチャ」の入口。引けない時も、集めたおみやげを見るために開ける。 */

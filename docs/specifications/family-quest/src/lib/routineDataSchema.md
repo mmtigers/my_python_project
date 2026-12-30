@@ -107,6 +107,19 @@
 * **エラーハンドリング**: なし（`flow`が`undefined`の場合も`!!flow`により例外を投げず`false`を返す）
 * 根拠: (行番号: 78 / 抜粋: "!!flow && flow.started && !flow.is_complete && !flow.in_free_time;")
 
+### `isRoutineFlowComplete`
+
+* **役割**: 開始済みで、全部終えているか（非export）。`selectRoutineFlow` が使う
+* 根拠: `const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>` (行番号: 83 / 抜粋: "const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>")
+* **引数/リクエスト**: `flow`
+* 根拠: `const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>` (行番号: 83 / 抜粋: "const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>")
+* **戻り値/レスポンス**: `boolean`
+* 根拠: `const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>` (行番号: 83 / 抜粋: "const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>")
+* **副作用**: なし
+* 根拠: `const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>` (行番号: 83 / 抜粋: "const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>")
+* **エラーハンドリング**: なし
+* 根拠: `const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>` (行番号: 83 / 抜粋: "const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>")
+
 ### `isRoutineFlowFreeTime` (export関数、型ガード)
 
 * **役割**: 渡された`flow`が「自由時間中」かどうかを判定する型ガード関数。`flow`が存在し、`flow.started`が真、かつ`flow.in_free_time`が真の場合にのみ`true`を返す（`is_complete`は判定条件に含まれないため、完了後かつ`in_free_time`が真のままのデータが渡された場合でも`true`になりうる。9章参照）。`isRoutineFlowBlocking`と同様、戻り値の型注釈により`RoutineActiveFlow`への型の絞り込みを提供する。
@@ -136,8 +149,8 @@
 * **引数/リクエスト**: `flows: RoutineFlowsMap | undefined`
 * 根拠: (行番号: 81)
 
-* **戻り値/レスポンス**: `SelectedRoutineFlow`(`{activeKey, freeTimeKey}`)
-* 根拠: (行番号: 96, 112 / 抜粋: "if (!flows) return { activeKey: null, freeTimeKey: null };", "return { activeKey, freeTimeKey };")
+* **戻り値/レスポンス**: `SelectedRoutineFlow`(`{activeKey, freeTimeKey, panelKey}`)。`panelKey` はすごろくを出すフローで、誘導中のものに加えて、夜は全部終えた後も `'pm'` になる
+* 根拠: (行番号: 102, 120 / 抜粋: "if (!flows) return { activeKey: null, freeTimeKey: null, panelKey: null };", "return { activeKey, freeTimeKey, panelKey: activeKey ?? (isNightDone ? 'pm' : null) };")
 
 * **副作用**: なし
 * **エラーハンドリング**: なし（`flows`が`undefined`でも例外を投げず早期returnする）

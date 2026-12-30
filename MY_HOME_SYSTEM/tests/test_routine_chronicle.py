@@ -101,20 +101,31 @@ class TestRoutineInChronicle:
         # 自由時間(チェックポイント)自身は項目として数えない
         assert '自由時間' not in by_title['帰ってからのじゅんび']["detail"]
 
-    def test_sleep_step_reward_is_included_in_gold(self, isolated_db):
+    def test_night_clear_reward_is_included_in_gold(self, isolated_db):
         _seed_user()
         for key in ('handwash', 'snack', 'homework'):
             routine_service.complete_step('daughter', 'pm', key, now=_at(15, 0))
         routine_service.process_deadlines(now=_at(17, 31))
         for key in ('dinner', 'bath', 'nightclothes', 'nightteeth'):
-            routine_service.complete_step('daughter', 'pm', key, now=_at(19, 0))
-        routine_service.complete_step('daughter', 'pm', 'sleep', now=_at(21, 0))
+            routine_service.complete_step('daughter', 'pm', key, now=_at(21, 0))
 
         entries = _routine_entries(_at(21, 5))
         night = next(ev for ev in entries if ev["title"] == '寝るまえのじゅんび')
 
-        assert night["gold"] == 70  # 就寝ステップの個別報酬
+        assert night["gold"] == 70  # 夜を全部終えたときの報酬
         assert night["timestamp"].startswith('2024-01-15T21:00')
+
+    def test_past_day_with_the_retired_sleep_step_looks_the_same(self, isolated_db):
+        """「就寝」をやめる前の日の記録は、名前も額も変わらない(額は migrations/0028 が写す)。"""
+        _seed_user()
+        with get_db_cursor(commit=True) as cur:
+            cur.execute(
+                "INSERT INTO routine_progress (user_id, flow_key, progress_date, steps_status, clear_gold, clear_exp, "
+                "created_at, updated_at) VALUES ('daughter', 'pm', '2024-01-15', ?, 70, 50, 'x', '2024-01-15T21:00:00')",
+                ('{"free": "done", "bath": "done", "sleep": "done"}',),
+            )
+        night = next(ev for ev in _routine_entries(_at(21, 5)) if ev["title"] == '寝るまえのじゅんび')
+        assert (night["detail"], night["gold"]) == ('お風呂・就寝', 70)
 
     def test_old_days_beyond_lookback_are_excluded(self, isolated_db):
         _seed_user()

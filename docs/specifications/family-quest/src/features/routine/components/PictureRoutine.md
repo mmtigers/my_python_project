@@ -84,8 +84,8 @@
 * 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 87 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
 * **引数/リクエスト**: `flow`・`step`
 * 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 87 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
-* **戻り値/レスポンス**: 文字列。就寝は「おやすみなさい」
-* 根拠: `if (step.key === 'sleep') return 'おやすみなさい';` (行番号: 89 / 抜粋: "if (step.key === 'sleep') return 'おやすみなさい';")
+* **戻り値/レスポンス**: 文字列。夜の最後の1つは「ぜんぶ できた！」を足す
+* 根拠: `if (step.is_checklist && rest.length === 0) return `${done} ぜんぶ できた！`;` (行番号: 90 / 抜粋: "if (step.is_checklist && rest.length === 0) return `${done} ぜんぶ できた！`;")
 * **副作用**: なし
 * 根拠: `const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {` (行番号: 87 / 抜粋: "const praise = (flow: RoutineActiveFlow, step: RoutineStep): string => {")
 * **エラーハンドリング**: なし
@@ -94,23 +94,21 @@
 ### `PictureRoutine`
 
 * **役割**: 昼は道のりと今やるもの1つ、朝と夜は順番のない絵を並べる。花丸の付いた絵を押すと`onUndoStep`で取り消す(朝と夜の絵では声を出さない)。
-* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 95 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
+* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 94 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
 * **引数/リクエスト**: `PictureRoutineProps`
-* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 95 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
-* **戻り値/レスポンス**: 要素。開始前は `null`。「ねんね」の後は、その絵だけ（戻せないときは `null`）
-* 根拠: `if (!flow.started) return null;` (行番号: 99 / 抜粋: "if (!flow.started) return null;")
+* 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 94 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
+* **戻り値/レスポンス**: 要素。開始前は `null`。夜を全部終えた後も同じ絵を出す
+* 根拠: `if (!flow.started) return null;` (行番号: 98 / 抜粋: "if (!flow.started) return null;")
 * **副作用**: 押すと読み上げて `onCompleteStep` を呼ぶ。花丸を外すときは読み上げない
 * 根拠: `if (step.status !== 'done') speak(praise(flow, step));` (行番号: 114 / 抜粋: "if (step.status !== 'done') speak(praise(flow, step));")
 * **エラーハンドリング**: 0.8秒以内の続けたタップは無視する
-* 根拠: `if (now - lastTapRef.current < REPEAT_TAP_MS) return;` (行番号: 118 / 抜粋: "if (now - lastTapRef.current < REPEAT_TAP_MS) return;")
-* なぞりがきが残っているあいだは「ねんね」の絵を出さない。押すとフローが完了してこの画面が消え、なぞりがきを押す場所が無くなり、その日のガチャと遊びができなくなるため。
-* 根拠: `const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');` (行番号: 137 / 抜粋: "const isSleepTooEarly = current?.key === 'sleep' && steps.some((step) => step.key === 'homework' && step.status !== 'done');")
+* 根拠: `if (now - lastTapRef.current < REPEAT_TAP_MS) return;` (行番号: 117 / 抜粋: "if (now - lastTapRef.current < REPEAT_TAP_MS) return;")
 
 ## 5. 処理フロー図
 
 ```mermaid
 flowchart TD
-    A(["PictureRoutine"]) --> B{"開始前か全部完了?"}
+    A(["PictureRoutine"]) --> B{"開始前?"}
     B -- "はい" --> C(["何も出さない"])
     B -- "いいえ" --> D{"チェックリストが開いている?"}
     D -- "いいえ" --> E(["道のりと、今やるもの1つ"])
@@ -142,12 +140,10 @@ graph TD
 * 昼の道のりで花丸の付いた絵は、押すと取り消せる（`can_undo` のときだけ）。取り消しも声で伝える。
 * 根拠: `speak(`${getStepPicture(step).word}、もどしたよ`);` (行番号: 110 / 抜粋: "speak(`${getStepPicture(step).word}、もどしたよ`);")
 * 夜に押した昼のやり残しは、もう一度押して戻せるよう、画面を開いているあいだ絵を残す。
-* 根拠: `const [caughtUpKeys, setCaughtUpKeys] = useState<string[]>([]);` (行番号: 98 / 抜粋: "const [caughtUpKeys, setCaughtUpKeys] = useState<string[]>([]);")
+* 根拠: `const [caughtUpKeys, setCaughtUpKeys] = useState<string[]>([]);` (行番号: 97 / 抜粋: "const [caughtUpKeys, setCaughtUpKeys] = useState<string[]>([]);")
 
 * 声は記録の結果を待ってから出す。失敗したときは、ほめずに「もういちど おしてね」と言う。
-* 根拠: `if (result && !result.success) speak('もういちど おしてね');` (行番号: 112 / 抜粋: "if (result && !result.success) speak('もういちど おしてね');")
-* 「ねんね」の後は、その絵だけを残し、押すと戻せる。
-* 根拠: `const sleep = steps.filter((step) => step.key === 'sleep' && step.can_undo);` (行番号: 132 / 抜粋: "const sleep = steps.filter((step) => step.key === 'sleep' && step.can_undo);")
+* 根拠: `if (result && !result.success) speak('もういちど おしてね');` (行番号: 111 / 抜粋: "if (result && !result.success) speak('もういちど おしてね');")
 
 ## 9. 不明事項一覧
 

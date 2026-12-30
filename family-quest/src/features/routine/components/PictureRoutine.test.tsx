@@ -48,7 +48,7 @@ describe('PictureRoutine', () => {
         const onCompleteStep = vi.fn();
         const onUndoStep = vi.fn();
         render(<PictureRoutine
-            flow={flow([step('homework', 'remind'), free('remind'), ...night('done', 'done', 'current'), step('sleep', 'locked')])}
+            flow={flow([step('homework', 'remind'), free('remind'), ...night('done', 'done', 'current')])}
             onCompleteStep={onCompleteStep}
             onUndoStep={onUndoStep}
         />);
@@ -65,18 +65,16 @@ describe('PictureRoutine', () => {
         expect(mocks.speak).toHaveBeenCalledTimes(1);
     });
 
-    it('なぞりがきが残っているあいだは「ねんね」を出さない(押すと、その日はもう遊べなくなるため)', () => {
-        const at = (homework: RoutineStep['status']) => (
-            <PictureRoutine
-                flow={flow([step('homework', homework), free('remind'), ...night('done', 'done', 'done'), step('sleep', 'current')])}
-                onCompleteStep={vi.fn()}
-            />
-        );
-        const { rerender } = render(at('remind'));
-        expect(screen.queryByRole('button', { name: 'ねんね' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'なぞりがき' })).toBeInTheDocument();
-        rerender(at('done'));
-        expect(screen.getByRole('button', { name: 'ねんね' })).toBeInTheDocument();
+    it('夜を全部終えた後も絵が残り、なぞりがきを終わらせたり、押し間違いを戻したりできる', () => {
+        const onCompleteStep = vi.fn();
+        const onUndoStep = vi.fn();
+        const done = { ...flow([step('homework', 'remind'), free('remind'), ...night('done', 'done', 'done')]), is_complete: true };
+        render(<PictureRoutine flow={done} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} />);
+        fireEvent.click(screen.getByRole('button', { name: 'なぞりがき' }));
+        expect(onCompleteStep).toHaveBeenCalledWith('homework');
+        vi.advanceTimersByTime(1000);
+        fireEvent.click(screen.getByRole('button', { name: 'おふろ' }));
+        expect(onUndoStep).toHaveBeenCalledWith('bath');
     });
 
     it('間違えて押したら、道のりの花丸の絵を押して戻せる', async () => {
@@ -134,14 +132,5 @@ describe('PictureRoutine', () => {
         fireEvent.click(screen.getByRole('button', { name: 'なぞりがき' }));
         await settle();
         expect(mocks.speak.mock.calls).toEqual([['もういちど おしてね']]);
-    });
-
-    it('「ねんね」を押した後は花丸の絵だけが残り、押すと戻せる', () => {
-        const onUndoStep = vi.fn();
-        const done = { ...flow([step('homework', 'done'), free('done'), ...night('done', 'done', 'done'), step('sleep', 'done', { can_undo: true })]), is_complete: true };
-        render(<PictureRoutine flow={done} onCompleteStep={vi.fn()} onUndoStep={onUndoStep} />);
-        expect(screen.getAllByRole('button')).toHaveLength(1);
-        fireEvent.click(screen.getByRole('button', { name: 'ねんね（もどす）' }));
-        expect(onUndoStep).toHaveBeenCalledWith('sleep');
     });
 });
