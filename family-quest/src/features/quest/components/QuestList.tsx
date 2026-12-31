@@ -437,9 +437,7 @@ const QuestItem: React.FC<{
     );
 };
 
-// 「もっと見る」用の折りたたみ状態(件数上限超過分のforceSlim対象・カットオフ位置)を、
-// 必須クエスト・ボーナスクエストそれぞれの列に対して独立に算出する(要件確認済み、
-// 2026-09-23: 常時表示は必須クエストのみにし、ボーナスクエストは折りたたみ表示にする)。
+// 「もっと見る」用の折りたたみ状態(件数上限超過分のforceSlim対象・カットオフ位置)を算出する。
 function computeOverflow(
     list: Quest[],
     currentUser: User,
@@ -482,18 +480,21 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
             // (曜日境界の食い違い)。
             return true;
         }).sort((a, b) => {
-            // ▼ ソート順: 進行中の期間限定 → 通常 → ロック中 → 承認待ち → 完了済み
+            // ▼ ソート順: 進行中の期間限定 → 通常 → 無限 → ロック中 → 承認待ち → 完了済み
             // （ロック/申請中/完了の判定は useQuestStatus と共通の getQuestLockState に集約。
             //  Hooksが使えないコンパレータからも直接呼べる）
             const getStatusScore = (quest: Quest) => {
-                const { isLocked, isPending, isDone } =
+                const { isLocked, isPending, isDone, isInfinite } =
                     getQuestLockState(quest, currentUser, completedQuests, pendingQuests);
 
-                if (isDone) return 4;
-                if (isPending) return 3;
-                if (isLocked) return 2;
+                if (isDone) return 5;
+                if (isPending) return 4;
+                if (isLocked) return 3;
+                // 何度でもできるクエストは後ろに回す。先に並べると、その日のうちにやるクエストが
+                // ACTIONABLE_CARD_LIMIT からあふれて縮小表示になる(要件確認済み、2026-12-31)。
+                if (isInfinite) return 2;
                 if (quest.quest_type === 'limited') return 0; // 進行中の期間限定を最優先
-                return 1; // 通常(無限・ランダム・特別バッジ付き含む)
+                return 1; // 通常(ランダム・特別バッジ付き含む)
             };
 
             const scoreA = getStatusScore(a);
@@ -517,19 +518,6 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
         });
     }, [quests, currentUser, completedQuests, pendingQuests]);
 
-    // 要件確認済み(2026-09-23): 常時表示は「毎日の必須クエスト」(required!==false)だけにし、
-    // 「ボーナスクエスト」(required===false)はクエストタブ内の折りたたみセクションへ分ける。
-    // required はサーバーが常に返すが、フォールバック用の疑似クエスト(masterData.js)等
-    // 欠けている場合は必須側に倒す(undefinedを隠さないため)。
-    const requiredQuests = useMemo(
-        () => sortedQuests.filter(q => q.required !== false),
-        [sortedQuests]
-    );
-    const bonusQuests = useMemo(
-        () => sortedQuests.filter(q => q.required === false),
-        [sortedQuests]
-    );
-
     // 「今できること」が1件も無いかどうかだけを、案内メッセージ表示のために調べる
     // (角度①の名残)。完了済み・未開放クエスト自体は、すごろく風の1本のレールで
     // 常時インライン表示するため、以前のような表示/非表示のトグルはもう無い
@@ -538,38 +526,23 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
     // 角度②: 実行可能(申請中を除く)なクエストがACTIONABLE_CARD_LIMITを超える分は、
     // 「もっと見る」で展開するまでカード化しない(forceSlimIds)。cutoffQuestIdは
     // 「もっと見る」ボタンを差し込む位置(上限に達した直後のクエスト)を示す。
-    // 必須クエスト・ボーナスクエストの列を分けたため、上限判定もそれぞれ独立に行う。
-    const requiredOverflow = useMemo(
-        () => computeOverflow(requiredQuests, currentUser, completedQuests, pendingQuests),
-        [requiredQuests, currentUser, completedQuests, pendingQuests]
+    const overflow = useMemo(
+        () => computeOverflow(sortedQuests, currentUser, completedQuests, pendingQuests),
+        [sortedQuests, currentUser, completedQuests, pendingQuests]
     );
-    const bonusOverflow = useMemo(
-        () => computeOverflow(bonusQuests, currentUser, completedQuests, pendingQuests),
-        [bonusQuests, currentUser, completedQuests, pendingQuests]
-    );
-    const nextQuest = requiredOverflow.nextQuest ?? bonusOverflow.nextQuest;
-    const activeCount = requiredOverflow.activeCount + bonusOverflow.activeCount;
+    const { activeCount, nextQuest } = overflow;
 
     // 一度「もっと見る」を開いたら、その画面を見ている間は展開したままにする
     // (折りたたみ直しのボタンは持たない。UI側の複雑さを避けるための単純化)。
-    const [showAllRequired, setShowAllRequired] = useState(false);
-    const [showAllBonus, setShowAllBonus] = useState(false);
-    // ボーナスクエストのセクション自体の開閉(要件: 常時表示するのは必須クエストのみ)。
-    // 既定は畳んだ状態にする。
-    const [bonusExpanded, setBonusExpanded] = useState(false);
+    const [showAll, setShowAll] = useState(false);
 
     const headerClass = panelMode
         ? 'text-center border-b border-gray-600 pb-1 mb-2 text-yellow-300 text-xs font-bold'
         : 'text-center border-b border-gray-600 pb-1 mb-3 text-yellow-300 text-sm font-bold';
 
-    const renderQuestCards = (
-        list: Quest[],
-        overflow: { forceSlimIds: Set<number>; overflowCount: number; cutoffQuestId?: number },
-        showAll: boolean,
-        onShowAll: () => void,
-    ) => {
+    const renderQuestCards = () => {
         const nodes: React.ReactNode[] = [];
-        list.forEach((q, index) => {
+        sortedQuests.forEach((q, index) => {
             nodes.push(
                 <motion.div
                     key={q.quest_id}
@@ -587,7 +560,7 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
                         onClick={onQuestClick}
                         completedSignal={completedSignal}
                         isProcessing={!!processingQuestKeys?.includes(getQuestProcessingKey(currentUser.user_id, q.quest_id))}
-                        isLast={index === list.length - 1}
+                        isLast={index === sortedQuests.length - 1}
                         forceSlim={!showAll && overflow.forceSlimIds.has(q.quest_id ?? -1)}
                         isNext={q === nextQuest}
                         panelMode={panelMode}
@@ -610,7 +583,7 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
                         <div className={`flex-1 min-w-0 flex items-center ${panelMode ? 'pb-2' : 'pb-4'}`}>
                             <button
                                 type="button"
-                                onClick={onShowAll}
+                                onClick={() => setShowAll(true)}
                                 className="flex items-center gap-1 min-h-[44px] pr-4 text-xs text-gray-300 hover:text-white"
                             >
                                 <ChevronDown size={14} />
@@ -644,29 +617,7 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
                 </div>
             )}
 
-            {renderQuestCards(requiredQuests, requiredOverflow, showAllRequired, () => setShowAllRequired(true))}
-
-            {bonusQuests.length > 0 && (
-                <div className={panelMode ? 'mt-1' : 'mt-2'}>
-                    <button
-                        type="button"
-                        onClick={() => setBonusExpanded(v => !v)}
-                        aria-expanded={bonusExpanded}
-                        className={`flex items-center gap-1.5 w-full text-left text-gray-400 hover:text-gray-200 border-t border-gray-700 pt-2 ${panelMode ? 'text-xs' : 'text-sm'}`}
-                    >
-                        <ChevronDown
-                            size={14}
-                            className={`transition-transform ${bonusExpanded ? 'rotate-180' : ''}`}
-                        />
-                        <span className="font-bold">ボーナスクエスト ({bonusQuests.length}件)</span>
-                    </button>
-                    {bonusExpanded && (
-                        <div className="mt-2">
-                            {renderQuestCards(bonusQuests, bonusOverflow, showAllBonus, () => setShowAllBonus(true))}
-                        </div>
-                    )}
-                </div>
-            )}
+            {renderQuestCards()}
         </div>
     );
 };

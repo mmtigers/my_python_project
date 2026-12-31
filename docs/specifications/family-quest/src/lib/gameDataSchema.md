@@ -25,7 +25,7 @@
 `GameSystem.get_all_view_data`（`/api/quest/data`）のレスポンスに限り、`useGameData.ts`の取得境界でZodによるランタイム検証を行うためのスキーマ定義ファイル。バックエンド(MY_HOME_SYSTEM)のAPIレスポンス形状とフロントエンドの型定義(`src/types/index.ts`)が乖離していても、OpenAPI→TS生成パイプラインが存在しないためビルド時には検知できず、フィールド名二重化のような不整合の温床になっていたこと（Issue #291）を受けて追加された。バックエンドが実際に返しているフィールド名と型をここに明示し、ここに定義されていないフィールドをコンポーネント側で参照した場合、TypeScript上は型チェックを通過しても実行時には常に`undefined`になる「幽霊フィールド」であることが`.parse()`失敗によってすぐ分かるようにするのが目的。`users`/`quests`/`rewards`/`completedQuests`/`pendingQuests`の5つの配列フィールドからなる`gameDataResponseSchema`を提供する。**（#412 API契約で修正）** 以前は`logs`(`adventureLogSchema`)も検証対象に含めていたが、`gameData.logs`(`AdventureLog`型)はどのコンポーネントからも参照されておらず、`useGameData.ts`側の対応する型・フィールドごと削除されたため、本ファイルでも検証対象から外した。**（Issue #444で追加）** `gameDataResponseSchema`はもはや本ファイルの唯一のエクスポートではなく、`models/quest.py`の`PurchaseResponse`（`status`/`newGold`）に対応する`purchaseResponseSchema`も新たにエクスポートされている。`useGameData.ts`の`buyRewardMutation`がこれを使い、購入APIのレスポンスもランタイム検証するようになった（以前は`useGameData.ts`側で`as unknown as PurchaseResponse`と無検証キャストしていた）。
 * 根拠: ファイル冒頭コメント (行番号: 1〜14 / 抜粋: "// #291: バックエンド(MY_HOME_SYSTEM)のAPIレスポンス形状とフロントエンドの型定義\n// (src/types/index.ts)が乖離していても、OpenAPI→TS生成パイプラインが無いため\n// ビルド時には検知できなかった(フィールド名二重化のような不整合の温床になっていた)。\n// GameSystem.get_all_view_data (/api/quest/data) のレスポンスに限り、useGameData.ts\n// の取得境界でZodによるランタイム検証を行い、バックエンドが実際に返している\n// フィールド名と型をここに明示する。ここに無いフィールドをコンポーネント側で\n// 参照しても、たとえTypeScript上は通っても実行時には常にundefinedになる\n// (\"幽霊フィールド\")ことがすぐ分かるようにするのが目的。")
 * 根拠: `.strict()`を使わない方針のコメント (行番号: 12〜14 / 抜粋: "// 既知でないフィールドは(zodのデフォルト挙動により)無視して構わない。将来\n// バックエンドが新しいフィールドを追加した場合にparseが失敗しないよう、\n// 意図的に .strict() は使わない。")
-* 根拠: `export const gameDataResponseSchema` (行番号: 100〜110 / 抜粋: "// #412(API契約): logs(AdventureLog)はどのコンポーネントからも参照されておらず、\n// useGameData.ts側のGameDataResponse/AdventureLog型も削除したため、ここでも\n// 検証対象から外す(冒頭のコメントの通り、未知のフィールドはstripされるだけで\n// parse自体は失敗しない)。\nexport const gameDataResponseSchema = z.object({\n    users: z.array(userSchema),\n    quests: z.array(questSchema),\n    rewards: z.array(rewardSchema),\n    completedQuests: z.array(questHistorySchema),\n    pendingQuests: z.array(questHistorySchema),\n});")
+* 根拠: `export const gameDataResponseSchema` (行番号: 98〜108 / 抜粋: "// #412(API契約): logs(AdventureLog)はどのコンポーネントからも参照されておらず、\n// useGameData.ts側のGameDataResponse/AdventureLog型も削除したため、ここでも\n// 検証対象から外す(冒頭のコメントの通り、未知のフィールドはstripされるだけで\n// parse自体は失敗しない)。\nexport const gameDataResponseSchema = z.object({\n    users: z.array(userSchema),\n    quests: z.array(questSchema),\n    rewards: z.array(rewardSchema),\n    completedQuests: z.array(questHistorySchema),\n    pendingQuests: z.array(questHistorySchema),\n});")
 
 ## 3. 外部依存関係
 
@@ -58,9 +58,8 @@
 * **（Issue #530 で修正）** `is_shared_completed_by` / `shared_completed_by_name` / `is_shared_pending_by` / `shared_pending_by_name` のスキーマ項目を削除した(バックエンドが送出しないため)。
 * 根拠: (行番号: 71 / 抜粋: "// #530: is_shared_* / shared_*_name はバックエンドが送出しないため削除")
 
-* **役割**: `gameData.quests`配列の1要素（`quest_master`テーブルの行 + `filter_active_quests`/`get_all_view_data`が付与する`bonus_gold`/`bonus_exp`等）を検証するZodスキーマ。`quest_id`/`title`は必須、他はすべて任意（`description`/`icon_key`/`start_time`/`end_time`/`target_user`/`pre_requisite_quest_id`は`.nullable()`も許容）。`days`は`number[] | null`のいずれかを許容する。**[修正済み・Issue #474]** 以前は`string`も許容していたが、`services/quest_service.py`の`get_all_view_data`が`day_of_week`カラム(カンマ区切り文字列)を常に`number[]`または`None`へ変換してから送出しており、実際のAPIレスポンスで`days`が生の文字列になることは無いことを確認した上で`string`分岐を削除した(文字列形式はサーバー内部の`MasterQuest.days`でのみ使われ、フロントへは渡らない)。共有クエスト判定用の`is_shared_completed_by`/`shared_completed_by_name`/`is_shared_pending_by`/`shared_pending_by_name`も任意フィールドとして含む。**（2026-09-23 要件追加）** `required: z.boolean()`（必須・`.optional()`なし）を追加した。バックエンド(`ViewQuest.required`)が常に`true`/`false`のいずれかを返すため、他のフィールドと異なり任意にしていない。「毎日の必須クエスト」（常時表示）か「ボーナスクエスト」（折りたたみ表示）かの区分で、`QuestList.tsx`が表示の出し分けに使う。
+* **役割**: `gameData.quests`配列の1要素（`quest_master`テーブルの行 + `filter_active_quests`/`get_all_view_data`が付与する`bonus_gold`/`bonus_exp`等）を検証するZodスキーマ。`quest_id`/`title`は必須、他はすべて任意（`description`/`icon_key`/`start_time`/`end_time`/`target_user`/`pre_requisite_quest_id`は`.nullable()`も許容）。`days`は`number[] | null`のいずれかを許容する。**[修正済み・Issue #474]** 以前は`string`も許容していたが、`services/quest_service.py`の`get_all_view_data`が`day_of_week`カラム(カンマ区切り文字列)を常に`number[]`または`None`へ変換してから送出しており、実際のAPIレスポンスで`days`が生の文字列になることは無いことを確認した上で`string`分岐を削除した(文字列形式はサーバー内部の`MasterQuest.days`でのみ使われ、フロントへは渡らない)。共有クエスト判定用の`is_shared_completed_by`/`shared_completed_by_name`/`is_shared_pending_by`/`shared_pending_by_name`も任意フィールドとして含む。**（2026-12-31 要件変更）** 必須/ボーナスの区分だった`required`は、「ボーナスクエスト」の廃止に伴い検証対象から外した（サーバーは古い画面のために返し続けるが、未知のフィールドとして捨てられる）。
 * 根拠: [定数定義] (行番号: 54〜74 / 抜粋: "const questSchema = z.object({\n    quest_id: z.number(),\n    title: z.string(),\n    description: z.string().nullable().optional(),")
-* 根拠: `required: z.boolean(),` (行番号: 73)
 * 根拠: `days`の型 (行番号: 68 / 抜粋: "days: z.union([z.array(z.number()), z.null()]).optional(),")
 
 * **引数/リクエスト**: 該当なし
@@ -71,7 +70,7 @@
 ### `rewardSchema` (モジュールレベル定数、非export)
 
 * **役割**: `gameData.rewards`配列の1要素（`reward_master`テーブルの行）を検証するZodスキーマ。`reward_id`/`title`/`cost_gold`は必須、`description`/`category`/`icon_key`/`target`は`.nullable().optional()`。
-* 根拠: [定数定義] (行番号: 76〜84 / 抜粋: "const rewardSchema = z.object({\n    reward_id: z.number(),\n    title: z.string(),\n    description: z.string().nullable().optional(),\n    category: z.string().nullable().optional(),\n    cost_gold: z.number(),\n    icon_key: z.string().nullable().optional(),\n    target: z.string().nullable().optional(),\n});")
+* 根拠: [定数定義] (行番号: 74〜82 / 抜粋: "const rewardSchema = z.object({\n    reward_id: z.number(),\n    title: z.string(),\n    description: z.string().nullable().optional(),\n    category: z.string().nullable().optional(),\n    cost_gold: z.number(),\n    icon_key: z.string().nullable().optional(),\n    target: z.string().nullable().optional(),\n});")
 
 * **引数/リクエスト**: 該当なし
 * **戻り値/レスポンス**: 該当なし
@@ -91,7 +90,7 @@
 ### `gameDataResponseSchema` (export定数)
 
 * **役割**: 本ファイルの唯一のエクスポート。`/api/quest/data`（`GameSystem.get_all_view_data`）のレスポンス全体を検証するトップレベルのZodスキーマ。`users`/`quests`/`rewards`/`completedQuests`/`pendingQuests`の5配列フィールドをそれぞれ対応するサブスキーマの`z.array()`として持つ。オブジェクト全体・各サブスキーマともに`.strict()`は使われておらず、未知の追加フィールドはZodのデフォルト挙動により無視され、`.parse()`失敗の原因にはならない。**（#412 API契約で修正）** 以前は`logs: z.array(adventureLogSchema)`も含んでいたが、`adventureLogSchema`ごと削除された（`gameData.logs`はどのコンポーネントからも参照されていなかったため）。
-* 根拠: [定数定義] (行番号: 104〜110 / 抜粋: "export const gameDataResponseSchema = z.object({\n    users: z.array(userSchema),\n    quests: z.array(questSchema),\n    rewards: z.array(rewardSchema),\n    completedQuests: z.array(questHistorySchema),\n    pendingQuests: z.array(questHistorySchema),\n});")
+* 根拠: [定数定義] (行番号: 102〜108 / 抜粋: "export const gameDataResponseSchema = z.object({\n    users: z.array(userSchema),\n    quests: z.array(questSchema),\n    rewards: z.array(rewardSchema),\n    completedQuests: z.array(questHistorySchema),\n    pendingQuests: z.array(questHistorySchema),\n});")
 * 根拠: `.strict()`を使わない方針 (行番号: 12〜14 / 抜粋: "// 既知でないフィールドは(zodのデフォルト挙動により)無視して構わない。将来\n// バックエンドが新しいフィールドを追加した場合にparseが失敗しないよう、\n// 意図的に .strict() は使わない。")
 
 * **引数/リクエスト**: 該当なし（スキーマオブジェクト自体はデータを受け取らない。実際の検証は呼び出し元`useGameData.ts`が`gameDataResponseSchema.parse(raw)`として呼び出す）
@@ -102,7 +101,7 @@
 ### `purchaseResponseSchema` (export定数、Issue #444で追加)
 
 * **役割**: `MY_HOME_SYSTEM`の`models/quest.py`が定義する`PurchaseResponse`（`/api/quest/reward/purchase`のレスポンス）に対応するZodスキーマ。`status: z.string()`と`newGold: z.number()`の2フィールドをいずれも必須として持つ。`useGameData.ts`の`buyRewardMutation`が`apiClient.post`から返る生レスポンスをこのスキーマで`.parse()`し、検証済みの`PurchaseResponse`として返す。以前はこのレスポンスに対するランタイム検証層が存在せず、呼び出し側（`useGameData.ts`の`buyReward`ラッパー）が`mutateAsync`の戻り値を`as unknown as PurchaseResponse`と無検証にキャストしていたため、バックエンドのレスポンス形状が変わっても実行時まで気づけない盲点になっていた。
-* 根拠: [定数定義] (行番号: 112〜119 / 抜粋: "// #444: models/quest.py の PurchaseResponse に対応。以前はbuyRewardMutationの\n// 戻り値を `as unknown as PurchaseResponse` で無検証キャストしており、gameDataと\n// 異なりこの検証層を経由していなかった(バックエンドのレスポンス形状が変わっても\n// 実行時まで気づけない盲点)。\nexport const purchaseResponseSchema = z.object({\n    status: z.string(),\n    newGold: z.number(),\n});")
+* 根拠: [定数定義] (行番号: 110〜117 / 抜粋: "// #444: models/quest.py の PurchaseResponse に対応。以前はbuyRewardMutationの\n// 戻り値を `as unknown as PurchaseResponse` で無検証キャストしており、gameDataと\n// 異なりこの検証層を経由していなかった(バックエンドのレスポンス形状が変わっても\n// 実行時まで気づけない盲点)。\nexport const purchaseResponseSchema = z.object({\n    status: z.string(),\n    newGold: z.number(),\n});")
 
 * **引数/リクエスト**: 該当なし（スキーマオブジェクト自体はデータを受け取らない。実際の検証は呼び出し元`useGameData.ts`の`buyRewardMutation`の`mutationFn`が`purchaseResponseSchema.parse(raw)`として呼び出す）
 * **戻り値/レスポンス**: 該当なし
@@ -126,27 +125,27 @@
 ### 追加・変更（2026-10-10: 記録への券使用表示・テレビおやすみ/アップデートの画面上部表示）
 
 * `tvBlockStateSchema` を `export` に変更した。`apiClient.fetchTvBlock` が、ごほうび画面の `tv_block` と同じ形状検証を共有するため。
-* 根拠: `export const tvBlockStateSchema =` (行番号: 170 / 抜粋: "export const tvBlockStateSchema =")
+* 根拠: `export const tvBlockStateSchema =` (行番号: 168 / 抜粋: "export const tvBlockStateSchema =")
 
 ### 追加・変更（2026-11-16: すごろくの達成を冒険の記録に表示）
 
 * `chronicleItemSchema` に `detail: z.string().optional()` を追加(バックエンドが `type='routine'` の要素にのみ返す `detail` キーに対応)。
-* 根拠: `detail: z.string().optional(),` (行番号: 135 / 抜粋: "detail: z.string().optional(),")
+* 根拠: `detail: z.string().optional(),` (行番号: 133 / 抜粋: "detail: z.string().optional(),")
 
 ### 追加・変更（2026-12-30: はぐるまで あそぶ）
 
 * `GET /api/quest/gear/{user_id}` 用の `gearStateSchema` を追加。
-* 根拠: `export const gearStateSchema = z.object({` (行番号: 179 / 抜粋: "export const gearStateSchema = z.object({")
+* 根拠: `export const gearStateSchema = z.object({` (行番号: 177 / 抜粋: "export const gearStateSchema = z.object({")
 
 * 対応する型 `GearState` を export する。
-* 根拠: `export type GearState = z.infer<typeof gearStateSchema>;` (行番号: 193 / 抜粋: "export type GearState = z.infer<typeof gearStateSchema>;")
+* 根拠: `export type GearState = z.infer<typeof gearStateSchema>;` (行番号: 191 / 抜粋: "export type GearState = z.infer<typeof gearStateSchema>;")
 
 ### 追加・変更（2026-12-30: とくべつガチャ）
 
 * `gearStateSchema` からお昼寝の項目を外し、`special_draws_left`・`special_kinds` を追加。
-* 根拠: `special_draws_left: z.number(),` (行番号: 186 / 抜粋: "special_draws_left: z.number(),")
+* 根拠: `special_draws_left: z.number(),` (行番号: 184 / 抜粋: "special_draws_left: z.number(),")
 * 引いた結果用の `gearDrawSchema` を追加。
-* 根拠: `export const gearDrawSchema = z.object({ kind: z.string() });` (行番号: 191 / 抜粋: "export const gearDrawSchema = z.object({ kind: z.string() });")
+* 根拠: `export const gearDrawSchema = z.object({ kind: z.string() });` (行番号: 189 / 抜粋: "export const gearDrawSchema = z.object({ kind: z.string() });")
 
 ## 5. 処理フロー図
 
@@ -243,7 +242,7 @@ graph TD
 * **`questSchema`の`bonus_gold`/`bonus_exp`は任意扱いだが実際は常に付与される**: `GameSystem.get_all_view_data`は`filtered_quests`の全要素に対し、`target_user`の値にかかわらず必ず`q['bonus_gold']`/`q['bonus_exp']`のいずれかの分岐で数値（`0`を含む）を設定しており、値が存在しないケースはない。`questSchema`側は`.optional()`としているため、`.parse()`自体はこの点で失敗することはないが、スキーマ上は「無くてもよい」フィールドとして緩く定義されている。
 * 根拠: (行番号: 60 / 抜粋: "bonus_gold: z.number().optional(),")、`quest_service.md`の`GameSystem.get_all_view_data`解析内容（`if q['target_user'] and q['target_user'] != 'all': ... else: q['bonus_gold'] = 0`等、いずれの分岐でも設定される）
 * **モジュールレベル定数はすべて非export**: `gameDataResponseSchema`以外の4つのサブスキーマ（`userSchema`/`questSchema`/`rewardSchema`/`questHistorySchema`）は`export`されておらず、本ファイル外から個別に参照することはできない。他のコンポーネントが「クエスト単体だけを検証したい」といった用途で再利用したい場合は、まずこれらを`export`する変更が必要になる。
-* 根拠: (行番号: 34, 54, 76, 89 / 抜粋: "const userSchema = z.object({", "const questSchema = z.object({", "const rewardSchema = z.object({", "const questHistorySchema = z.object({")
+* 根拠: (行番号: 34, 54, 74, 87 / 抜粋: "const userSchema = z.object({", "const questSchema = z.object({", "const rewardSchema = z.object({", "const questHistorySchema = z.object({")
 
 ## 9. 不明事項一覧
 

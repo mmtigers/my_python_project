@@ -23,7 +23,7 @@
 * **（Issue #657 で訂正）** `InventoryItem` の上のコメントが参照していた `models/quest.py` の `InventoryItem` は Issue #409 で削除済みのため、対応先を「バックエンドの `/api/quest/inventory` 応答そのもの」に改めた。型の形状自体は変えていない(#659 で `inventoryResponseSchema` による実行時検証も入った)。
 
 * アプリケーション全体で使用される共通のデータ構造（型定義、インターフェース）を定義し、提供する。
-* ユーザー、クエスト、クエスト履歴、報酬、インベントリ、クエスト完了結果のドメインモデルの型を網羅している。装備・ボス・ギルド依頼・ファミリーマイレージ関連の型（`Equipment`, `Boss`, `OwnedEquipment`, `BossEffect`, `FamilyMileage`, `Bounty`）は、それらの機能自体の廃止に伴い本ファイルには存在しない。承認待ちインベントリを表す型（`PendingInventory`）も、アイテム使用時の親承認フローの廃止（2026-08-29 コミット`9d5edec`、`family-quest/CLAUDE.md`の改訂メモに記載）に伴い本ファイルには存在しない。**（YouTubeごほうび券クールダウン機能で追加）** `GET /api/quest/inventory/{user_id}`のレスポンス全体を表す`InventoryResponse`型が追加された。**（猶予期間機能で追加）** クールダウンの猶予期間中(実際の制限開始前)に表示する予告情報を表す`YoutubeCooldownAnnouncement`型も追加され、`interface`/`type`の宣言は9件になった。**（日次上限機能で追加）** `InventoryResponse`にYouTube系ごほうび券の1日の合計視聴分数に関する3フィールド(`youtube_daily_limit_minutes`/`youtube_daily_used_minutes`/`youtube_daily_limit_announcement`)が、`InventoryItem`に券1枚あたりの視聴分数`youtube_duration_minutes`が追加された。**（プリントによる延長機能で追加）** さらに`YoutubeExtension`型と`InventoryResponse.youtube_extension`が追加され、`interface`/`type`の宣言は10件になった。**（2026-09-23 要件追加）** `Quest.required?: boolean`（毎日の必須クエスト/ボーナスクエストの区分。欠けている場合は必須側として扱う）と`InventoryResponse.is_in_free_time: boolean`（YouTube等の時間消費型ごほうびは自由時間中のみ使える制限のための、閲覧ユーザーが今自由時間中かどうかのフラグ）が追加された。
+* ユーザー、クエスト、クエスト履歴、報酬、インベントリ、クエスト完了結果のドメインモデルの型を網羅している。装備・ボス・ギルド依頼・ファミリーマイレージ関連の型（`Equipment`, `Boss`, `OwnedEquipment`, `BossEffect`, `FamilyMileage`, `Bounty`）は、それらの機能自体の廃止に伴い本ファイルには存在しない。承認待ちインベントリを表す型（`PendingInventory`）も、アイテム使用時の親承認フローの廃止（2026-08-29 コミット`9d5edec`、`family-quest/CLAUDE.md`の改訂メモに記載）に伴い本ファイルには存在しない。**（YouTubeごほうび券クールダウン機能で追加）** `GET /api/quest/inventory/{user_id}`のレスポンス全体を表す`InventoryResponse`型が追加された。**（猶予期間機能で追加）** クールダウンの猶予期間中(実際の制限開始前)に表示する予告情報を表す`YoutubeCooldownAnnouncement`型も追加され、`interface`/`type`の宣言は9件になった。**（日次上限機能で追加）** `InventoryResponse`にYouTube系ごほうび券の1日の合計視聴分数に関する3フィールド(`youtube_daily_limit_minutes`/`youtube_daily_used_minutes`/`youtube_daily_limit_announcement`)が、`InventoryItem`に券1枚あたりの視聴分数`youtube_duration_minutes`が追加された。**（プリントによる延長機能で追加）** さらに`YoutubeExtension`型と`InventoryResponse.youtube_extension`が追加され、`interface`/`type`の宣言は10件になった。**（2026-09-23 要件追加）** `InventoryResponse.is_in_free_time: boolean`（YouTube等の時間消費型ごほうびは自由時間中のみ使える制限のための、閲覧ユーザーが今自由時間中かどうかのフラグ）が追加された。
 * 根拠: [インターフェース一覧・PendingInventoryの不在] (行番号: 1〜130 / 抜粋: 全文を確認し、`interface`/`type`の宣言は`ID`, `User`, `Quest`, `QuestHistory`, `Reward`, `InventoryItem`, `YoutubeCooldownAnnouncement`, `InventoryResponse`, `QuestResult`の9件のみで`PendingInventory`は存在しないことを確認)
 * 根拠: [全体] (行番号: 3 / 抜粋: "// 共通の型定義")
 
@@ -77,9 +77,8 @@
 * **役割**: クエスト情報のデータ構造の定義。`is_shared_completed_by`等、共有クエスト判定用のフィールド（バックエンドの`get_available_quests`が付与）を含む。**（Issue #291で修正）** 以前はDBの実カラム名(`quest_id`/`exp_gain`/`gold_gain`/`icon_key`/`quest_type`/`target_user`)に加え、バックエンドが一部のみ付与していた別名(`id`/`exp`/`gold`/`icon`/`type`/`target`)も型として許容しており、どちらが実際に送られてくるか不明瞭だった。調査の結果`id`/`exp`/`gold`/`desc`は実際には一度もAPIから送られてこない「幽霊フィールド」だったと判明し、サーバー側の実カラム名のみに一本化された（`desc`はそもそも別名として型に含まれていなかったが、同種の問題として言及されている）。
 * **（Issue #390で修正）** `difficulty?: number`はバックエンドが送出しない幽霊フィールドだったため削除。`description`はNULL可カラムのため`string | null`を許容する。**（Issue #412 F-L10で追加）** `_isFallback?: boolean`は`_isInfinite`と同じ位置づけのフロントエンド拡張フラグで、`masterData.js`の`MASTER_QUESTS`（サーバー接続エラー時の案内専用の疑似クエスト、完了APIを持たない）であることを示す。バックエンドは送出しない。根拠: 49行目 `_isFallback?: boolean;`
 * **（Issue #474で修正）** `days`プロパティは以前`number[] | string | null`だったが、実際のAPIレスポンス(バックエンドの`services/quest_service.py`の`get_all_view_data`)はDBカラム`day_of_week`(カンマ区切り文字列)を常に`number[] | null`へ変換してから送出しており、文字列のまま`days`が返ってくる経路は存在しないと判明したため、`number[] | null`に絞った(`string`分岐に対応する実際の入力が存在しなかった)。
-* **（2026-09-23 要件追加）** `required?: boolean`が追加された。「毎日の必須クエスト」（常時表示）か「ボーナスクエスト」（折りたたみ表示）かの区分で、バックエンド(`ViewQuest.required`)は常に`true`/`false`のいずれかを返すが、`masterData.js`のフォールバック疑似クエストが`required`キー自体を持たないため型としてはオプショナルにしてある。欠けている場合は`QuestList.tsx`側の`q.required !== false`判定により必須側として扱われる。
+* **（2026-12-31 要件変更）** 必須/ボーナスの区分だった`required?: boolean`は、「ボーナスクエスト」の廃止に伴い削除した。
 * 根拠: [該当要素] (行番号: 43〜78 / 抜粋: "// #390: difficulty はバックエンドが送出しない幽霊フィールドだったため削除。\nexport interface Quest {")
-* 根拠: `required?: boolean;` (行番号: 77)
 * 根拠: [days型の絞り込み(Issue #474)] (行番号: 62〜68 / 抜粋: "// Issue #474: バックエンド(services/quest_service.py の get_all_view_data)は\n// day_of_week カラム(カンマ区切り文字列)を常に number[] | null へ変換してから\n// 送出しており、実際のAPIレスポンスで days が生の文字列になることはない\n// (文字列形式はサーバー内部の MasterQuest.days でのみ使われ、フロントへは渡らない)。\n// 以前この型は number[] | string | null だったが、対応する実際の入力が\n// 存在しない string 分岐だったため削除した。\n    days?: number[] | null;")
 * 根拠: [フィールド名統一のコメント] (行番号: 37〜42 / 抜粋: "// ★フィールド名の統一(Issue #291): 以前はDBの実カラム名(quest_id/exp_gain/\n// gold_gain/icon_key/quest_type/target_user)に加え、バックエンドが一部のみ\n// 付与していた別名(id/exp/gold/icon/type/target)も型として許容しており、\n// どちらが実際に送られてくるか不明瞭だった(id/exp/gold/descは実際には\n// 一度もAPIから送られてこない幽霊フィールドだった)。サーバー側の実カラム名に\n// 一本化し、フロントの参照側もフォールバック連鎖を廃止した。")
 
@@ -93,7 +92,7 @@
 
 * **役割**: クエスト履歴のデータ構造の定義。**（Issue #291で修正）** `quest_history.id`が実カラムであり、以前併存していた`history_id`はAPIから一度も送られてこない幽霊フィールドだったと判明したため削除された。**（Issue #390で修正）** `status`はサーバーが生成する`'pending' | 'approved' | 'rejected'`の3値のみ（`'completed'`は生成されない値だったため削除）、`date?: string`は送出されない幽霊フィールドのため削除、`quest_title`/`gold_earned`/`exp_earned`はNULL可カラムのため`null`を許容する。
 * 根拠: [該当要素] (行番号: 63〜77 / 抜粋: "// #390: status の 'completed' はサーバーが生成しない値、date は送出されない\n// 幽霊フィールドだったため削除。gold_earned / exp_earned は NULL 可カラム。\nexport interface QuestHistory {", "status: 'pending' | 'approved' | 'rejected';")
-* 根拠: [フィールド名統一のコメント] (行番号: 81〜82 / 抜粋: "// ★フィールド名の統一(Issue #291): quest_history.id が実カラムであり、\n// history_id はAPIから一度も送られてこない幽霊フィールドだったため削除した。")
+* 根拠: [フィールド名統一のコメント] (行番号: 77〜78 / 抜粋: "// ★フィールド名の統一(Issue #291): quest_history.id が実カラムであり、\n// history_id はAPIから一度も送られてこない幽霊フィールドだったため削除した。")
 
 
 * **引数/リクエスト**: 該当なし
@@ -104,8 +103,8 @@
 ### `Reward`
 
 * **役割**: 報酬アイテムのデータ構造の定義。**（Issue #291で修正）** 以前は`id`/`cost`/`icon`/`desc`が`reward_id`/`cost_gold`/`icon_key`/`description`の別名としてバックエンドが付与していたものとして型に含まれていたが、これらが幽霊フィールドだったと判明し、二重化を廃止してDBの実カラム名のみに一本化された（`cost_gold`は`cost`が任意だったのに対し必須プロパティになっている）。
-* 根拠: [該当要素] (行番号: 102 / 抜粋: "export interface Reward {")
-* 根拠: [フィールド名統一のコメント] (行番号: 99〜101 / 抜粋: "// ★フィールド名の統一(Issue #291): id/cost/icon/desc は reward_id/cost_gold/\n// icon_key/description の別名としてバックエンドが付与していたものだが、\n// 二重化を廃止しDBの実カラム名に一本化した。")
+* 根拠: [該当要素] (行番号: 98 / 抜粋: "export interface Reward {")
+* 根拠: [フィールド名統一のコメント] (行番号: 95〜97 / 抜粋: "// ★フィールド名の統一(Issue #291): id/cost/icon/desc は reward_id/cost_gold/\n// icon_key/description の別名としてバックエンドが付与していたものだが、\n// 二重化を廃止しDBの実カラム名に一本化した。")
 
 
 * **引数/リクエスト**: 該当なし
@@ -127,7 +126,7 @@
 ### `YoutubeCooldownAnnouncement` (猶予期間機能で追加)
 
 * **役割**: YouTubeの視聴制限の猶予期間中(バックエンドが実際の使用制限をまだ強制していない期間)に、`InventoryList.tsx`が「この日から変わるよ」という予告バナーを表示するための情報のデータ構造の定義。施行済み、または対象のごほうび券(`config.YOUTUBE_REWARD_IDS`)が設定されていない場合は該当フィールドが`null`になるため、この型が実際に使われるのは猶予期間中のみ。**（日次上限機能で変更）** クールダウンと日次上限がそれぞれ別の施行日を持つようになったため、この型は`youtube_cooldown_announcement`と`youtube_daily_limit_announcement`の2フィールドで共用される。
-* 根拠: [該当要素] (行番号: 136〜139 / 抜粋: "export interface YoutubeCooldownAnnouncement {\n    starts_on: string; // ISO日付(YYYY-MM-DD)\n    days_remaining: number;\n}")
+* 根拠: [該当要素] (行番号: 132〜135 / 抜粋: "export interface YoutubeCooldownAnnouncement {\n    starts_on: string; // ISO日付(YYYY-MM-DD)\n    days_remaining: number;\n}")
 
 
 * **引数/リクエスト**: 該当なし
@@ -168,7 +167,7 @@
 ### `QuestResult`
 
 * **役割**: APIレスポンス用のクエスト完了結果のデータ構造の定義。`earnedMedals`はクエスト完了時に獲得したメダル枚数を表す。**（Issue #238で追加）** `partnerUserId`/`partnerLeveledUp`/`partnerNewLevel`/`partnerEarnedMedals`は、兄妹連携クエストのカスケード承認時のみ相方（自分でタップしなかった方の子ども）の情報が入るオプショナルフィールドで、連携クエストでない場合は`undefined`のまま。
-* 根拠: [該当要素] (行番号: 202 / 抜粋: "export interface QuestResult {")、パートナーフィールド追加 (行番号: 210〜211 / 抜粋: "// 兄妹連携クエストのカスケード承認時のみ、相方(自分でタップしなかった方の\n    // 子ども)のレベルアップ/メダル獲得情報が入る。連携クエストでない場合は無し。")
+* 根拠: [該当要素] (行番号: 198 / 抜粋: "export interface QuestResult {")、パートナーフィールド追加 (行番号: 206〜207 / 抜粋: "// 兄妹連携クエストのカスケード承認時のみ、相方(自分でタップしなかった方の\n    // 子ども)のレベルアップ/メダル獲得情報が入る。連携クエストでない場合は無し。")
 
 
 * **引数/リクエスト**: 該当なし
@@ -207,7 +206,7 @@ graph TD
 | 優先度 | ファイル名(推測可) | 理由 | 根拠 |
 | --- | --- | --- | --- |
 | 高 | これらをインポートしているコンポーネント・API群 | 定義された各型がどのように初期化され、操作されているかの実態を把握するため。 | [全体] 型定義のみであり、利用側が存在しないと機能しないため |
-| 中 | APIクライアントの実装ファイル | `QuestResult`などがAPIレスポンス用と明記されており、通信周りの処理を追う必要があるため。 | [QuestResult] (行番号: 201 / 抜粋: "// ★追加: クエスト完了結果 (APIレスポンス用)") |
+| 中 | APIクライアントの実装ファイル | `QuestResult`などがAPIレスポンス用と明記されており、通信周りの処理を追う必要があるため。 | [QuestResult] (行番号: 197 / 抜粋: "// ★追加: クエスト完了結果 (APIレスポンス用)") |
 
 ## 8. 保守上の注意点
 

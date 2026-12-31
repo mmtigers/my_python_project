@@ -69,8 +69,6 @@ const questSchema = z.object({
     target_user: z.string().nullable().optional(),
     pre_requisite_quest_id: z.number().nullable().optional(),
     // #530: is_shared_* / shared_*_name はバックエンドが送出しないため削除
-    // 毎日の必須クエスト(常時表示)かボーナスクエスト(折りたたみ表示)かの区分。
-    required: z.boolean(),
 });
 
 const rewardSchema = z.object({

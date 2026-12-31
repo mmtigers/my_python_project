@@ -157,7 +157,7 @@
 | `_load_validated_master` | `load_master_module()`で読み込み、`MasterUser`/`MasterQuest`/`MasterReward`で検証した`(users, quests, rewards)`を返す。`strict`時の欠損キー補完と`quest_users`の除外もここ。例外は`HTTPException(500)`に変換する | `def _load_validated_master(self, strict: bool) -> tuple[list[Any], list[Any], list[Any]]:` (行番号: 157) |
 | `_upsert_master_users` | `quest_users`へのUPSERT。衝突時は`name`/`job_class`/`role`だけを更新し、残高(`gold`/`exp`/`level`)は新規行の初期値としてのみ書く | `def _upsert_master_users(self, cur: Any, valid_users: list[Any]) -> None:` (行番号: 185) |
 | `_sync_quest_master` | `quest_master`のマスタに無い行の削除(空マスタ時の`strict`分岐を含む)とUPSERT | `def _sync_quest_master(self, cur: Any, valid_quests: list[Any], strict: bool) -> None:` (行番号: 209) |
-| `_sync_reward_master` | `reward_master`のマスタに無い行の削除(`user_inventory`から参照される行は残す)とUPSERT | `def _sync_reward_master(self, cur: Any, valid_rewards: list[Any]) -> None:` (行番号: 261) |
+| `_sync_reward_master` | `reward_master`のマスタに無い行の削除(`user_inventory`から参照される行は残す)とUPSERT | `def _sync_reward_master(self, cur: Any, valid_rewards: list[Any]) -> None:` (行番号: 260) |
 
 * 根拠: `with get_db_cursor(commit=True) as cur:` (行番号: 149)
 
@@ -183,11 +183,11 @@
 ### `GameSystem._report_dry_run`
 
 * **役割**: **（Issue #664 で追加）** `dry_run=True`のときにDBを変更せず、削除・更新される件数だけをログに出す。`get_db_cursor(commit=False)`を開き、`_count_rows_to_delete`のSELECTのみを実行する。クエスト側の削除見込み件数は`strict`の方針に従い、`strict=False`かつマスタが空の場合は(削除自体をスキップするため)0件として報告する。
-* 根拠: `def _report_dry_run(` (行番号: 313〜339)
+* 根拠: `def _report_dry_run(` (行番号: 312〜338)
 * **引数/リクエスト**: `valid_quests: List[Any]`, `valid_rewards: List[Any]`, `strict: bool`
 * 根拠: (行番号: 271〜273)
 * **戻り値/レスポンス**: `Dict[str, str]`（`{"status": "dry-run", "message": "No changes were made."}`）
-* 根拠: (行番号: 339 / 抜粋: "return {\"status\": \"dry-run\", \"message\": \"No changes were made.\"}")
+* 根拠: (行番号: 338 / 抜粋: "return {\"status\": \"dry-run\", \"message\": \"No changes were made.\"}")
 * **副作用**: `get_db_cursor(commit=False)`によるDB参照(`SELECT COUNT(*)`)とログ出力のみ。コミットしないためDBへの変更は残らない
 * 根拠: (行番号: 281〜319)
 * **エラーハンドリング**: なし(`get_db_cursor`の挙動に依存)
@@ -196,16 +196,16 @@
 ### `GameSystem.get_all_view_data`
 
 * **役割**: `family-quest`フロントエンドのメイン画面向けに、ユーザー一覧・クエスト一覧・報酬一覧・完了済みクエスト・最近のログ・承認待ち一覧を1つの辞書にまとめて返す。`quest_users`の取得結果は、SQLiteのデフォルト順序(主キーのアルファベット順)ではなく`quest_data.USERS`の宣言順に並べ替える(`canonical_order`)。各クエストには`quest_service._compute_boost_from_last_completed`によるボーナス(`bonus_gold`/`bonus_exp`)を付与し、この際に必要な「対象ユーザー×クエストの直近の非rejected完了日時」を、クエストごとに個別SELECTするのではなく`GROUP BY user_id, quest_id`の1クエリでまとめて取得してN+1クエリを避ける(`last_completed_map`)。`target_user`が実在ユーザーでない(`'all'`/`'siblings'`等)場合は、閲覧中のユーザー(`viewer_user_id`)または兄妹の代表ユーザーをボーナス算出の代表として使う。過去1ヶ月の`quest_history`(`status='approved'`)から、`quest_service.is_within_reset_period`で現在の周期内と判定されたものだけを`completedQuests`として集約する(`infinite`型は全件、それ以外はユーザーごとに最新1件のみ評価)。
-* 根拠: `def get_all_view_data(self, viewer_user_id: Optional[str] = None) -> dict[str, Any]:` (行番号: 341)
+* 根拠: `def get_all_view_data(self, viewer_user_id: Optional[str] = None) -> dict[str, Any]:` (行番号: 340)
 
 **（Issue #954 で分割）** 本メソッドは159行あったため、挙動を変えずに次の4つの非公開メソッドへ切り出した。本体に残るのは、1つの`get_db_cursor()`の中でこれらと周期判定用の履歴取得(`recent_completed`/`pending`)、`_fetch_recent_logs`を順に呼んで辞書を組み立てる流れだけである。
 
 | メソッド | 役割 | 根拠 |
 | --- | --- | --- |
-| `_fetch_users_in_canonical_order` | `quest_users`を`quest_data.USERS`の宣言順に並べ替え(`canonical_order`)、`nextLevelExp`/`maxHp`/`hp`を付ける。`quest_data`は呼び出し元が下位互換シム経由で読んだ現在値を受け取る | `def _fetch_users_in_canonical_order(self, cur: Any, quest_data: Any) -> list[dict[str, Any]]:` (行番号: 381) |
-| `_attach_quest_bonuses` | 各クエストに`bonus_gold`/`bonus_exp`をその場で付ける。`last_completed_map`を1クエリで作り(N+1対策 #409)、`target_user`が`'all'`/`'siblings'`/実在しないユーザーの場合の代表ユーザー選択(#409 Q-L2 / #412 F-L6)もここ | `def _attach_quest_bonuses(` (行番号: 404) |
-| `_fetch_rewards` | `reward_master`を取得し、レガシー列`desc`を落とす(#291) | `def _fetch_rewards(self, cur: Any) -> list[dict[str, Any]]:` (行番号: 462) |
-| `_select_valid_completed` | 過去30日の承認済み履歴から、リセット周期内の完了だけを選ぶ。`quest_id`の索引を1度作り(#662)、`infinite`型は全件、それ以外はユーザーごとに最新1件だけを評価する | `def _select_valid_completed(` (行番号: 472) |
+| `_fetch_users_in_canonical_order` | `quest_users`を`quest_data.USERS`の宣言順に並べ替え(`canonical_order`)、`nextLevelExp`/`maxHp`/`hp`を付ける。`quest_data`は呼び出し元が下位互換シム経由で読んだ現在値を受け取る | `def _fetch_users_in_canonical_order(self, cur: Any, quest_data: Any) -> list[dict[str, Any]]:` (行番号: 380) |
+| `_attach_quest_bonuses` | 各クエストに`bonus_gold`/`bonus_exp`をその場で付ける。`last_completed_map`を1クエリで作り(N+1対策 #409)、`target_user`が`'all'`/`'siblings'`/実在しないユーザーの場合の代表ユーザー選択(#409 Q-L2 / #412 F-L6)もここ | `def _attach_quest_bonuses(` (行番号: 403) |
+| `_fetch_rewards` | `reward_master`を取得し、レガシー列`desc`を落とす(#291) | `def _fetch_rewards(self, cur: Any) -> list[dict[str, Any]]:` (行番号: 461) |
+| `_select_valid_completed` | 過去30日の承認済み履歴から、リセット周期内の完了だけを選ぶ。`quest_id`の索引を1度作り(#662)、`infinite`型は全件、それ以外はユーザーごとに最新1件だけを評価する | `def _select_valid_completed(` (行番号: 471) |
 
 * 根拠: `if quest_data:` (行番号: 394)
 * 根拠: `last_completed_map: dict[tuple, str] = {` (行番号: 433)
@@ -223,7 +223,7 @@
 ### `GameSystem._fetch_recent_logs`
 
 * **役割**: `quest_history`(`status='approved' AND quest_id != 0`、`id`降順、最大20件)と`reward_history`(`id`降順、最大20件)を取得しマージ、`ts`降順で先頭20件に切り詰めたうえで、`quest_users`から取得したユーザー名を付与し表示テキストと日付文字列を整形して返す。ユーザーが見つからない場合は`'誰か'`のプレースホルダを使う。
-* 根拠: `def _fetch_recent_logs(self, cur) -> list[dict]:` (行番号: 520)
+* 根拠: `def _fetch_recent_logs(self, cur) -> list[dict]:` (行番号: 519)
 * 根拠: `q_logs = cur.execute("""` (行番号: 521)
 * **引数/リクエスト**: `cur`（呼び出し元のトランザクション内で使うDBカーソル）
 * 根拠: (行番号: 520)
