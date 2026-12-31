@@ -399,3 +399,16 @@ describe('QuestList keyboard completion (#1284)', () => {
         expect(screen.queryByRole('button', { name: /クエスト2/ })).not.toBeInTheDocument();
     });
 });
+
+// #1290: 何件も同時に点滅させない。
+describe('クエストの丸の点滅 (#1290)', () => {
+    afterEach(() => cleanup());
+
+    it('次にやる1件だけに付く', () => {
+        const quests = [1, 2, 3].map(id => ({ ...infiniteQuest, quest_id: id, title: `クエスト${id}`, quest_type: 'daily' as const }));
+        const { container } = render(
+            <QuestList quests={quests} completedQuests={[]} pendingQuests={[]} currentUser={son} onQuestClick={vi.fn()} completedSignal={null} />
+        );
+        expect(container.querySelectorAll('.animate-pulse')).toHaveLength(1);
+    });
+});

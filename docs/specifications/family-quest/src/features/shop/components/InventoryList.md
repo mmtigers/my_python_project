@@ -33,7 +33,7 @@
 * ユーザーの所持アイテム（インベントリ）一覧を取得・表示し、アイテムを即座に使用するUIコンポーネント。アイテムカードをクリックすると使用確認`Modal`を開き、「はい」を選ぶと`useMutationAction`が`apiClient.useItem`（`POST /api/quest/inventory/use`）を呼び出す。親（大人ユーザー）による承認を待つ状態は存在せず、成功と同時にそのアイテムを一覧から即座に取り除く。「はい」の連打（ダブルタップ）による同一アイテムへの多重使用リクエストは`isUsingItemRef`（`useRef`）で同期的に防ぐ（Issue #119）。
 * 根拠: (行番号: 135〜136, 135〜141, 130〜156 / 抜粋: "const useMutationAction = useMutation({\n        mutationFn: (inventoryId: number) => apiClient.useItem(userId, inventoryId),", "// アイテム使用は即座に消費が確定する(親の承認は不要)ため、\n            // リストからも即座に取り除く。\n            const usedInventoryId = variables;\n            queryClient.setQueryData<InventoryResponse>(queryKey, (old) => {\n                if (!old) return old;\n                return { ...old, items: old.items.filter(item => item.id !== usedInventoryId) };\n            });", "<Modal\n                isOpen={!!itemToUse}")
 * React Queryを用いてサーバーとの定期的な同期（`INVENTORY_POLL_INTERVAL_MS`(15秒)間隔のポーリング。Issue #660 で5秒から緩和）を行いつつ、使用成功時には画面への即時反映（`setQueryData`によるフィルタ除去。楽観的UI更新）を行う責務を持つ。
-* 根拠: (行番号: 57〜61 / 抜粋: "const { data, isLoading, isError, error } = useQuery({\n        queryKey: queryKey,\n        queryFn: () => apiClient.fetchInventory(userId),\n        refetchInterval: INVENTORY_POLL_INTERVAL_MS\n    });")
+* 根拠: (参照: InventoryList / 抜粋: "export const InventoryList: React.FC<Props>")
 * `panelMode`プロパティにより、狭いパネル（横画面の4人並びレイアウト等）に埋め込まれる際にレイアウト（グリッド列数・アイコンサイズ）を切り替える。
 * 根拠: (行番号: 21〜25, 257〜258 / 抜粋: "// PC横画面の4人並びパネルなど、実際の表示幅が狭い枠内に埋め込む場合に指定する。", "const gridClass = panelMode ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2';\n    const iconBoxClass = panelMode ? 'text-xl w-9 h-9' : 'text-2xl w-11 h-11';")
 * **バグ修正(M-6-3)**: 以前は使用ミューテーション（`useMutationAction`）に`onError`が無く、通信エラー等が発生してもユーザーに一切通知されないサイレント失敗になっていた。`useToast`によるエラートースト表示を追加し、`apiClient`がスローする`Error.message`（バックエンドの`{"detail": "..."}`）を`extractErrorDetail`で取り出して表示するようにした。
@@ -50,7 +50,7 @@
 * 根拠: `const extension = data?.youtube_extension ?? null;` (行番号: 76)、`const canExtendNow = extension?.can_extend_now ?? false;` (行番号: 77)、`プリントを1枚やると、あと{extension.minutes_per_quest}分ふえるよ📝` (行番号: 193)、`const outOfMinutesReason = canExtendNow && extension` (行番号: 249〜251)
 * **改善(同じ券のまとめ表示)**: 同じごほうび券(`reward_id`が同じもの。無ければ`title`)を複数枚持っているときは、一覧では1カードにまとめ、タイトルの横に「×{枚数}」を表示する。1枚だけの券には枚数を付けない。カードのタップで使うのは、まとめた中で一覧の先頭にある1枚(`item.id`)で、使用成功後は`onSuccess`の`setQueryData`がその1枚だけを取り除くので、残りの枚数が1つ減って表示される。ロック判定(自由時間・テレビおやすみ・日次上限・クールダウン)は代表の1枚で行うが、同じ券は同じ`youtube_duration_minutes`を持つため、枚数に関わらず結果は同じ。
 * **バグ修正(Issue #441)**: 使用ミューテーション（`useMutationAction`）には既にエラー通知（M-6-3）が実装済みだったが、一覧取得自体の`useQuery`にはエラーハンドリングが一切無く、取得失敗時は画面上に何も表示されないサイレント失敗のままだった（「アイテムが無い」のか「読み込みに失敗した」のか区別できない）。`useQuery`から`isError`/`error`も分割代入で取得し、`isError`が`true`になった時点を検知する`useEffect`を追加、`hasShownFetchErrorRef`（`useRef`）でエラー状態に入った最初の1回だけ`showToast`を呼ぶようにした（5秒間隔のポーリングでバックエンドが落ちたままの間、失敗のたびにトーストが連投されるのを防ぐ。`isError`が`false`に戻ればrefをリセットし、次にエラーになった際は再度1回だけ表示する）。
-* 根拠: (行番号: 57, 123〜133 / 抜粋: "const { data, isLoading, isError, error } = useQuery({", "const hasShownFetchErrorRef = useRef(false);\n    useEffect(() => {\n        if (isError) {\n            if (!hasShownFetchErrorRef.current) {\n                hasShownFetchErrorRef.current = true;\n                showToast({ title: \"エラー\", text: extractErrorDetail(error, 'アイテム一覧の取得に失敗しました'), icon: \"⚠️\" });\n            }\n        } else {\n            hasShownFetchErrorRef.current = false;\n        }\n    }, [isError, error, showToast]);")
+* 根拠: (参照: InventoryList / 抜粋: "export const InventoryList: React.FC<Props>")
 
 ## 3. 外部依存関係
 
@@ -66,7 +66,7 @@
 | `Modal` | コンポーネント | 「つかう」実行前の確認ダイアログ表示 | 根拠: [`Modal`] (行番号: 7 / 抜粋: "import { Modal } from '../../../components/ui/Modal';") |
 | `useSound` | フック | アクション時の効果音再生 | 根拠: [`useSound`] (行番号: 9 / 抜粋: "import { useSound } from '../../../hooks/useSound';") |
 | `useToast` | フック | 使用失敗時のエラートースト表示 | 根拠: [`useToast`] (行番号: 12 / 抜粋: "import { useToast } from '../../../context/useToast';") |
-| `Loader2`, `PackageOpen`, `Lock` | コンポーネント(アイコン) | UI上の状態表示アイコン（ローディング中/所持アイテム/YouTubeごほうび券が使えない状態=クールダウン中または日次上限超過） | 根拠: [`lucide-react`] (行番号: 12 / 抜粋: "import { Loader2, PackageOpen, Lock } from 'lucide-react';") |
+| `PackageOpen`, `Lock` | コンポーネント(アイコン) | UI上の状態表示アイコン（所持アイテム/YouTubeごほうび券が使えない状態=クールダウン中または日次上限超過） | 根拠: [`lucide-react`] (行番号: 13 / 抜粋: "import { PackageOpen, Lock } from 'lucide-react';") |
 | `InventoryItem`, `InventoryResponse` | 型定義 | アイテムデータおよびインベントリ取得APIレスポンス全体（`items`+`youtube_cooldown_remaining_seconds`+`youtube_cooldown_announcement`+`youtube_daily_limit_minutes`+`youtube_daily_used_minutes`+`youtube_daily_limit_announcement`+`youtube_extension`）の型チェックと補完 | 根拠: [`InventoryItem`, `InventoryResponse`] (行番号: 14 / 抜粋: "import { InventoryItem, InventoryResponse } from '../../../types';") |
 
 ### ブラックボックスとなる外部要素
@@ -104,7 +104,7 @@
 
 
 * **戻り値/レスポンス**: `ReactElement`（ローディングUI、空状態UI、またはアイテム一覧のグリッドUIと使用確認`Modal`）
-* 根拠: [`InventoryList`のreturn文] (行番号: 78〜82, 84〜95, 104〜159 / 抜粋: "return (\n        <div className={`grid ${gridClass} gap-2 pb-20`}>")
+* 根拠: [`InventoryList`のreturn文] (参照: InventoryList / 抜粋: "export const InventoryList: React.FC<Props>")
 
 
 * **副作用**:
@@ -124,12 +124,12 @@
 
 
 * **エラーハンドリング**:
-  * APIデータ取得中（`isLoading`）はローディングアイコンを表示。
+  * APIデータ取得中（`isLoading`）と、一度も読めていないエラー（`isError`かつデータなし）は、`StatusView`だけを表示する。
   * データが空（`!items || items.length === 0`）の場合は専用のメッセージUIを表示。
   * **（Issue #441で追加）** 一覧取得の`useQuery`（`fetchInventory`）が`isError`になった場合、専用の画面UI（ローディング/空状態のような分岐レンダリング）は無いままだが、`useEffect`が検知して`showToast`でエラー通知トーストを1回だけ表示する（それ以前は取得失敗時のUI・通知処理が一切無かった）。
   * 使用（`useMutationAction`）の通信エラーは`onError`で`extractErrorDetail`によりメッセージを取り出し`showToast`でユーザーに通知する（**バグ修正(M-6-3)**、以前はこのハンドラ自体が存在せずサイレント失敗だった）。
   * 「はい」ボタンのクリックハンドラは、`itemToUse && !isUsingItemRef.current`のときのみ`useMutationAction.mutate`を呼ぶ。既に使用リクエストが進行中（`isUsingItemRef.current === true`）の場合は何もせず`setItemToUse(null)`でモーダルを閉じるのみとし、多重送信によるサーバー側400エラーの発生自体を未然に防ぐ（**バグ修正(Issue #119)**）。
-* 根拠: [条件付きレンダリング部分] (行番号: 162 / 抜粋: "if (isLoading) return (")
+* 根拠: [条件付きレンダリング部分] (参照: InventoryList / 抜粋: "export const InventoryList: React.FC<Props>")
 * 根拠: **（Issue #441）** 一覧取得エラーの通知 (行番号: 51〜61)
 * 根拠: `useMutationAction`の`onError` (行番号: 80〜85)
 * 根拠: 「はい」ボタンのガード (行番号: 380〜384 / 抜粋: "if (itemToUse && !isUsingItemRef.current) {\n                                    isUsingItemRef.current = true;\n                                    useMutationAction.mutate(itemToUse.id);\n                                }")
@@ -253,7 +253,7 @@ graph TD
 
 * **（eslint-plugin-react-hooks 7 への更新で追加）YouTube クールダウンの effect では `set-state-in-effect` ルールを1行だけ外している**: ポーリングで届いたサーバー値を起点にローカルのカウントダウンを始め直す処理で、`setInterval`（外部のタイマー）との同期が本来の役割である。描画中に算出する形へ移すと経過時間のために描画中に `Date.now()` を呼ぶことになり `purity` ルールに触れるため、**挙動は変えずに** `eslint-disable-next-line react-hooks/set-state-in-effect` で `setYoutubeCooldownSeconds(serverValue)` の行だけを対象外にした（理由をコード中に明記）
 * **[修正済み] 一覧取得(`useQuery`)のエラーハンドリング欠如（Issue #441）**: 以前は`fetchInventory`の`useQuery`自体に`onError`相当のハンドリングが無く（`useMutationAction`の`onError`はM-6-3で追加済みだったが、`useQuery`側は対象外のままだった）、一覧取得に失敗した場合にエラーを画面上に表示・通知する処理が存在しなかった（「アイテムが無い」のか「読み込みに失敗した」のか区別できないサイレント失敗）。現在は`useQuery`から`isError`/`error`も取得し、専用の`useEffect`＋`hasShownFetchErrorRef`により、エラー状態に入った最初の1回だけ`showToast`でトースト通知する（5秒間隔のポーリングが失敗し続けても連投はしない）。ただし、`isLoading`/空状態のような専用の画面分岐（例えば「再試行」ボタン付きのエラー専用UI）はまだ無く、トースト表示後は通常時と同じ表示（`items`が`undefined`のままなら空状態UIが出る）に留まる。
-* 根拠: (行番号: 57〜61, 123〜133 / 抜粋: "const { data, isLoading, isError, error } = useQuery({\n        queryKey: queryKey,\n        queryFn: () => apiClient.fetchInventory(userId),\n        refetchInterval: INVENTORY_POLL_INTERVAL_MS\n    });", "const hasShownFetchErrorRef = useRef(false);\n    useEffect(() => {\n        if (isError) {\n            if (!hasShownFetchErrorRef.current) {\n                hasShownFetchErrorRef.current = true;\n                showToast({ title: \"エラー\", text: extractErrorDetail(error, 'アイテム一覧の取得に失敗しました'), icon: \"⚠️\" });\n            }\n        } else {\n            hasShownFetchErrorRef.current = false;\n        }\n    }, [isError, error, showToast]);")
+* 根拠: (参照: InventoryList / 抜粋: "export const InventoryList: React.FC<Props>")
 * **[修正済み] エラートースト追加によるサイレント失敗の解消（M-6-3）**: 以前は使用ミューテーション（`useMutationAction`）に`onError`が定義されておらず、通信エラー等が発生してもコンソールログのみでユーザーには一切通知されないサイレント失敗になっていた。現在は`onError`を追加し、`extractErrorDetail(error)`で取り出したメッセージを`showToast`でトースト表示する（追加で`play('cancel')`も再生）。ただしキャッシュの`setQueryData`は`onSuccess`内でのみ行われる設計のため、`onError`時に巻き戻す対象のキャッシュ変更自体が存在せず、いわゆる「楽観的更新のロールバック」は不要（`invalidateQueries`による次回フェッチが実質的な同期手段）。
 * 根拠: (行番号: 152〜155 / 抜粋: "// M-6-3: 以前はonErrorが無く、使用申請の失敗(通信エラー等)が\n        // ユーザーに一切通知されないサイレント失敗になっていた。\n        onError: (error) => {\n            showToast({ title: \"エラー\", text: extractErrorDetail(error, '操作に失敗しました'), icon: \"⚠️\" });")
 * **ポーリング負荷**: `refetchInterval: INVENTORY_POLL_INTERVAL_MS`(15秒。Issue #660 で5秒から緩和)が設定されており、15秒ごとに自動フェッチが走るため、ユーザー数が多い場合はサーバー負荷への影響を考慮する必要があります。

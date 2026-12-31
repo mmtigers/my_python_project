@@ -21,7 +21,7 @@
 「ごほうび」画面を構成するコンポーネント。コメントにより、購入可能な報酬一覧（`RewardList`）のみを表示する画面であること、所持ゴールドは（本コンポーネントの外側にある）ステータスカードに既に表示されているため重複表示しないこと、そして「もちもの（所持品）」は独立した別タブ（`InventoryList`）に戻されたためここでは扱わない、という設計上の経緯が明記されている。本体の処理は`RewardList`へ`props`をそのまま受け渡すのみである。
 
 * 根拠: コンポーネント直前のコメント (行番号: 11〜13 / 抜粋: "// 「ごほうび」画面: 購入可能な報酬一覧のみを表示する。\n// 所持ゴールドはステータスカードに既に表示されているため重複表示しない。\n// もちもの(所持品)は独立した別タブ(InventoryList)に戻したため、ここでは扱わない。")
-* 根拠: JSX本体 (行番号: 15〜24 / 抜粋: "return (\n    <div className=\"space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300 pb-20\">\n      <RewardList")
+* 根拠: JSX本体 (参照: RewardShop / 抜粋: "const RewardShop: React.FC<RewardShopProps>")
 
 ## 3. 外部依存関係
 
@@ -59,7 +59,7 @@
 
 
 * **戻り値/レスポンス**: JSX.Element（`<div>`でラップされた`RewardList`）
-* 根拠: (行番号: 15〜23 / 抜粋: "return (\n    <div className=\"space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300 pb-20\">")
+* 根拠: (参照: RewardShop / 抜粋: "const RewardShop: React.FC<RewardShopProps>")
 
 
 * **副作用**: なし（純粋なレンダリングのみ。実際の購入副作用は`onBuy`経由で`RewardList`から呼び出し元へ委譲）

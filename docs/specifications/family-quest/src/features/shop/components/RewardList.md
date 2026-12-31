@@ -60,7 +60,7 @@
 
 
 * **戻り値/レスポンス**: `JSX.Element`
-* 根拠: コンポーネント戻り値 (行番号: 38〜93 / 抜粋: `return (\n    <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-300">`)
+* 根拠: コンポーネント戻り値 (参照: RewardList / 抜粋: "const RewardList: React.FC<RewardListProps>")
 
 
 * **副作用**: なし (純粋なUIレンダリングのみ。実際の購入副作用は引数`onBuy`へ委譲)

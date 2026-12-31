@@ -47,6 +47,9 @@ const MAX_VISIBLE_BADGES = 2;
 // 本人がまだ気にしている状態のため)。
 const ACTIONABLE_CARD_LIMIT = 3;
 
+// 遊びの入口のマークが動いているときは、そちらに譲る(#1290: 繰り返す動きは1人分で1つまで)。
+const NEXT_PULSE_CLASS = 'animate-pulse group-has-[.play-motion]/person:animate-none';
+
 type QuestVariant = 'default' | 'completed' | 'pending' | 'infinite' | 'timeLimit' | 'random' | 'limited' | 'locked';
 
 // 「きょうのすごろく」(RoutineFlow.tsx)と同じノード+接続線の見た目に合わせた、
@@ -247,7 +250,7 @@ const QuestItem: React.FC<{
 
     let nodeClass = 'border-gray-600 bg-gray-800 text-gray-500';
     if (isDone) nodeClass = theme.nodeDone;
-    else if (isActionable) nodeClass = `${theme.node} ${isNext && !panelMode ? 'animate-pulse' : ''}`;
+    else if (isActionable) nodeClass = `${theme.node} ${isNext && !panelMode ? NEXT_PULSE_CLASS : ''}`;
 
     // Enter・Space での操作。押しっぱなしの連続入力(repeat)は無視する。取り消した直後に
     // 同じ要素が「完了」に変わるため、続けて完了の確認まで開いてしまうのを防ぐ。

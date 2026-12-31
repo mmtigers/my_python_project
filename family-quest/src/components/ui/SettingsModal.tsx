@@ -88,7 +88,7 @@ const SettingsModal: React.FC<Props> = ({ isOpen, onClose, users }) => {
                     <div className="space-y-2">
                         {users.map(user => (
                             <div key={user.user_id} className="flex flex-col sm:flex-row sm:items-center sm:gap-3">
-                                <span className="text-sm text-white w-16 truncate">{user.name}</span>
+                                <span className="text-sm text-white sm:w-16 truncate">{user.name}</span>
                                 <div role="group" aria-label={`${user.name}の色`} className="flex flex-wrap -ml-2 sm:ml-0">
                                     {THEME_COLORS.map(color => (
                                         <button

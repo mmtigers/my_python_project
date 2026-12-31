@@ -19,7 +19,7 @@
 
 ### `StatusView`
 
-* 根拠: (参照: `StatusView`)
+* 根拠: (参照: StatusView / 抜粋: "export const StatusView: React.FC<StatusViewProps>")
 
 | 引数 | 内容 |
 | --- | --- |

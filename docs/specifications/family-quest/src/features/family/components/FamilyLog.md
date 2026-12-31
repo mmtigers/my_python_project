@@ -85,7 +85,7 @@
 * **[修正済み] `key`の衝突を解消（Issue #412 F-L2）**: 以前は`key={log.timestamp}`のみだったため、同秒に複数のイベント（クエスト達成連打・アイテム使用等）が記録されると`key`が衝突しうる。表示専用の読み取りリストで並び順はサーバー側（`ts`降順）で確定済みのため、リスト内のインデックス`i`も組み合わせて一意にした（`key={`${log.timestamp}-${i}`}`、57行目）。
 * **未対応（バックエンド変更が必要）: `use_item`の記録行が「クエスト達成」として混入する**: `chronicle`（本コンポーネントが描画するデータ）は`GameSystem._fetch_full_adventure_logs`（`quest_service.py`）が`quest_history WHERE status='approved'`から`'quest' as type`で一律に生成しており、`use_item()`が記録する行（`quest_id=0`、`quest_title = "アイテム使用: {商品名}"`）もこのSQLの対象から除外されず`type: 'quest'`として届く。`_fetch_full_adventure_logs`は`quest_id`自体をSELECTしていないため、フロントエンド側には`quest_id=0`かどうかを判定する手段がなく、`text`は「{name}は {quest_title} を達成した！」に組み立てられ、実際には「アイテム使用: アイス を達成した！」のような不自然な表示になる。是正するにはバックエンド側で`_fetch_full_adventure_logs`のクエリから`quest_id=0`の行を除外する、または`type`をSELECTに含めて`'item_use'`等で区別できるようにする変更が必要。
 * 根拠: グループ化 (行番号: 25〜30 / 抜粋: "const groupedChronicle = entries.reduce((groups: Record<string, ChronicleItem[]>, item: ChronicleItem) => {\n        const date = item.dateStr || '----/--/--';\n        if (!groups[date]) groups[date] = [];\n        groups[date].push(item);\n        return groups;\n    }, {});")
-* 根拠: 空表示 (行番号: 49〜51 / 抜粋: "{entries.length === 0 && (\n                <div className=\"text-center text-gray-500 text-xs py-4\">まだ記録がありません</div>\n            )}")
+* 根拠: 空表示 (参照: UserLogColumn / 抜粋: "const UserLogColumn: React.FC<{ user: User; entries: ChronicleItem[] }>")
 * 根拠: `key`・ログ本文と獲得/消費ゴールド (行番号: 63, 66, 70, 90, 100 / 抜粋: "<div key={`${log.timestamp}-${i}`} className=\"bg-blue-950/30 p-1.5 rounded border border-blue-900/50\">", "{formatTime(log.timestamp)}", "{log.text}", "{(log.gold || 0) > 0 && (", "{log.type === 'reward' ? '-' : '+'}{log.gold} G")
 
 
@@ -111,10 +111,10 @@
 
 * **役割**: `chronicle`が未取得（falsy）の間はローディングメッセージを返す。取得済みの場合は見出し（`History`アイコン＋「冒険の記録」）に続けて、スマホ幅（`sm`未満）専用の名前タブ行を描画し、`users`を`map`してグリッド内に各`UserLogColumn`を並べる。各`UserLogColumn`は`chronicle`を`item.userId === user.user_id`でフィルタリングした結果を受け取る。**（改善で追加）** コンポーネント内に`selectedUserId`という`useState`（初期値は`initialUserId ?? users[0]?.user_id`、以後はマウント時点の値で固定でPropsの変化には追従しない）を持ち、グリッド内の各ユーザー用`<div>`は`user.user_id === selectedUserId`なら`block`、そうでなければ`hidden sm:block`のクラスを付与される。これにより`sm`未満の画面幅では選択中の1人の`UserLogColumn`だけが表示され、`sm`以上では常に全員が表示される（`hidden`が`sm:block`で上書きされるため）。名前タブの各ボタンは`onClick`で`setSelectedUserId(user.user_id)`を呼び、選択中のボタンには`bg-purple-600 text-white`、非選択のボタンには`bg-gray-800 text-gray-400`のクラスが付く。この名前タブ自体は`sm:hidden`で、`sm`以上の画面幅では表示されない。**（改善で追加）** グリッドを描画する`<div>`は`motion.div`に置き換えられ、`onPanEnd={(_e, info) => handleSwipe(info.offset.x)}`が付与されている。`handleSwipe`は先頭で`window.matchMedia('(min-width: 640px)').matches`を判定し、`sm`以上（640px以上）なら即座に返して何もしない（**修正**: `motion.div`自体は`sm`以上でも常時レンダリングされるため、この判定がないとマウスドラッグで意図せず`setSelectedUserId`が呼ばれてしまう）。`sm`未満の場合のみ、`users`配列内の`selectedUserId`の位置(`selectedIndex`、`findIndex`で算出)を基準に、`offsetX < -60`かつ末尾でなければ次のユーザーへ、`offsetX > 60`かつ先頭でなければ前のユーザーへ`setSelectedUserId`する（`selectedIndex === -1`の場合は何もしない）。これにより名前タブのタップに加え、`sm`未満でのみグリッド領域を左右にスワイプして選択中のユーザーを切り替えられる。
 * 根拠: (行番号: 105〜167 / 抜粋: "const FamilyLog: React.FC<FamilyLogProps> = ({ chronicle, users, initialUserId }) => {")
-* 根拠: ローディング分岐 (行番号: 128 / 抜粋: "if (!chronicle) return <div className=\"text-center py-10\">冒険の記録を読み込んでいます...</div>;")
+* 根拠: ローディング分岐 (参照: FamilyLog / 抜粋: "const FamilyLog: React.FC<FamilyLogProps>")
 * 根拠: `selectedUserId`の状態管理 (行番号: 124〜126 / 抜粋: "const [selectedUserId, setSelectedUserId] = useState(\n        () => initialUserId ?? users[0]?.user_id\n    );")
 * 根拠: `selectedIndex`/`handleSwipe`(スマホ幅限定のガードとスワイプ判定) (行番号: 123〜135 / 抜粋: "const selectedIndex = users.findIndex(user => user.user_id === selectedUserId);\n    const handleSwipe = (offsetX: number) => {\n        // sm以上(640px、Tailwindのsmブレークポイントと同じ)では全員並列表示に戻るため、\n        // グリッド上のマウスドラッグ(ログ本文のテキスト選択等)でユーザーが誤って切り替わらないよう、\n        // スマホ幅でのみスワイプ判定を行う(App.tsxのlayoutMode==='portrait'限定のスワイプと同じ考え方)。\n        if (typeof window !== 'undefined' && window.matchMedia('(min-width: 640px)').matches) return;\n        if (selectedIndex === -1) return;\n        if (offsetX < -60 && selectedIndex < users.length - 1) {\n            setSelectedUserId(users[selectedIndex + 1].user_id);\n        } else if (offsetX > 60 && selectedIndex > 0) {\n            setSelectedUserId(users[selectedIndex - 1].user_id);\n        }\n    };")
-* 根拠: 名前タブの描画とクリックハンドラ (行番号: 144〜158 / 抜粋: "<div className=\"flex gap-1.5 sm:hidden\">\n                {users.map(user => (\n                    <button\n                        key={user.user_id}\n                        onClick={() => setSelectedUserId(user.user_id)}\n                        className={`flex-1 min-h-[36px] px-1 rounded-lg text-xs font-bold truncate transition-colors ${user.user_id === selectedUserId\n                            ? 'bg-purple-600 text-white shadow-md'\n                            : 'bg-gray-800 text-gray-400'\n                            }`}\n                    >\n                        {user.name}\n                    </button>\n                ))}\n            </div>")
+* 根拠: 名前タブの描画とクリックハンドラ (参照: FamilyLog / 抜粋: "const FamilyLog: React.FC<FamilyLogProps>")
 * 根拠: `motion.div`によるスワイプ検知、ユーザーごとのフィルタリングと表示/非表示切り替え (行番号: 169〜184 / 抜粋: "<motion.div\n                className=\"grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3\"\n                onPanEnd={(_e, info) => handleSwipe(info.offset.x)}\n            >\n                {users.map(user => (\n                    <div\n                        key={user.user_id}\n                        className={user.user_id === selectedUserId ? 'block' : 'hidden sm:block'}\n                    >\n                        <UserLogColumn\n                            user={user}\n                            entries={chronicle.filter(item => item.userId === user.user_id)}\n                        />\n                    </div>\n                ))}\n            </motion.div>")
 
 
@@ -123,7 +123,7 @@
 
 
 * **戻り値/レスポンス**: JSX.Element
-* 根拠: (行番号: 128, 126〜166 / 抜粋: "if (!chronicle) return <div", "return (\n        <div className=\"space-y-3 animate-in fade-in duration-500 pb-6\">")
+* 根拠: (参照: FamilyLog / 抜粋: "const FamilyLog: React.FC<FamilyLogProps>")
 
 
 * **副作用**: なし（`selectedUserId`の更新は`useState`のセッターによるローカル状態変更のみで、`useEffect`等の外部作用はない。スワイプの`onPanEnd`ハンドラも同じく`setSelectedUserId`を呼ぶだけで、外部への副作用はない）
@@ -131,7 +131,7 @@
 
 
 * **エラーハンドリング**: `chronicle`が falsy な場合、読み込み中のメッセージを返して早期リターンする。`users`が空配列の場合は`initialUserId`未指定時に`selectedUserId`が`undefined`になりうるが、その場合`selectedIndex`は`-1`になり`handleSwipe`は（`sm`未満であれば）早期リターンして何もしない（スワイプによるクラッシュはしないが、専用のエラー表示等は本ファイルにはない）。
-* 根拠: (行番号: 128 / 抜粋: "if (!chronicle) return <div className=\"text-center py-10\">冒険の記録を読み込んでいます...</div>;"), (行番号: 126 / 抜粋: "() => initialUserId ?? users[0]?.user_id")
+* 根拠: (参照: FamilyLog / 抜粋: "const FamilyLog: React.FC<FamilyLogProps>")
 
 
 

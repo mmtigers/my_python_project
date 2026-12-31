@@ -498,7 +498,8 @@ function App() {
   // 角度⑧: 表示密度設定を反映する余白のクラス
   const densityWrapperClass = density === 'compact' ? 'p-2 space-y-2' : 'p-4 space-y-4';
 
-  // 通信の帯は、オフライン(28px)とエラー(34px)の2種類。両方出ることもある。
+  // #1294: 通信の帯(fixed)の高さぶん画面を下げ、右上のボタンに重ならないようにする。
+  // 帯はオフライン(28px)とエラー(34px)の2種類で、両方出ることもある。
   let topBannerPadding = '';
   if (!isOnline) topBannerPadding = gameDataError ? 'pt-16' : 'pt-7';
   else if (gameDataError) topBannerPadding = 'pt-9';
@@ -520,7 +521,6 @@ function App() {
       processingQuestKeys={processingQuestKeys}
       busyHistoryIds={approvingHistoryIds}
     >
-    // #1294: 上の帯(fixed)の高さぶん下げ、右上のボタンに重ならないようにする。
     <div className={`min-h-screen bg-page pb-20 font-sans text-page-ink ${topBannerPadding}`}>
       {!isOnline && (
         <div className="fixed top-0 inset-x-0 z-40 bg-red-800 text-white text-xs font-bold text-center py-1.5 flex items-center justify-center gap-2">
@@ -635,7 +635,7 @@ function App() {
 
             {/* 角度⑯: 左右スワイプでもクエスト/ごほうびタブを切り替えられるようにする */}
             <motion.div
-              className="min-h-[300px]"
+              className="group/person min-h-[300px]"
               onPanEnd={(_e, info) => {
                 const order: Array<'quest' | 'shop' | 'inventory'> = ['quest', 'shop', 'inventory'];
                 const idx = order.indexOf(activeTab);

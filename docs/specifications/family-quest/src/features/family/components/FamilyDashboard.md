@@ -104,7 +104,7 @@
 
 
 * **戻り値/レスポンス**: JSX.Element
-* 根拠: (行番号: 77〜111 / 抜粋: "return (\n        <div className=\"flex flex-col gap-4 animate-in fade-in duration-300\">")
+* 根拠: (参照: FamilyDashboard / 抜粋: "const FamilyDashboard: React.FC<FamilyDashboardProps>")
 
 
 * **副作用**: `activeUserId`ローカルステートの更新（`onInteract`経由）。それ以外は描画のみで、実際の副作用は`onQuestClick`/`onBuyReward`/`onApprove`/`onReject`/`onApproveAll`/`onAvatarClick`のコールバック経由で親コンポーネントに委譲される。

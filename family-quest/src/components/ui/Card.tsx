@@ -37,7 +37,7 @@ export const Card: React.FC<CardProps> = ({ variant = 'item', className, childre
             onKeyDown={handleKeyDown}
             role={onClick ? (props.role ?? 'button') : props.role}
             // #660: 押せないことを支援技術にも伝える。
-            aria-disabled={isDisabled || undefined}
+            aria-disabled={onClick ? isDisabled : undefined}
             tabIndex={onClick ? (isDisabled ? -1 : props.tabIndex ?? 0) : props.tabIndex}
             className={cn(
                 'border p-2 rounded flex justify-between items-center transition-all relative overflow-hidden select-none',

@@ -134,7 +134,7 @@
 * 根拠: (行番号: 56 / 抜粋: "function App() {")
 
 * **戻り値/レスポンス**: JSX要素。`isLoading`が真の間はローディング表示のみを返す。
-* 根拠: (行番号: 500, 502 / 抜粋: "if (isLoading) return <div className=\"p-10 text-center\">Loading Family Quest...</div>;", "return (\n    <div className=\"min-h-screen bg-gray-900 pb-20 font-sans text-gray-100\">")
+* 根拠: (参照: App / 抜粋: "function App()")
 
 * **副作用**: フック呼び出し群（`useSound`/`useLayoutMode`/`useOnlineStatus`/`useSettings`/`useToast`/`useGameData`/`useCurrentUser`/`useConfirmDialog`）に加え、以下のローカル状態・refを保持する。
   * `activeTab`（`'quest' | 'shop' | 'inventory'`、既定`'quest'`）、`viewMode`（`'main' | 'familyLog'`、既定`'main'`）、`currentUserIdx`（既定`0`）: CLAUDE.mdの規約によりApp.tsx自身のトップレベル状態として保持される（`currentUserIdx`の値の初期解決・永続化のみ`useCurrentUser`に委譲）。
@@ -308,10 +308,10 @@
 * 根拠: `FamilyLog`への`initialUserId`の受け渡し (行番号: 727 / 抜粋: "<FamilyLog chronicle={chronicle} users={users} initialUserId={currentUser.user_id} />")
 * 根拠: データ取得失敗バナー (行番号: 535〜537 / 抜粋: "{gameDataError && (\n        <div\n          role=\"alert\"")
 * **（Issue #659）** 返り値全体が`QuestActivityProvider`で包まれており、`completedSignal`/`processingQuestKeys`/`busyHistoryIds={approvingHistoryIds}`はここで一度だけ渡される。コメントによれば、以前は`App → FamilyDashboard → FamilyPanel → QuestList`と素通しのpropsで運んでいたが「中継する2つは値を使わないので Context へ移した」。App直下で描画する`QuestList`/`ApprovalList`は1段なのでpropsのまま渡しており、その理由は「表示専用コンポーネントの単体テストを Provider 無しで書ける状態を保つため」と説明されている。
-* 根拠: `QuestActivityProvider`による包み込み (行番号: 518, 787 / 抜粋: "    <QuestActivityProvider", "    </QuestActivityProvider>")
+* 根拠: `QuestActivityProvider`による包み込み (行番号: 519, 787 / 抜粋: "    <QuestActivityProvider", "    </QuestActivityProvider>")
 * 根拠: `FamilyDashboard`への受け渡し (行番号: 590 / 抜粋: "<FamilyDashboard")
 * 根拠: `ConfirmModal`への呼び出し (行番号: 731〜739 / 抜粋: "<ConfirmModal\n        mode={confirmMode}\n        target={confirmTarget}\n        rejectReason={rejectReason}\n        onSelectRejectReason={setRejectReason}\n        onConfirm={executeConfirm}\n        onCancel={() => { closeConfirm(); play('cancel'); }}\n        isConfirming={isConfirming}\n      />")
-* 根拠: スワイプ操作 (行番号: 636〜640 / 抜粋: "{/* 角度⑯: 左右スワイプでもクエスト/ごほうびタブを切り替えられるようにする */}\n            <motion.div\n              className=\"min-h-[300px] animate-fade-in\"\n              onPanEnd={(_e, info) => {\n                const order: Array<'quest' | 'shop' | 'inventory'> = ['quest', 'shop', 'inventory'];")
+* 根拠: スワイプ操作 (参照: App / 抜粋: "function App()")
 * **（すごろく機能で追加）** 根拠: `quest`タブの`RoutineFlow`/`RoutineFreeTimeBanner`分岐 (行番号: 577〜593 / 抜粋: "{activeTab === 'quest' && activeRoutineKey && routineFlows && (\n                <RoutineFlow\n                  flowKey={activeRoutineKey}\n                  flow={routineFlows[activeRoutineKey]}\n                  onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}\n                  isCompleting={isCompletingRoutine}\n                />\n              )}", "{activeTab === 'quest' && !activeRoutineKey && (\n                <>\n                  {freeTimeRoutineKey && routineFlows && (\n                    <div className=\"mb-3\">\n                      <RoutineFreeTimeBanner flowKey={freeTimeRoutineKey} flow={routineFlows[freeTimeRoutineKey]} />\n                    </div>\n                  )}\n                  <QuestList")
 
 * **副作用**: `avatarUser`が設定されている場合、`Suspense`配下で遅延ロードされた`AvatarUploader`の`onUploadComplete`から`refreshData()`と`showToast`による成功通知が行われる。`settingsOpen`が真の場合、同じく`Suspense`配下で遅延ロードされた`SettingsModal`が表示される。`changelogOpen`が真の場合も同様に、`Suspense`配下で遅延ロードされた`ChangelogModal`が表示される（ヘッダー右上のボタン`onChangelogClick`で開き、`onClose`で閉じる）。この`Suspense`は`ChunkErrorBoundary`で包まれており（Issue #362）、SW更新後に旧チャンクが404になって`lazy()`がthrowしても、Appツリー全体がアンマウントされて白画面になることはなく、バウンダリが自動で再読み込みする。**（すごろく機能で追加）** `useRoutineData(currentUser.user_id, onLevelUp, onError)`によるポーリング通信（15秒間隔、詳細は`useRoutineData.md`参照）も本コンポーネントの副作用に加わる。完了報告の成否は`onError`（**追加修正**、`useRoutineData`側に集約。以前は本ファイル自前の`handleRoutineStepComplete`が`showToast`/`play('cancel')`で通知していた）が`showToast`/`play('cancel')`で通知し、チェックポイント通過ボーナスでのレベルアップは`onLevelUp`経由で既存の`handleLevelUp`(`play('levelUp')`＋LEVEL UPトースト)を呼ぶ。**（大人用フロー分離で追加）** 大人用フローのステップ個別報酬は`onStepReward`経由で`play('clear')`＋「クリア！」トーストを出す。

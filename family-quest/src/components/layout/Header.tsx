@@ -99,7 +99,7 @@ const Header: React.FC<HeaderProps> = ({
                 右の空きスペースにおしらせを置く。xl未満はおしらせがボタン行の下に並ぶ。 */}
             <div className="xl:grid xl:grid-cols-[1fr_auto_1fr] xl:items-center xl:gap-6 xl:px-6">
             <div aria-hidden="true" className="hidden xl:block" />
-            <div className="flex flex-wrap justify-center items-end gap-2 sm:gap-4 px-2 mt-2">
+            <div className="flex flex-wrap justify-center items-end gap-2 max-[359px]:gap-1 sm:gap-4 px-2 max-[359px]:px-1 mt-2">
 
                 {/* 1. ホームボタン(横画面のみ)。トップ画面でも表示して統一感を持たせる
                     (トップ画面では押しても画面遷移は起きない: 既にメイン画面のため)。
@@ -120,7 +120,7 @@ const Header: React.FC<HeaderProps> = ({
                             }`}>
                             <Home size={32} />
                         </div>
-                        <div className={`mt-2 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap ${viewMode === 'user'
+                        <div className={`mt-2 px-3 max-[359px]:px-1.5 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap ${viewMode === 'user'
                             ? 'bg-yellow-600 text-yellow-950 border border-yellow-300 transform scale-110'
                             : 'bg-gray-800 text-gray-300 border border-gray-600'
                             }`}>
@@ -162,7 +162,7 @@ const Header: React.FC<HeaderProps> = ({
 
                             {/* Name Badge */}
                             <div className={`
-                mt-2 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap
+                mt-2 px-3 max-[359px]:px-1.5 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap
                 ${isActive
                                     ? 'bg-yellow-600 text-yellow-950 border border-yellow-300 transform scale-110'
                                     : 'bg-gray-800 text-gray-300 border border-gray-600'}
@@ -200,7 +200,7 @@ const Header: React.FC<HeaderProps> = ({
                             <Scroll size={32} />
                         </div>
                         <div className={`
-                mt-2 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap
+                mt-2 px-3 max-[359px]:px-1.5 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap
                 ${viewMode === 'familyLog'
                                 ? 'bg-purple-600 text-white border border-purple-300 transform scale-110'
                                 : 'bg-gray-800 text-gray-300 border border-gray-600'}

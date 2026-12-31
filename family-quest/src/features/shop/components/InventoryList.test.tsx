@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InventoryList } from './InventoryList';
@@ -420,5 +420,20 @@ describe('InventoryList 同じ券のまとめ表示', () => {
         expect(screen.getAllByText(/Youtube \(30:00\)/)).toHaveLength(1);
         // 1枚だけの券には枚数を付けない
         expect(screen.getAllByText(/^×\d+$/)).toHaveLength(1);
+    });
+});
+
+// #1293: 読めていないのに「まだなにも持っていません」と出すと、券が消えたように見える。
+describe('一度も読めていないとき (#1293)', () => {
+    afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+    it('空の表示にせず、もう一度ためせる', async () => {
+        vi.mocked(apiClient.fetchInventory).mockRejectedValue(new Error('だめ'));
+        renderWithClient(<InventoryList userId="son" />);
+        const retry = await screen.findByRole('button', { name: 'もう一度ためす' });
+        expect(screen.queryByText('まだなにも持っていません')).toBeNull();
+        const before = vi.mocked(apiClient.fetchInventory).mock.calls.length;
+        fireEvent.click(retry);
+        await waitFor(() => expect(vi.mocked(apiClient.fetchInventory).mock.calls.length).toBeGreaterThan(before));
     });
 });
