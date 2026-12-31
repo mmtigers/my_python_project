@@ -44,6 +44,14 @@ describe('Card keyboard accessibility (#412 F-L5)', () => {
         expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
+    it('disabled は押せないことを伝え、Tab の行き先にしない (#1288)', () => {
+        render(<Card variant="disabled" onClick={vi.fn()}>content</Card>);
+        const el = screen.getByRole('button');
+        expect(el).toHaveAttribute('aria-disabled', 'true');
+        expect(el).toHaveAttribute('tabIndex', '-1');
+        expect(el.className).not.toContain('hover:');
+    });
+
     it('still calls a caller-provided onKeyDown alongside the Enter/Space handling', () => {
         const onClick = vi.fn();
         const onKeyDown = vi.fn();

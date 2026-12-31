@@ -15,6 +15,7 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1288 で変更）** 種類を `item`（押せる品物）と `disabled`（使えない品物）の2つにし、使われていなかった7種類を消した。クラスは `cn()` で結合する。`disabled` は `aria-disabled` を付け、Tab の行き先から外す。
 * 汎用的なカード型のUIコンポーネントを定義している。
 * プロパティとして渡されるバリエーション（`variant`）およびクリックイベント（`onClick`）の有無に応じて、適用するCSSスタイル（クラス名）を動的に切り替える責務を持つ。
 
@@ -44,14 +45,14 @@
 ### `CardProps`
 
 * **役割**: `Card`コンポーネントが受け取るプロパティの型定義。標準の`div`要素の属性を継承しつつ、カスタムプロパティを追加している。
-* 根拠: `interface CardProps` (行番号: 6-9 / 抜粋: "interface CardProps extends Re")
+* 根拠: `interface CardProps` (行番号: 4-7 / 抜粋: "interface CardProps extends Re")
 
 
 
 ### `Card`
 
 * **役割**: 渡されたプロパティを元にスタイル（バリエーションごとの色や状態、インタラクティブ性）を決定し、子要素をラップする`div`要素を描画するコンポーネント。**（Issue #412 F-L5で修正）** `onClick`が渡された場合のみ`role="button"`・`tabIndex={0}`・キーボードハンドラ（`Enter`/`Space`で`onClick`を発火。呼び出し元が渡した`onKeyDown`も継続して呼ぶ）を付与するようになった。以前は`onClick`付きの`div`がキーボード操作（Tab移動・Enter/Space押下）で一切選択・操作できず、`RewardList.tsx`/`InventoryList.tsx`/`QuestList.tsx`など`Card`を使うすべての画面がこの制約を受けていた。`onClick`が無い（表示専用の）`Card`にはこれらを一切付与しない。
-* 根拠: `export const Card` (行番号: 11 / 抜粋: "export const Card: React.FC<Ca")
+* 根拠: `export const Card` (行番号: 16 / 抜粋: "export const Card: React.FC<Ca")
 
 
 * **引数/リクエスト**: `CardProps`型オブジェクト（`variant`、`className`、`children`、その他`div`要素が受け取るプロパティ群）。
@@ -59,7 +60,7 @@
 
 
 * **戻り値/レスポンス**: JSX.Element (`div`要素)。
-* 根拠: `return` (行番号: 59〜60 / 抜粋: "return (\n        <div")
+* 根拠: `return` (行番号: 33〜34 / 抜粋: "return (\n        <div")
 
 
 * **副作用**: なし。
@@ -129,7 +130,7 @@ graph TD
 
 | 優先度 | ファイル名(推測可) | 理由 | 根拠 |
 | --- | --- | --- | --- |
-| 高 | 不明（本コンポーネントをインポートしているファイル） | `Card`コンポーネントがどのように利用され、各`variant`がどのようなビジネスロジックに基づいて切り替わっているか（状態管理など）を特定するため。 | 根拠: `export const Card` (行番号: 11 / 抜粋: "export const Card: React.FC<Ca") |
+| 高 | 不明（本コンポーネントをインポートしているファイル） | `Card`コンポーネントがどのように利用され、各`variant`がどのようなビジネスロジックに基づいて切り替わっているか（状態管理など）を特定するため。 | 根拠: `export const Card` (行番号: 16 / 抜粋: "export const Card: React.FC<Ca") |
 
 ## 8. 保守上の注意点
 

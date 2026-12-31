@@ -59,16 +59,7 @@ const RewardList: React.FC<RewardListProps> = ({ rewards, userGold, onBuy, curre
           <Card
             key={rId}
             onClick={() => canAfford && onBuy(reward)}
-            // #660: 買えない商品も onClick を渡すため role="button" のままだが、
-            // 支援技術には「押せない」ことが伝わっていなかった。
-            aria-disabled={!canAfford}
-            tabIndex={canAfford ? 0 : -1}
-            className={`
-              flex justify-between items-center p-2 transition-all select-none
-              ${canAfford
-                ? 'border-white bg-blue-900/80 hover:bg-blue-800 hover:border-yellow-200 cursor-pointer active:scale-[0.98]'
-                : 'border-gray-700 bg-gray-900/50 opacity-60 cursor-not-allowed grayscale'}
-            `}
+            variant={canAfford ? 'item' : 'disabled'}
           >
             {/* ★変更: 左側のアイコンとテキストエリア (overflow-hiddenではみ出し防止) */}
             <div className="flex items-center gap-3 overflow-hidden">
@@ -78,11 +69,11 @@ const RewardList: React.FC<RewardListProps> = ({ rewards, userGold, onBuy, curre
 
               {/* ★変更: テキストエリア (min-w-0で縮小を許可) */}
               <div className="min-w-0">
-                <div className={`font-bold truncate ${canAfford ? 'text-white' : 'text-gray-400'}`}>
+                <div className={`font-bold truncate ${canAfford ? 'text-white' : 'text-gray-300'}`}>
                   {reward.title}
                 </div>
                 {/* ★変更: uppercase削除、2行まで表示、文字サイズ調整 */}
-                <div className="text-[10px] text-gray-300 leading-tight line-clamp-2">
+                <div className="text-xs text-gray-300 leading-tight line-clamp-2">
                   {displayText}
                 </div>
               </div>

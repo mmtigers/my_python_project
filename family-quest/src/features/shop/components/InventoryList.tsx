@@ -331,31 +331,29 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
                         // ★バグ修正: 「つかう」ボタンを廃止し、カード自体をタップしたら
                         // つかう確認モーダルを開くようにする(1行のコンパクト表示にするため)
                         onClick={() => { if (!isLocked) setItemToUse(item); }}
-                        className={`flex items-center gap-2 p-2 transition-all border-slate-200 shadow-sm ${
-                            isLocked
-                                ? 'bg-slate-100 opacity-70 cursor-not-allowed'
-                                : 'bg-white hover:shadow-md active:scale-[0.98] cursor-pointer'
-                        }`}
+                        variant={isLocked ? 'disabled' : 'item'}
+                        className="gap-2"
                     >
-                        <div className={`${iconBoxClass} flex items-center justify-center rounded-xl flex-shrink-0 bg-slate-100`}>
+                        <div className={`${iconBoxClass} flex items-center justify-center rounded-xl flex-shrink-0`}>
                             {item.icon}
                         </div>
                         <div className="flex-1 min-w-0">
-                            <h3 className="font-bold text-sm text-slate-800 leading-tight truncate">
+                            <h3 className="font-bold text-sm leading-tight truncate">
                                 {item.title}
                                 {count > 1 && (
-                                    <span className="ml-1 text-xs font-bold text-blue-600">×{count}</span>
+                                    <span className="ml-1 text-xs font-bold text-yellow-300">×{count}</span>
                                 )}
                             </h3>
-                            <p className="text-[10px] text-slate-500 truncate">
+                            {/* 使えない理由は、途中で切らずに全部見せる(#1288) */}
+                            <p className={`text-xs text-gray-300 ${isLocked ? '' : 'truncate'}`}>
                                 {isLocked ? lockedReason : (item.desc || '説明はありません')}
                             </p>
                         </div>
 
                         {isLocked ? (
-                            <Lock size={18} className="text-slate-400 flex-shrink-0" />
+                            <Lock size={18} className="text-gray-400 flex-shrink-0" />
                         ) : (
-                            <PackageOpen size={18} className="text-blue-500 flex-shrink-0" />
+                            <PackageOpen size={18} className="text-yellow-300 flex-shrink-0" />
                         )}
                     </Card>
                 );
