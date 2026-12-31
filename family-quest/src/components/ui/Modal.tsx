@@ -1,7 +1,24 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./Button";
+
+// 開いているダイアログ(後ろほど手前)。重なったとき、キー操作を一番手前だけに効かせるために持つ。
+// opener は、閉じたときにフォーカスを戻す先。
+interface OpenDialog {
+    element: HTMLElement;
+    opener: Element | null;
+}
+const openDialogs: OpenDialog[] = [];
+
+const getFrontmost = (): HTMLElement | undefined => openDialogs[openDialogs.length - 1]?.element;
+
+// 無効なボタンにも tabindex が付く(framer-motion が付ける)ので、:disabled は全体から外す。
+const FOCUSABLE = ':is(button, a[href], input, select, textarea, [tabindex]):not(:disabled, [tabindex="-1"])';
+
+// 隠してあるファイル選択などは、Tab の行き先に数えない(checkVisibility の無い古い端末では数える)。
+const getFocusable = (dialog: HTMLElement): HTMLElement[] =>
+    [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility?.() ?? true);
 
 interface ModalProps {
     isOpen: boolean;
@@ -26,13 +43,63 @@ export const Modal: React.FC<ModalProps> = ({
     maxWidth = "sm",
     preventClose = false,
 }) => {
-    // ESCキーで閉じる(#394: preventClose中は無効化する)
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const titleId = useId();
+
+    // #1287: 開いたらダイアログの枠へ、閉じたら元のボタンへフォーカスを移す。
+    // 最初のフォーカスを「はい」などに置くと、Enter の押し間違いで実行されるので、枠に置く。
     useEffect(() => {
-        const handleEsc = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
+        const element = dialogRef.current;
+        if (!isOpen || !element) return;
+        const entry: OpenDialog = { element, opener: document.activeElement };
+        openDialogs.push(entry);
+        element.focus({ preventScroll: true });
+
+        return () => {
+            const index = openDialogs.indexOf(entry);
+            openDialogs.splice(index, 1);
+            const above = openDialogs[index];
+            if (above) {
+                // 後ろのダイアログが先に閉じた。手前のフォーカスは動かさず、戻り先だけ引き継ぐ。
+                if (!above.opener?.isConnected || above.opener === document.body) above.opener = entry.opener;
+                return;
+            }
+            const { opener } = entry;
+            if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) {
+                opener.focus({ preventScroll: true });
+            } else {
+                // 押したボタンが送信中で無効になっていたときなど。後ろにダイアログが残っていれば、そこへ戻す。
+                getFrontmost()?.focus({ preventScroll: true });
+            }
         };
-        if (isOpen && !preventClose) window.addEventListener("keydown", handleEsc);
-        return () => window.removeEventListener("keydown", handleEsc);
+    }, [isOpen]);
+
+    // ESCキーで閉じる(#394: preventClose中は無効化する)。Tab は中だけを回る。
+    // #1287: ダイアログが重なっているときは、一番手前だけが反応する。
+    useEffect(() => {
+        if (!isOpen) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            const dialog = dialogRef.current;
+            // 手前が閉じた直後に、同じ1回の ESC で後ろまで閉じないよう、処理済みの印(defaultPrevented)も見る。
+            if (!dialog || e.defaultPrevented || getFrontmost() !== dialog) return;
+            if (e.key === "Escape" && !preventClose) {
+                e.preventDefault();
+                onClose();
+            }
+            if (e.key === "Tab") {
+                const focusable = getFocusable(dialog);
+                const first = focusable[0] ?? dialog;
+                const last = focusable[focusable.length - 1] ?? dialog;
+                const active = document.activeElement;
+                // 端(または枠・外)にいるときだけ反対の端へ送り、途中はブラウザに任せる。
+                const isAtEdge = active === dialog || active === (e.shiftKey ? first : last);
+                if (dialog.contains(active) && !isAtEdge) return;
+                e.preventDefault();
+                (e.shiftKey ? last : first).focus();
+            }
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
     }, [isOpen, preventClose, onClose]);
 
     if (!isOpen) return null;
@@ -49,7 +116,7 @@ export const Modal: React.FC<ModalProps> = ({
     const handleClose = preventClose ? undefined : onClose;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             {/* 背景 (Backdrop) */}
             <div
                 className="absolute inset-0 bg-black/80 backdrop-blur-sm"
@@ -57,32 +124,41 @@ export const Modal: React.FC<ModalProps> = ({
             />
 
             {/* コンテンツ本体 */}
+            {/* #1287: 画面より高いときは枠の中だけをスクロールし、見出し(×)とフッターは常に見せる。
+                枠そのものをスクロールさせるのは、フォーカスが枠にあるまま矢印キーで読めるようにするため。 */}
             <div
+                ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
-                aria-label={typeof title === 'string' ? title : undefined}
+                aria-labelledby={title ? titleId : undefined}
+                tabIndex={-1}
                 className={cn(
-                    "relative bg-slate-800 border-2 border-slate-600 rounded-lg shadow-2xl w-full overflow-hidden animate-in zoom-in-95 duration-200",
+                    "relative bg-dialog border-2 border-slate-600 rounded-lg shadow-2xl w-full max-h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none",
                     maxWidthClasses[maxWidth]
                 )}>
                 {/* ヘッダー */}
                 {/* onCloseは必須propsなので常にヘッダーを表示、またはtitleがある時のみ表示など調整 */}
-                <div className="flex items-center justify-between p-4 border-b border-slate-700 bg-slate-900/50">
-                    <h3 className="text-lg font-bold text-white flex-1">{title}</h3>
-                    <Button variant="ghost" size="icon" onClick={handleClose} disabled={preventClose} aria-label="閉じる" className="h-8 w-8 -mr-2">
+                {/* 下の文字が透けないよう、枠と同じ色を敷いてから半透明の色を重ねる */}
+                <div className="sticky top-0 z-10 bg-dialog">
+                <div className="flex items-center justify-between pl-4 pr-3 py-2 border-b border-slate-700 bg-slate-900/50">
+                    <h2 id={titleId} className="text-lg font-bold text-white flex-1">{title}</h2>
+                    <Button variant="ghost" size="icon" onClick={handleClose} disabled={preventClose} aria-label="閉じる" className="-mr-1">
                         <X size={18} />
                     </Button>
                 </div>
+                </div>
 
                 {/* ボディ */}
-                <div className="p-6 text-slate-200">
+                <div className="p-6 text-dialog-ink">
                     {children}
                 </div>
 
                 {/* フッター */}
                 {footer && (
-                    <div className="p-4 bg-slate-900/50 border-t border-slate-700 flex justify-end gap-3">
-                        {footer}
+                    <div className="sticky bottom-0 z-10 bg-dialog">
+                        <div className="p-4 bg-slate-900/50 border-t border-slate-700 flex justify-end gap-3">
+                            {footer}
+                        </div>
                     </div>
                 )}
             </div>

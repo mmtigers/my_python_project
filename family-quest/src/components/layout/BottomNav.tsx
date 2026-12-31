@@ -33,6 +33,7 @@ const BottomNav: React.FC<Props> = ({ active, onChange }) => {
                         key={tab.key}
                         onClick={() => onChange(tab.key)}
                         aria-label={tab.label}
+                        aria-current={isActive ? 'page' : undefined}
                         className={`flex-1 min-h-[56px] flex flex-col items-center justify-center gap-0.5 transition-all ${isActive ? tab.activeColor : 'text-gray-400'}`}
                     >
                         <Icon size={22} className={`transition-transform ${isActive ? 'scale-110' : ''}`} />

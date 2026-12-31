@@ -65,7 +65,7 @@ const Header: React.FC<HeaderProps> = ({
                 >
                     <History size={18} />
                     {hasNewUpdate && (
-                        <span className="absolute -top-1 -right-1 px-1 rounded-full bg-red-600 text-white text-[9px] font-black leading-4 border border-white animate-pulse">
+                        <span className="absolute -top-1 -right-1 px-1 rounded-full bg-red-600 text-white text-[10px] font-black leading-4 border border-white">
                             NEW
                         </span>
                     )}
@@ -99,7 +99,7 @@ const Header: React.FC<HeaderProps> = ({
                 右の空きスペースにおしらせを置く。xl未満はおしらせがボタン行の下に並ぶ。 */}
             <div className="xl:grid xl:grid-cols-[1fr_auto_1fr] xl:items-center xl:gap-6 xl:px-6">
             <div aria-hidden="true" className="hidden xl:block" />
-            <div className="flex flex-wrap justify-center items-end gap-2 sm:gap-4 px-2 mt-2">
+            <div className="flex flex-wrap justify-center items-end gap-2 max-[359px]:gap-1 sm:gap-4 px-2 max-[359px]:px-1 mt-2">
 
                 {/* 1. ホームボタン(横画面のみ)。トップ画面でも表示して統一感を持たせる
                     (トップ画面では押しても画面遷移は起きない: 既にメイン画面のため)。
@@ -111,23 +111,23 @@ const Header: React.FC<HeaderProps> = ({
                         onClick={onBackToMain}
                         aria-pressed={viewMode === 'user'}
                         aria-label="ホーム"
-                        className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${viewMode === 'user' ? 'scale-110 -translate-y-1 z-10' : 'scale-95 opacity-60 hover:opacity-100 hover:scale-100'
+                        className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${viewMode === 'user' ? 'scale-110 -translate-y-1 z-10' : 'scale-95 hover:scale-100'
                             }`}
                     >
-                        <div className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center relative transition-colors ${viewMode === 'user'
+                        <div className={`w-16 h-16 max-[359px]:w-14 max-[359px]:h-14 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center relative transition-colors ${viewMode === 'user'
                             ? 'border-yellow-400 ring-4 ring-yellow-500/30 bg-gray-800 text-yellow-400'
-                            : 'border-gray-600 bg-gray-900 text-gray-400'
+                            : 'border-gray-600 bg-gray-900 text-gray-400 opacity-70'
                             }`}>
                             <Home size={32} />
                         </div>
-                        <div className={`mt-2 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap ${viewMode === 'user'
-                            ? 'bg-yellow-600 text-white border border-yellow-300 transform scale-110'
-                            : 'bg-gray-800 text-gray-400 border border-gray-600'
+                        <div className={`mt-2 px-3 max-[359px]:px-1.5 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap ${viewMode === 'user'
+                            ? 'bg-yellow-600 text-yellow-950 border border-yellow-300 transform scale-110'
+                            : 'bg-gray-800 text-gray-300 border border-gray-600'
                             }`}>
                             ホーム
                         </div>
                         {viewMode === 'user' && (
-                            <div className="absolute -bottom-2 text-yellow-400 animate-bounce text-xs">▲</div>
+                            <div className="absolute -bottom-2 text-yellow-400 text-xs">▲</div>
                         )}
                     </button>
                 )}
@@ -141,15 +141,15 @@ const Header: React.FC<HeaderProps> = ({
                             onClick={() => onUserSwitch(idx)}
                             aria-pressed={isActive}
                             aria-label={user.name}
-                            className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${isActive ? 'scale-110 -translate-y-1 z-10' : 'scale-95 opacity-60 hover:opacity-100 hover:scale-100'
+                            className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${isActive ? 'scale-110 -translate-y-1 z-10' : 'scale-95 hover:scale-100'
                                 }`}
                         >
                             {/* Avatar Circle */}
                             <div className={`
-                w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg overflow-hidden relative transition-colors
+                w-16 h-16 max-[359px]:w-14 max-[359px]:h-14 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg overflow-hidden relative transition-colors
                 ${isActive
                                     ? 'border-yellow-400 ring-4 ring-yellow-500/30 bg-gray-800'
-                                    : 'border-gray-600 bg-gray-900'}
+                                    : 'border-gray-600 bg-gray-900 opacity-60'}
               `}>
                                 {isSameOriginAvatarPath(user.avatar) ? (
                                     <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
@@ -162,16 +162,16 @@ const Header: React.FC<HeaderProps> = ({
 
                             {/* Name Badge */}
                             <div className={`
-                mt-2 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap
+                mt-2 px-3 max-[359px]:px-1.5 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap
                 ${isActive
-                                    ? 'bg-yellow-600 text-white border border-yellow-300 transform scale-110'
-                                    : 'bg-gray-800 text-gray-400 border border-gray-600'}
+                                    ? 'bg-yellow-600 text-yellow-950 border border-yellow-300 transform scale-110'
+                                    : 'bg-gray-800 text-gray-300 border border-gray-600'}
               `}>
                                 {user.name}
                             </div>
 
                             {isActive && (
-                                <div className="absolute -bottom-2 text-yellow-400 animate-bounce text-xs">▲</div>
+                                <div className="absolute -bottom-2 text-yellow-400 text-xs">▲</div>
                             )}
                         </button>
                     );
@@ -188,27 +188,27 @@ const Header: React.FC<HeaderProps> = ({
                         onClick={onLogSwitch}
                         aria-pressed={viewMode === 'familyLog'}
                         aria-label="記録"
-                        className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${viewMode === 'familyLog' ? 'scale-110 -translate-y-1 z-10' : 'scale-95 opacity-60 hover:opacity-100 hover:scale-100'
+                        className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${viewMode === 'familyLog' ? 'scale-110 -translate-y-1 z-10' : 'scale-95 hover:scale-100'
                             }`}
                     >
                         <div className={`
-                w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center relative transition-colors
+                w-16 h-16 max-[359px]:w-14 max-[359px]:h-14 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center relative transition-colors
                 ${viewMode === 'familyLog'
                                 ? 'border-purple-400 ring-4 ring-purple-500/30 bg-gray-800 text-purple-400'
-                                : 'border-gray-600 bg-gray-900 text-gray-400'}
+                                : 'border-gray-600 bg-gray-900 text-gray-400 opacity-70'}
               `}>
                             <Scroll size={32} />
                         </div>
                         <div className={`
-                mt-2 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap
+                mt-2 px-3 max-[359px]:px-1.5 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap
                 ${viewMode === 'familyLog'
                                 ? 'bg-purple-600 text-white border border-purple-300 transform scale-110'
-                                : 'bg-gray-800 text-gray-400 border border-gray-600'}
+                                : 'bg-gray-800 text-gray-300 border border-gray-600'}
               `}>
                             記録
                         </div>
                         {viewMode === 'familyLog' && (
-                            <div className="absolute -bottom-2 text-purple-400 animate-bounce text-xs">▲</div>
+                            <div className="absolute -bottom-2 text-purple-400 text-xs">▲</div>
                         )}
                     </button>
                 )}

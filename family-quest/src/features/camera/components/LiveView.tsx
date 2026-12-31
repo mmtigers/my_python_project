@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import HlsPlayer from '../../../components/ui/HlsPlayer';
+import { Button } from '../../../components/ui/Button';
 import { CameraConfig } from '../types';
 
 interface LiveViewProps {
@@ -14,12 +15,9 @@ const LiveView: React.FC<LiveViewProps> = ({ cameras }) => {
         <div className="w-full">
             {isSingleView && (
                 <div className="flex flex-col items-center">
-                    <button
-                        className="mb-4 px-6 py-2 bg-gray-600 text-white rounded font-bold"
-                        onClick={() => setSelectedCamera(null)}
-                    >
+                    <Button silent variant="secondary" className="mb-4" onClick={() => setSelectedCamera(null)}>
                         ◀ 4分割に戻る
-                    </button>
+                    </Button>
                     <div className="w-full max-w-4xl aspect-video bg-black rounded shadow-lg overflow-hidden">
                         <HlsPlayer streamUrl={`/api/cameras/live/${selectedCamera}/stream.m3u8`} controls />
                     </div>

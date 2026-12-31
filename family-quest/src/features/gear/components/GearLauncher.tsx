@@ -47,7 +47,7 @@ const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, compact }) =>
             <Cog
                 aria-hidden="true"
                 size={compact ? 32 : 52}
-                className={`shrink-0 ${isBright ? 'text-yellow-300 animate-spin [animation-duration:9s] motion-reduce:animate-none' : 'text-gray-500'}`}
+                className={`shrink-0 ${isBright ? 'play-motion text-yellow-300 animate-spin [animation-duration:9s] motion-reduce:animate-none' : 'text-gray-500'}`}
             />
             <span className="min-w-0">
                 <span className={`block font-bold ${compact ? 'text-sm' : 'text-xl'}`}>はぐるまで あそぶ</span>

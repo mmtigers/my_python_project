@@ -36,6 +36,7 @@ import TvBlockHeaderBanner from './components/layout/TvBlockHeaderBanner';
 import UpdateNoticeBanner from './components/layout/UpdateNoticeBanner';
 import { useChangelogUnread } from './hooks/useChangelogUnread';
 import BottomNav, { BottomNavTab } from './components/layout/BottomNav';
+import { StatusView } from './components/ui/StatusView';
 import MessageModal from './components/ui/MessageModal';
 import { ConfirmModal } from './components/ui/ConfirmModal';
 import ChunkErrorBoundary from './components/ui/ChunkErrorBoundary';
@@ -497,7 +498,17 @@ function App() {
   // 角度⑧: 表示密度設定を反映する余白のクラス
   const densityWrapperClass = density === 'compact' ? 'p-2 space-y-2' : 'p-4 space-y-4';
 
-  if (isLoading) return <div className="p-10 text-center">Loading Family Quest...</div>;
+  // #1294: 通信の帯(fixed)の高さぶん画面を下げ、右上のボタンに重ならないようにする。
+  // 帯はオフライン(28px)とエラー(34px)の2種類で、両方出ることもある。
+  let topBannerPadding = '';
+  if (!isOnline) topBannerPadding = gameDataError ? 'pt-16' : 'pt-7';
+  else if (gameDataError) topBannerPadding = 'pt-9';
+
+  if (isLoading) return (
+    <div className="min-h-screen bg-page flex items-center justify-center p-6">
+      <div className="w-full max-w-sm"><StatusView kind="loading" title="よみこみちゅう…" /></div>
+    </div>
+  );
 
   return (
     // #659: 進行中のクエスト操作(完了通知・送信中キー・承認中id)は、以前
@@ -510,7 +521,7 @@ function App() {
       processingQuestKeys={processingQuestKeys}
       busyHistoryIds={approvingHistoryIds}
     >
-    <div className="min-h-screen bg-gray-900 pb-20 font-sans text-gray-100">
+    <div className={`min-h-screen bg-page pb-20 font-sans text-page-ink ${topBannerPadding}`}>
       {!isOnline && (
         <div className="fixed top-0 inset-x-0 z-40 bg-red-800 text-white text-xs font-bold text-center py-1.5 flex items-center justify-center gap-2">
           <WifiOff size={14} /> オフラインです。最新の情報ではない可能性があります
@@ -624,7 +635,7 @@ function App() {
 
             {/* 角度⑯: 左右スワイプでもクエスト/ごほうびタブを切り替えられるようにする */}
             <motion.div
-              className="min-h-[300px] animate-fade-in"
+              className="group/person min-h-[300px]"
               onPanEnd={(_e, info) => {
                 const order: Array<'quest' | 'shop' | 'inventory'> = ['quest', 'shop', 'inventory'];
                 const idx = order.indexOf(activeTab);
@@ -694,7 +705,7 @@ function App() {
               )}
 
               {activeTab === 'shop' && (
-                <div className="animate-slide-in-right">
+                <div>
                   <RewardShop
                     rewards={rewards}
                     currentUser={currentUser}
@@ -704,7 +715,7 @@ function App() {
               )}
 
               {activeTab === 'inventory' && (
-                <div className="animate-slide-in-right">
+                <div>
                   <InventoryList userId={currentUser.user_id} />
                 </div>
               )}

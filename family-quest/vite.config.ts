@@ -12,7 +12,7 @@ export default defineConfig({
   VitePWA({
     useCredentials: true,
     registerType: 'autoUpdate', // ユーザーへの通知なしに自動更新（シンプル構成）
-    includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'vite.svg'],
+    includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
     workbox: {
       // #660: 既定の globPatterns は js/css/html/ico/png/svg のみで、効果音の mp3
       // (public/*.mp3、計6ファイル 約190KB)がプリキャッシュから漏れていた。
@@ -33,8 +33,8 @@ export default defineConfig({
       name: 'Family Quest',
       short_name: 'Quest',
       description: '家族で楽しむタスク管理RPG',
-      theme_color: '#ffffff',
-      background_color: '#ffffff',
+      theme_color: '#101828',
+      background_color: '#101828',
       display: 'standalone',
       scope: '/quest/',
       start_url: '/quest/',

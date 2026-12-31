@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App' // 拡張子は省略可能
 import './index.css'
+import { MotionConfig } from 'framer-motion'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './lib/queryClient'
 import { SettingsProvider } from './context/SettingsContext'
@@ -84,6 +85,8 @@ const isCameraView = isCameraRoute(window.location.pathname);
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <ChunkErrorBoundary>
+      {/* #1290: 端末の「動きを減らす」設定に従う */}
+      <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queryClient}>
         {/* ★変更: URLパスによってマウントするアプリを根元から切り替える */}
         {isCameraView ? (
@@ -98,6 +101,7 @@ ReactDOM.createRoot(rootElement).render(
           </SettingsProvider>
         )}
       </QueryClientProvider>
+      </MotionConfig>
     </ChunkErrorBoundary>
   </React.StrictMode>,
 )

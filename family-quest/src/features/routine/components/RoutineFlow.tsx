@@ -64,7 +64,7 @@ const THEME = {
         nodeDone: 'bg-purple-900/40 border-purple-500 text-purple-300',
         seg: 'bg-purple-500',
         spotlight: 'bg-gradient-to-br from-purple-900/50 to-purple-900/10 border-purple-500/60',
-        btn: 'bg-gradient-to-r from-purple-300 to-purple-500 text-white shadow-purple-500/40',
+        btn: 'bg-gradient-to-r from-now-pm to-now-pm-end text-now-pm-ink shadow-purple-500/40',
         banner: 'bg-purple-900/30 border-purple-500/50',
     },
 } as const;
@@ -105,9 +105,10 @@ const UndoButton: React.FC<{ step: RoutineStep; onUndo: (stepKey: string) => voi
         aria-label={`${step.label}を もどす`}
         onClick={() => onUndo(step.key)}
         disabled={disabled}
-        className="ml-auto flex-none rounded-full border border-gray-500 bg-gray-800/60 px-3 py-1 text-[11px] font-bold text-gray-200 disabled:opacity-50"
+        className="ml-auto flex-none min-h-[44px] min-w-[44px] flex items-center justify-center disabled:opacity-50"
     >
-        もどす
+        {/* 見た目は小さいまま、押せる範囲だけを44pxにする(#1291) */}
+        <span className="rounded-full border border-gray-500 bg-gray-800/60 px-3 py-1 text-xs font-bold text-gray-200">もどす</span>
     </button>
 );
 
@@ -471,6 +472,7 @@ const RoutineChecklistItem: React.FC<{
     return (
         <button
             type="button"
+            aria-pressed={checked}
             onClick={onTap}
             disabled={isCompleting}
             className={`flex items-center gap-3 w-full rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-50 ${rowClass}`}
@@ -575,7 +577,7 @@ const RoutineStepRow: React.FC<{
                                 type="button"
                                 onClick={onComplete}
                                 disabled={isCompleting}
-                                className={`ml-auto flex-none rounded-full border px-3 py-1 text-[11px] font-bold disabled:opacity-50 ${
+                                className={`ml-auto flex-none rounded-full border px-3 min-h-[44px] text-xs font-bold disabled:opacity-50 ${
                                     showRemind
                                         ? 'border-orange-500 bg-orange-900/40 text-orange-200'
                                         : 'border-gray-500 bg-gray-800/60 text-gray-200'

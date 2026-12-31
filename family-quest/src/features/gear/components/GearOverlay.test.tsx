@@ -36,6 +36,20 @@ describe('GearOverlay', () => {
         expect(JSON.parse(frame().name).day).toBe('2026-11-10');
     });
 
+    it('読み込み中は「もどる」で閉じられ、中身が開いたら消える (#1293)', () => {
+        const onClose = vi.fn();
+        render(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
+        fireEvent.click(screen.getByRole('button', { name: /もどる/ }));
+        expect(onClose).toHaveBeenCalledTimes(1);
+
+        const content = document.implementation.createHTMLDocument();
+        content.body.innerHTML = '<button id="bk"></button>';
+        const spy = vi.spyOn(HTMLIFrameElement.prototype, 'contentDocument', 'get').mockImplementation(() => content);
+        fireEvent.load(frame());
+        expect(screen.queryByRole('button', { name: /もどる/ })).toBeNull();
+        spy.mockRestore();
+    });
+
     it('歯車アプリからの「とじて」だけで閉じる', () => {
         const onClose = vi.fn();
         render(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
