@@ -12,7 +12,7 @@ import {
     Waves, Cookie, Pencil, Bath, ShowerHead, Backpack,
     CookingPot, Briefcase, Sofa, FileText, PackageOpen, Music,
 } from 'lucide-react';
-import { RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
+import { hasLeftoverStep, RoutineActiveFlow, RoutineFlowState, RoutineStep } from '@/lib/routineDataSchema';
 import { getStepArt } from '../routineArt';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -201,11 +201,13 @@ const RoutineRoad: React.FC<{
 
 /** 順番の無い項目を押したときの動き。押すと完了、済みのものは押すと戻る。
  *
- * 続けて2回押したとき、付けたばかりのチェックを外さない(返事が届いてからも同じ間隔だけ待つ)。 */
+ * 続けて2回押したとき、付けたばかりのチェックを外さない(返事が届いてからも同じ間隔だけ待つ)。
+ * 全部終えた直後(isAllDone)は「ぜんぶ できた！」の分だけ並びが下がるので、隣のチェックも同じ間隔は外さない。 */
 const useChecklistTap = (
     isCompleting: boolean,
     onCompleteStep: (stepKey: string) => void,
     onUndoStep: ((stepKey: string) => void) | undefined,
+    isAllDone = false,
 ) => {
     const lastTapRef = useRef({ key: '', at: 0 });
     useEffect(() => {
@@ -214,7 +216,7 @@ const useChecklistTap = (
 
     return (event: React.MouseEvent, step: RoutineStep) => {
         const last = lastTapRef.current;
-        if (last.key === step.key && event.timeStamp - last.at < REPEAT_TAP_MS) return;
+        if ((isAllDone || last.key === step.key) && event.timeStamp - last.at < REPEAT_TAP_MS) return;
         lastTapRef.current = { key: step.key, at: event.timeStamp };
         if (step.status !== 'done') onCompleteStep(step.key);
         else if (step.can_undo) onUndoStep?.(step.key);
@@ -278,9 +280,13 @@ const RoutineNight: React.FC<{
         ...daytime.filter(isLeftover),
         ...daytime.filter((step) => !isLeftover(step)),
     ];
-    const tap = useChecklistTap(isCompleting, onCompleteStep, onUndoStep);
+    const isAllDone = flow.is_complete && !hasLeftoverStep(flow);
+    const tap = useChecklistTap(isCompleting, onCompleteStep, onUndoStep, isAllDone);
     return (
         <div className={`grid grid-cols-2 rounded-2xl border border-purple-700 bg-purple-950/50 ${compact ? 'gap-2 p-2' : 'gap-3 p-3'}`}>
+            {isAllDone && (
+                <p role="status" className={`col-span-2 text-center font-bold text-white ${compact ? 'text-sm' : 'text-lg'}`}>🎉 ぜんぶ できた！</p>
+            )}
             {tiles.map((step) => (
                 <NightTile key={step.key} step={step} artOwner={artOwner} disabled={isCompleting} compact={compact} onTap={tap} />
             ))}

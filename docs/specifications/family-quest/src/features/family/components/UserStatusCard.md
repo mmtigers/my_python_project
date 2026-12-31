@@ -18,6 +18,8 @@
 
 ## 2. ファイルの概要
 
+* **（2026-12-31 UI 評価で変更）** ゴールドの先頭の「G」を消し、「2,000 G」の形にした。
+* 根拠: (行番号: 50 / 抜粋: "<CountUp value={user.gold || 0} suffix=\" G\" />")
 * **（Issue #1294 で変更）** 狭いときは職業名を省略し、名前とレベルは切らない。
 * **（Issue #1290 で変更）** 定義が無く動いていなかった演出クラスを消した。
 * **（Issue #660 で変更）** アバター画像の `alt` を固定文字列 `"avatar"` から `"<ユーザー名> のアバター"` に変更した(誰のアバターかが読み上げで分かるようにするため)。
@@ -129,7 +131,7 @@ graph TD
 
 
 * **フォールバック処理**: `user.gold`, `user.medal_count` が存在しない（falsyな）場合、`0` にフォールバックされる仕様となっている。
-* 根拠: (行番号: 51, 55 / 抜粋: "<CountUp value={user.gold || 0} suffix=\" G\" />", "<CountUp value={user.medal_count || 0} suffix=\" 枚\" />")
+* 根拠: (行番号: 50, 54 / 抜粋: "<CountUp value={user.gold || 0} suffix=\" G\" />", "<CountUp value={user.medal_count || 0} suffix=\" 枚\" />")
 
 
 * **プロパティの欠損による表示不備リスク**: `user.job_class` が無い（`null`含む）場合は `'冒険者'` にフォールバックするが、`user.avatar` が未定義/`null`の場合はハードコードされた絵文字 `'🙂'` が表示される。`user.level` にはフォールバックがなく、`undefined`の場合は`"Lv.undefined"`のような表示になり得る。

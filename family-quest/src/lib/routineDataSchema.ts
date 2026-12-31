@@ -83,6 +83,10 @@ export const isRoutineFlowFreeTime = (flow: RoutineFlowState | undefined): flow 
 const isRoutineFlowComplete = (flow: RoutineFlowState | undefined): boolean =>
     !!flow && flow.started && flow.is_complete;
 
+/** 時間を過ぎても終わっていない「やり残し」があるか。夜のタイルを全部終えた後も、残っていることがある。 */
+export const hasLeftoverStep = (flow: RoutineFlowState | undefined): boolean =>
+    !!flow && flow.started && flow.steps.some((step) => !step.hidden && !step.is_checkpoint && step.status === 'remind');
+
 export type RoutineFlowsMap = RoutineTodayResponse['flows'];
 
 export interface SelectedRoutineFlow {

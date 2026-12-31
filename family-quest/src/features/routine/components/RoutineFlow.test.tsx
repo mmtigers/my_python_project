@@ -456,6 +456,42 @@ describe('RoutineFlow (road: 夜のタイル)', () => {
         expect(names()).toEqual(['晩ごはん', 'お風呂', '着替え', '歯磨き', 'おやつ休憩', '宿題']);
     });
 
+    it('やり残しも全部終えたときだけ「ぜんぶ できた！」を出す', () => {
+        const done = { status: 'done' as const, can_undo: true };
+        const allNight = { dinner: done, nightclothes: done, nightteeth: done };
+        const view = (steps: RoutineStep[], is_complete: boolean) => (
+            <RoutineFlow road flowKey="pm" flow={{ ...night, is_complete, steps }} onCompleteStep={vi.fn()} artOwner="son" />
+        );
+        const { rerender } = render(view(nightSteps(), false));
+        expect(screen.queryByText(/ぜんぶ できた/)).toBeNull();
+        rerender(view(nightSteps(allNight), true));
+        expect(screen.queryByText(/ぜんぶ できた/)).toBeNull();
+        rerender(view(nightSteps({ ...allNight, homework: done }), true));
+        expect(screen.getByRole('status')).toHaveTextContent('ぜんぶ できた！');
+    });
+
+    it('全部終えた直後は、並びが下がっても隣のチェックを外さない', () => {
+        const onUndoStep = vi.fn();
+        const clock = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+        const done = { status: 'done' as const, can_undo: true };
+        const steps = nightSteps({ dinner: done, nightclothes: done, nightteeth: done, homework: done });
+        const view = (isCompleting: boolean) => (
+            <RoutineFlow road flowKey="pm" flow={{ ...night, is_complete: true, steps }} onCompleteStep={vi.fn()} onUndoStep={onUndoStep} isCompleting={isCompleting} artOwner="son" />
+        );
+        const { rerender } = render(view(true));
+        rerender(view(false));
+        const tap = (at: number) => {
+            const event = new MouseEvent('click', { bubbles: true });
+            Object.defineProperty(event, 'timeStamp', { value: at });
+            fireEvent(screen.getByRole('button', { name: /お風呂/ }), event);
+        };
+        tap(10_300);
+        expect(onUndoStep).not.toHaveBeenCalled();
+        tap(11_000);
+        expect(onUndoStep).toHaveBeenCalledWith('bath');
+        clock.mockRestore();
+    });
+
     it('その人の絵のファイルがあるステップだけ、マークの代わりに絵を出す', () => {
         vi.mocked(getStepArt).mockImplementation((name, owner) => (owner === 'son' && name === 'dinner' ? '/son-dinner.webp' : undefined));
         const { container } = render(<RoutineFlow road flowKey="pm" flow={night} onCompleteStep={vi.fn()} artOwner="son" />);

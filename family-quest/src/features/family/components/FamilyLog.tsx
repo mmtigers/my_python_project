@@ -97,7 +97,7 @@ const UserLogColumn: React.FC<{ user: User; entries: ChronicleItem[] }> = ({ use
                                                 : 'text-yellow-400 bg-yellow-900/30'
                                                 }`}
                                         >
-                                            {log.type === 'reward' ? '-' : '+'}{log.gold} G
+                                            {log.type === 'reward' ? '-' : '+'}{(log.gold ?? 0).toLocaleString()} G
                                         </span>
                                     )}
                                 </div>

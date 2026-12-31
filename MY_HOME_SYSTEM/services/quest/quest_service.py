@@ -359,7 +359,7 @@ class QuestService:
             "status": "pending",
             "leveledUp": False, "newLevel": user['level'],
             "earnedGold": 0, "earnedExp": 0, "earnedMedals": 0,
-            "message": "親の承認待ちです"
+            "message": "おうちの ひとが みるまで まってね"
         }
 
     def _get_sibling_partner_id(self, cur, user_id: str) -> str:
@@ -401,7 +401,7 @@ class QuestService:
             "status": "pending",
             "leveledUp": False, "newLevel": user['level'],
             "earnedGold": 0, "earnedExp": 0, "earnedMedals": 0,
-            "message": "親の承認待ちです（兄妹クエスト）"
+            "message": "ふたりぶん つたえたよ。おうちの ひとが みるまで まってね"
         }
 
     def _apply_quest_rewards(self, cur, user, quest, now_iso, history_id=None, override_rewards=None) -> Dict[str, Any]:

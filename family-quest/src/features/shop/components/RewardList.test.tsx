@@ -113,6 +113,11 @@ describe('RewardList の並びと購入', () => {
         expect(tooExpensive).toHaveAttribute('tabIndex', '-1');
     });
 
+    it('買えない商品にだけ、足りない分を出す', () => {
+        renderList([reward({ title: '買える', cost_gold: 500 }), reward({ title: '買えない', cost_gold: 2710 })], child, 500);
+        expect(screen.getAllByText(/^あと/).map((e) => e.textContent)).toEqual(['あと 2,210 G']);
+    });
+
     it('ちょうど買える額なら買える(境界)', () => {
         const { onBuy } = renderList([reward({ title: 'ぴったり', cost_gold: 500 })], child, 500);
         fireEvent.click(screen.getByText('ぴったり'));

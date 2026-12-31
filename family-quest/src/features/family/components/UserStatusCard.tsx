@@ -47,7 +47,6 @@ const UserStatusCard: React.FC<UserStatusCardProps> = ({ user, onAvatarClick }) 
                     {/* ゴールドとメダルは1行にまとめる(カードの縦幅を抑えるため) */}
                     <div className="flex items-center justify-between text-sm gap-2">
                         <div className="flex items-center gap-1 font-bold text-yellow-300 tabular-nums">
-                            <span>G</span>
                             <CountUp value={user.gold || 0} suffix=" G" />
                         </div>
                         <div className="flex items-center gap-1 font-bold text-yellow-500 tabular-nums">

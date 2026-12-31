@@ -3,6 +3,7 @@ import { Undo2, Clock, TrendingUp, Lock, Check, Loader2, ChevronDown } from 'luc
 import { motion, AnimatePresence } from 'framer-motion';
 import { CompletedSignal, User, Quest, QuestHistory } from '@/types';
 import { CooldownRing } from '@/components/ui/CooldownRing';
+import { StatusView } from '@/components/ui/StatusView';
 import { useQuestStatus, getQuestLockState, getQuestProcessingKey, canCancelQuest } from '../hooks/useQuestStatus';
 import { isRoadUser } from '@/lib/pictureUi';
 import { isQuestVisibleToUser } from '@/lib/questTargeting';
@@ -371,7 +372,7 @@ const QuestItem: React.FC<{
                                 </div>
                                 {totalGold > 0 && (
                                     <span className={`font-mono text-xs font-bold whitespace-nowrap ml-auto ${hasBonus ? 'text-yellow-200 scale-110' : 'text-yellow-300'}`}>
-                                        {totalGold} G
+                                        {totalGold.toLocaleString()} G
                                     </span>
                                 )}
                             </div>
@@ -531,6 +532,8 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
         [sortedQuests, currentUser, completedQuests, pendingQuests]
     );
     const { activeCount, nextQuest } = overflow;
+    // 今できるものが無いとき、残りが未開放だけなら「ぜんぶ できた」とは言わない。
+    const isAllDone = sortedQuests.every((q) => getQuestLockState(q, currentUser, completedQuests, pendingQuests).isDone);
 
     // 一度「もっと見る」を開いたら、その画面を見ている間は展開したままにする
     // (折りたたみ直しのボタンは持たない。UI側の複雑さを避けるための単純化)。
@@ -606,15 +609,22 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
             )}
 
             {sortedQuests.length === 0 && (
-                <div className={panelMode ? 'text-center text-gray-400 py-6 text-xs' : 'text-center text-gray-400 py-10 text-sm'}>
-                    現在挑戦できるクエストはありません
+                <div className="break-keep">
+                    <StatusView kind="empty" icon="🍵" title="いまは やることが ないよ" />
                 </div>
             )}
 
             {sortedQuests.length > 0 && activeCount === 0 && (
-                <div className={panelMode ? 'text-center text-gray-400 py-3 text-xs' : 'text-center text-gray-400 py-6 text-sm'}>
-                    今できることはありません
+                <div className={`break-keep ${panelMode ? 'mb-2' : 'mb-4'}`}>
+                    {isAllDone
+                        ? <StatusView kind="empty" icon="🎉" title="クエストは ぜんぶ できたよ" />
+                        : <StatusView kind="empty" icon="🍵" title="いまは やることが ないよ" />}
                 </div>
+            )}
+
+            {/* 完了のしかた。文字を減らす表示(iconFirst)では出さない。 */}
+            {nextQuest && !iconFirst && (
+                <p className={`text-center text-gray-300 text-xs ${panelMode ? 'mb-2' : 'mb-3'}`}>おわったら カードを おしてね</p>
             )}
 
             {renderQuestCards()}

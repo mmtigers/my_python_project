@@ -384,3 +384,36 @@ describe('クエストの丸の点滅 (#1290)', () => {
         expect(container.querySelectorAll('.animate-pulse')).toHaveLength(1);
     });
 });
+
+describe('QuestList の案内と空の表示', () => {
+    afterEach(cleanup);
+
+    const hero = { user_id: 'son', name: 'ともや', level: 1, exp: 0, gold: 0, role: 'role_child' } as User;
+    const daily = { quest_id: 1, title: 'ごみすて', quest_type: 'daily', target_user: 'all', gold_gain: 1200, icon_key: '🧹' } as Quest;
+    const show = (quests: Quest[], completed: QuestHistory[] = [], iconFirst = false) => render(
+        <QuestList quests={quests} completedQuests={completed} pendingQuests={[]} currentUser={hero} onQuestClick={vi.fn()} completedSignal={null} iconFirst={iconFirst} />
+    );
+    const done = [{ id: 1, user_id: 'son', quest_id: 1, quest_title: 'ごみすて', status: 'approved' }] as QuestHistory[];
+
+    it('できるクエストがあるときだけ、完了のしかたを1行出す', () => {
+        show([daily]);
+        expect(screen.getByText('おわったら カードを おしてね')).toBeInTheDocument();
+        expect(screen.getByText('1,200 G')).toBeInTheDocument();
+        expect(screen.queryByRole('status')).toBeNull();
+        cleanup();
+        show([daily], [], true);
+        expect(screen.queryByText('おわったら カードを おしてね')).toBeNull();
+    });
+
+    it('クエストが無い・全部終えた・残りが未開放だけ、を言い分ける', () => {
+        show([]);
+        expect(screen.getByRole('status')).toHaveTextContent('いまは やることが ないよ');
+        cleanup();
+        show([daily], done);
+        expect(screen.getByRole('status')).toHaveTextContent('クエストは ぜんぶ できたよ');
+        expect(screen.queryByText('おわったら カードを おしてね')).toBeNull();
+        cleanup();
+        show([daily, { ...daily, quest_id: 2, pre_requisite_quest_id: 9 } as Quest], done);
+        expect(screen.getByRole('status')).toHaveTextContent('いまは やることが ないよ');
+    });
+});
