@@ -6,6 +6,7 @@
 直す前の挙動を書いてある。
 """
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta
@@ -55,15 +56,15 @@ class TestHomeSummary:
 
     def test_all_normal_when_no_card_is_red(self):
         """以前はホームに結論が無く、10枚のカードを全部読まないと「大丈夫か」が分からなかった。"""
-        cards = [self._card("👵 高砂 (実家)", "🟢 元気(1時間以内)", "theme-green"),
-                 self._card("🏠 伊丹 (自宅)", "🟡 静か(2時間前)", "theme-yellow")]
+        cards = [self._card("高砂 (実家)", "元気(1時間以内)", "theme-green"),
+                 self._card("伊丹 (自宅)", "静か(2時間前)", "theme-yellow")]
         alerts = home_status_service.build_home_alerts(cards, dashboard_path="/dashboard/")
         assert alerts == []
         assert "すべて正常です" in home_status_service.render_home_alerts_html(alerts)
 
     def test_red_cards_are_listed_with_links_and_without_emoji(self):
-        cards = [self._card("👵 高砂 (実家)", "🔴 5時間 動きなし", "theme-red", anchor="#takasago-log"),
-                 self._card("🎥 カメラ", "🔴 庭カメラ 録画停止", "theme-red", anchor="#camera-section")]
+        cards = [self._card("高砂 (実家)", "5時間 動きなし", "theme-red", anchor="#takasago-log"),
+                 self._card("カメラ", "庭カメラ 録画停止", "theme-red", anchor="#camera-section")]
         alerts = home_status_service.build_home_alerts(cards, dashboard_path="/dashboard/")
         assert [a.text for a in alerts] == ["高砂 (実家): 5時間 動きなし", "カメラ: 庭カメラ 録画停止"]
         html = home_status_service.render_home_alerts_html(alerts)
@@ -72,7 +73,7 @@ class TestHomeSummary:
 
     def test_yellow_and_gray_do_not_raise_the_summary(self):
         """留守のたびに付く「静か」(黄)まで数えると、サマリーが毎回埋まって意味を失う。"""
-        cards = [self._card("a", "🟡 静か", "theme-yellow"), self._card("b", "⚪ データなし", "theme-gray")]
+        cards = [self._card("a", "静か", "theme-yellow"), self._card("b", "データなし", "theme-gray")]
         assert home_status_service.build_home_alerts(cards, dashboard_path="/dashboard/") == []
 
     def test_health_anomalies_about_the_house_are_included_but_admin_ones_are_not(self):
@@ -99,8 +100,8 @@ class TestHomeSummary:
 
 class TestCardValues:
     def test_cost_fetch_failure_is_not_shown_as_zero_yen(self):
-        """以前は取得失敗を 0 に丸めており、「⚡ 0 円」と本当の0円を区別できなかった。"""
-        assert home_status_service.get_cost_status(None) == ("⚪ 取得できません", "theme-gray")
+        """以前は取得失敗を 0 に丸めており、「0 円」と本当の0円を区別できなかった。"""
+        assert home_status_service.get_cost_status(None) == ("取得できません", "theme-gray")
         assert home_status_service.get_cost_status(0) == ("0円", "theme-blue")
         assert home_status_service.get_cost_status(12345) == ("12,345円", "theme-blue")
         assert home_status_service.describe_cost(None, 1000) is None
@@ -113,17 +114,17 @@ class TestCardValues:
         assert materials.monthly_cost is None
 
     def test_server_card_speaks_plainly_and_puts_numbers_in_the_sub(self):
-        """以前の値は「💻 RAM: 3%」で、家族には正常かどうかが伝わらなかった。"""
-        assert home_status_service.get_server_status({"percent": 42}) == ("🟢 正常", "theme-green")
-        assert home_status_service.get_server_status({"percent": 91}) == ("🔴 メモリ不足", "theme-red")
+        """以前の値は「RAM: 3%」で、家族には正常かどうかが伝わらなかった。"""
+        assert home_status_service.get_server_status({"percent": 42}) == ("正常", "theme-green")
+        assert home_status_service.get_server_status({"percent": 91}) == ("メモリ不足", "theme-red")
         assert home_status_service.describe_server({"percent": 55}, {"percent": 42}) == "メモリ 42%・ディスク 55%"
         assert home_status_service.describe_server(None, None) is None
 
-    def test_values_do_not_repeat_the_title_emoji(self):
+    def test_titles_and_values_have_no_emoji(self):
         cards = home_status_service.build_status_cards(NOW, pd.DataFrame(), None, {"percent": 10}, 100)
         for card in cards:
-            for emoji in ("🚗", "🎥", "💻", "🗄️", "⚡"):
-                assert emoji not in card.value, f"{card.title} の値に {emoji} が残っている"
+            # 絵文字は端末ごとに絵柄と色が変わるため、見出しにも値にも使わない(状態は印で示す)
+            assert not re.search("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF]", card.title + card.value), card
 
 
 class TestCameraCardWithRecording:
@@ -134,26 +135,26 @@ class TestCameraCardWithRecording:
     def test_all_recording_is_green(self):
         """以前のカードは最後の動体検知だけで、カメラが止まっていても「24時間 検知なし」(灰色)にしかならなかった。"""
         rec = self._states(("玄関カメラ", "ok", NOW), ("庭カメラ", "ok", NOW), ("駐車場カメラ", "ok", NOW))
-        assert home_status_service.get_camera_status(pd.DataFrame(), NOW, rec) == ("🟢 3台とも録画中", "theme-green")
+        assert home_status_service.get_camera_status(pd.DataFrame(), NOW, rec) == ("3台とも録画中", "theme-green")
 
     def test_single_camera_wording(self):
         rec = self._states(("玄関カメラ", "ok", NOW))
-        assert home_status_service.get_camera_status(pd.DataFrame(), NOW, rec) == ("🟢 録画中", "theme-green")
+        assert home_status_service.get_camera_status(pd.DataFrame(), NOW, rec) == ("録画中", "theme-green")
 
     def test_one_stopped_camera_is_red_and_named(self):
         latest = NOW - timedelta(minutes=45)
         rec = self._states(("玄関カメラ", "ok", NOW), ("庭カメラ", "stalled", latest))
-        assert home_status_service.get_camera_status(pd.DataFrame(), NOW, rec) == ("🔴 庭カメラ 録画停止", "theme-red")
+        assert home_status_service.get_camera_status(pd.DataFrame(), NOW, rec) == ("庭カメラ 録画停止", "theme-red")
         assert home_status_service.describe_camera(pd.DataFrame(), NOW, rec) == "最新の録画 19:15"
 
     def test_several_stopped_cameras_are_counted(self):
         rec = self._states(("玄関カメラ", "missing", None), ("庭カメラ", "stalled", NOW - timedelta(hours=2)))
-        assert home_status_service.get_camera_status(pd.DataFrame(), NOW, rec) == ("🔴 2台 録画停止", "theme-red")
+        assert home_status_service.get_camera_status(pd.DataFrame(), NOW, rec) == ("2台 録画停止", "theme-red")
         assert home_status_service.describe_camera(pd.DataFrame(), NOW, rec) == "今日・昨日の録画がありません"
 
     def test_unknown_recording_falls_back_to_last_motion_in_info_color(self):
         """NAS未マウント等で録画の状態が分からないときは、従来どおり最後の動体検知(警告色にしない)。"""
-        assert home_status_service.get_camera_status(pd.DataFrame(), NOW, None) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_camera_status(pd.DataFrame(), NOW, None) == ("データなし", "theme-gray")
 
 
 # === 録画の状態(recording_status_service) ===
@@ -371,10 +372,10 @@ class TestHealthResult:
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), None, {"percent": 10}, NOW)
         sys_cards = dashboard_page_service.build_sys_cards([], rows, health=health, link_health=None)
         html = dashboard_page_service.render_sys_page(sys_cards, rows, dashboard_path="/dashboard/", health=health)
-        # #1223: 件数は赤のカードの枚数(「⚡ データの更新」(電気・NASがデータなし)と「🩺 定期チェック」の2枚)。
+        # #1223: 件数は赤のカードの枚数(「データの更新」(電気・NASがデータなし)と「定期チェック」の2枚)。
         # 以前は鮮度の行と異常の件数を足した数(4件)で、並ぶ赤のカードの数と一致しなかった。
         assert "2件、確認が必要です" in html
-        assert "🔴 2件の異常" in html  # 定期チェックのカード
+        assert "2件の異常" in html  # 定期チェックのカード
         assert 'href="/dashboard/sys/health"' in html and 'href="/dashboard/sys/data"' in html
 
 
@@ -413,7 +414,7 @@ class TestCameraTiles:
         """以前は `autoplay` 付きで、ページを開いた時点で全台のライブ(ffmpeg×台数)が始まっていた。"""
         html = self._html()
         assert "autoplay" not in html
-        assert html.count('class="camera-overlay camera-play"') == 2 and "▶ ライブを見る" in html
+        assert html.count('class="camera-overlay camera-play"') == 2 and "ライブを見る" in html
         assert html.count('data-state="idle"') == 2
 
     def test_has_an_error_state_with_retry(self):
@@ -430,7 +431,7 @@ class TestCameraTiles:
                        {"id": "cam_garden", "name": "庭カメラ", "state": "stalled"}],
         )
         assert 'poster="/dashboard/snapshot/%E7%8E%84%E9%96%A2' in html
-        assert "● 録画中" in html and "✕ 録画停止" in html
+        assert "● 録画中" in html and "録画停止" in html
 
     def test_no_cameras(self):
         assert "カメラが登録されていません" in dashboard_page_service._render_camera_selector([])
@@ -438,7 +439,7 @@ class TestCameraTiles:
     def test_watch_all_button_is_offered_only_with_several_cameras(self):
         """ふだんは1台ずつ。全台を同時に見たいときだけ「全部まとめて見る」で始められる。"""
         html = self._html()
-        assert html.count('id="cameraAllBtn"') == 1 and "▶ 全部まとめて見る" in html
+        assert html.count('id="cameraAllBtn"') == 1 and "全部まとめて見る" in html
         assert html.index('id="cameraAllBtn"') < html.index('class="camera-grid"')
         assert "autoplay" not in html  # ボタンを押すまでは全台とも始めない
         single = dashboard_page_service._render_camera_selector(CAMERAS[:1])
@@ -621,17 +622,18 @@ def _get(path, **kw):
 
 
 class TestHomeLayout:
-    def test_order_is_summary_then_watch_then_climate_then_services(self):
-        """スマホで1画面に「見守り4枚・室温4枚・システムとサービス」が収まる並び。以前は 見守り → カメラの写真 →
-        今日の動き → 室温 → くらし → システム → よく使うリンク で、全部見るには3画面ほどスクロールが必要だった。"""
+    def test_order_is_summary_then_houses_then_cameras_then_services(self):
+        """結論 → 家ごとの様子と室温 → 駐車場・カメラ → システム・サービス。以前は見守りと室温が別の並びで、
+        1つの家の様子を知るのに2か所を見る必要があった。"""
         text = _get("").text
         order = [text.index(marker) for marker in (
-            'class="alerts alerts-ok home-summary"', "👀 見守り", "🌡️ 室温", "🖥️ システム・サービス",
+            'class="home-summary"', "家の様子</h2>", ">高砂 (実家)<", ">伊丹 (自宅)<", ">WIC<", ">長岡京<",
+            "駐車場・カメラ</h2>", "システム・サービス</h2>",
         )]
         assert order == sorted(order)
-        for title in ("🖥️ サーバー", "🗄️ NAS", "⚔️ ファミクエ", "📝 あさノート"):
-            assert title in text.split("🖥️ システム・サービス", 1)[1], title
-        assert "🎥 録画" not in text.split("🖥️ システム・サービス", 1)[1]  # #1233
+        for title in ("サーバー", "NAS", "ファミクエ", "あさノート"):
+            assert title in text.split("システム・サービス", 1)[1], title
+        assert "録画" not in text.split("システム・サービス", 1)[1]  # #1233
 
     def test_weather_time_and_refresh_note_are_gone(self):
         """要望で外したもの: 今日の天気・取得時刻と「60秒ごとに自動更新」の表示。自動更新そのものは続ける。"""
@@ -641,7 +643,7 @@ class TestHomeLayout:
 
     def test_photos_today_heatmap_cost_and_link_list_moved_out_of_home(self):
         text = _get("").text
-        for marker in ("cam-stills", "📊 今日の動き", "💰 今月の電気代", "よく使うリンク", "<h2>メニュー</h2>", 'class="nav-card"'):
+        for marker in ("cam-stills", "今日の動き", "今月の電気代", "よく使うリンク", "<h2>メニュー</h2>", 'class="nav-card"'):
             assert marker not in text, marker
 
     def test_fragment_matches_the_page_section(self):
@@ -657,9 +659,9 @@ class TestHomeLayout:
 
     def test_app_tiles_open_in_a_new_tab_and_show_their_state(self):
         text = _get("").text
-        tile = text.split("⚔️ ファミクエ", 1)[0].rsplit("<a ", 1)[1]
+        tile = text.split("ファミクエ", 1)[0].rsplit("<a ", 1)[1]
         assert 'target="_blank" rel="noopener"' in tile and "theme-green" in tile
-        assert "🟢 稼働中" in text.split("⚔️ ファミクエ", 1)[1][:200]
+        assert "稼働中" in text.split("ファミクエ", 1)[1][:200]
 
     def test_health_anomaly_reaches_the_home_summary(self):
         health = {"checked_at": NOW, "stale": False, "history": [],
@@ -679,8 +681,8 @@ class TestServiceTiles:
 
     def test_order_and_destinations(self):
         tiles = self._tiles({"quest": True, "asa_note": False, "yoru_note": None}, yoru="https://yoru.example")
-        # #1233: 「🎥 録画」タイルは見守りの「🎥 カメラ」カードと同じ内容だったのでやめた(5枚)。
-        assert [t.title for t in tiles] == ["🖥️ サーバー", "🗄️ NAS", "⚔️ ファミクエ", "📝 あさノート", "🌙 よるノート"]
+        # #1233: 「録画」タイルは見守りの「カメラ」カードと同じ内容だったのでやめた(5枚)。
+        assert [t.title for t in tiles] == ["サーバー", "NAS", "ファミクエ", "あさノート", "よるノート"]
         assert all(t.group == "service" for t in tiles)
         hrefs = [home_status_service.card_detail_href(t, "/dashboard/") for t in tiles]
         assert hrefs[:2] == ["/dashboard/sys/server", "/dashboard/sys/nas"]
@@ -693,16 +695,65 @@ class TestServiceTiles:
         assert (server.value, server.theme) == home_status_service.get_server_status({"percent": 10})
 
     def test_yoru_note_is_left_out_without_its_url(self):
-        assert "🌙 よるノート" not in [t.title for t in self._tiles()]
+        assert "よるノート" not in [t.title for t in self._tiles()]
 
     def test_no_recording_tile(self):
-        """#1233: 録画が止まると「🎥 カメラ」カードと「🎥 録画」タイルの両方が赤になり、同じことを2回出していた。"""
+        """#1233: 録画が止まると「カメラ」カードと「録画」タイルの両方が赤になり、同じことを2回出していた。"""
         assert all("録画" not in t.title for t in self._tiles())
 
-    def test_tiles_hide_the_sub_line(self):
-        html = home_status_service.render_status_grid_html(
-            self._tiles(), dashboard_path="/dashboard/", variants={"service": "tiles"})
-        assert 'class="status-grid status-grid-tiles"' in html and "status-sub" not in html
+    def test_services_hide_the_sub_line(self):
+        html = home_status_service.render_home_body_html(self._tiles(), dashboard_path="/dashboard/")
+        assert "status-sub" not in html and "home-note" not in html
+
+
+def _home_card(title, value, theme="theme-green", **kw):
+    return home_status_service.StatusCard(title, value, theme, tab="watch", **kw)
+
+
+class TestHomeHouses:
+    """ホームは家ごとに1まとまり。左端に最後に動きがあった時刻、右端に室温。"""
+
+    def _render(self, *cards):
+        return home_status_service.render_home_body_html(cards, dashboard_path="/dashboard/")
+
+    def test_state_and_climate_of_a_house_are_in_one_block_with_their_own_links(self):
+        html = self._render(
+            _home_card("高砂 (実家)", "元気", group="watch", place="高砂", seen_at="18:59", anchor="/takasago"),
+            _home_card("伊丹 (自宅)", "活動中", group="watch", place="伊丹"),
+            _home_card("高砂の室温", "19.6℃ / 40%", group="climate", place="高砂", anchor="#climate"),
+        )
+        house = html.split('<div class="home-house">')[1]
+        assert "高砂 (実家)" in house and "19.6℃" in house and "40%" in house and "伊丹" not in house
+        assert house.count("<a ") == 2
+        assert '<span class="home-time">18:59</span>' in house
+
+    def test_a_past_day_is_shown_above_the_time(self):
+        html = self._render(_home_card("高砂 (実家)", "x", group="watch", place="高砂", seen_at="昨日 14:06"))
+        assert '<span class="home-time"><small>昨日</small>14:06</span>' in html
+
+    def test_no_record_keeps_the_time_column_empty(self):
+        html = self._render(_home_card("高砂 (実家)", "データなし", "theme-gray", group="watch", place="高砂"))
+        assert '<span class="home-time"></span>' in html and "mark-unknown" in html
+
+    def test_an_unknown_place_is_not_dropped(self):
+        assert "神戸" in self._render(_home_card("神戸の室温", "20.0℃ / 50%", group="climate", place="神戸"))
+
+    def test_text_is_escaped(self):
+        html = self._render(_home_card("<b>t", "<i>v", group="watch", place="高砂", seen_at="<u>", note="<s>"))
+        for raw in ("<b>t", "<i>v", "<u>", "<s>"):
+            assert raw not in html
+
+    def test_a_stopped_camera_shows_the_last_recording_instead_of_the_motion_time(self):
+        recording = [{"id": "a", "name": "庭カメラ", "state": "stalled", "latest": None}]
+        assert home_status_service.camera_home_note(pd.DataFrame(), NOW, recording) == (
+            None, "今日・昨日の録画がありません")
+
+
+class TestStatusMarks:
+    def test_each_state_has_its_own_shape_and_information_has_none(self):
+        marks = {t: home_status_service.status_mark_html(t) for t, _, _ in home_status_service.CARD_THEME_MEANINGS}
+        assert marks["theme-blue"] == ""
+        assert len({m for m in marks.values() if m}) == 4
 
 
 class TestSysPageLayout:
@@ -712,7 +763,7 @@ class TestSysPageLayout:
         text = _get("sys").text
         for section, _title in dashboard_page_service.SYS_SECTIONS:
             assert f'href="/dashboard/sys/{section}"' in text, section
-        for marker in ('id="git-status"', 'id="restartBtn"', 'id="deployBtn"', 'id="backupBtn"', "<svg"):
+        for marker in ('id="git-status"', 'id="restartBtn"', 'id="deployBtn"', 'id="backupBtn"', "nas-chart-line"):
             assert marker not in text, marker
         assert "maintenance.js" not in text
 

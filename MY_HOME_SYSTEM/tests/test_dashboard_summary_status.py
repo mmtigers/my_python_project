@@ -46,50 +46,50 @@ def _row(**kwargs):
 
 class TestGetTakasagoStatus:
     def test_empty_dataframe_returns_no_data(self):
-        assert home_status_service.get_takasago_status(pd.DataFrame(), NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_takasago_status(pd.DataFrame(), NOW) == ("データなし", "theme-gray")
 
     def test_missing_columns_returns_no_data(self):
         df = pd.DataFrame([{"timestamp": NOW}])
-        assert home_status_service.get_takasago_status(df, NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_takasago_status(df, NOW) == ("データなし", "theme-gray")
 
     def test_no_takasago_rows_returns_no_data(self):
         df = _sensor_df([_row(location="伊丹", contact_state="open")])
-        assert home_status_service.get_takasago_status(df, NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_takasago_status(df, NOW) == ("データなし", "theme-gray")
 
     def test_activity_within_one_hour_is_green(self):
         df = _sensor_df([_row(location="高砂", contact_state="detected",
                               timestamp=NOW - timedelta(minutes=30))])
         val, theme = home_status_service.get_takasago_status(df, NOW)
-        assert val == "🟢 元気(1時間以内)"
+        assert val == "元気(1時間以内)"
         assert theme == "theme-green"
 
     def test_activity_within_three_hours_is_yellow(self):
         df = _sensor_df([_row(location="高砂", contact_state="open",
                               timestamp=NOW - timedelta(hours=2))])
         val, theme = home_status_service.get_takasago_status(df, NOW)
-        assert val == "🟡 静か(3時間以内)"
+        assert val == "静か(3時間以内)"
         assert theme == "theme-yellow"
 
     def test_no_activity_for_hours_is_red_with_hour_count(self):
         df = _sensor_df([_row(location="高砂", contact_state="open",
                               timestamp=NOW - timedelta(hours=5))])
         val, theme = home_status_service.get_takasago_status(df, NOW)
-        assert val == "🔴 5時間 動きなし"
+        assert val == "5時間 動きなし"
         assert theme == "theme-red"
 
 
 class TestGetItamiStatus:
     def test_empty_dataframe_returns_no_data(self):
-        assert home_status_service.get_itami_status(pd.DataFrame(), NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_itami_status(pd.DataFrame(), NOW) == ("データなし", "theme-gray")
 
     def test_missing_required_columns_returns_no_data(self):
         df = pd.DataFrame([{"timestamp": NOW, "location": "伊丹"}])
-        assert home_status_service.get_itami_status(df, NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_itami_status(df, NOW) == ("データなし", "theme-gray")
 
     def test_motion_within_ten_minutes_is_active_now(self):
         df = _sensor_df([_row(device_type="Motion Sensor", movement_state="detected",
                               timestamp=NOW - timedelta(minutes=3))])
-        assert home_status_service.get_itami_status(df, NOW) == ("🟢 活動中 (今)", "theme-green")
+        assert home_status_service.get_itami_status(df, NOW) == ("活動中 (今)", "theme-green")
 
     def test_webhook_device_with_contact_detected_is_also_treated_as_motion(self):
         """webhook_router が movement ではなく contact_state に 'detected' を
@@ -97,23 +97,23 @@ class TestGetItamiStatus:
         df = _sensor_df([_row(device_type="Webhook", contact_state="detected",
                               timestamp=NOW - timedelta(minutes=30))])
         val, theme = home_status_service.get_itami_status(df, NOW)
-        assert val == "🟢 活動中"  # 何分前かは補足(最終検知)に出す
+        assert val == "活動中"  # 何分前かは補足(最終検知)に出す
         assert theme == "theme-green"
 
     def test_motion_over_one_hour_ago_is_quiet(self):
         df = _sensor_df([_row(device_type="Motion Sensor", movement_state="detected",
                               timestamp=NOW - timedelta(hours=3))])
-        assert home_status_service.get_itami_status(df, NOW) == ("🟡 静か(3時間前)", "theme-yellow")
+        assert home_status_service.get_itami_status(df, NOW) == ("静か(3時間前)", "theme-yellow")
 
     def test_falls_back_to_contact_sensor_when_no_motion(self):
         df = _sensor_df([_row(device_type="Contact Sensor", contact_state="open",
                               timestamp=NOW - timedelta(minutes=20))])
-        assert home_status_service.get_itami_status(df, NOW) == ("🟢 活動中", "theme-green")
+        assert home_status_service.get_itami_status(df, NOW) == ("活動中", "theme-green")
 
     def test_stale_contact_sensor_stays_no_data(self):
         df = _sensor_df([_row(device_type="Contact Sensor", contact_state="open",
                               timestamp=NOW - timedelta(hours=5))])
-        assert home_status_service.get_itami_status(df, NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_itami_status(df, NOW) == ("データなし", "theme-gray")
 
 
 class TestGetCameraStatus:
@@ -137,11 +137,11 @@ class TestGetCameraStatus:
         }
 
     def test_empty_is_no_data(self):
-        assert home_status_service.get_camera_status(pd.DataFrame(), NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_camera_status(pd.DataFrame(), NOW) == ("データなし", "theme-gray")
 
     def test_missing_columns_is_no_data(self):
         df = pd.DataFrame([{"timestamp": NOW}])
-        assert home_status_service.get_camera_status(df, NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_camera_status(df, NOW) == ("データなし", "theme-gray")
 
     def test_other_devices_are_ignored(self):
         """人感センサー等はここでは拾わない(伊丹カードの担当)。"""
@@ -149,7 +149,7 @@ class TestGetCameraStatus:
             "timestamp": NOW, "device_type": "Motion Sensor",
             "movement_state": "detected", "friendly_name": "リビング",
         }])
-        assert home_status_service.get_camera_status(df, NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_camera_status(df, NOW) == ("データなし", "theme-gray")
 
     def test_just_now_is_reported_as_moving(self):
         val, theme = home_status_service.get_camera_status(self._df([self._row(3)]), NOW)
@@ -209,7 +209,7 @@ class TestCardGroups:
     def test_headings_are_rendered_once_per_group(self):
         cards = self._cards()
         html_out = home_status_service.render_status_grid_html(cards)
-        # 「🖥️ システム・サービス」(service)はホームのタイル専用で build_status_cards には無いので、
+        # 「システム・サービス」(service)はホームのタイル専用で build_status_cards には無いので、
         # カードに含まれるグループの見出しだけを見る
         for key in {card.group for card in cards}:
             label = home_status_service.CARD_GROUP_LABELS[key]
@@ -227,11 +227,11 @@ class TestCardGroups:
 
         assert "status-grid status-grid-solo" in html_out, "1枚のグループに目印が付いていない"
         assert html_out.count("status-grid-solo") == 1, "2枚以上のグループにも付いている"
-        assert ".status-grid-solo > .status-card" in home_status_service.STATUS_CARD_CSS
+        assert ".status-grid-solo { grid-template-columns: repeat(2," in home_status_service.STATUS_CARD_CSS
 
     def test_cards_without_a_group_are_still_rendered(self):
         """`group` を付け忘れたカードが表示から漏れないこと。"""
-        cards = [home_status_service.StatusCard("🔧 テスト", "v", "theme-green")]
+        cards = [home_status_service.StatusCard("テスト", "v", "theme-green")]
         html_out = home_status_service.render_status_grid_html(cards)
         assert "status-card" in html_out
         assert "group-title" not in html_out
@@ -239,27 +239,27 @@ class TestCardGroups:
 
 class TestGetServerStatus:
     def test_low_memory_is_green(self):
-        assert home_status_service.get_server_status({"percent": 42.7}) == ("🟢 正常", "theme-green")
+        assert home_status_service.get_server_status({"percent": 42.7}) == ("正常", "theme-green")
 
     def test_high_memory_is_red(self):
-        assert home_status_service.get_server_status({"percent": 91.0}) == ("🔴 メモリ不足", "theme-red")
+        assert home_status_service.get_server_status({"percent": 91.0}) == ("メモリ不足", "theme-red")
 
     def test_unavailable_memory_is_gray(self):
-        assert home_status_service.get_server_status(None) == ("⚪ 取得できません", "theme-gray")
+        assert home_status_service.get_server_status(None) == ("取得できません", "theme-gray")
 
 
 class TestGetNasStatusSimple:
     def test_none_is_no_data(self):
-        assert home_status_service.get_nas_status_simple(None) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_nas_status_simple(None) == ("データなし", "theme-gray")
 
     def test_ping_ok_is_green(self):
-        assert home_status_service.get_nas_status_simple(pd.Series({"status_ping": "OK"})) == ("🟢 稼働中", "theme-green")
+        assert home_status_service.get_nas_status_simple(pd.Series({"status_ping": "OK"})) == ("稼働中", "theme-green")
 
     def test_ping_ng_is_red(self):
-        assert home_status_service.get_nas_status_simple(pd.Series({"status_ping": "NG"})) == ("🔴 応答なし", "theme-red")
+        assert home_status_service.get_nas_status_simple(pd.Series({"status_ping": "NG"})) == ("応答なし", "theme-red")
 
     def test_missing_key_is_reported_as_broken_data(self):
-        assert home_status_service.get_nas_status_simple(pd.Series({"other": 1})) == ("🟡 データ異常", "theme-yellow")
+        assert home_status_service.get_nas_status_simple(pd.Series({"other": 1})) == ("データ異常", "theme-yellow")
 
 
 class TestGetParkingStatus:
@@ -281,19 +281,19 @@ class TestGetParkingStatus:
         }
 
     def test_empty_is_no_data(self):
-        assert home_status_service.get_parking_status(pd.DataFrame(), NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_parking_status(pd.DataFrame(), NOW) == ("データなし", "theme-gray")
 
     def test_no_data_ever_recorded_is_not_reported_as_home(self):
-        """以前の car_records 依存版は空データでも「🏠 在宅」を返しており、
+        """以前の car_records 依存版は空データでも「在宅」を返しており、
         `データが無い`と`本当に在宅`を区別できていなかった(#829)。"""
         val, theme = home_status_service.get_parking_status(pd.DataFrame(), NOW)
-        assert val != "🏠 在宅"
+        assert val != "在宅"
         assert theme == "theme-gray"
 
     def test_other_cameras_are_ignored(self):
         """表示名(name)ではなくidで照合する(devices.jsonで表示名を変えても壊れないため)。"""
         df = self._df([self._row(3, device_id="NC-9820_Entrance")])
-        assert home_status_service.get_parking_status(df, NOW) == ("⚪ データなし", "theme-gray")
+        assert home_status_service.get_parking_status(df, NOW) == ("データなし", "theme-gray")
 
     def test_just_now_is_reported_as_moving(self):
         val, theme = home_status_service.get_parking_status(self._df([self._row(3)]), NOW)
@@ -320,8 +320,8 @@ class TestBuildStatusCards:
 
         assert len(cards) == 11
         titles = [c.title for c in cards]
-        assert titles[0] == "👵 高砂 (実家)"
-        assert "💰 今月の電気代" in titles
+        assert titles[0] == "高砂 (実家)"
+        assert "今月の電気代" in titles
         # 電気代は3桁区切りで整形される
         assert any(c.value == "4,321円" for c in cards)
         # 退役したカード(駐輪場・JR運行情報・ファミクエ・炊飯器)が復活していないこと

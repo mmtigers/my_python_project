@@ -1,4 +1,4 @@
-// 「📲 アプリと通知」ページ: インストールのボタンと、この端末の通知のオン/オフ。
+// 「アプリと通知」ページ: インストールのボタンと、この端末の通知のオン/オフ。
 (function () {
     var base = (document.currentScript && document.currentScript.dataset.base) || "/dashboard";
     function byId(id) { return document.getElementById(id); }
@@ -11,14 +11,14 @@
         installButton.hidden = true;
     }
     if (window.matchMedia("(display-mode: standalone)").matches) {
-        installed("✅ いまアプリとして開いています。");
+        installed("いまアプリとして開いています。");
     }
     window.addEventListener("beforeinstallprompt", function (event) {
         event.preventDefault();
         installPrompt = event;
         installButton.hidden = false;
     });
-    window.addEventListener("appinstalled", function () { installed("✅ インストールしました。"); });
+    window.addEventListener("appinstalled", function () { installed("インストールしました。"); });
     installButton.addEventListener("click", function () {
         if (!installPrompt) { return; }
         installPrompt.prompt();
@@ -71,7 +71,7 @@
             if (!sub) { show("このスマホの通知はオフです。", false); return; }
             // サーバー側の登録が消えていても直るよう、開くたびに登録し直す。
             return post("subscribe", sub.toJSON()).then(function () {
-                show("✅ このスマホの通知はオンです。", true);
+                show("このスマホの通知はオンです。", true);
             });
         }).catch(function () {
             show("通知の状態を確認できませんでした。画面を読み込み直してください。", null);

@@ -8,13 +8,13 @@ function restartPoll(box, sawDown, count) {
         .catch(function () { return false; })
         .then(function (up) {
             if (up && sawDown) {
-                box.textContent = "✅ 再起動が完了しました。ページを再読み込みすると新しい画面になります。";
-                dashboardToast("✅ 再起動が完了しました", true);
+                box.textContent = "再起動が完了しました。ページを再読み込みすると新しい画面になります。";
+                dashboardToast("再起動が完了しました", true);
                 return;
             }
             if (count >= RESTART_MAX_POLLS) {
                 box.textContent = sawDown
-                    ? "❌ サーバーが長時間応答しません。実機の状態を確認してください。"
+                    ? "サーバーが長時間応答しません。実機の状態を確認してください。"
                     : "再起動を確認できませんでした。しばらくしてからページを再読み込みしてください。";
                 return;
             }
@@ -28,7 +28,7 @@ function restartPoll(box, sawDown, count) {
 // これは「サーバーが落ちた」ではないので、戻りを待たずに理由を出す。起動直後の拒否だけは
 // 「待たずに再起動」(force)で明示的に回避できる。
 function restartShowRejected(box, btn, detail) {
-    box.textContent = "⚠️ " + (detail.message || "今は再起動できません");
+    box.textContent = "" + (detail.message || "今は再起動できません");
     btn.disabled = !document.getElementById("restartConfirm").checked;
     if (!detail.can_force) { return; }
     var force = document.createElement("button");
@@ -80,7 +80,7 @@ function backupFormatTime(iso) {
 function backupSetBusy(busy) {
     var btn = document.getElementById("backupBtn");
     btn.disabled = busy;
-    btn.textContent = busy ? "⏳ バックアップ中..." : "📦 今すぐバックアップ";
+    btn.textContent = busy ? "バックアップ中..." : "今すぐバックアップ";
 }
 function backupShowLatest(info) {
     var box = document.getElementById("backupLatest");
@@ -100,7 +100,7 @@ function backupPoll(runId) {
         var last = st.last_result;
         if (last && (runId === null || last.run_id === runId)) {
             var ok = last.success;
-            var text = ok ? "✅ バックアップが完了しました (" + last.size_mb + "MB)" : "❌ バックアップに失敗しました: " + last.message;
+            var text = ok ? "バックアップが完了しました (" + last.size_mb + "MB)" : "バックアップに失敗しました: " + last.message;
             box.textContent = text;
             dashboardToast(text, ok);
         } else {
@@ -124,8 +124,8 @@ function dashboardBackup() {
         })
         .catch(function (e) {
             backupSetBusy(false);
-            box.textContent = "❌ " + e.message;
-            dashboardToast("❌ バックアップを開始できませんでした: " + e.message, false);
+            box.textContent = "" + e.message;
+            dashboardToast("バックアップを開始できませんでした: " + e.message, false);
         });
 }
 var deployFailCount = 0;
@@ -134,9 +134,9 @@ function deploySetBusy(busy) {
     var chk = document.getElementById("deployConfirm");
     if (busy) {
         btn.disabled = true;
-        btn.textContent = "⏳ 更新中...";
+        btn.textContent = "更新中...";
     } else {
-        btn.textContent = "⬇️ 最新に更新して再起動";
+        btn.textContent = "最新に更新して再起動";
         btn.disabled = !chk.checked;
     }
 }
@@ -154,10 +154,10 @@ function deployPoll(runId) {
             deploySetBusy(false);
             var last = st.last_result;
             if (last && (runId === null || last.run_id === runId)) {
-                var text = (last.success ? "✅ " : "❌ ") + last.message;
+                var text = last.message;
                 // Issue #1158: 再起動の後、カメラ監視・Scheduler が動き出したかの確認結果
                 var check = last.post_check;
-                var checkText = check ? " " + (check.state === "ng" ? "⚠️ " : "") + check.text : "";
+                var checkText = check ? " " + check.text : "";
                 box.textContent = (last.success ? text + " ページを再読み込みすると新しい画面になります。" : text) + checkText;
                 if (!check || check.state !== "pending") {
                     dashboardToast(text + checkText, last.success && !(check && check.state === "ng"));
@@ -174,7 +174,7 @@ function deployPoll(runId) {
             deployFailCount += 1;
             if (deployFailCount > 200) {
                 deploySetBusy(false);
-                box.textContent = "❌ サーバーが長時間応答しません。実機の状態を確認してください。";
+                box.textContent = "サーバーが長時間応答しません。実機の状態を確認してください。";
                 return;
             }
             box.textContent = "サーバーを再起動しています。しばらくお待ちください...";
@@ -194,12 +194,12 @@ function dashboardDeploy() {
         })
         .catch(function (e) {
             deploySetBusy(false);
-            box.textContent = "❌ " + e.message;
-            dashboardToast("❌ 更新を開始できませんでした: " + e.message, false);
+            box.textContent = "" + e.message;
+            dashboardToast("更新を開始できませんでした: " + e.message, false);
         });
 }
 document.addEventListener("DOMContentLoaded", function () {
-    // バックアップ(システムの「📦 バックアップ」画面)と更新・再起動(「🛠️ 管理者向け」画面)は
+    // バックアップ(システムの「バックアップ」画面)と更新・再起動(「管理者向け」画面)は
     // 別の画面にあるので、その画面にあるボタンの分だけ状態を取りに行く。
     if (document.getElementById("deployBtn")) {
         // 更新の実行中にページを開き直した場合は、結果を待つ表示に戻す。
@@ -246,7 +246,7 @@ function logDownloadUpdate() {
         out.textContent = "ダウンロードするログを選んでください(合計の上限 " + mb(max) + ")";
     } else if (max && total > max) {
         btn.disabled = true;
-        out.textContent = "⚠️ 選んだ合計 " + mb(total) + " が上限 " + mb(max) + " を超えています。選択を減らしてください";
+        out.textContent = "選んだ合計 " + mb(total) + " が上限 " + mb(max) + " を超えています。選択を減らしてください";
     } else {
         btn.disabled = false;
         out.textContent = count + "件・合計 " + mb(total) + "(上限 " + mb(max) + ")";
