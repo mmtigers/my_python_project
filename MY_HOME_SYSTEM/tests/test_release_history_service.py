@@ -84,7 +84,8 @@ class TestRealDataFiles:
     def test_quest_changelog_json_is_fully_valid_and_newest_first(self):
         with open(svc.quest_changelog_path(), encoding="utf-8") as f:
             raw = json.load(f)
-        out = svc.normalize_entries(raw, svc.KEY_QUEST)
+        # 画面に出すのは新しい MAX_ENTRIES_PER_SOURCE 件だけなので、全件を確かめるため1件ずつ読む。
+        out = [entry for item in raw for entry in svc.normalize_entries([item], svc.KEY_QUEST)]
         assert len(out) == len(raw) > 0
         dates = [e["date"] for e in out]
         assert dates == sorted(dates, reverse=True)
