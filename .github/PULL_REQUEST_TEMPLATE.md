@@ -14,6 +14,7 @@
 - [ ] `MY_HOME_SYSTEM`: `ruff check . --select F821,F822,F823,E9 --target-version py311` / `npx pyright` / `bandit -r . -x ./tests -lll`
 - [ ] `DDD`: `python -m pytest`(`core.*` のシグネチャを変えた場合は必須)
 - [ ] `family-quest`: `npm run lint && npm run build && npm test`
+- [ ] `family-quest` の画面を変えた場合: `.claude/rules/family-quest-ui.md` の9章で確認した(できなかった項目は「未確認」と書いた)
 - [ ] シェルスクリプトを変えた場合: `shellcheck -x`
 - [ ] 依存を変えた場合: `requirements.in` / `requirements-dev.in` を編集して `pip-compile` で lock を再生成した
 - [ ] マイグレーションを追加・変更した場合: `python init_unified_db.py --dump-schema` で `current_schema.sql` を再生成した
