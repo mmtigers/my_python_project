@@ -177,7 +177,7 @@ export const tvBlockStateSchema = z.object({
 export const gearStateSchema = z.object({
     // サーバーの今日(JST、"YYYY-MM-DD")。1日の持ち時間の区切りに使う。
     date: z.string(),
-    // 宿題と夜のすごろくが全部終わっているか(歯車は21時まで)。
+    // 宿題と夜のすごろくが全部終わっているか(子どもは21時まで)。
     can_play: z.boolean(),
     daily_limit_seconds: z.number(),
     // とくべつガチャをあと何回引けるかと、これまでに引いたギア。

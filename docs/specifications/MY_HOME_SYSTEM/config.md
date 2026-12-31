@@ -369,7 +369,7 @@ Issue #488で、`family_events.json`（家族の記念日・イベント設定`I
 * 休日（土日・祝日・家の休み）用の `GEAR_DAILY_LIMIT_SECONDS_OFFDAY`（900）を追加。
 * 根拠: `GEAR_DAILY_LIMIT_SECONDS_OFFDAY: int = 15 * 60` (行番号: 1000 / 抜粋: "GEAR_DAILY_LIMIT_SECONDS_OFFDAY: int = 15 * 60")
 
-* 歯車で遊べる終わりの時刻 `GEAR_PLAY_END`（21:00、平日・休日とも）を追加。環境変数での上書きは無い。
+* 歯車とぬいぐるみで遊べる終わりの時刻 `GEAR_PLAY_END`（21:00、平日・休日とも）を追加。環境変数での上書きは無い。
 * 根拠: `GEAR_PLAY_END: _time_of_day = _time_of_day(21, 0)` (行番号: 1002 / 抜粋: "GEAR_PLAY_END: _time_of_day = _time_of_day(21, 0)")
 
 ## 5. 処理フロー図

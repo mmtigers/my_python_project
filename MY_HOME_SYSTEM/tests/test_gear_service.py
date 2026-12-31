@@ -89,7 +89,7 @@ def test_can_play_after_the_whole_night_checklist(son):
     assert get_gear_state("son", night + datetime.timedelta(days=1))["can_play"] is False
 
 
-# --- 歯車は21時まで(要件確認済み、2026-12-31) ---
+# --- 遊べるのは21時まで(要件確認済み、2026-12-31・2027-01-01) ---
 @pytest.mark.parametrize("day", [10, 14])  # 火曜・土曜
 def test_gear_play_ends_at_21(son, day):
     night = AFTERNOON.replace(day=day, hour=20, minute=59, second=59)
@@ -354,6 +354,10 @@ def test_daughter_draws_plush_and_plays_after_the_four_night_steps(isolated_db):
         assert get_gear_state("daughter", night)["can_play"] is False
         routine_service.complete_step("daughter", "pm", step, now=night)
     assert get_gear_state("daughter", night)["can_play"] is True
+    assert get_gear_state("daughter", night.replace(hour=20, minute=59))["can_play"] is True
+    state = get_gear_state("daughter", night.replace(hour=21, minute=0))
+    assert state["can_play"] is False
+    assert state["special_draws_left"] > 0  # ガチャは21時を過ぎても引ける
 
 
 def test_plush_kinds_match_the_plush_app():
