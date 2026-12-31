@@ -25,6 +25,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 import config
 import post_boot_health_check as health_check_module
+from core.config_validation import ConfigFinding
 from post_boot_health_check import PostBootHealthCheck, STATUS_ERR, STATUS_OK, STATUS_WARN
 
 
@@ -650,3 +651,31 @@ class TestRun:
             "check_network_and_apis", "check_system_resources", "check_database",
             "check_peripherals", "check_services", "check_recent_logs", "_send_report",
         ]
+
+
+class TestCheckConfigValues:
+    """Issue #1323: 設定値のまとめ検査を起動レポートに載せる。"""
+
+    def _run(self, monkeypatch, result):
+        def _check():
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        monkeypatch.setattr(health_check_module, "check_config", _check)
+        checker = PostBootHealthCheck()
+        checker.check_config_values()
+        return checker.results[0]
+
+    def test_ok_when_nothing_is_wrong(self, monkeypatch):
+        assert self._run(monkeypatch, []).status == STATUS_OK
+
+    def test_lists_findings_as_warning(self, monkeypatch):
+        res = self._run(monkeypatch, [ConfigFinding("FRONTEND_URL", "URLになっていません")])
+        assert res.status == STATUS_WARN
+        assert "`FRONTEND_URL`: URLになっていません" in res.message
+
+    def test_failure_does_not_break_the_report(self, monkeypatch):
+        res = self._run(monkeypatch, RuntimeError("secret"))
+        assert res.status == STATUS_WARN
+        assert "secret" not in res.message
