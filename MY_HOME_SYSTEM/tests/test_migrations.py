@@ -327,3 +327,78 @@ def test_migration_0029_closes_past_morning_draws(tmp_path, monkeypatch):
         assert conn.execute("SELECT has_morning_draw FROM routine_progress ORDER BY id").fetchall() == [(0,), (1,)]
     finally:
         conn.close()
+
+
+class TestPreMigrationBackup:
+    """Issue #1311: 未適用のマイグレーションを流す前に控えを取る。"""
+
+    @pytest.fixture
+    def db(self, tmp_path, monkeypatch):
+        """適用済みの 0001 と、利用者のデータが1行あるDB。"""
+        mig = tmp_path / "migrations"
+        mig.mkdir()
+        (mig / "0001_a.sql").write_text("CREATE TABLE t (id INTEGER);", encoding="utf-8")
+        monkeypatch.setattr(migrations, "MIGRATIONS_DIR", str(mig))
+        monkeypatch.setattr(migrations, "PRE_MIGRATION_BACKUP_MARGIN_BYTES", 0)
+        conn = sqlite3.connect(tmp_path / "home.db")
+        apply_pending_migrations(conn)
+        conn.execute("INSERT INTO t VALUES (1)")
+        conn.commit()
+        yield conn, mig, tmp_path / migrations.PRE_MIGRATION_BACKUP_DIRNAME
+        conn.close()
+
+    def test_no_backup_for_new_db_or_when_nothing_is_pending(self, db):
+        conn, _mig, backups = db
+        apply_pending_migrations(conn)
+        assert not backups.exists()
+
+    def test_backup_holds_state_before_a_destructive_migration(self, db):
+        conn, mig, backups = db
+        (mig / "0002_b.sql").write_text("DELETE FROM t;", encoding="utf-8")
+        apply_pending_migrations(conn)
+        assert conn.execute("SELECT COUNT(*) FROM t").fetchone()[0] == 0
+        files = list(backups.iterdir())
+        assert len(files) == 1
+        assert files[0].stat().st_mode & 0o077 == 0
+        saved = sqlite3.connect(files[0])
+        try:
+            assert saved.execute("SELECT COUNT(*) FROM t").fetchone()[0] == 1
+            assert saved.execute("SELECT version FROM schema_migrations").fetchall() == [("0001_a.sql",)]
+        finally:
+            saved.close()
+
+    def test_nothing_is_applied_when_disk_is_short(self, db, monkeypatch):
+        conn, mig, backups = db
+        (mig / "0002_b.sql").write_text("DELETE FROM t;", encoding="utf-8")
+        monkeypatch.setattr(migrations, "PRE_MIGRATION_BACKUP_MARGIN_BYTES", 1 << 62)
+        with pytest.raises(migrations.MigrationBackupError, match="空き容量"):
+            apply_pending_migrations(conn)
+        assert conn.execute("SELECT COUNT(*) FROM t").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 1
+        assert list(backups.iterdir()) == []
+
+    def test_failed_write_leaves_no_partial_file_and_keeps_older_backups(self, db, monkeypatch):
+        conn, mig, backups = db
+        backups.mkdir()
+        (backups / "home_20260101_000000_000000.db").write_bytes(b"old")
+        (mig / "0002_b.sql").write_text("DELETE FROM t;", encoding="utf-8")
+
+        def _fail(*_args):
+            raise OSError("I/O error")
+
+        monkeypatch.setattr(migrations.os, "replace", _fail)
+        with pytest.raises(migrations.MigrationBackupError, match="I/O error"):
+            apply_pending_migrations(conn)
+        assert [p.name for p in backups.iterdir()] == ["home_20260101_000000_000000.db"]
+
+    def test_only_recent_generations_of_the_same_db_are_kept(self, db):
+        conn, mig, backups = db
+        backups.mkdir()
+        for name in ("home_20260101_000000_000000.db", "home_20260102_000000_000000.db", "memo.txt"):
+            (backups / name).write_bytes(b"x")
+        (mig / "0002_b.sql").write_text("DELETE FROM t;", encoding="utf-8")
+        apply_pending_migrations(conn)
+        names = sorted(p.name for p in backups.iterdir())
+        assert len(names) == 3
+        assert "home_20260101_000000_000000.db" not in names
+        assert {"home_20260102_000000_000000.db", "memo.txt"} <= set(names)
