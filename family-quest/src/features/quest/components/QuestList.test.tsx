@@ -327,3 +327,75 @@ describe('QuestList required/bonus split', () => {
         expect(screen.queryByText(/ボーナスクエスト/)).not.toBeInTheDocument();
     });
 });
+
+// #1284: 取り消しだけでなく、完了も Tab と Enter/Space で操作できること。
+describe('QuestList keyboard completion (#1284)', () => {
+    afterEach(() => {
+        cleanup();
+    });
+
+    const quests: Quest[] = [1, 2, 3, 4].map((n) => ({
+        quest_id: n,
+        title: `クエスト${n}`,
+        quest_type: 'daily',
+        target_user: 'all',
+        gold_gain: 3,
+    }));
+
+    const renderQuests = (props: Partial<React.ComponentProps<typeof QuestList>> = {}) => {
+        const onQuestClick = vi.fn();
+        const view = render(
+            <QuestList
+                quests={quests}
+                completedQuests={[]}
+                pendingQuests={[]}
+                currentUser={son}
+                onQuestClick={onQuestClick}
+                completedSignal={null}
+                {...props}
+            />
+        );
+        return { onQuestClick, ...view };
+    };
+
+    it.each([
+        ['カード', 'クエスト1', 1],
+        ['縮小した行', 'クエスト4', 4],
+    ])('%s は Tab で届くボタンで、Enter と Space で完了の確認を開く', (_kind, title, id) => {
+        const { onQuestClick } = renderQuests();
+        const button = screen.getByRole('button', { name: new RegExp(title) });
+        expect(button).toHaveAttribute('tabindex', '0');
+
+        fireEvent.keyDown(button, { key: 'Enter' });
+        fireEvent.keyDown(button, { key: ' ' });
+        fireEvent.keyDown(button, { key: 'a' });
+        expect(onQuestClick).toHaveBeenCalledTimes(2);
+        expect(onQuestClick.mock.calls[0][0]).toMatchObject({ quest_id: id });
+    });
+
+    it('押しっぱなしの連続入力では実行しない(取り消した直後に完了の確認が開かないように)', () => {
+        const { onQuestClick } = renderQuests();
+        fireEvent.keyDown(screen.getByRole('button', { name: /クエスト1/ }), { key: 'Enter', repeat: true });
+        expect(onQuestClick).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, Partial<React.ComponentProps<typeof QuestList>>, RegExp]>([
+        ['送信中', { processingQuestKeys: [getQuestProcessingKey('son', 1)] }, /クエスト1/],
+        ['クールダウン中', { quests: [infiniteQuest], completedSignal: { id: 10, userId: 'son', nonce: Date.now() + 1000 } }, /食器の片付け/],
+        ['案内専用', { quests: [{ ...quests[0], _isFallback: true }] }, /クエスト1/],
+    ])('%s のクエストは、押せないボタンとして伝わり、キーでも実行されない', (_state, props, name) => {
+        const { onQuestClick } = renderQuests(props);
+        const button = screen.getByRole('button', { name });
+        expect(button).toHaveAttribute('tabindex', '-1');
+        expect(button).toHaveAttribute('aria-disabled', 'true');
+
+        fireEvent.keyDown(button, { key: 'Enter' });
+        expect(onQuestClick).not.toHaveBeenCalled();
+    });
+
+    it('未開放のクエストはボタンにしない', () => {
+        renderQuests({ quests: [quests[0], { ...quests[1], pre_requisite_quest_id: 1 }] });
+        expect(screen.getByText('未開放')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /クエスト2/ })).not.toBeInTheDocument();
+    });
+});
