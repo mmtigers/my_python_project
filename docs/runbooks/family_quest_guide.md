@@ -21,7 +21,7 @@ Family Quest の「誰が・いつ・何をするか」「YouTube はいつ見�
 - `config.py` の YouTube 関連定数
   (`YOUTUBE_DAILY_LIMIT_MINUTES_WEEKDAY`/`_HOLIDAY`、`YOUTUBE_REWARD_COOLDOWN_*`、
   `YOUTUBE_EXTENSION_*`、`YOUTUBE_NAP_BLOCK_*`、`YOUTUBE_REWARD_IDS` 等)
-- `config.py` の `GEAR_DAILY_LIMIT_SECONDS_*`(「はぐるまで あそぶ」の1日の時間。2026-12-30 追加、ガイドには未反映)
+- `config.py` の `GEAR_DAILY_LIMIT_SECONDS_*`・`GEAR_PLAY_END`(「はぐるまで あそぶ」の1日の時間と、遊べる終わりの時刻。2026-12-30・31 追加、ガイドには未反映)
 
 コードレビューや仕様書ドリフト解消の作業とは独立なので、`spec-drift-sync` スキルの対象にはしていない
 (あちらは `docs/specifications/` の技術文書、こちらは家族向けの平易な説明ページ)。

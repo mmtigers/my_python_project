@@ -303,7 +303,7 @@ class GameDataResponse(BaseModel):
 class GearStateResponse(BaseModel):
     """GET /api/quest/gear/{user_id} のレスポンス。"""
     date: str
-    # 宿題(智矢はピアノも)と夜のすごろくが全部終わっているか。大人は常に True。
+    # 宿題(智矢はピアノも)と夜のすごろくが全部終わっているか。歯車は21時まで。大人は常に True。
     can_play: bool
     daily_limit_seconds: int
     # ガチャをあと何回引けるかと、これまでに引いたもの。

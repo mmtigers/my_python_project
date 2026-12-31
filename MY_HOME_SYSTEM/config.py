@@ -998,6 +998,8 @@ except ValueError as e:
 # 遊べるのは宿題(智矢はピアノも)と夜のすごろくが全部終わってから(services/quest/gear_service.py)。
 GEAR_DAILY_LIMIT_SECONDS_WEEKDAY: int = 5 * 60
 GEAR_DAILY_LIMIT_SECONDS_OFFDAY: int = 15 * 60
+# 歯車で遊べるのはこの時刻まで。平日も休日も同じ(要件確認済み、2026-12-31)。涼花のぬいぐるみには無い。
+GEAR_PLAY_END: _time_of_day = _time_of_day(21, 0)
 
 # ==========================================
 # 15. 週次レポート設定

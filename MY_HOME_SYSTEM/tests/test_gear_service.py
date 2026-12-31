@@ -89,6 +89,22 @@ def test_can_play_after_the_whole_night_checklist(son):
     assert get_gear_state("son", night + datetime.timedelta(days=1))["can_play"] is False
 
 
+# --- 歯車は21時まで(要件確認済み、2026-12-31) ---
+@pytest.mark.parametrize("day", [10, 14])  # 火曜・土曜
+def test_gear_play_ends_at_21(son, day):
+    night = AFTERNOON.replace(day=day, hour=20, minute=59, second=59)
+    for step in ("homework", "piano", "dinner", "bath", "nightclothes", "nightteeth", "tomorrow_prep"):
+        routine_service.complete_step("son", "pm", step, now=night)
+    assert get_gear_state("son", night)["can_play"] is True
+
+    nine = AFTERNOON.replace(day=day, hour=21)
+    state = get_gear_state("son", nine)
+    assert state["can_play"] is False
+    assert state["special_draws_left"] > 0  # ガチャは21時を過ぎても引ける
+    # 0時を過ぎても、朝5時までは前の日の続きなので遊べないまま。
+    assert get_gear_state("son", nine + datetime.timedelta(hours=4))["can_play"] is False
+
+
 # --- とくべつガチャ(「宿題」と、夜のチェックリスト全部で1回ずつ) ---
 def _do_homework(now):
     for step in ("handwash", "unpack", "homework"):
