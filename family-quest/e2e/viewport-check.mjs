@@ -22,11 +22,11 @@ const USERS = [
     user('son', 'おにいちゃん', 'role_child', '👦', 'ピカピカの1年生'), user('daughter', 'いもうと', 'role_child', '👧', '遊び人'),
 ];
 const LONG = 'とても長い題名でも画面からはみ出さないことを確かめるためのおてつだい';
-const quest = (quest_id, title, extra) => ({ quest_id, title, description: 'つかったものを もとのばしょに もどす', exp_gain: 10, gold_gain: 1200, bonus_gold: 10, quest_type: 'daily', icon_key: '🧹', target_user: 'all', required: true, ...extra });
+const quest = (quest_id, title, extra) => ({ quest_id, title, description: 'つかったものを もとのばしょに もどす', exp_gain: 10, gold_gain: 1200, bonus_gold: 10, quest_type: 'daily', icon_key: '🧹', target_user: 'all', ...extra });
 const pending = (id, user_id) => ({ id, user_id, quest_id: id, quest_title: LONG, status: 'pending', gold_earned: 50 });
 const GAME = {
     users: USERS,
-    quests: [quest(1, LONG), quest(2, 'かたづけ'), quest(3, 'おふろそうじ'), quest(4, 'ほんを よむ'), quest(5, 'みずやり', { required: false })],
+    quests: [quest(1, LONG), quest(2, 'かたづけ'), quest(3, 'おふろそうじ'), quest(4, 'ほんを よむ'), quest(5, 'みずやり')],
     rewards: [{ reward_id: 1, title: LONG, icon_key: '🍪', cost_gold: 100, description: LONG, category: 'x', target: 'all' }, { reward_id: 2, title: 'ゲーム', icon_key: '🎮', cost_gold: 99999, description: 'x', category: 'x', target: 'all' }],
     completedQuests: [], pendingQuests: [pending(91, 'son'), pending(92, 'daughter')],
 };
