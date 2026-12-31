@@ -44,6 +44,7 @@ const SettingsModal: React.FC<Props> = ({ isOpen, onClose, users }) => {
                             <LayoutGrid size={16} className="mr-1" /> コンパクト
                         </Button>
                     </div>
+                    <p className="text-xs text-dialog-sub mt-2">コンパクトにすると、画面のまわりの余白がせまくなります。</p>
                 </section>
 
                 {/* 非識字モード対象ユーザー */}

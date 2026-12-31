@@ -11,11 +11,13 @@ interface ButtonProps extends Omit<HTMLMotionProps<"button">, "ref"> {
     variant?: ButtonVariant;
     size?: ButtonSize;
     isLoading?: boolean;
+    // 押しても音を鳴らさない(カメラの画面用。#1298)
+    silent?: boolean;
     children?: React.ReactNode;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-    ({ className, variant = "primary", size = "md", isLoading, children, disabled, onClick, ...props }, ref) => {
+    ({ className, variant = "primary", size = "md", isLoading, silent, children, disabled, onClick, ...props }, ref) => {
         const { play } = useSound();
 
         // ベーススタイル（共通）
@@ -42,7 +44,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
         // ★ラップ関数: 音を鳴らしてから元のonClickを実行
         const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-            if (!disabled && !isLoading) {
+            if (!disabled && !isLoading && !silent) {
                 play('tap');
             }
             if (onClick) {

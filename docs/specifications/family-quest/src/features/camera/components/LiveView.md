@@ -17,6 +17,7 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1298 で変更）** 「4分割に戻る」を共通の `Button` にした。
 * 複数の監視カメラのライブ映像を一覧表示するコンポーネント。
 * 初期状態では全カメラをグリッド状（最大2列）に並べたサムネイル一覧を表示し、いずれかのカメラをクリックすると、そのカメラ1台分を大きく単独表示する「シングルビュー」に切り替わる。
 * シングルビュー表示中は「4分割に戻る」ボタンで一覧表示に戻すことができる。
@@ -30,14 +31,14 @@
 | --- | --- | --- | --- |
 | `React`, `useState` | ライブラリ (`react`) | コンポーネント定義、選択中カメラの状態管理 | 根拠: [`import React, { useState } from 'react';`] (行番号: 1 / 抜粋: "import React, { useState } from 'react';") |
 | `HlsPlayer` | 内部コンポーネント (`../../../components/ui/HlsPlayer`) | HLSストリームの実際の再生を担当するコンポーネント | 根拠: [`import HlsPlayer from '../../../components/ui/HlsPlayer';`] (行番号: 2 / 抜粋: "import HlsPlayer from '../../../components/ui/HlsPlayer';") |
-| `CameraConfig` | 型定義 (`../types`) | カメラ設定情報（id, name, order, enabled）の型アノテーション | 根拠: [`import { CameraConfig } from '../types';`] (行番号: 3 / 抜粋: "import { CameraConfig } from '../types';") |
+| `CameraConfig` | 型定義 (`../types`) | カメラ設定情報（id, name, order, enabled）の型アノテーション | 根拠: [`import { CameraConfig } from '../types';`] (行番号: 4 / 抜粋: "import { CameraConfig } from '../types';") |
 
 ### ブラックボックスとなる外部要素
 
 | 名称 | 理由 | 根拠 |
 | --- | --- | --- |
-| `HlsPlayer`の内部実装 | 本ファイルからは`streamUrl`と`controls`プロパティを渡して呼び出している箇所のみが確認でき、HLS再生・エラー処理などの内部仕様は別ファイルにあるため。 | 根拠: [`<HlsPlayer streamUrl={...} controls />`] (行番号: 24 / 抜粋: "<HlsPlayer streamUrl={`/api/cameras/live/${selectedCamera}/stream.m3u8`} controls />") |
-| `/api/cameras/live/{id}/stream.m3u8` エンドポイント | ライブ配信用HLSマニフェストを返すバックエンドの実装が本ファイルには含まれないため。 | 根拠: [URL組み立て] (行番号: 54 / 抜粋: "<HlsPlayer streamUrl={`/api/cameras/live/${camera.id}/stream.m3u8`} />") |
+| `HlsPlayer`の内部実装 | 本ファイルからは`streamUrl`と`controls`プロパティを渡して呼び出している箇所のみが確認でき、HLS再生・エラー処理などの内部仕様は別ファイルにあるため。 | 根拠: [`<HlsPlayer streamUrl={...} controls />`] (行番号: 22 / 抜粋: "<HlsPlayer streamUrl={`/api/cameras/live/${selectedCamera}/stream.m3u8`} controls />") |
+| `/api/cameras/live/{id}/stream.m3u8` エンドポイント | ライブ配信用HLSマニフェストを返すバックエンドの実装が本ファイルには含まれないため。 | 根拠: [URL組み立て] (行番号: 52 / 抜粋: "<HlsPlayer streamUrl={`/api/cameras/live/${camera.id}/stream.m3u8`} />") |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
@@ -61,7 +62,7 @@
 
 
 * **エラーハンドリング**: なし。`cameras`プロパティが空配列の場合でも、単にグリッドが空表示になるのみでエラー処理は行われない。
-* 根拠: `cameras.map`のみで存在チェックやフォールバック表示が実装されていない (行番号: 35 / 抜粋: "{cameras.map(camera => (")
+* 根拠: `cameras.map`のみで存在チェックやフォールバック表示が実装されていない (行番号: 33 / 抜粋: "{cameras.map(camera => (")
 
 ## 5. 処理フロー図
 
@@ -129,9 +130,9 @@ graph TD
 * 単独表示・グリッド表示のいずれの場合も`HlsPlayer`は`key`属性を持たない（グリッド側の`<HlsPlayer>`自体ではなく、親の`<div key={camera.id}>`にのみ`key`が付与されている）。React上は問題にならないが、`selectedCamera`が変化してグリッド表示⇔単独表示が切り替わる際、`streamUrl`が変わっても同一の`HlsPlayer`インスタンスとして扱われず、常にアンマウント/再マウントが発生する構造になっている（`isSingleView`の条件分岐により表示している`<HlsPlayer>`要素自体が入れ替わるため）。
 * 根拠: [条件分岐] (行番号: 15, 29 / 抜粋: "{isSingleView && (" と "{!isSingleView && (")
 * `cameras`プロパティが空配列の場合の表示（空のグリッド）や、`selectedCamera`に存在しないカメラIDが設定された場合の挙動について、明示的なガード処理は実装されていない。
-* 根拠: [`cameras.map`] (行番号: 35 / 抜粋: "{cameras.map(camera => (")
+* 根拠: [`cameras.map`] (行番号: 33 / 抜粋: "{cameras.map(camera => (")
 * グリッド表示は`md:grid-cols-2`により最大2列固定であり、カメラ台数が多い場合の列数調整（3列以上へのブレークポイント）は実装されていない。
-* 根拠: [グリッドクラス] (行番号: 30 / 抜粋: "<div className=\"grid grid-cols-1 md:grid-cols-2 gap-4\">")
+* 根拠: [グリッドクラス] (行番号: 28 / 抜粋: "<div className=\"grid grid-cols-1 md:grid-cols-2 gap-4\">")
 
 ## 9. 不明事項一覧
 

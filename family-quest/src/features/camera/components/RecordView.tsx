@@ -1,5 +1,6 @@
 import React, { useState, useRef, useMemo } from 'react';
 import HlsPlayer from '../../../components/ui/HlsPlayer';
+import { Button } from '../../../components/ui/Button';
 import { CameraConfig } from '../types';
 import { apiClient } from '@/lib/apiClient';
 import { RecordInfo, recordPositionForTime } from '../recordTimeline';
@@ -7,6 +8,9 @@ import { RecordInfo, recordPositionForTime } from '../recordTimeline';
 interface RecordViewProps {
     cameras: CameraConfig[];
 }
+
+// color-scheme を暗くしないと、カレンダーと時計のマークが黒いままで見えない。
+const INPUT_CLASS = 'p-2 min-h-[44px] border border-gray-500 rounded bg-page text-page-ink [color-scheme:dark]';
 
 const RecordView: React.FC<RecordViewProps> = ({ cameras }) => {
     const [targetDate, setTargetDate] = useState<string>('');
@@ -88,19 +92,18 @@ const RecordView: React.FC<RecordViewProps> = ({ cameras }) => {
 
     return (
         <div className="w-full">
-            <div className="bg-gray-200 p-4 rounded-lg mb-4 flex flex-wrap gap-4 items-end shadow">
+            <div className="bg-card border border-gray-700 p-4 rounded-lg mb-4 flex flex-wrap gap-4 items-end shadow">
                 <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1">日付</label>
-                    {/* 背景色と文字色を明示的に指定して視認性を改善 */}
-                    <input type="date" className="p-2 border rounded bg-white text-gray-900" value={targetDate} onChange={e => setTargetDate(e.target.value)} />
+                    <label htmlFor="record-date" className="block text-sm font-bold text-card-ink mb-1">日付</label>
+                    <input id="record-date" type="date" className={INPUT_CLASS} value={targetDate} onChange={e => setTargetDate(e.target.value)} />
                 </div>
                 <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1">時刻</label>
-                    {/* 背景色と文字色を明示的に指定して視認性を改善 */}
+                    <label htmlFor="record-time" className="block text-sm font-bold text-card-ink mb-1">時刻</label>
                     <input
+                        id="record-time"
                         type="time"
                         ref={timeInputRef} // ★追加
-                        className="p-2 border rounded bg-white text-gray-900"
+                        className={INPUT_CLASS}
                         value={targetTime}
                         onChange={e => {
                             setTargetTime(e.target.value);
@@ -111,14 +114,9 @@ const RecordView: React.FC<RecordViewProps> = ({ cameras }) => {
                         }}
                     />
                 </div>
-                <button
-                    className="px-8 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-60 disabled:cursor-wait text-white rounded font-bold transition-colors"
-                    onClick={handlePlay}
-                    disabled={isPreparing}
-                    aria-busy={isPreparing}
-                >
+                <Button silent onClick={handlePlay} disabled={isPreparing} aria-busy={isPreparing}>
                     {isPreparing ? '準備中...' : '再生開始'}
-                </button>
+                </Button>
             </div>
 
             {validationError && (
@@ -129,12 +127,12 @@ const RecordView: React.FC<RecordViewProps> = ({ cameras }) => {
 
             {playUrlSuffix && (
                 <div className="flex flex-wrap gap-2 mb-4 justify-center bg-gray-800 p-2 rounded">
-                    <button className="px-4 py-2 bg-blue-500 text-white rounded" onClick={handleGlobalPlay}>▶ 同期再生</button>
-                    <button className="px-4 py-2 bg-orange-500 text-white rounded" onClick={handleGlobalPause}>⏸ 同期一時停止</button>
+                    <Button silent onClick={handleGlobalPlay}>▶ 同期再生</Button>
+                    <Button silent variant="secondary" onClick={handleGlobalPause}>⏸ 同期一時停止</Button>
                     <div className="w-px bg-gray-500 mx-2"></div>
-                    <button className="px-4 py-2 bg-gray-600 text-white rounded" onClick={() => handleGlobalRateChange(1)}>1x</button>
-                    <button className="px-4 py-2 bg-gray-600 text-white rounded" onClick={() => handleGlobalRateChange(2)}>2x</button>
-                    <button className="px-4 py-2 bg-gray-600 text-white rounded" onClick={() => handleGlobalRateChange(4)}>4x</button>
+                    <Button silent variant="secondary" onClick={() => handleGlobalRateChange(1)}>1x</Button>
+                    <Button silent variant="secondary" onClick={() => handleGlobalRateChange(2)}>2x</Button>
+                    <Button silent variant="secondary" onClick={() => handleGlobalRateChange(4)}>4x</Button>
                 </div>
             )}
 
@@ -152,7 +150,7 @@ const RecordView: React.FC<RecordViewProps> = ({ cameras }) => {
                                     onVideoRef={videoRefSetters[camera.id]}
                                 />
                             ) : (
-                                <div className="absolute inset-0 flex items-center justify-center text-gray-600">待機中</div>
+                                <div className="absolute inset-0 flex items-center justify-center text-gray-300">待機中</div>
                             )}
                         </div>
                     </div>
