@@ -653,7 +653,9 @@ class TestWeekendCheckpointOverride:
         assert state['flows']['pm']['in_free_time'] is True
 
     def test_youtube_free_time_follows_the_holiday_schedule(self, isolated_db):
-        """休日のYouTubeは朝の準備後〜12:00と14:00〜18:00だけ(18:00〜20:00は見られない)。"""
+        """休日のYouTubeは朝の準備後〜12:00と14:00〜。朝の準備を締切までに終えた日は、
+        18:00のあとも続く(要件変更、2026-12-31。以前は18:00〜20:00は見られなかった。
+        20時以降に使えないことは inventory_service が判定する)。"""
         _seed_user()
         _finish_friday_pm()
         for key in ('meal', 'clothes', 'wash', 'teeth', 'toilet', 'print'):
@@ -664,7 +666,7 @@ class TestWeekendCheckpointOverride:
         assert routine_service.is_user_currently_in_free_time('daughter', now=_saturday_at(14, 0)) is True
         assert routine_service.is_user_currently_in_free_time('daughter', now=_saturday_at(17, 59)) is True
         _state_after_deadlines('daughter', now=_saturday_at(18, 1))
-        assert routine_service.is_user_currently_in_free_time('daughter', now=_saturday_at(19, 0)) is False
+        assert routine_service.is_user_currently_in_free_time('daughter', now=_saturday_at(19, 0)) is True
 
     def test_pm_forced_past_at_1801_on_saturday(self, isolated_db):
         _seed_user(gold=0, exp=0)

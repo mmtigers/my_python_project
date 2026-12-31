@@ -1094,9 +1094,10 @@ class RoutineService:
         (要件確認済み、2026-12-30。テレビはつくのに券だけ断られていたため)。20時以降に
         使えないことは inventory_service が判定する。締切までに終えた日は、今までどおり締切まで。
 
-        休日に朝のやることを終えた日は、午後のすごろくが始まってから夕方の締切までは、
-        宿題などの前でも自由時間とみなす(要件確認済み、2026-12-31: 朝に家族で出かけると
-        朝の自由時間がなくなり、宿題を終えるまで券が使えなかったため)。平日は変えない。
+        休日に朝のやることを終えた日は、宿題などを締切までに終えていても、夕方の締切
+        (休日18:00)のあとも自由時間を続ける(要件確認済み、2026-12-31: 朝に家族で出かけると
+        朝の自由時間がなくなるため。宿題を先にする順番は変えない。20時以降に使えないことは
+        inventory_service が判定する)。平日は変えない。
         """
         now = to_routine_now(now or datetime.datetime.now(JST))
         state = self.get_today_state(user_id, now)
@@ -1106,11 +1107,11 @@ class RoutineService:
         pm = flows.get('pm', {})
         if not pm.get('started'):
             return False
-        if self._is_offday_morning_carried_over(flows, now):
-            return True
         free_key = next((s['key'] for s in pm['steps'] if s['is_checkpoint'] and s['status'] == 'done'), None)
         if free_key is None:
             return False
+        if self._is_offday_morning_done(flows, now):
+            return True
         # 締切までに終えていれば、締切処理が自由時間を'done'にした記録がある(_apply_forced_transition)。
         with get_db_cursor() as cur:
             finished_in_time = cur.execute(
@@ -1121,14 +1122,13 @@ class RoutineService:
         return finished_in_time is None
 
     @staticmethod
-    def _is_offday_morning_carried_over(flows: Dict[str, Any], now: datetime.datetime) -> bool:
-        """休日に朝のやることを終えていて、いまが午後のすごろくの締切前ならTrue。
+    def _is_offday_morning_done(flows: Dict[str, Any], now: datetime.datetime) -> bool:
+        """休日で、朝のやることを終えていればTrue。
 
-        「朝を終えた」は朝のチェックポイント(自由時間)が'done'であること。締切までに
-        終えた日も、出かけて締切後に追いついた日も'done'になる(`_apply_forced_transition`・
-        `_complete_remind_step`)。終わりは午後の締切(休日は18:00)までで、夕方の自由時間の
-        終わりは延ばさない。休日のお昼(12〜14時)と夜にテレビ・券が使えないことは
-        switchbot_service / inventory_service が判定する。呼び出し元が午後の開始を確認済み。
+        「朝を終えた」は朝のチェックポイント(自由時間)が'done'であること。朝のチェック
+        リストは締切後に押せないため、朝の締切(休日12:00)までに全部終えた日だけが'done'に
+        なる(`_apply_forced_transition`)。呼び出し元は、午後の宿題などを終えた(午後の
+        チェックポイントが'done')ことを確認してから呼ぶ。
         """
         if not is_offday(now):
             return False
@@ -1138,13 +1138,7 @@ class RoutineService:
         morning_done = any(
             s['is_checkpoint'] and s['status'] == 'done' for s in am.get('steps', [])
         )
-        if not morning_done:
-            return False
-        deadline = flows['pm'].get('checkpoint_time')
-        if not deadline:
-            return False
-        hour, minute = map(int, deadline.split(':'))
-        return (now.hour, now.minute) < (hour, minute)
+        return morning_done
 
     def _has_pending_deadline_work(
         self, cur, user_id: str, flows: dict[str, RoutineFlow], date_str: str, now: datetime.datetime
