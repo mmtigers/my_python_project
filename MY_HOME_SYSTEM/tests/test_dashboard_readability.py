@@ -95,6 +95,8 @@ _TEXT_PAIRS = [
     ("muted", "ok-bg"), ("muted", "warn-bg"), ("muted", "bad-bg"), ("muted", "accent-soft"), ("muted", "neutral-bg"),
     ("ok", "ok-bg"), ("warn", "warn-bg"), ("bad", "bad-bg"), ("accent", "accent-soft"), ("accent", "surface"),
     ("neutral", "neutral-bg"),
+    # 状態の印に添える文字はページの背景に直接載る。赤い面は冒頭の結論だけ。
+    ("bad", "bg"), ("warn", "bg"), ("accent", "bg"), ("on-alert", "alert"),
 ]
 
 
@@ -123,7 +125,7 @@ class TestCardColorMeaning:
     def test_entry_cards_do_not_use_state_colors(self):
         cards = dashboard_page_service.build_sys_cards([], [], health=None, link_health=None)
         by_title = {c.title: c for c in cards}
-        for title in ("📦 バックアップ", "🛠️ 管理者向け"):
+        for title in ("バックアップ", "管理者向け"):
             assert by_title[title].theme == home_status_service.NAV_CARD_THEME
             assert not by_title[title].theme.startswith("theme-")
 
@@ -149,11 +151,11 @@ class TestCardColorMeaning:
         stopped = home_status_service.get_car_status(stale_car, NOW)
         unknown = home_status_service.get_car_status(
             CarSummary(state="unknown", since=None, last_observed_at=NOW.replace(tzinfo=None), trips_today=0), NOW)
-        assert stopped == ("🟡 判定が止まっています", "theme-yellow")
+        assert stopped == ("判定が止まっています", "theme-yellow")
         assert unknown is not None and unknown[1] == "theme-gray"
         stale_climate = home_status_service.get_climate_status(self._climate(40, 20.0), "伊丹", NOW)
         no_data = home_status_service.get_climate_status(pd.DataFrame(), "伊丹", NOW)
-        assert stale_climate[1] == "theme-yellow" and no_data == ("⚪ データなし", "theme-gray")
+        assert stale_climate[1] == "theme-yellow" and no_data == ("データなし", "theme-gray")
 
 
 # === #1228: 表記 ===
@@ -178,8 +180,8 @@ class TestNotation:
         nas = pd.Series({"timestamp": NOW, "status_ping": "OK"})
         cards = home_status_service.build_status_cards(NOW, pd.DataFrame(), nas, {"percent": 10}, None)
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), nas, {"percent": 10}, NOW)
-        assert any(c.title == "🗄️ NAS" for c in cards)
-        assert any(r["label"] == "🗄️ NAS" for r in rows)
+        assert any(c.title == "NAS" for c in cards)
+        assert any(r["label"] == "NAS" for r in rows)
         assert home_status_service.HEALTH_CHECK_LABELS["nas"].startswith("NAS")
         assert "保存装置" not in home_status_service.HEALTH_CHECK_LABELS["nas"]
 
@@ -189,11 +191,11 @@ class TestNotation:
 class TestExternalLinksAreMarked:
     def test_app_tile_has_a_symbol_and_a_spoken_label(self):
         val, theme = home_status_service.get_app_tile_status(True)
-        tiles = [home_status_service.StatusCard("⚔️ ファミクエ", val, theme, href="/quest", group="service", new_tab=True)]
-        html = home_status_service.render_status_grid_html(tiles, dashboard_path="/dashboard/", variants={"service": "tiles"})
-        quest = html.split('<div class="status-title">⚔️ ファミクエ', 1)[0].rsplit("<a ", 1)[1]
+        tiles = [home_status_service.StatusCard("ファミクエ", val, theme, href="/quest", group="service", new_tab=True)]
+        html = home_status_service.render_status_grid_html(tiles, dashboard_path="/dashboard/")
+        quest = html.split("<a ", 1)[1]
         assert '<span class="external-mark" aria-hidden="true">↗</span>' in quest
-        assert 'aria-label="⚔️ ファミクエを別の画面で開く(いまの状態: 🟢 稼働中)"' in quest
+        assert 'aria-label="ファミクエを別の画面で開く(いまの状態: 稼働中)"' in quest
 
     def test_internal_cards_have_no_external_mark(self):
         cards = home_status_service.build_status_cards(NOW, pd.DataFrame(), None, {"percent": 10}, None)
@@ -201,7 +203,7 @@ class TestExternalLinksAreMarked:
         assert "↗" not in html and "別の画面で開く" not in html
 
     def test_apps_page_links_say_they_open_elsewhere(self):
-        html = dashboard_page_service._render_external_link("https://asa.example", "📝 あさノート", True)
+        html = dashboard_page_service._render_external_link("https://asa.example", "あさノート", True)
         assert "↗" in html and "開く" in html and "別の画面で開く" in html
         assert "<span>›</span>" not in html
 
@@ -213,7 +215,7 @@ class TestHelpPage:
         html = dashboard_page_service.render_help_page(dashboard_path="/dashboard/")
         for _, name, _ in home_status_service.CARD_THEME_MEANINGS:
             assert name in html
-        for title in ("👵 高砂", "🏠 伊丹", "🚗 駐車場", "🎥 カメラ", "🌡️ 室温", "🖥️ サーバー", "🗄️ NAS", "🩺 定期チェック", "📱 アプリ"):
+        for title in ("高砂", "伊丹", "駐車場", "カメラ", "室温", "サーバー", "NAS", "定期チェック", "アプリ"):
             assert title in html
 
     def test_criteria_come_from_the_constants(self, monkeypatch):
@@ -230,4 +232,4 @@ class TestHelpPage:
     def test_route(self, api_client):
         res = api_client.get("/dashboard/help")
         assert res.status_code == 200
-        assert "📖 カードの色と見方" in res.text and 'class="bottom-nav"' in res.text
+        assert "カードの色と見方" in res.text and 'class="bottom-nav"' in res.text

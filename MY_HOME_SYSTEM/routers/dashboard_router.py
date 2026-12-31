@@ -398,7 +398,7 @@ def render_error_response(path: str, status_code: int, detail: object = None) ->
     else:
         page = dashboard_page_service.render_error_page(
             dashboard_path=dashboard_path, heading="表示できませんでした",
-            message="少し待ってから、もう一度お試しください。続くときは、システムの「🛠️ 管理者向け」でログを確認してください。",
+            message="少し待ってから、もう一度お試しください。続くときは、システムの「管理者向け」でログを確認してください。",
         )
     return HTMLResponse(page, status_code=status_code)
 
@@ -511,7 +511,7 @@ def dashboard_updates(app: str | None = None) -> HTMLResponse:
 
 @router.get(f"{_BASE_PATH}/help", include_in_schema=False)
 def dashboard_help() -> HTMLResponse:
-    """「📖 カードの色と見方」(#1230)。システム一覧の下のリンクから開く。基準は判定の定数から作る。"""
+    """「カードの色と見方」(#1230)。システム一覧の下のリンクから開く。基準は判定の定数から作る。"""
     return HTMLResponse(dashboard_page_service.render_help_page(dashboard_path=f"{_BASE_PATH}/"))
 
 
@@ -534,7 +534,7 @@ class PushEndpoint(BaseModel):
 
 @router.get(f"{_BASE_PATH}/app", include_in_schema=False)
 def dashboard_app_page() -> HTMLResponse:
-    """「📲 アプリと通知」。ホーム画面への追加と、この端末の通知のオン/オフ。"""
+    """「アプリと通知」。ホーム画面への追加と、この端末の通知のオン/オフ。"""
     return HTMLResponse(dashboard_page_service.render_app_page(dashboard_path=f"{_BASE_PATH}/"))
 
 

@@ -1,7 +1,7 @@
 # MY_HOME_SYSTEM/tests/test_dashboard_attention_summary.py
 """ホームとシステムの冒頭サマリー(「確認が必要です」)と、外部アプリの稼働表示の回帰テスト。
 
-- #1223: システム冒頭が赤のカード(NASの応答なし・メモリ不足・アプリ停止)を数えず「✅ すべて正常です」と
+- #1223: システム冒頭が赤のカード(NASの応答なし・メモリ不足・アプリ停止)を数えず「すべて正常です」と
   出していた。ホームは定期チェックが止まっていても何も出さなかった。
 - #1240: 接続できない・時間切れだけで外部アプリを「停止中」(赤)にしていた。
 - #1246: ホームのサマリーがアプリの「停止中」を数えず「すべて正常です」と出ていた。
@@ -63,23 +63,23 @@ class TestSysSummaryCountsRedCards:
     def test_all_green_is_all_normal(self):
         _, sys_alerts, html, sys_cards = _materials()
         assert sys_alerts == []
-        assert "✅ すべて正常です" in html
+        assert "すべて正常です" in html
         assert not any(c.theme == "theme-red" for c in sys_cards)
 
     def test_nas_not_responding(self):
         home, sys_alerts, html, _ = _materials(nas_ping="NG")
-        assert "⚠️ 1件、確認が必要です" in html
+        assert "1件、確認が必要です" in html
         assert [a.text for a in sys_alerts] == ["NAS: 応答なし"]
         assert 'href="/dashboard/sys/nas"' in html.split("home-summary", 1)[1].split("</div>", 1)[0]
 
     def test_memory_shortage(self):
         _, sys_alerts, html, _ = _materials(memory_percent=home_status_service.SERVER_MEMORY_ALERT_PERCENT + 5)
-        assert "⚠️ 1件、確認が必要です" in html
+        assert "1件、確認が必要です" in html
         assert [a.text for a in sys_alerts] == ["サーバー: メモリ不足"]
 
     def test_app_stopped(self):
         _, sys_alerts, html, _ = _materials(link_health={**ALL_APPS_UP, "asa_note": False})
-        assert "⚠️ 1件、確認が必要です" in html
+        assert "1件、確認が必要です" in html
         assert [a.text for a in sys_alerts] == ["アプリ: 1件停止"]
         assert sys_alerts[0].href == "/dashboard/sys/apps"
 
@@ -90,10 +90,10 @@ class TestSysSummaryCountsRedCards:
         )
         red = [c for c in sys_cards if c.theme == "theme-red"]
         assert len(sys_alerts) == len(red) == 4
-        assert f"⚠️ {len(red)}件、確認が必要です" in html
+        assert f"{len(red)}件、確認が必要です" in html
 
     def test_server_without_response_is_still_counted(self):
-        """「🖥️ サーバー」カードは応答が取れないと灰(分からない)なので、「⚡ データの更新」側で数える。"""
+        """「サーバー」カードは応答が取れないと灰(分からない)なので、「データの更新」側で数える。"""
         df = _fresh_sensor()
         rows = dashboard_page_service.build_freshness_rows(df, _nas(), None, NOW)
         cards = home_status_service.build_status_cards(NOW, df, _nas(), None, 1000)
@@ -111,8 +111,8 @@ class TestHomeShowsStoppedHealthCheck:
 
     def test_yellow_and_gray_are_still_not_counted(self):
         """黄・灰をホームのサマリーに数えない方針(過去の要望)は変えない。"""
-        cards = [home_status_service.StatusCard("a", "🟡 静か", "theme-yellow"),
-                 home_status_service.StatusCard("b", "⚪ データなし", "theme-gray")]
+        cards = [home_status_service.StatusCard("a", "静か", "theme-yellow"),
+                 home_status_service.StatusCard("b", "データなし", "theme-gray")]
         assert home_status_service.build_home_alerts(cards, dashboard_path=DASH, health=_health()) == []
 
 
@@ -136,7 +136,7 @@ class TestHomeCountsStoppedApps:
 
     def test_other_cards_still_count_only_red(self):
         """黄・灰のカードを数えない方針はそのまま。アプリの停止だけが加わる。"""
-        cards = [home_status_service.StatusCard("a", "🟡 静か", "theme-yellow")]
+        cards = [home_status_service.StatusCard("a", "静か", "theme-yellow")]
         tiles = self._tiles({**ALL_APPS_UP, "asa_note": False, "yoru_note": False})
         alerts = home_status_service.build_home_alerts(cards, dashboard_path=DASH, health=_health(), app_tiles=tiles)
         assert [a.text for a in alerts] == ["あさノート: 停止中", "よるノート: 停止中"]
@@ -163,28 +163,28 @@ class TestHomeAndSysAgree:
 class TestAppsUnreachableIsNotStopped:
     def test_tile_shows_cannot_confirm(self):
         assert home_status_service.get_app_tile_status(home_status_service.LINK_UNREACHABLE) == (
-            "⚪ 確認できません", "theme-gray")
-        assert home_status_service.get_app_tile_status(False) == ("🔴 停止中", "theme-red")
+            "確認できません", "theme-gray")
+        assert home_status_service.get_app_tile_status(False) == ("停止中", "theme-red")
 
     def test_apps_card_follows_the_same_distinction(self):
         unreachable = home_status_service.LINK_UNREACHABLE
         val, theme, sub = dashboard_page_service._apps_card_status(
             {"quest": True, "asa_note": unreachable, "yoru_note": True})
-        assert (val, theme) == ("⚪ 1件 確認できません", "theme-gray") and sub == "あさノート"
+        assert (val, theme) == ("1件 確認できません", "theme-gray") and sub == "あさノート"
         val, theme, sub = dashboard_page_service._apps_card_status(
             {"quest": True, "asa_note": unreachable, "yoru_note": unreachable})
         assert theme == "theme-gray" and "インターネットにつながっていない可能性" in sub
         val, theme, _ = dashboard_page_service._apps_card_status(
             {"quest": True, "asa_note": False, "yoru_note": unreachable})
-        assert (val, theme) == ("🔴 1件停止", "theme-red")
+        assert (val, theme) == ("1件停止", "theme-red")
 
     def test_unreachable_apps_do_not_raise_the_sys_summary(self):
         unreachable = home_status_service.LINK_UNREACHABLE
         _, sys_alerts, html, _ = _materials(link_health={**ALL_APPS_UP, "asa_note": unreachable})
-        assert sys_alerts == [] and "✅ すべて正常です" in html
+        assert sys_alerts == [] and "すべて正常です" in html
 
     def test_app_link_shows_cannot_confirm(self):
-        html = dashboard_page_service._render_external_link("https://a.example", "📝 あさノート",
+        html = dashboard_page_service._render_external_link("https://a.example", "あさノート",
                                                             home_status_service.LINK_UNREACHABLE)
         assert "確認できません" in html and "稼働中" not in html and "停止中" not in html
 

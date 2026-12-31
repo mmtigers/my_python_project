@@ -181,7 +181,7 @@ class TestWatchPageIntegration:
         # タイムラプスはカメラのページ(下部ナビの「カメラ」)の、最近の写真の下にある
         _make(tl_dir, "entrance_2026-10-16_0730-0900_summary.mp4")
         text = self._get(f"{config.DASHBOARD_BASE_PATH}/watch/live").text
-        assert text.index("🖼️ 最近の写真") < text.index('id="timelapse-section"')
+        assert text.index("最近の写真") < text.index('id="timelapse-section"')
         assert "10/16(金) 朝 07:30〜09:00" in text
 
     def test_no_files_still_opens(self, tl_dir):
