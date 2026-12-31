@@ -18,11 +18,17 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1287 で変更）** キーボードと低い画面でも使えるようにした。
+  * 開くと枠（`tabIndex={-1}` の `role="dialog"`）へ、閉じると元の要素へフォーカスを移す。「はい」等に置かないのは、Enter の押し間違いで実行させないため。Tab / Shift+Tab は枠の中だけを回る。
+  * 開いているダイアログをモジュール変数 `openDialogs` に重なり順で持ち、ESC と Tab は一番手前だけが処理する。1回の ESC で2枚閉じないよう `defaultPrevented` も見る。手前が `preventClose` の間は、後ろも閉じない。
+  * 戻り先が無い（押したボタンが送信中で無効になっていた等）ときは、後ろに残るダイアログの枠へ戻す。後ろが先に閉じたときは、手前へ戻り先を引き継ぐ。
+  * 枠は `max-h-full`（画面から余白を除いた高さ）を上限に中だけをスクロールし、見出し（×）とフッターは `sticky` で常に見せる。
+  * 読み上げ用の名前は `aria-labelledby` で見出し（`h3`）を指す。以前は `title` が文字列のときだけ `aria-label` を付けていたため、`MessageModal` に名前が無かった。
 * **（Issue #660 で変更）** ヘッダーの閉じるボタン(`X` アイコンのみ)に `aria-label="閉じる"` を付与した。以前はアクセシブルな名前が無く、支援技術からは用途不明のボタンだった。
 
 * 画面上にモーダルウィンドウ（ダイアログ）を表示し、ユーザーのアクション（ESCキー押下、背景クリック、閉じるボタンクリック）に応じて非表示（閉じる）処理を呼び出す責務を持つ。
-* 根拠: [Modalコンポーネント] (行番号: 15〜77 / 抜粋: "export const Modal: React.FC<M")
-* **（Issue #394で追加）** 応答待ち中（購入/却下等の確認APIを実行中）に背景タップ・ESC・×ボタンのいずれでも閉じられてしまうと、リクエストは継続したままモーダルだけが消え、「モーダルを残して再試行できるようにする」という`App.tsx`側の設計意図が崩れる。任意の`preventClose?: boolean`（既定`false`）propが追加され、`true`の間はこれらすべての手段を無効化する。あわせて`role="dialog"`・`aria-modal="true"`（`title`が文字列の場合は`aria-label`にも設定）を常時付与する。
+* 根拠: [Modalコンポーネント] (行番号: 37〜167 / 抜粋: "export const Modal: React.FC<M")
+* **（Issue #394で追加）** 応答待ち中（購入/却下等の確認APIを実行中）に背景タップ・ESC・×ボタンのいずれでも閉じられてしまうと、リクエストは継続したままモーダルだけが消え、「モーダルを残して再試行できるようにする」という`App.tsx`側の設計意図が崩れる。任意の`preventClose?: boolean`（既定`false`）propが追加され、`true`の間はこれらすべての手段を無効化する。あわせて`role="dialog"`・`aria-modal="true"`（名前の付け方は Issue #1287 で `aria-labelledby` に変更）を常時付与する。
 
 
 
@@ -32,7 +38,7 @@
 
 | 名称 | 種類 | 用途 | 根拠 |
 | --- | --- | --- | --- |
-| `React`, `useEffect` | ライブラリ | コンポーネント定義と副作用フックとしての利用 | 根拠: [import文] (行番号: 1〜1 / 抜粋: "import React, { useEffect } fr") |
+| `React`, `useEffect`, `useId`, `useRef` | ライブラリ | コンポーネント定義、副作用、見出しの id、枠の要素への参照 | 根拠: [import文] (行番号: 1〜1 / 抜粋: "import React, { useEffect, useId, useRef } from \"react\";") |
 （インポート自体に変更なし。Issue #394はProps・内部ロジックのみの変更）
 | `X` | アイコンコンポーネント | 閉じるボタンのアイコンとして表示 | 根拠: [import文] (行番号: 2〜2 / 抜粋: "import { X } from "lucide-reac") |
 | `cn` | ユーティリティ関数 | 動的なクラス名の結合処理として利用 | 根拠: [import文] (行番号: 3〜3 / 抜粋: "import { cn } from "@/lib/util") |
@@ -49,25 +55,25 @@
 
 ### `Modal`
 
-* **役割**: プロパティに基づきモーダルのUI（背景、ヘッダー、ボディ、フッター）を描画し、状態に応じた表示制御とイベントハンドリングを行う。**（Issue #394で修正）** `preventClose`が`true`の間は`handleClose`（`preventClose ? undefined : onClose`）を背景`div`の`onClick`・×ボタンの`onClick`双方に渡すことで両者を無効化し、×ボタン自体も`disabled`にする。ESCキーの`keydown`リスナーも`isOpen && !preventClose`のときのみ登録する。
-* 根拠: [Modalコンポーネント] (行番号: 15〜88 / 抜粋: "export const Modal: React.FC<M")
-* 根拠: `preventClose`による無効化 (行番号: 29〜36, 47〜49, 56, 72 / 抜粋: "if (isOpen && !preventClose) window.addEventListener(\"keydown\", handleEsc);", "const handleClose = preventClose ? undefined : onClose;", "onClick={handleClose}", "onClick={handleClose} disabled={preventClose}")
+* **役割**: プロパティに基づきモーダルのUI（背景、ヘッダー、ボディ、フッター）を描画し、状態に応じた表示制御とイベントハンドリングを行う。**（Issue #394で修正）** `preventClose`が`true`の間は`handleClose`（`preventClose ? undefined : onClose`）を背景`div`の`onClick`・×ボタンの`onClick`双方に渡すことで両者を無効化し、×ボタン自体も`disabled`にする。`keydown`リスナーは`isOpen`の間登録し、ESC は`!preventClose`のときだけ処理する（Tab は`preventClose`中も枠の中に留める。Issue #1287）。
+* 根拠: [Modalコンポーネント] (行番号: 37〜167 / 抜粋: "export const Modal: React.FC<M")
+* 根拠: `preventClose`による無効化 (行番号: 85〜88, 114〜116, 123, 145 / 抜粋: "if (e.key === \"Escape\" && !preventClose) {", "const handleClose = preventClose ? undefined : onClose;", "onClick={handleClose}", "onClick={handleClose} disabled={preventClose}")
 
 
 * **引数/リクエスト**: `ModalProps`型 (`isOpen`: boolean, `onClose`: () => void, `title`?: ReactNode, `children`: ReactNode, `footer`?: ReactNode, `maxWidth`?: "sm" | "md" | "lg" | "xl", **`preventClose`?: boolean（Issue #394で追加、既定`false`）**)
-* 根拠: [ModalPropsインターフェース] (行番号: 6〜18 / 抜粋: "interface ModalProps {", "preventClose?: boolean;")
+* 根拠: [ModalPropsインターフェース] (行番号: 23〜35 / 抜粋: "interface ModalProps {", "preventClose?: boolean;")
 
 
 * **戻り値/レスポンス**: `React.FC<ModalProps>` (`isOpen`がfalseの場合は`null`、trueの場合はJSX要素を返却)
-* 根拠: [戻り値] (行番号: 32〜76 / 抜粋: "if (!isOpen) return null;")
+* 根拠: [戻り値] (行番号: 105〜166 / 抜粋: "if (!isOpen) return null;")
 
 
-* **副作用**: `isOpen`が`true`かつ`preventClose`が`false`の際、グローバルな`window`オブジェクトに対して`keydown`イベントリスナー（ESCキー検知時の`onClose`呼び出し）を登録し、クリーンアップ時に解除する。
-* 根拠: [useEffectフック内のロジック] (行番号: 29〜36 / 抜粋: "if (isOpen && !preventClose) window.addEventListener(\"keydown\", handleEsc);")
+* **副作用**: `isOpen`が`true`の際、`window`に`keydown`イベントリスナー（ESC での`onClose`呼び出しと Tab の循環）を登録し、`openDialogs`の更新とフォーカスの移動も行い、クリーンアップ時に解除する。
+* 根拠: [useEffectフック内のロジック] (行番号: 85〜88 / 抜粋: "if (e.key === \"Escape\" && !preventClose) {")
 
 
 * **エラーハンドリング**: なし
-* 根拠: [Modalコンポーネント] (行番号: 15〜77 / 抜粋: "該当コードなし")
+* 根拠: [Modalコンポーネント] (行番号: 37〜167 / 抜粋: "該当コードなし")
 
 
 
@@ -93,11 +99,13 @@ flowchart TD
     CheckFooter -- No --> EndRender
 
     subgraph Event [副作用: キーボードイベント]
-        KeyStart([keydownイベント発生]) --> CheckRegistered{"isOpen かつ preventClose が false のときのみリスナー登録済み"}
-        CheckRegistered -- はい --> CheckEsc{"e.key === 'Escape' ?"}
-        CheckRegistered -- いいえ --> KeyEnd([リスナー未登録のため何も起きない])
+        KeyStart([keydownイベント発生]) --> CheckRegistered{"isOpen で、自分が一番手前か (未処理のイベントか)"}
+        CheckRegistered -- はい --> CheckEsc{"Escape かつ preventClose が false ?"}
+        CheckRegistered -- いいえ --> KeyEnd([終了])
         CheckEsc -- Yes --> FireClose["外部: onClose() 呼び出し"] --> KeyEnd
-        CheckEsc -- No --> KeyEnd
+        CheckEsc -- No --> CheckTab{"Tab ?"}
+        CheckTab -- Yes --> Loop["端なら反対の端へフォーカス"] --> KeyEnd
+        CheckTab -- No --> KeyEnd
     end
 
 ```
@@ -106,7 +114,7 @@ flowchart TD
 
 ```mermaid
 graph TD
-    Modal["Modal Component"] --> React["React (useEffect)"]
+    Modal["Modal Component"] --> React["React (useEffect, useId, useRef)"]
     Modal --> Lucide["X (lucide-react)"]
     Modal --> Utils["cn (@/lib/utils)"]
     Modal --> ButtonComp["Button (./Button)"]
@@ -132,13 +140,13 @@ graph TD
 ## 8. 保守上の注意点
 
 * `useEffect`内で`window`に対する`keydown`イベントの登録と解除を行っている。依存配列に`onClose`(と`preventClose`)が含まれているため、呼び出し元で`onClose`関数の参照が頻繁に変わる場合、イベントリスナーの再登録が繰り返される。
-* 根拠: [useEffect] (行番号: 36 / 抜粋: "}, [isOpen, preventClose, onClose]);")
+* 根拠: [useEffect] (行番号: 103 / 抜粋: "}, [isOpen, preventClose, onClose]);")
 
 
 * `isOpen`が`false`の際は早期リターンされ、DOMツリーから完全に削除される。フェードアウトなどのアニメーションを持たせたい場合は別のアプローチが必要な実装となっている。
-* 根拠: [早期リターン] (行番号: 38〜38 / 抜粋: "if (!isOpen) return null;")
-* **[修正済み] 応答待ち中に閉じられてしまう不具合（Issue #394 / F-M7）**: 以前は`onClose`を無条件に背景`div`・×ボタン双方の`onClick`とESCの`keydown`リスナーへ渡していたため、`App.tsx`の`ConfirmModal`で購入/却下の応答待ち中（`isConfirming`）でも背景タップやESCで閉じることができ、リクエストは継続したままモーダルが消えて「失敗時にモーダルを残して再試行できるようにする」（角度⑨、`App.tsx`の`executeConfirm`コメント）という設計意図が崩れていた（キャンセルボタンのみ`disabled`にしていた）。修正後は`preventClose`propが`true`の間、背景・×ボタン・ESCのいずれも無効化される。あわせてアクセシビリティのため`role="dialog"`・`aria-modal="true"`を常時付与した（フォーカストラップは未対応、F-L5参照）。
-* 根拠: (行番号: 14〜18, 27, 47〜49, 56, 63, 72)
+* 根拠: [早期リターン] (行番号: 105〜105 / 抜粋: "if (!isOpen) return null;")
+* **[修正済み] 応答待ち中に閉じられてしまう不具合（Issue #394 / F-M7）**: 以前は`onClose`を無条件に背景`div`・×ボタン双方の`onClick`とESCの`keydown`リスナーへ渡していたため、`App.tsx`の`ConfirmModal`で購入/却下の応答待ち中（`isConfirming`）でも背景タップやESCで閉じることができ、リクエストは継続したままモーダルが消えて「失敗時にモーダルを残して再試行できるようにする」（角度⑨、`App.tsx`の`executeConfirm`コメント）という設計意図が崩れていた（キャンセルボタンのみ`disabled`にしていた）。修正後は`preventClose`propが`true`の間、背景・×ボタン・ESCのいずれも無効化される。あわせてアクセシビリティのため`role="dialog"`・`aria-modal="true"`を常時付与した（フォーカスの循環は Issue #1287 で対応）。
+* 根拠: (行番号: 31〜34, 44, 85〜88, 114〜116, 123, 145)
 
 
 

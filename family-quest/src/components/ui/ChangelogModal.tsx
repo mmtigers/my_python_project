@@ -12,7 +12,7 @@ interface Props {
 const ChangelogModal: React.FC<Props> = ({ isOpen, onClose }) => {
     return (
         <Modal isOpen={isOpen} onClose={onClose} title="アップデートのれきし" maxWidth="md">
-            <div className="space-y-5 max-h-[60vh] overflow-y-auto">
+            <div className="space-y-5">
                 {CHANGELOG.map(entry => (
                     <section key={entry.version}>
                         <div className="flex items-baseline gap-2 mb-1">
