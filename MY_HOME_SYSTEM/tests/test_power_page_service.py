@@ -95,16 +95,16 @@ class TestPage:
     def test_has_back_link_period_links_and_price_note(self):
         html = _render()
         # 下部ナビに無いページなので、親の「くらし」へ戻るリンクを上部に置く
-        assert 'class="back-link" href="/dashboard/life"' in html and "くらしへ戻る" in html and "電気" in html
+        assert 'class="back-link" href="/dashboard/life"' in html and "くらしへ戻る" in html and "⚡ 電気" in html
         assert "31円/kWh" in html and "概算" in html
         assert 'href="/dashboard/power?days=60"' in html and 'href="/dashboard/power?days=90"' in html
         assert '<span class="nas-period-current">30日</span>' in html and "13か月分" in html
 
     def test_monthly_section_summary_and_comparison(self):
-        """#1235: 今月の金額と先月比は「今月のまとめ」だけに出し、月ごとの推移は去年との比較だけにする
+        """#1235: 今月の金額と先月比は「🧾 今月のまとめ」だけに出し、月ごとの推移は去年との比較だけにする
         (以前は数え方の違う今月の金額と先月比が、同じ画面に2組並んでいた)。"""
         html = _render()
-        monthly = html.split("月ごとの推移", 1)[1]
+        monthly = html.split("📈 月ごとの推移", 1)[1]
         assert "今月(昨日までの9日間)" not in html and "先月の同じ日数" not in html
         assert "2,694円" not in monthly and "2,732円" not in monthly
         assert "去年の同じ月の記録がそろっていないため、去年とは比べられません" in monthly
@@ -113,13 +113,13 @@ class TestPage:
     def test_monthly_section_compares_with_last_year_only(self):
         cmp_ = {"span_days": 9, "this": {"kwh": 86.9, "yen": 2694},
                 "last_month": {"kwh": 88.0, "yen": 2732}, "last_year": {"kwh": 80.0, "yen": 2450}}
-        monthly = _render(_report(comparison=cmp_)).split("月ごとの推移", 1)[1].split("日別の電気代", 1)[0]
+        monthly = _render(_report(comparison=cmp_)).split("📈 月ごとの推移", 1)[1].split("📅", 1)[0]
         assert "去年の同じ月と比べて: <b>+10%</b>" in monthly
         assert "昨日までの9日間どうし" in monthly and "2,450円" in monthly
         assert "2,694円" not in monthly and "先月" not in monthly
 
     def test_this_month_amount_matches_the_life_card(self):
-        """くらしの「今月の電気代」カードと同じ材料(monthly_cost)を、今月のまとめにだけ出す。"""
+        """くらしの「💰 今月の電気代」カードと同じ材料(monthly_cost)を、今月のまとめにだけ出す。"""
         html = ps.render_power_page(_report(), dashboard_path="/dashboard/", monthly_cost=3210, last_month_cost=3000)
         assert html.count("3,210円") == 1
 
@@ -133,7 +133,7 @@ class TestPage:
     def test_daily_table_marks_today_missing_and_low_coverage(self):
         html = _render()
         assert "10/10(土)・途中" in html
-        assert "記録なし" in html and "記録 50%" in html
+        assert "記録なし" in html and "⚠️ 記録 50%" in html
         assert "—" in html or "?〜24℃" in html  # 最低気温が欠けた日
         assert "さらに4日を表示" in html  # 14日中10日だけ最初から開く
 
@@ -146,7 +146,7 @@ class TestPage:
         assert "2026-10-10" in html and "伊丹" in html
 
     def test_temperature_section_without_data_has_no_developer_words(self):
-        """#1234: 家族向けの画面にコマンドを出さない(手順は「管理者向け」へ移した)。"""
+        """#1234: 家族向けの画面にコマンドを出さない(手順は「🛠️ 管理者向け」へ移した)。"""
         html = _render(_report(weather={"has_data": False, "latest_date": None, "location": "伊丹"}))
         assert "weather_monitor.py" not in html and "<code>" not in html
         assert "気温のデータはまだありません" in html and "何もしなくて大丈夫です" in html

@@ -1,7 +1,7 @@
 // 見守りページのライブ映像。ふだんはタップしたカメラだけ再生する(同時に再生するのは1台)。
 // 「全部まとめて見る」を押したときだけ全台を同時に再生し、もう一度押す(「すべて止める」)と全台止まる。
 // 状態は各タイル(.camera-tile)の data-state に持ち、表示の切り替えはCSSが行う:
-//   idle(再生前。「ライブを見る」)/ loading(接続中)/ playing(再生中)/ error(接続できません)
+//   idle(再生前。「▶ ライブを見る」)/ loading(接続中)/ playing(再生中)/ error(接続できません)
 (function () {
     // この時間内に再生が始まらなければ「接続できません」にする(サーバー側はffmpegの起動を最大5秒待つ)。
     var START_TIMEOUT_MS = 20000;
@@ -17,7 +17,7 @@
 
     function updateAllButton() {
         if (!allButton) { return; }
-        allButton.textContent = allMode ? "すべて止める" : "全部まとめて見る";
+        allButton.textContent = allMode ? "■ すべて止める" : "▶ 全部まとめて見る";
         allButton.setAttribute("aria-pressed", allMode ? "true" : "false");
     }
 
@@ -139,7 +139,7 @@
                 if (tile.dataset.state !== "loading") { return; }
                 if (tile._timer) { clearTimeout(tile._timer); tile._timer = null; }
                 tile.dataset.state = "playing";
-                // 再生が始まるまでは操作部品を出さない(「ライブを見る」の下に重なって見えるため)
+                // 再生が始まるまでは操作部品を出さない(「▶ ライブを見る」の下に重なって見えるため)
                 video.controls = true;
             });
             video.addEventListener("error", function () {
@@ -155,7 +155,7 @@
             if (document.hidden) { stopAll(); }
         });
 
-        // ホームのカメラの写真・「駐車場」カードは(?camera=<id>)でこのページを開く。
+        // ホームのカメラの写真・「🚗 駐車場」カードは(?camera=<id>)でこのページを開く。
         // 指定されたカメラを先頭に移して、そのカメラだけ再生を始める。
         var requested = null;
         try { requested = new URLSearchParams(window.location.search).get("camera"); } catch (e) {}

@@ -248,7 +248,7 @@ class TestRenderWatchPage:
                      "/dashboard/watch/security"):
             assert f'href="{href}' in html, href
         assert "/dashboard/watch/live?camera=entrance" in html  # 写真のタップでそのカメラのライブへ
-        assert "今日の動き" in html
+        assert "📊 今日の動き" in html
         assert 'id="takasago-log"' not in html and "simple-table" not in html
         # カードは見守りの4枚だけ(室温・電気代・システムは出さない)
         assert html.count('class="status-card') == 4
@@ -303,7 +303,7 @@ class TestRenderWatchLivePage:
             dashboard_path="/dashboard/", snapshot_url_prefix="/dashboard/snapshot"
         )
         assert 'id="camera-section"' in html and 'class="camera-video"' in html
-        assert "最近の写真" in html and 'id="timelapse-section"' in html
+        assert "🖼️ 最近の写真" in html and 'id="timelapse-section"' in html
         assert "camera.js" in html
         assert 'href="/dashboard/watch/live" aria-current="page"' in html
 
@@ -366,9 +366,9 @@ class TestBuildFreshnessRows:
         rows = dashboard_page_service.build_freshness_rows(
             pd.DataFrame(), None, None, _jst(2026, 1, 1)
         )
-        electric_row = next(r for r in rows if r["label"] == "電気・環境の見守り")
+        electric_row = next(r for r in rows if r["label"] == "⚡ 電気・環境の見守り")
         assert electric_row["state"] == "red"
-        server_row = next(r for r in rows if r["label"] == "サーバー本体")
+        server_row = next(r for r in rows if r["label"] == "🖥️ サーバー本体")
         assert server_row["state"] == "red"
 
     def test_no_matching_device_type_is_treated_as_missing(self):
@@ -378,7 +378,7 @@ class TestBuildFreshnessRows:
             None,
             _jst(2026, 1, 1),
         )
-        electric_row = next(r for r in rows if r["label"] == "電気・環境の見守り")
+        electric_row = next(r for r in rows if r["label"] == "⚡ 電気・環境の見守り")
         assert electric_row["state"] == "red"
 
     def test_stale_update_beyond_threshold_is_red(self):
@@ -388,10 +388,10 @@ class TestBuildFreshnessRows:
             "timestamp": [now - timedelta(hours=2)],
         })
         rows = dashboard_page_service.build_freshness_rows(df_sensor, None, {"percent": 10}, now)
-        electric_row = next(r for r in rows if r["label"] == "電気・環境の見守り")
+        electric_row = next(r for r in rows if r["label"] == "⚡ 電気・環境の見守り")
         assert electric_row["state"] == "red"
         assert "更新が止まっています" in electric_row["text"]
-        server_row = next(r for r in rows if r["label"] == "サーバー本体")
+        server_row = next(r for r in rows if r["label"] == "🖥️ サーバー本体")
         assert server_row["state"] == "ok"
 
     def test_recent_update_within_threshold_is_ok(self):
@@ -401,28 +401,28 @@ class TestBuildFreshnessRows:
             "timestamp": [now - timedelta(minutes=5)],
         })
         rows = dashboard_page_service.build_freshness_rows(df_sensor, None, {"percent": 10}, now)
-        electric_row = next(r for r in rows if r["label"] == "電気・環境の見守り")
+        electric_row = next(r for r in rows if r["label"] == "⚡ 電気・環境の見守り")
         assert electric_row["state"] == "ok"
 
     def test_nas_timestamp_is_parsed_from_series(self):
         now = _jst(2026, 1, 1, 12, 0, 0)
         nas_data = pd.Series({"timestamp": now - timedelta(minutes=1)})
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), nas_data, None, now)
-        nas_row = next(r for r in rows if r["label"] == "NAS")
+        nas_row = next(r for r in rows if r["label"] == "🗄️ NAS")
         assert nas_row["state"] == "ok"
 
     def test_unparseable_nas_timestamp_is_treated_as_missing(self):
         now = _jst(2026, 1, 1, 12, 0, 0)
         nas_data = pd.Series({"timestamp": "not-a-timestamp"})
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), nas_data, None, now)
-        nas_row = next(r for r in rows if r["label"] == "NAS")
+        nas_row = next(r for r in rows if r["label"] == "🗄️ NAS")
         assert nas_row["state"] == "red"
 
     def test_missing_timestamp_key_does_not_raise(self):
         now = _jst(2026, 1, 1, 12, 0, 0)
         nas_data = pd.Series({"other": 1})
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), nas_data, None, now)
-        nas_row = next(r for r in rows if r["label"] == "NAS")
+        nas_row = next(r for r in rows if r["label"] == "🗄️ NAS")
         assert nas_row["state"] == "red"
 
 
@@ -434,20 +434,20 @@ class TestBuildFreshnessRows:
 
         fresh = CarSummary(state="present", since=None, last_observed_at=naive - timedelta(minutes=12), trips_today=0)
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), None, {"percent": 1}, now, car=fresh)
-        row = next(r for r in rows if r["label"] == "駐車場の在否判定")
+        row = next(r for r in rows if r["label"] == "🚗 駐車場の在否判定")
         assert row["state"] == "ok" and "12分前" in row["text"]
 
         stale = CarSummary(state="present", since=None, last_observed_at=naive - timedelta(minutes=50), trips_today=0)
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), None, {"percent": 1}, now, car=stale)
-        row = next(r for r in rows if r["label"] == "駐車場の在否判定")
+        row = next(r for r in rows if r["label"] == "🚗 駐車場の在否判定")
         assert row["state"] == "red" and "止まっています" in row["text"]
         # 動体検知の参考行は残す
-        assert any(r["label"] == "駐車場カメラ(参考)" for r in rows)
+        assert any(r["label"] == "🚗 駐車場カメラ(参考)" for r in rows)
 
     def test_no_parking_occupancy_row_without_data(self):
         now = _jst(2026, 11, 27, 12, 0, 0)
         rows = dashboard_page_service.build_freshness_rows(pd.DataFrame(), None, {"percent": 1}, now)
-        assert not any(r["label"] == "駐車場の在否判定" for r in rows)
+        assert not any(r["label"] == "🚗 駐車場の在否判定" for r in rows)
 
 
 class TestRenderSysSummary:
@@ -456,14 +456,14 @@ class TestRenderSysSummary:
 
     def test_all_ok_shows_positive_message(self):
         html = dashboard_page_service.render_sys_summary(
-            [self._card("サーバー", "正常", "theme-green", "/server")], dashboard_path="/dashboard/"
+            [self._card("🖥️ サーバー", "🟢 正常", "theme-green", "/server")], dashboard_path="/dashboard/"
         )
         assert "すべて正常です" in html
 
     def test_red_cards_are_counted(self):
         html = dashboard_page_service.render_sys_summary(
-            [self._card("サーバー", "メモリ不足", "theme-red", "/server"),
-             self._card("NAS", "稼働中", "theme-green", "/nas")],
+            [self._card("🖥️ サーバー", "🔴 メモリ不足", "theme-red", "/server"),
+             self._card("🗄️ NAS", "🟢 稼働中", "theme-green", "/nas")],
             dashboard_path="/dashboard/",
         )
         assert "1件、確認が必要です" in html
@@ -474,10 +474,10 @@ class TestRenderLifePage:
     def test_renders_only_life_group_cards(self):
         cards = [
             dashboard_page_service.home_status_service.StatusCard(
-                title="電気", value="1,200円", theme="ok", group="life"
+                title="⚡ 電気", value="1,200円", theme="ok", group="life"
             ),
             dashboard_page_service.home_status_service.StatusCard(
-                title="駐車場", value="動きあり", theme="info", group="watch"
+                title="🚗 駐車場", value="動きあり", theme="info", group="watch"
             ),
         ]
         html = dashboard_page_service.render_life_page(cards, dashboard_path="/dashboard")
@@ -485,7 +485,7 @@ class TestRenderLifePage:
         assert "駐車場" not in html
 
     def test_cost_card_links_to_the_power_page_and_daily_list_is_gone(self):
-        """今月の電気代カードはタップで「電気」ページ(今月のまとめ)を開く。日別の電気代(30日)は
+        """今月の電気代カードはタップで「⚡ 電気」ページ(今月のまとめ)を開く。日別の電気代(30日)は
         優先度が低いのでくらしページからは外し、電気ページへ移した。"""
         from services import home_status_service
 
@@ -502,7 +502,7 @@ class TestRenderLifePage:
         html = dashboard_page_service.render_life_page(
             cards, dashboard_path="/dashboard/", climate_html='<div id="climate-heatmap"></div>'
         )
-        assert html.index("今月の電気代") < html.index("伊丹の室温") < html.index('id="climate-heatmap"')
+        assert html.index("今月の電気代") < html.index("🏠 伊丹の室温") < html.index('id="climate-heatmap"')
 
 
 class TestRenderDailyCostHistory:
@@ -723,7 +723,7 @@ class TestSensorDeviceFilter:
 
 
 class TestSysPageBootAndGit:
-    """システムの詳細画面の「起動履歴」(サーバー)と「Gitの状態」(管理者向け)。"""
+    """システムの詳細画面の「起動履歴」(🖥️ サーバー)と「Gitの状態」(🛠️ 管理者向け)。"""
 
     @staticmethod
     def _render(boots=None, section=None):
@@ -870,12 +870,12 @@ class TestRenderUpdatesPage:
 
     def test_failed_source_shows_a_warning(self):
         html = self._render([], self._sources(asa=False))
-        assert "あさノート: 取得できませんでした" in html
+        assert "⚠️ あさノート: 取得できませんでした" in html
         assert "表示できる更新履歴がありません" in html
 
     def test_warning_is_scoped_to_the_selected_app(self):
         html = self._render([], self._sources(asa=False), selected="quest")
-        assert 'class="release-warn"' not in html
+        assert "⚠️ あさノート" not in html
 
     def test_many_entries_are_folded_after_the_visible_limit(self):
         n = dashboard_page_service._RELEASES_VISIBLE + 5
@@ -885,7 +885,7 @@ class TestRenderUpdatesPage:
 
     def test_has_a_back_link_to_the_system_page(self):
         html = self._render([])
-        # #1236: 開いた元の「管理者向け」へ戻る
+        # #1236: 開いた元の「🛠️ 管理者向け」へ戻る
         assert 'class="back-link" href="/dashboard/sys/admin"' in html and "管理者向けへ戻る" in html
         # 下部ナビでは親の「システム」を現在地にする
         assert 'href="/dashboard/sys" aria-current="page"' in html
@@ -1035,7 +1035,7 @@ class TestWatchPageMergesOpenClose:
             "contact_state": ["close", "open"],
         })
         html = dashboard_page_service.render_watch_detail_page("takasago", df_sensor, dashboard_path="/dashboard/")
-        takasago = html.split('id="takasago-log"', 1)[1].split("ログ", 1)[1]
+        takasago = html.split('id="takasago-log"', 1)[1].split("📋 ログ", 1)[1]
         assert takasago.count("玄関ドア") == 1
         assert "開 → 閉（12秒）" in takasago
 

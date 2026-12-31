@@ -21,7 +21,7 @@ var OFFLINE_HTML = [
     "@media (prefers-color-scheme: dark) { body { background: #0e1319; color: #e6ebf2; } p { color: #9aa7b8; }",
     "  button { background: #8ab4ff; color: #0e1319; } }",
     "</style></head><body><main>",
-    "<h1>おうちのサーバーに接続できません</h1>",
+    "<h1>⚠️ おうちのサーバーに接続できません</h1>",
     "<p>サーバーの再起動中か、ネットワークが切れている可能性があります。少し待ってから、もう一度お試しください。</p>",
     '<p id="at"></p>',
     '<button type="button" onclick="location.reload()">もう一度読み込む</button>',

@@ -1,5 +1,5 @@
 # MY_HOME_SYSTEM/services/power_page_service.py
-"""電気ページ(`/dashboard/power`)のHTML組み立て。月ごとの推移・日別・気温との関係・テレビ。
+"""⚡ 電気ページ(`/dashboard/power`)のHTML組み立て。月ごとの推移・日別・気温との関係・テレビ。
 
 内容は `power_analysis_service.build_power_report` の戻り値を受け取って描くだけ(計算はしない)。
 グラフはインラインSVG(NASの容量グラフと同じ方式。JS・外部ライブラリなし)。ページの外枠とCSSは
@@ -108,7 +108,7 @@ def _monthly_section(report: dict[str, Any]) -> str:
         return '<p class="empty-note">スマートメーターの記録がまだありません</p>'
     cmp_ = report["comparison"]
     lines = []
-    # #1235: 今月の金額と先月との比較は「今月のまとめ」だけに出す(くらしのカードと同じ数字)。以前はここにも
+    # #1235: 今月の金額と先月との比較は「🧾 今月のまとめ」だけに出す(くらしのカードと同じ数字)。以前はここにも
     # 「今月(昨日までのN日間)」と先月比を数え方を変えて出しており、同じ画面に今月の金額が2組並んでいた。
     # ここでは、今月のまとめに無い「去年の同じ月との比較」だけを出す。
     if cmp_ and cmp_["this"]:
@@ -158,7 +158,7 @@ def _daily_section(report: dict[str, Any], today: date) -> str:
     def _row(r: dict[str, Any]) -> str:
         coverage = r["coverage"]
         low = coverage < analysis.MIN_COVERAGE_FOR_STATS and r["date"] != today
-        note = f'記録 {coverage * 100:.0f}%' if low and coverage > 0 else ("記録なし" if coverage == 0 else "")
+        note = f'⚠️ 記録 {coverage * 100:.0f}%' if low and coverage > 0 else ("記録なし" if coverage == 0 else "")
         return (f'<tr><td>{html.escape(_short_date(r["date"], today))}</td><td>{html.escape(_temp_text(r))}</td>'
                 f'<td>{_yen(r["yen"])}</td><td>{_kwh(r["kwh"])}</td><td>{html.escape(note)}</td></tr>')
 
@@ -177,7 +177,7 @@ def _daily_section(report: dict[str, Any], today: date) -> str:
 def _admin_note(dashboard_path: str) -> str:
     """家族向けの「準備中」の案内に添える、管理者向けの確認方法へのリンク(#1234)。"""
     href = html.escape(f"{dashboard_path.rstrip('/')}/sys/admin#power-setup")
-    return f'<p class="meta">管理者の方は<a href="{href}">「管理者向け」の確認方法</a>を見てください。</p>'
+    return f'<p class="meta">管理者の方は<a href="{href}">「🛠️ 管理者向け」の確認方法</a>を見てください。</p>'
 
 
 def _temp_section(report: dict[str, Any], dashboard_path: str = "/dashboard/") -> str:
@@ -263,9 +263,9 @@ def _this_month_section(
     daily_cost_rows: list[tuple[date, int]] | None,
     today: date,
 ) -> str:
-    """今月のまとめ: 今月の電気代(今日まで)・先月の同じ時点との比較・今月の日別の推移。
+    """🧾 今月のまとめ: 今月の電気代(今日まで)・先月の同じ時点との比較・今月の日別の推移。
 
-    くらしページ(とホームにあった頃)の「今月の電気代」カードと同じ数字(`analysis_service`の
+    くらしページ(とホームにあった頃)の「💰 今月の電気代」カードと同じ数字(`analysis_service`の
     `calculate_monthly_cost_cumulative`/`calculate_last_month_cost_same_point`)を使い、カードを
     タップした先で食い違わないようにする。日別は `calculate_daily_cost_series` のうち今月の日だけ。
     """
@@ -303,9 +303,9 @@ def render_power_page(
     last_month_cost: int | None = None,
     daily_cost_rows: list[tuple[date, int]] | None = None,
 ) -> str:
-    """電気ページ全体。`report`は`power_analysis_service.build_power_report`の戻り値。
+    """⚡ 電気ページ全体。`report`は`power_analysis_service.build_power_report`の戻り値。
 
-    くらしページの「今月の電気代」カードのタップ先。先頭に「今月のまとめ」(`_this_month_section`)を
+    くらしページの「💰 今月の電気代」カードのタップ先。先頭に「🧾 今月のまとめ」(`_this_month_section`)を
     置き、その下に月ごとの推移・日別・気温との関係・テレビの使い方を続ける。
     """
     generated = report.get("generated_at") or now
@@ -313,19 +313,19 @@ def render_power_page(
     base = f"{dashboard_path.rstrip('/')}/power"
     body = (
         f"{page._back_link(dashboard_path, 'life', 'くらし')}"
-        "<h1>電気</h1>"
-        '<div class="info-box" id="this-month"><h2>今月のまとめ</h2>'
+        "<h1>⚡ 電気</h1>"
+        '<div class="info-box" id="this-month"><h2>🧾 今月のまとめ</h2>'
         f"{_this_month_section(monthly_cost, last_month_cost, daily_cost_rows, today)}</div>"
         f'<p class="meta">スマートメーターの記録からの概算です(単価 {report["unit_price"]:g}円/kWh の固定。'
         "契約プランや燃料費調整は考慮していません)。</p>"
         f"{_period_links(base, report['days'])}"
-        '<div class="info-box"><h2>月ごとの推移(去年との比較)</h2>'
+        '<div class="info-box"><h2>📈 月ごとの推移(去年との比較)</h2>'
         f"{_monthly_section(report)}</div>"
-        f'<div class="info-box"><h2>日別の電気代({report["days"]}日)</h2>'
+        f'<div class="info-box"><h2>📅 日別の電気代({report["days"]}日)</h2>'
         f"{_daily_section(report, today)}</div>"
-        '<div class="info-box"><h2>気温との関係</h2>'
+        '<div class="info-box"><h2>🌡️ 気温との関係</h2>'
         f"{_temp_section(report, dashboard_path)}</div>"
-        '<div class="info-box"><h2>テレビの使い方</h2>'
+        '<div class="info-box"><h2>📺 テレビの使い方</h2>'
         f"{_tv_section(report, dashboard_path)}</div>"
     )
     return page._page_shell("電気 - おうちの様子", body, dashboard_path=dashboard_path, current="life")

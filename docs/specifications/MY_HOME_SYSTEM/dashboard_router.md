@@ -48,8 +48,6 @@
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
-* **(2026-12-31)** 画面の見出し・文言から絵文字を外した。以下の記述に残る絵文字は変更前の表示。ログ・通知の本文は変えていない(テスト通知の題名「🏠 テスト通知」もそのまま)。
-
 ### モジュールレベル定数（`router` / `_BASE_PATH` / `_STATUS_PATH` / `_QUEST_APP_PATH` / `_LEGACY_TAB_REDIRECTS`）
 
 * **役割**: `router`はAPIRouterインスタンス。`_BASE_PATH`は`config.DASHBOARD_BASE_PATH`。`_STATUS_PATH`はホームページの自動更新フラグメントのパス(`{_BASE_PATH}/status`)。`_QUEST_APP_PATH`はfamily-questへのパス(`home_status_service.QUEST_APP_PATH`の再参照)。`_LEGACY_TAB_REDIRECTS`はStreamlit版の`?tab=`クエリ値(`home`/`watch`/`life`/`sys`)から新しいページパスへの対応表。

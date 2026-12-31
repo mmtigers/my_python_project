@@ -3,11 +3,7 @@
        カードの色の意味は `services/home_status_service.py` の `CARD_THEME_MEANINGS` が唯一の定義(#1227)。
        文字に使う色は背景との対比 4.5:1 以上(#1226。`tests/test_dashboard_readability.py` が検証)。
        `--faint` は罫線・枠・軸線専用で、文字には使わない(対比が足りないため)。
-       ダークモードはこの変数だけを差し替える。
-       見た目の決まり(増やさない): 文字は 1.625 / 1.0625 / 0.875 / 0.75rem の4段階と太さ2種類、角丸は
-       `--radius` の1種類(グラフのマスと丸いホームボタンを除く)、影は下部ナビのホームボタンだけ、
-       面と枠で囲むのは操作するもの・グラフ・表だけ。状態は色の面ではなく小さな印(`.mark`)で示し、
-       赤い面(`--alert`)は冒頭の結論だけに使う。 */
+       ダークモードはこの変数だけを差し替える。 */
     :root {
         color-scheme: light dark;
         --bg: #f3f5f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dfe4ec;
@@ -16,7 +12,7 @@
         --ok: #17713a; --ok-bg: #e6f5ec; --ok-bd: #b9e0c7;
         --warn: #8a5600; --warn-bg: #fff3d6; --warn-bd: #efd78e;
         --hm-0: #e4e7ec; --hm-1: #f9c9c5; --hm-2: #ee7b73; --hm-3: #c0261c;
-        --bad: #b3261e; --alert: #b3261e; --on-alert: #ffffff; --bad-bg: #fdebea; --bad-bd: #f2bdb9;
+        --bad: #b3261e; --bad-bg: #fdebea; --bad-bd: #f2bdb9;
         --neutral: #5b6678; --neutral-bg: #f1f3f7; --neutral-bd: #dfe4ec;
         --bar-alt: #d9730d;
         --cl-0: #4f7fe0; --cl-1: #a9c6f5; --cl-2: #f1e6a6; --cl-3: #f0a35e; --cl-4: #d1432f;
@@ -24,7 +20,8 @@
            各側の段階は明るさが単調に変わり、20℃寄りの一番淡い色でも背景との対比 2:1 以上(配色の検証スクリプトで確認)。 */
         --ct-0: #1d438a; --ct-1: #3568c0; --ct-2: #5f90da; --ct-3: #93b5e8;
         --ct-4: #eea47a; --ct-5: #e47e47; --ct-6: #cf542b; --ct-7: #a11f18;
-        --radius: 8px;
+        --radius: 14px; --radius-sm: 10px;
+        --shadow: 0 1px 2px rgba(20,30,50,0.06), 0 2px 8px rgba(20,30,50,0.04);
         --tap: rgba(36,87,214,0.12);
     }
     /* 暗い配色。OSの設定に従う(自動)のが既定で、右上のボタンで端末ごとに「暗い/明るい」へ固定できる
@@ -39,7 +36,7 @@
             --ok: #7fd39a; --ok-bg: #112a1c; --ok-bd: #22533a;
             --warn: #f2c066; --warn-bg: #30250d; --warn-bd: #574314;
             --hm-0: #2a3340; --hm-1: #6b3532; --hm-2: #b5473f; --hm-3: #ff6b60;
-            --bad: #ff9d96; --alert: #b3261e; --on-alert: #ffffff; --bad-bg: #351614; --bad-bd: #692a26;
+            --bad: #ff9d96; --bad-bg: #351614; --bad-bd: #692a26;
             --neutral: #9aa7b8; --neutral-bg: #1c2431; --neutral-bd: #2a3545;
             --bar-alt: #f2a54a;
             --cl-0: #4c7bd8; --cl-1: #2f4f86; --cl-2: #4d4a2c; --cl-3: #a4642a; --cl-4: #e05a45;
@@ -47,6 +44,7 @@
                同じ日が同じ印象に見えるように。一番濃い色でも暗い背景との対比 3:1 以上 */
             --ct-0: #3b6fd6; --ct-1: #5d8ee6; --ct-2: #86abee; --ct-3: #b5cdf3;
             --ct-4: #f3c3a5; --ct-5: #ec9a68; --ct-6: #e2703f; --ct-7: #c9452c;
+            --shadow: 0 1px 2px rgba(0,0,0,0.4);
             --tap: rgba(138,180,255,0.16);
         }
     }
@@ -57,12 +55,13 @@
         --ok: #7fd39a; --ok-bg: #112a1c; --ok-bd: #22533a;
         --warn: #f2c066; --warn-bg: #30250d; --warn-bd: #574314;
         --hm-0: #2a3340; --hm-1: #6b3532; --hm-2: #b5473f; --hm-3: #ff6b60;
-        --bad: #ff9d96; --alert: #b3261e; --on-alert: #ffffff; --bad-bg: #351614; --bad-bd: #692a26;
+        --bad: #ff9d96; --bad-bg: #351614; --bad-bd: #692a26;
         --neutral: #9aa7b8; --neutral-bg: #1c2431; --neutral-bd: #2a3545;
         --bar-alt: #f2a54a;
         --cl-0: #4c7bd8; --cl-1: #2f4f86; --cl-2: #4d4a2c; --cl-3: #a4642a; --cl-4: #e05a45;
         --ct-0: #3b6fd6; --ct-1: #5d8ee6; --ct-2: #86abee; --ct-3: #b5cdf3;
         --ct-4: #f3c3a5; --ct-5: #ec9a68; --ct-6: #e2703f; --ct-7: #c9452c;
+        --shadow: 0 1px 2px rgba(0,0,0,0.4);
         --tap: rgba(138,180,255,0.16);
     }
     :root[data-theme="dark"] { color-scheme: dark; }
@@ -75,46 +74,47 @@
         padding: 16px 16px calc(104px + env(safe-area-inset-bottom));
         background: var(--bg);
         color: var(--text);
-        /* 端末に入っている日本語の書体を先に使う(欧文書体を先頭にすると、数字だけ別の書体になる)。 */
-        font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", Meiryo, sans-serif;
+        font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
         line-height: 1.5;
         -webkit-text-size-adjust: 100%;
     }
-    h1 { font-size: 1.625rem; font-weight: bold; line-height: 1.35; margin: 0 0 12px; }
-    /* ホーム・システムで一番大きいのは結論(`.home-summary`)なので、ページ名は小さくする。 */
-    h1.home-title { display: flex; align-items: center; min-height: 46px; margin: 0; font-size: 0.875rem; color: var(--muted); }
+    h1 { font-size: 1.4rem; font-weight: 800; letter-spacing: 0.01em; margin: 4px 0 2px; }
     h2 {
-        font-size: 1.0625rem; font-weight: bold; margin: 28px 0 10px; color: var(--text);
+        font-size: 0.95rem; font-weight: 700; margin: 24px 0 10px; color: var(--text);
     }
-    .meta { font-size: 0.75rem; color: var(--muted); margin: 0 0 14px; }
+    .meta { font-size: 0.8rem; color: var(--muted); margin: 0 0 14px; }
 
     .alerts {
-        margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius);
-        font-size: 0.875rem; line-height: 1.5;
+        margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-sm);
+        font-size: 0.85rem; line-height: 1.5;
     }
     .alerts-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); }
     .alerts-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-bd); }
     .alerts-bad { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-bd); }
-    /* ホーム・システム冒頭の結論。この画面で大胆にするのはここだけ。 */
-    .home-summary { margin: 2px 0 12px; font-size: 1.625rem; font-weight: bold; line-height: 1.35; }
-    .home-summary-bad { padding: 12px 14px 4px; border-radius: var(--radius); background: var(--alert); color: var(--on-alert); }
-    .home-summary-bad strong { display: block; }
-    .home-summary-bad ul { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.875rem; }
-    .home-summary-bad li { display: flex; align-items: center; min-height: 44px; }
-    .home-summary-bad li a {
-        display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px;
-        color: inherit; text-decoration: none; overflow-wrap: anywhere;
+    /* ホーム最上部の「いまの状態」。開いて最初に目に入る位置に、結論(正常/要確認)だけを置く。 */
+    .home-summary { font-size: 1.4rem; font-weight: bold; line-height: 1.35; margin: 10px 0 10px; }
+    /* 確認が必要なときだけ赤く塗り、ひと目で気付けるようにする。各項目は1行まるごと押せる。 */
+    .home-summary.alerts-bad { background: #b3261e; color: #ffffff; border-color: #b3261e; }
+    .home-summary ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 0.95rem; }
+    .home-summary li { display: flex; align-items: center; min-height: 44px; border-top: 1px solid rgba(255,255,255,0.35); }
+    .home-summary li a { display: flex; flex: 1; justify-content: space-between; gap: 12px; text-decoration: none; }
+    .home-summary li a::after { content: "›"; font-size: 1.3rem; }
+    /* PCでは見守りと室温を左右に並べ、システム・サービスはその下に横いっぱいで置く。 */
+    @media (min-width: 900px) {
+        .home-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+        .home-group-watch .status-grid, .home-group-climate .status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+        .home-group-climate, .home-group-watch { display: flex; flex-direction: column; }
+        .home-group-climate .status-grid, .home-group-watch .status-grid { flex: 1; }
+        .home-group-service { grid-column: 1 / -1; }
     }
-    .home-summary-bad li a::after { content: "›"; font-size: 1.0625rem; }
-    .home-summary-bad a:focus-visible { outline-color: var(--on-alert); outline-offset: -2px; }
 
     /* 表示テーマの切替(全ページ右上)。固定せずページ先頭に置き、スクロールすると一緒に流れる。 */
     body { position: relative; }
     .theme-toggle {
         position: absolute; top: 12px; right: 16px; z-index: 5;
         display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
-        border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--muted);
-        font-size: 0.75rem; cursor: pointer; -webkit-tap-highlight-color: var(--tap);
+        border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+        font-size: 0.8rem; cursor: pointer; -webkit-tap-highlight-color: var(--tap);
     }
     .theme-toggle:hover { border-color: var(--accent); }
     /* 見出し・戻るリンクがボタンの下に潜らないよう、右側を空ける */
@@ -131,34 +131,33 @@
     }
     .cam-still-img {
         display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9;
-        object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border);
+        object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border);
         background: var(--surface-2); color: var(--muted); font-size: 0.75rem;
     }
-    .cam-still-name { font-size: 0.75rem; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cam-still-name { font-size: 0.8rem; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cam-still-time { font-size: 0.75rem; color: var(--muted); }
     a.cam-still:active .cam-still-img { opacity: 0.7; }
     .alerts a { color: inherit; font-weight: bold; display: inline-flex; align-items: center; min-height: 44px; }
 
     /* 自動更新が失敗したときの見た目(取れなかったら古い表示を消さずに薄く残す)。 */
-    #status.stale .home-body { opacity: 0.55; }
-    #status.stale .home-summary::after {
-        content: "更新できていません(表示は最後に取得できた内容です)";
-        display: block; margin-top: 4px; padding-bottom: 6px; font-size: 0.75rem; font-weight: normal; color: var(--bad);
+    #status.stale { opacity: 0.55; }
+    #status.stale::after {
+        content: "⚠️ 更新できていません(表示は最後に取得できた内容です)";
+        display: block; margin-top: 8px; font-size: 0.8rem; color: var(--bad);
     }
-    #status.stale .home-summary-bad::after { color: var(--on-alert); }
     /* #1224: ホーム以外のページで、画面に戻ったときの取り直しに失敗したときの案内(app.js が見出しの下に出す)。 */
-    .page-stale { margin: 0 0 12px; font-size: 0.875rem; }
+    .page-stale { margin: 0 0 12px; font-size: 0.9rem; }
     /* #1225: エラーの案内画面の本文。 */
-    .error-message { margin: 0 0 16px; font-size: 0.875rem; line-height: 1.6; }
+    .error-message { margin: 0 0 16px; font-size: 0.95rem; line-height: 1.6; }
 
     /* 操作できる要素(リンク・ボタン)は共通で「青の面+枠+太字」に揃え、
        表示だけの要素(カード・箱)は白地+細い枠で区別する。 */
     nav.top-nav { margin: 0 0 16px; }
     nav.top-nav a, a.back-link {
         display: inline-flex; align-items: center; min-height: 44px;
-        padding: 0 16px; border-radius: var(--radius); border: 1px solid var(--accent-bd);
+        padding: 0 16px; border-radius: 999px; border: 1px solid var(--accent-bd);
         background: var(--accent-soft); color: var(--accent); font-weight: bold;
-        text-decoration: none; font-size: 0.875rem;
+        text-decoration: none; font-size: 0.9rem;
         -webkit-tap-highlight-color: var(--tap);
     }
     nav.top-nav a:hover, a.back-link:hover { border-color: var(--accent); }
@@ -174,22 +173,25 @@
     }
     a.nav-card {
         position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
-        gap: 2px; padding: 10px 28px 10px 0; min-height: 60px; border-top: 1px solid var(--border);
-        text-decoration: none; font-weight: bold; font-size: 1.0625rem; color: var(--text);
-        -webkit-tap-highlight-color: var(--tap);
+        gap: 2px; padding: 14px 32px 14px 16px; min-height: 76px; border-radius: var(--radius);
+        text-decoration: none; font-weight: bold; font-size: 1rem;
+        background: var(--surface); color: var(--text); border: 1px solid var(--border);
+        box-shadow: var(--shadow); -webkit-tap-highlight-color: var(--tap);
+        transition: border-color 0.15s, background-color 0.15s;
     }
     a.nav-card::after {
-        content: "›"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-        font-size: 1.0625rem; color: var(--accent);
+        content: "›"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+        font-size: 1.5rem; font-weight: normal; color: var(--accent);
     }
-    a.nav-card:hover { color: var(--accent); }
+    a.nav-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+    a.nav-card:active { transform: scale(0.98); }
     a.nav-card .nav-card-sub { font-size: 0.75rem; font-weight: normal; color: var(--muted); }
     /* 外部リンク(ファミクエ等)。稼働状況は色+文字(.link-state)の両方で示す。
        既定(状態不明)は警告色と被らない青系。 */
     a.external-card {
         display: flex; align-items: center; justify-content: space-between;
         gap: 8px; padding: 14px 16px; min-height: 52px; border-radius: var(--radius);
-        text-decoration: none; font-weight: bold; font-size: 0.875rem;
+        text-decoration: none; font-weight: bold; font-size: 0.95rem;
         background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-bd);
         -webkit-tap-highlight-color: var(--tap);
     }
@@ -200,12 +202,12 @@
     a.external-card.external-down .link-state { color: var(--bad); font-weight: bold; }
     .link-state { font-size: 0.75rem; font-weight: normal; margin-left: 4px; }
     /* #1229: 別のアプリが開くことを、ナビカードの「›」と違う記号と文字で示す。 */
-    .external-open { font-size: 0.75rem; font-weight: bold; white-space: nowrap; margin-left: 8px; }
+    .external-open { font-size: 0.8rem; font-weight: bold; white-space: nowrap; margin-left: 8px; }
 
     /* 見守りページの「1日の活動ヒートマップ」(行=機器、列=0〜23時の1時間マス)。
        回数が多いほど濃い赤。色だけに頼らず、各マスに title/aria-label で回数を持たせる。 */
     .heatmap { margin: 4px 0 16px; padding: 10px 12px; background: var(--surface);
-        border: 1px solid var(--border); border-radius: var(--radius); }
+        border: 1px solid var(--border); border-radius: var(--radius-sm); }
     .heatmap-row { margin-bottom: 8px; }
     .heatmap-name { font-size: 0.75rem; color: var(--muted); margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .heatmap-cells { display: grid; grid-template-columns: repeat(24, 1fr); gap: 1px; }
@@ -218,38 +220,38 @@
     .heatmap-cell.hm-2 { background: var(--hm-2); }
     .heatmap-cell.hm-3 { background: var(--hm-3); }
     .heatmap-cell.hm-future { background: transparent; border: 1px dashed var(--border); box-sizing: border-box; }
-    .heatmap-axis-ticks { position: relative; height: 1.1em; font-size: 0.75rem; color: var(--muted); }
+    .heatmap-axis-ticks { position: relative; height: 1.1em; font-size: 0.7rem; color: var(--muted); }
     .heatmap-axis-ticks span { position: absolute; transform: translateX(-50%); }
     .heatmap-hint { margin: 6px 0 0; font-size: 0.75rem; color: var(--muted); }
     /* 時間帯の詳細ログ(ヒートマップのマスをタップした先)。前後の時間へ移るリンクを添える。 */
     .hour-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
     .hour-nav a {
-        display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--radius);
+        display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--radius-sm);
         border: 1px solid var(--border); background: var(--surface); color: var(--accent);
-        font-weight: bold; font-size: 0.875rem; text-decoration: none;
+        font-weight: bold; font-size: 0.85rem; text-decoration: none;
     }
-    .heatmap-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 0.75rem; color: var(--muted); }
+    .heatmap-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 0.7rem; color: var(--muted); }
     .heatmap-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 3px; }
 
     /* くらしの温湿度ヒートマップ(行=日付、列=0〜23時。値は1時間の平均)。
        値の段階は色+凡例で示し、タップしたマスの日時と値は上の1行に出す(#1231、heatmap.js)。
        記録なしは枠線だけにして0と区別する。 */
     .climate { margin: 4px 0 16px; padding: 10px 12px; background: var(--surface);
-        border: 1px solid var(--border); border-radius: var(--radius); }
+        border: 1px solid var(--border); border-radius: var(--radius-sm); }
     .climate-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
     /* #1232: 段の見出し(見るもの・表示・場所/日付・機器)。ボタンと見分けられるよう枠を付けない。 */
-    .climate-switch-label { flex: none; width: 4.6em; font-size: 0.75rem; font-weight: bold; color: var(--muted); }
+    .climate-switch-label { flex: none; width: 4.6em; font-size: 0.8rem; font-weight: bold; color: var(--muted); }
     /* #1231: タップしたマスの日時と値。 */
-    .climate-readout { margin: 6px 0; min-height: 1.4em; font-size: 0.875rem; font-weight: bold; color: var(--text); }
+    .climate-readout { margin: 6px 0; min-height: 1.4em; font-size: 0.9rem; font-weight: bold; color: var(--text); }
     .climate-cell.is-picked { outline: 2px solid var(--text); outline-offset: 1px; }
     .climate-switch a {
-        display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--radius);
+        display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px;
         border: 1px solid var(--border); background: var(--surface); color: var(--text);
-        font-size: 0.875rem; text-decoration: none; -webkit-tap-highlight-color: var(--tap);
+        font-size: 0.85rem; text-decoration: none; -webkit-tap-highlight-color: var(--tap);
     }
     .climate-switch a[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: bold; }
     .climate-row { display: flex; align-items: center; gap: 6px; }
-    .climate-day { flex: none; width: 5.2em; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+    .climate-day { flex: none; width: 5.2em; font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
     .climate-cells { flex: 1; display: grid; grid-template-columns: repeat(24, 1fr); gap: 1px; min-width: 0; }
     .climate-cell { height: 16px; border-radius: 2px; background: var(--hm-0); cursor: pointer; }
     .climate-cell.cl-0 { background: var(--cl-0); }
@@ -273,16 +275,18 @@
 
     /* 見守りページの簡易テーブル(防犯ログ・実家センサーログ)。 */
     table.simple-table {
-        width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; margin-bottom: 16px;
-        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+        width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.85rem; margin-bottom: 16px;
+        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
         overflow: hidden;
     }
     table.simple-table th, table.simple-table td {
         text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border);
     }
     table.simple-table tr:last-child td { border-bottom: none; }
-    /* 「カードの色と見方」(#1230)。左の列は表示、右の列はいつそうなるか。 */
+    /* 「📖 カードの色と見方」(#1230)。左の列は表示、右の列はいつそうなるか。 */
     .help-table td:first-child { width: 40%; font-weight: bold; vertical-align: top; word-break: break-word; }
+    .help-color { display: flex; align-items: center; gap: 8px; }
+    .help-swatch { display: inline-block; width: 18px; height: 18px; border-radius: 4px; flex: none; }
     table.simple-table th {
         color: var(--muted); font-weight: bold; font-size: 0.75rem; background: var(--surface-2);
     }
@@ -290,15 +294,15 @@
     .dashboard-toast {
         position: fixed; left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 1000;
         max-width: 480px; margin: 0 auto;
-        padding: 14px 16px; border-radius: var(--radius); font-weight: bold; font-size: 0.875rem;
-        color: #fff;
+        padding: 14px 16px; border-radius: var(--radius); font-weight: bold; font-size: 0.95rem;
+        color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.3); transition: opacity 0.5s;
     }
     .dashboard-toast.ok { background: #1f7a3d; }
     .dashboard-toast.ng { background: #b3261e; }
     .dashboard-toast.hide { opacity: 0; }
     .empty-note {
-        color: var(--muted); font-size: 0.875rem; margin: 4px 0 16px; padding: 12px;
-        border: 1px dashed var(--border); border-radius: var(--radius);
+        color: var(--muted); font-size: 0.85rem; margin: 4px 0 16px; padding: 12px;
+        border: 1px dashed var(--border); border-radius: var(--radius-sm);
     }
 
     /* カメラのスナップショットギャラリー(`.snapshot-item`が`<a target="_blank">`)。 */
@@ -311,7 +315,7 @@
         -webkit-tap-highlight-color: var(--tap);
     }
     .snapshot-item img {
-        width: 100%; border-radius: var(--radius); display: block; background: var(--surface-2);
+        width: 100%; border-radius: var(--radius-sm); display: block; background: var(--surface-2);
         border: 1px solid var(--border);
     }
     .snapshot-caption {
@@ -324,7 +328,7 @@
         border: 1px solid var(--border); border-radius: var(--radius);
     }
     .cost-row {
-        display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 0.875rem;
+        display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 0.85rem;
     }
     /* 日付・金額は折り返さない。以前は金額欄が固定幅(4.6em)で、4桁以上(「1,234円」)になると
        「円」だけが次の行に落ちてスマホでレイアウトが崩れていた。金額欄は中身の幅に合わせて広がる。 */
@@ -338,18 +342,18 @@
     /* システムページ等の各セクションを視覚的にグループ化する箱 */
     .info-box {
         background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-        padding: 14px; margin-bottom: 16px;
+        padding: 14px; margin-bottom: 16px; box-shadow: var(--shadow);
     }
     .info-box > h2:first-child { margin-top: 0; }
 
     /* システムページの機能ごとの鮮度一覧 */
     .freshness-row {
         display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
-        padding: 10px 4px; border-bottom: 1px solid var(--border); font-size: 0.875rem;
+        padding: 10px 4px; border-bottom: 1px solid var(--border); font-size: 0.9rem;
     }
     .freshness-row:last-child { border-bottom: none; }
     .freshness-label { font-weight: bold; }
-    .freshness-value { font-size: 0.875rem; }
+    .freshness-value { font-size: 0.85rem; }
     .freshness-red { color: var(--bad); font-weight: bold; }
     .freshness-ok { color: var(--ok); }
     .freshness-info { color: var(--muted); }
@@ -369,31 +373,35 @@
     .legend-box { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
     .legend-box.bar { background: var(--accent); }
     .legend-box.bar-alt { background: var(--bar-alt); }
-    .power-lead { font-size: 1.0625rem; margin: 6px 0; }
+    .power-lead { font-size: 1.05rem; margin: 6px 0; }
     .power-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0; }
     .power-stat {
-        padding: 10px 0; border-top: 1px solid var(--border);
+        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+        padding: 10px 12px; box-shadow: var(--shadow);
     }
-    .power-stat-value { font-weight: bold; font-size: 1.0625rem; word-break: break-word; }
-    .band-days th, .band-days td { text-align: center; font-size: 0.75rem; padding: 2px; }
+    .power-stat-value { font-weight: bold; font-size: 1.1rem; word-break: break-word; }
+    .band-days th, .band-days td { text-align: center; font-size: 0.7rem; padding: 2px; }
     /* アップデートページ(全アプリの更新履歴) */
     .release-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
     .release-filter a {
-        display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--radius);
+        display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px;
         border: 1px solid var(--accent-bd); background: var(--accent-soft); color: var(--accent);
-        text-decoration: none; font-size: 0.875rem;
+        text-decoration: none; font-size: 0.9rem;
     }
     .release-filter a.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: bold; }
     .release-card {
         background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-        padding: 12px 14px; margin: 10px 0;
+        padding: 12px 14px; margin: 10px 0; box-shadow: var(--shadow);
     }
-    .release-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; font-size: 0.875rem; }
-    .release-badge { font-weight: bold; }
+    .release-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 0.85rem; }
+    .release-badge { padding: 2px 10px; border-radius: 10px; background: #2457d6; color: #fff; font-weight: bold; }
+    .release-badge-quest { background: #7b2cbf; }
+    .release-badge-asa { background: #c2570c; }
+    .release-badge-yoru { background: #34408f; }
     .release-title { font-weight: bold; margin: 6px 0 2px; word-break: break-word; }
     .release-card p, .release-card ul { margin: 4px 0; word-break: break-word; }
     .release-card ul { padding-left: 1.2em; }
-    .release-warn { color: var(--warn); font-size: 0.875rem; }
+    .release-warn { color: var(--warn); font-size: 0.9rem; }
     /* 画面下に固定するフッターナビ(全ページ共通)。現在地は面+太字+aria-currentで示し、色だけに頼らない。
        下端はiOSのホームインジケーター分(safe-area)を空ける。 */
     nav.bottom-nav {
@@ -405,35 +413,28 @@
     nav.bottom-nav li { flex: 1 1 0; min-width: 0; }
     nav.bottom-nav a {
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-        min-height: 48px; padding: 4px 2px; border-radius: var(--radius); color: var(--muted);
-        font-size: 0.75rem; text-decoration: none; white-space: nowrap;
+        min-height: 48px; padding: 4px 2px; border-radius: 14px; color: var(--muted);
+        font-size: 12px; text-decoration: none; white-space: nowrap;
         -webkit-tap-highlight-color: var(--tap);
     }
-    nav.bottom-nav a .bn-icon { display: flex; }
-    nav.bottom-nav a .bn-icon svg {
-        width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8;
-        stroke-linecap: round; stroke-linejoin: round;
-    }
+    nav.bottom-nav a .bn-icon { font-size: 1.15rem; line-height: 1; }
     nav.bottom-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: bold; }
     /* 真ん中のホームボタン。丸く大きくし、ナビの上へ少し浮かせて目立たせる(押せる範囲は他と同じく48px以上)。 */
     nav.bottom-nav li.bn-home a { margin-top: -24px; padding-top: 0; color: var(--accent); font-weight: bold; }
     nav.bottom-nav li.bn-home a .bn-icon {
         display: flex; align-items: center; justify-content: center; width: 56px; height: 56px;
-        border-radius: 50%; background: var(--accent); color: var(--on-accent);
+        border-radius: 50%; background: var(--accent); font-size: 1.6rem;
         border: 4px solid var(--surface); box-shadow: 0 4px 12px rgba(20,40,90,0.28);
     }
     nav.bottom-nav li.bn-home a[aria-current="page"] { background: transparent; }
-    nav.bottom-nav li.bn-home a .bn-icon svg { width: 30px; height: 30px; }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) nav.bottom-nav li.bn-home a .bn-icon { box-shadow: none; } }
-    :root[data-theme="dark"] nav.bottom-nav li.bn-home a .bn-icon { box-shadow: none; }
-    nav.bottom-nav li.bn-home a[aria-current="page"] .bn-icon { outline: 3px solid var(--accent-bd); }
+    nav.bottom-nav li.bn-home a[aria-current="page"] .bn-icon { box-shadow: 0 0 0 3px var(--accent-bd), 0 4px 12px rgba(20,40,90,0.28); }
     @media print { nav.bottom-nav { display: none; } }
 
     /* システムページ: 起動履歴のカードとGitの状態 */
     .status-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
     .badge {
-        display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: var(--radius);
-        font-size: 0.75rem; font-weight: bold; border: 1px solid var(--neutral-bd);
+        display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px;
+        font-size: 0.8rem; font-weight: bold; border: 1px solid var(--neutral-bd);
         background: var(--neutral-bg); color: var(--neutral);
     }
     .badge-ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bd); }
@@ -441,91 +442,93 @@
     .badge-info { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-bd); }
     .boot-list { list-style: none; margin: 0; padding: 0; }
     .boot-card {
-        padding: 10px 0; border-top: 1px solid var(--border); word-break: break-word;
+        padding: 10px 12px; margin: 0 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+        background: var(--surface-2); word-break: break-word;
     }
+    .boot-card.is-latest { border-color: var(--accent-bd); background: var(--accent-soft); }
     .boot-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; }
-    .boot-time { font-weight: bold; font-size: 0.875rem; }
-    .boot-commit { font-size: 0.875rem; }
+    .boot-time { font-weight: bold; font-size: 0.95rem; }
+    .boot-commit { font-size: 0.85rem; }
     .boot-branch { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
     .git-trio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 10px; }
-    .git-card { padding: 10px 0; border-top: 1px solid var(--border); word-break: break-word; }
+    .git-card { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); word-break: break-word; }
     .git-card-label { font-size: 0.75rem; color: var(--muted); margin: 0 0 2px; }
-    .git-card-main { font-size: 0.875rem; margin: 0; }
+    .git-card-main { font-size: 0.9rem; margin: 0; }
     .git-card-sub { font-size: 0.75rem; color: var(--muted); margin: 2px 0 0; }
     .git-status-line { margin: 4px 0; word-break: break-word; }
     .git-status-warn { color: var(--warn); }
     .git-commit-list { list-style: none; padding: 0; margin: 8px 0 0; }
     .git-commit-list li { padding: 8px 0; border-top: 1px solid var(--border); word-break: break-word; }
     .git-commit-sha { font-family: ui-monospace, Menlo, Consolas, monospace; }
-    .git-commit-badge { font-size: 0.75rem; margin-left: 6px; white-space: nowrap; display: inline-block; }
+    .git-commit-badge { font-size: 0.8rem; margin-left: 6px; white-space: nowrap; display: inline-block; }
     .nas-period a.nas-period-link {
-        display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--radius); background: var(--accent-soft); color: var(--accent);
+        display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
         border: 1px solid var(--accent-bd); text-decoration: none;
     }
     .nas-period .nas-period-current {
-        display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: bold;
+        display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: bold;
     }
     .nas-chart-line { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     details > summary {
         cursor: pointer; min-height: 44px; display: flex; align-items: center;
-        font-size: 0.875rem; color: var(--accent); font-weight: bold; -webkit-tap-highlight-color: var(--tap);
+        font-size: 0.85rem; color: var(--accent); font-weight: bold; -webkit-tap-highlight-color: var(--tap);
     }
 
     .maintenance-box {
         background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-        padding: 14px; margin-bottom: 16px;
+        padding: 14px; margin-bottom: 16px; box-shadow: var(--shadow);
     }
     .maintenance-box button {
-        min-height: 44px; border-radius: var(--radius); border: none; font-weight: bold;
-        padding: 0 18px; margin-top: 8px; cursor: pointer; font-size: 0.875rem;
+        min-height: 44px; border-radius: var(--radius-sm); border: none; font-weight: bold;
+        padding: 0 18px; margin-top: 8px; cursor: pointer; font-size: 0.9rem;
     }
     .log-list { list-style: none; padding: 0; margin: 8px 0; }
     .log-row { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
     .log-row input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
     .log-submit {
-        min-height: 44px; border-radius: var(--radius); border: none; font-weight: bold;
-        padding: 0 18px; cursor: pointer; font-size: 0.875rem;
+        min-height: 44px; border-radius: var(--radius-sm); border: none; font-weight: bold;
+        padding: 0 18px; cursor: pointer; font-size: 0.9rem;
     }
     button.danger { background: var(--bad); color: #fff; }
     button.danger:disabled { background: var(--surface-2); color: var(--muted); cursor: not-allowed; }
     button.primary { background: var(--accent); color: var(--on-accent); }
     .app-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
-    .app-actions button { min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--radius); font-size: 1.0625rem; font-weight: bold; }
+    .app-actions button { min-height: 48px; padding: 0 20px; border: 0; border-radius: 12px; font-size: 1rem; font-weight: bold; }
     .app-actions button[hidden] { display: none; }
-    .maintenance-result { font-size: 0.875rem; margin-top: 8px; white-space: pre-wrap; }
+    .maintenance-result { font-size: 0.85rem; margin-top: 8px; white-space: pre-wrap; }
 
     /* 見守りページのタイムラプス一覧。カードを開くとその場で再生できる(JS不要。動画は開くまで読み込まない)。 */
     .tl-card {
         background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-        margin: 0 0 8px; overflow: hidden;
+        margin: 0 0 8px; box-shadow: var(--shadow); overflow: hidden;
     }
     .tl-card > summary { padding: 8px 12px 8px 8px; gap: 10px; min-height: 64px; list-style: none; color: var(--text); }
     .tl-card > summary::-webkit-details-marker { display: none; }
-    .tl-card > summary::after { content: "▸"; margin-left: auto; color: var(--accent); font-size: 1.0625rem; }
+    .tl-card > summary::after { content: "▸"; margin-left: auto; color: var(--accent); font-size: 1.2rem; transition: transform 0.15s; }
     .tl-card[open] > summary::after { transform: rotate(90deg); }
     #timelapse-section { margin-bottom: 16px; }
     .tl-thumb {
-        flex: none; width: 96px; height: 54px; object-fit: cover; border-radius: var(--radius); background: var(--surface-2);
+        flex: none; width: 96px; height: 54px; object-fit: cover; border-radius: 8px; background: var(--surface-2);
         border: 1px solid var(--border);
     }
-    .tl-thumb-none { display: inline-flex; align-items: center; justify-content: center; font-size: 1.0625rem; }
+    .tl-thumb-none { display: inline-flex; align-items: center; justify-content: center; font-size: 1.4rem; }
     .tl-meta { display: flex; flex-direction: column; min-width: 0; }
-    .tl-title { font-weight: bold; font-size: 0.875rem; }
+    .tl-title { font-weight: bold; font-size: 0.95rem; }
     .tl-sub { font-size: 0.75rem; font-weight: normal; color: var(--muted); }
     .tl-body { padding: 0 8px 10px; }
-    .tl-body video { width: 100%; max-height: 70vh; background: #000; border-radius: var(--radius); display: block; }
-    .tl-body a.tl-save { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.875rem; color: var(--accent); }
+    .tl-body video { width: 100%; max-height: 70vh; background: #000; border-radius: var(--radius-sm); display: block; }
+    .tl-body a.tl-save { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.85rem; color: var(--accent); }
     .tl-more { margin: 4px 0 12px; }
     .tl-more a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; color: var(--accent); font-weight: bold; text-decoration: none; }
 
     /* 見守りページのログの日付フィルタ */
     .log-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 8px; }
     .log-filter input[type="date"], .log-filter select {
-        min-height: 44px; max-width: 100%; padding: 0 12px; border-radius: var(--radius);
-        border: 1px solid var(--border); font-size: 1.0625rem; background: var(--surface); color: var(--text);
+        min-height: 44px; max-width: 100%; padding: 0 12px; border-radius: var(--radius-sm);
+        border: 1px solid var(--border); font-size: 1rem; background: var(--surface); color: var(--text);
     }
     .log-filter button, a.log-filter-clear {
-        min-height: 44px; padding: 0 18px; border-radius: var(--radius); font-weight: bold; font-size: 0.875rem;
+        min-height: 44px; padding: 0 18px; border-radius: var(--radius-sm); font-weight: bold; font-size: 0.9rem;
         display: inline-flex; align-items: center; box-sizing: border-box; cursor: pointer;
     }
     .log-filter button { border: none; background: var(--accent); color: var(--on-accent); }
@@ -540,27 +543,27 @@
     /* 全台を同時に再生する/止めるボタン(カメラが2台以上のときだけ出る)。 */
     button.camera-all {
         display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; margin: 0 0 12px;
-        border-radius: var(--radius); border: 1px solid var(--accent-bd); background: var(--accent-soft); color: var(--accent);
-        font-size: 0.875rem; font-weight: bold; cursor: pointer; -webkit-tap-highlight-color: var(--tap);
+        border-radius: 999px; border: 1px solid var(--accent-bd); background: var(--accent-soft); color: var(--accent);
+        font-size: 0.9rem; font-weight: bold; cursor: pointer; -webkit-tap-highlight-color: var(--tap);
     }
     button.camera-all:hover { border-color: var(--accent); }
     button.camera-all[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-    .camera-name { display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 0.875rem; margin-bottom: 6px; }
+    .camera-name { display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 0.9rem; margin-bottom: 6px; }
     .camera-tile-requested .camera-name { color: var(--accent); }
-    .rec-badge { font-size: 0.75rem; font-weight: bold; padding: 2px 8px; border-radius: var(--radius); white-space: nowrap; }
+    .rec-badge { font-size: 0.75rem; font-weight: bold; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
     .rec-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-bd); }
     .rec-bad { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-bd); }
     .camera-video-box {
         position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
-        border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border);
+        border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border);
     }
     .camera-video-box video { width: 100%; height: 100%; object-fit: contain; }
     .camera-overlay {
         position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
         gap: 10px; margin: 0; border: 0; padding: 12px; text-align: center;
-        background: rgba(0,0,0,0.45); color: #fff; font-size: 0.875rem; font-weight: bold;
+        background: rgba(0,0,0,0.45); color: #fff; font-size: 0.95rem; font-weight: bold;
     }
-    button.camera-play { cursor: pointer; font-size: 1.0625rem; -webkit-tap-highlight-color: transparent; }
+    button.camera-play { cursor: pointer; font-size: 1.05rem; -webkit-tap-highlight-color: transparent; }
     button.camera-play:active { background: rgba(0,0,0,0.6); }
     .camera-tile[data-state="idle"] .camera-play,
     .camera-tile[data-state="loading"] .camera-loading,
@@ -568,10 +571,10 @@
     .camera-error { background: rgba(0,0,0,0.72); }
     .camera-error-text { margin: 0; text-align: center; padding: 0 8px; }
     /* #1239: 失敗時に、代わりに見られる最近の写真へ。 */
-    a.camera-photo-link { color: #fff; font-weight: bold; font-size: 0.875rem; display: inline-flex; align-items: center; min-height: 44px; }
+    a.camera-photo-link { color: #fff; font-weight: bold; font-size: 0.85rem; display: inline-flex; align-items: center; min-height: 44px; }
     button.camera-retry {
-        min-height: 44px; padding: 0 20px; border-radius: var(--radius); border: 1px solid #fff;
-        background: transparent; color: #fff; font-size: 0.875rem; font-weight: bold; cursor: pointer;
+        min-height: 44px; padding: 0 20px; border-radius: var(--radius-sm); border: 1px solid #fff;
+        background: transparent; color: #fff; font-size: 0.9rem; font-weight: bold; cursor: pointer;
     }
 
     /* 下部ナビに無いページ(電気・アップデート)の上部に置く、親ページへ戻るリンク。 */
@@ -586,24 +589,24 @@
     details.admin-section > summary {
         display: flex; align-items: center; min-height: 48px; padding: 0 14px; cursor: pointer; list-style: none;
         border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
-        font-weight: bold; font-size: 0.875rem; -webkit-tap-highlight-color: var(--tap);
+        font-weight: bold; font-size: 0.95rem; -webkit-tap-highlight-color: var(--tap);
     }
     details.admin-section > summary::-webkit-details-marker { display: none; }
     details.admin-section > summary::after { content: "▸"; margin-left: auto; color: var(--accent); }
     details.admin-section[open] > summary::after { content: "▾"; }
     /* 定期チェック(health_watch)の結果 */
-    .health-list, .health-history { list-style: none; margin: 0 0 10px; padding: 0; font-size: 0.875rem; }
+    .health-list, .health-history { list-style: none; margin: 0 0 10px; padding: 0; font-size: 0.9rem; }
     .health-list li { padding: 8px 0; border-bottom: 1px solid var(--border); }
-    .health-text { margin-top: 4px; font-size: 0.75rem; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
-    .health-history li { padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.875rem; }
+    .health-text { margin-top: 4px; font-size: 0.8rem; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+    .health-history li { padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
     .health-at { color: var(--muted); margin-right: 6px; }
-    .maintenance-box h3 { font-size: 0.875rem; margin: 0 0 6px; }
-    .maintenance-box p { margin: 6px 0; font-size: 0.875rem; }
+    .maintenance-box h3 { font-size: 0.95rem; margin: 0 0 6px; }
+    .maintenance-box p { margin: 6px 0; font-size: 0.9rem; }
     .maintenance-box.is-danger { border-color: var(--bad-bd); }
     /* 確認チェックは、ラベルごとタップできる44px以上の行にする(誤操作防止の確認なので押し損ねにくく)。 */
     label.confirm-row {
         display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0;
-        font-size: 0.875rem; cursor: pointer;
+        font-size: 0.9rem; cursor: pointer;
     }
     label.confirm-row input { width: 22px; height: 22px; flex: none; margin: 0; }
     @media (max-width: 519px) { .maintenance-box button { width: 100%; } }
@@ -611,5 +614,4 @@
 /* アプリらしい画面切り替え: ページ移動を短いクロスフェードにする(対応ブラウザのみ)。 */
 @media (prefers-reduced-motion: no-preference) {
     @view-transition { navigation: auto; }
-    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 150ms; }
 }

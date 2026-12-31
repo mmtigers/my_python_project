@@ -1,5 +1,5 @@
 # MY_HOME_SYSTEM/tests/test_parking_away_heatmap.py
-"""くらしページ「車」ヒートマップ(1時間のうち車が出ていた分)のテスト。
+"""くらしページ「🚗 車」ヒートマップ(1時間のうち車が出ていた分)のテスト。
 
 按分は `parking_occupancy_service.hourly_away_grid`、読み出しは
 `parking_record_service.get_hourly_away`、表示は `dashboard_page_service.render_home_climate_heatmap`(metric=car)。
@@ -95,7 +95,7 @@ class TestRenderCarHeatmap:
 
     def test_切り替えに車が出て対象の行は出ない(self):
         out = self._render({})
-        assert "車" in out and 'aria-current="true">車' in out
+        assert "🚗 車" in out and 'aria-current="true">🚗 車' in out
         assert "30日の推移" not in out  # 温度・湿度用の表示切替は出さない
 
     def test_metricの解釈(self):

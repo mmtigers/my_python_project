@@ -70,7 +70,7 @@
         note.id = "pageStale";
         note.className = "alerts alerts-bad page-stale";
         note.setAttribute("role", "status");
-        note.textContent = "更新できていません(表示は最後に取得できた内容です)";
+        note.textContent = "⚠️ 更新できていません(表示は最後に取得できた内容です)";
         var head = document.querySelector("h1");
         if (head && head.parentNode) {
             head.parentNode.insertBefore(note, head.nextSibling);
