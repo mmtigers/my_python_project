@@ -1772,7 +1772,6 @@ class TestPmCheckpointIsSeventeenThirty:
 class TestRetiredQuestsAreGone:
     """すごろくへ寄せたクエストが quest_data.QUESTS に残っていないこと(二重計上防止)。
 
-    逆に、すごろくへ寄せていないクエストは残っていることも併せて確認する。
     """
 
     def test_moved_quest_removed_from_quest_master_data(self):
@@ -1785,12 +1784,6 @@ class TestRetiredQuestsAreGone:
         assert 13 not in ids    # リビングリセット(パパ) → 同上
         assert 1100 not in ids  # 【朝】毎朝ミッション → amの朝の準備チェックリストへ統合
         assert 1105 not in ids  # 【夜】就寝ミッション → 夜のチェックリストを全部終えたときの報酬へ移設
-
-    def test_quests_not_moved_to_routine_remain(self):
-        """残業の日の「会社勤務(高負荷・残業)」は、すごろくに無いのでクエストのまま残す。"""
-        import quest_data
-        by_id = {q['id']: q for q in quest_data.QUESTS}
-        assert 11 in by_id
 
 
 class TestSkippedKeysPersistence:

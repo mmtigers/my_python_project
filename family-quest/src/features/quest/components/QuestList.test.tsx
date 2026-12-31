@@ -265,65 +265,37 @@ describe('QuestList forceSlim rows (over ACTIONABLE_CARD_LIMIT)', () => {
     });
 });
 
-// 要件確認済み(2026-09-23): 常時表示は「毎日の必須クエスト」(required!==false)だけにし、
-// 「ボーナスクエスト」(required===false)はクエストタブ内の折りたたみセクションへ分ける。
-describe('QuestList required/bonus split', () => {
+// 要件確認済み(2026-12-31): 「ボーナスクエスト」の折りたたみ欄は廃止し、1本の一覧に並べる。
+// 何度でもできるクエストは、その日のうちにやるクエストの後ろに置く。
+describe('QuestList 並び順', () => {
     afterEach(() => {
         cleanup();
     });
 
-    const requiredQuest: Quest = {
-        quest_id: 40, title: '朝ごはんを食べる', quest_type: 'daily', target_user: 'all', gold_gain: 10, required: true,
-    };
-    const bonusQuest: Quest = {
-        quest_id: 41, title: 'おうちのおてつだい', quest_type: 'infinite', target_user: 'all', gold_gain: 20, required: false,
-    };
+    const quest = (quest_id: number, title: string, quest_type: string, extra: Partial<Quest> = {}): Quest =>
+        ({ quest_id, title, quest_type, target_user: 'all', gold_gain: 10, ...extra });
 
-    it('shows the required quest by default but keeps the bonus quest collapsed', () => {
-        render(
+    it('無限クエストは、IDが大きくても報酬の上乗せがあっても通常の後ろに並び、上限を超えた分が縮小される', () => {
+        const { container } = render(
             <QuestList
-                quests={[requiredQuest, bonusQuest]}
+                quests={[
+                    quest(307, 'なぞり書き', 'infinite', { bonus_gold: 30 }),
+                    quest(303, '野菜', 'daily'),
+                    quest(302, 'トイレ', 'infinite'),
+                    quest(301, '朝ごはん', 'daily'),
+                    quest(304, 'みかいほう', 'daily', { pre_requisite_quest_id: 301 }),
+                ]}
                 completedQuests={[]}
                 pendingQuests={[]}
-                currentUser={son}
+                currentUser={daughter}
                 onQuestClick={vi.fn()}
                 completedSignal={null}
             />
         );
-        expect(screen.getByText('朝ごはんを食べる')).toBeInTheDocument();
-        expect(screen.queryByText('おうちのおてつだい')).not.toBeInTheDocument();
-        expect(screen.getByText('ボーナスクエスト (1件)')).toBeInTheDocument();
-    });
-
-    it('reveals the bonus quest after opening the collapsed section', () => {
-        render(
-            <QuestList
-                quests={[requiredQuest, bonusQuest]}
-                completedQuests={[]}
-                pendingQuests={[]}
-                currentUser={son}
-                onQuestClick={vi.fn()}
-                completedSignal={null}
-            />
-        );
-        fireEvent.click(screen.getByText('ボーナスクエスト (1件)'));
-        // 無限クエストは displayTitle に "(1回目)" のような周回数が付くため部分一致で見る。
-        expect(screen.getByText(/おうちのおてつだい/)).toBeInTheDocument();
-    });
-
-    it('treats a quest without an explicit required field as required (defensive default)', () => {
-        const legacyQuest: Quest = { quest_id: 42, title: '宿題', quest_type: 'daily', target_user: 'all', gold_gain: 5 };
-        render(
-            <QuestList
-                quests={[legacyQuest]}
-                completedQuests={[]}
-                pendingQuests={[]}
-                currentUser={son}
-                onQuestClick={vi.fn()}
-                completedSignal={null}
-            />
-        );
-        expect(screen.getByText('宿題')).toBeInTheDocument();
+        const text = container.textContent ?? '';
+        const positions = ['野菜', '朝ごはん', 'なぞり書き', 'もっと見る (1件)', 'トイレ', 'みかいほう'].map(t => text.indexOf(t));
+        expect(positions).not.toContain(-1);
+        expect(positions).toEqual([...positions].sort((a, b) => a - b));
         expect(screen.queryByText(/ボーナスクエスト/)).not.toBeInTheDocument();
     });
 });

@@ -158,6 +158,8 @@ _BACKEND_ONLY_FIELDS = {
         'day_of_week',
         # サーバー側の出現判定(_is_quest_currently_active)専用。
         'occurrence_chance', 'start_date', 'end_date', 'reset_period',
+        # 旧「必須/ボーナス」の区分(2026-12-31廃止)。古い画面のために返し続けるだけ。
+        'required',
     },
     'rewardSchema': set(),
     'questHistorySchema': {

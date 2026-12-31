@@ -255,7 +255,6 @@ class GameSystem:
                 end_time=q.end_time,
                 pre_requisite_quest_id=q.pre_requisite_quest_id,
                 reset_period=q.reset_period,
-                required=q.required,
             ))
 
     def _sync_reward_master(self, cur: Any, valid_rewards: list[Any]) -> None:
