@@ -5,7 +5,7 @@
 // 自由時間の終了(チェックポイント)だけはサーバー側で時刻ベースに強制通過させる
 // (services/routine_service.py)ため、このコンポーネントには手動で進める手段を
 // 持たせず、現在のステップの完了報告のみを行う。
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bell, Check, Clock, Coins, LucideIcon } from 'lucide-react';
 import {
     Droplet, UtensilsCrossed, Shirt, Sparkles, Star,
@@ -257,7 +257,8 @@ const NightTile: React.FC<{
 };
 
 /** 夜の、順番のない大きなタイル(PictureRoutine の夜の画面と同じ形)。昼のやり残しも同じ並びで終わらせられる。
- * 昼に終えたものも、押し間違いに気づいたときに戻せるよう、済みのタイルで残す。全部終えた後も同じ画面のまま。 */
+ * 昼に終えたものも、押し間違いに気づいたときに戻せるよう、済みのタイルで残す。全部終えた後も同じ画面のまま。
+ * やり残しは、見落とさないよう昼に終えたものより前に出す。 */
 const RoutineNight: React.FC<{
     flow: RoutineActiveFlow;
     onCompleteStep: (stepKey: string) => void;
@@ -269,10 +270,18 @@ const RoutineNight: React.FC<{
     const steps = flow.steps.filter((step) => !step.hidden);
     const daytime = steps.slice(0, steps.findIndex((step) => step.is_checkpoint))
         .filter((step) => step.status === 'remind' || step.can_undo);
+    // 並びは開いたときに決めて動かさない。押すたびに入れ替わると、二度押しの2回目が隣のタイルに当たる。
+    const [leftoverKeys] = useState(() => daytime.filter((step) => step.status === 'remind').map((step) => step.key));
+    const isLeftover = (step: RoutineStep) => leftoverKeys.includes(step.key);
+    const tiles = [
+        ...steps.filter((step) => step.is_checklist),
+        ...daytime.filter(isLeftover),
+        ...daytime.filter((step) => !isLeftover(step)),
+    ];
     const tap = useChecklistTap(isCompleting, onCompleteStep, onUndoStep);
     return (
         <div className={`grid grid-cols-2 rounded-2xl border border-purple-700 bg-purple-950/50 ${compact ? 'gap-2 p-2' : 'gap-3 p-3'}`}>
-            {[...steps.filter((step) => step.is_checklist), ...daytime].map((step) => (
+            {tiles.map((step) => (
                 <NightTile key={step.key} step={step} artOwner={artOwner} disabled={isCompleting} compact={compact} onTap={tap} />
             ))}
         </div>
@@ -331,7 +340,8 @@ const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep
     }
 
     if (road && flowKey === 'pm') {
-        return <RoutineNight flow={flow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} isCompleting={!!isCompleting} compact={!!compact} artOwner={artOwner} />;
+        // key は、縦画面で人を切り替えたときに、その人の並びで決め直すため。
+        return <RoutineNight key={artOwner} flow={flow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} isCompleting={!!isCompleting} compact={!!compact} artOwner={artOwner} />;
     }
 
     // チェックリスト項目(順不同でチェックできる、例: 朝の準備5項目・寝る準備4項目)は

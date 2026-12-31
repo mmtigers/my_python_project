@@ -24,11 +24,11 @@
 
 * 承認待ちクエストの一覧を表示し、ユーザーが各クエストの承認・却下、または複数件をまとめて承認するためのUIコンポーネントを提供するファイル。データ（`pendingQuests`, `users`）と承認・却下・一括承認の実行関数（`onApprove`/`onReject`/`onApproveAll`）はすべて親コンポーネントからPropsとして渡され、本ファイル内でAPI通信やReact Queryの利用は一切行わない。
 * 根拠: `Props`型定義およびコンポーネント定義 (行番号: 8〜19, 59 / 抜粋: "type Props = {\n    pendingQuests: QuestHistory[];\n    users: User[];\n    onApprove: (history: QuestHistory) => void;\n    onReject: (history: QuestHistory) => void;\n    onApproveAll: () => void;\n    // #391(F-L8): 承認APIが送信中の履歴id(App側の approvingHistoryIdsRef の写し)。\n    // 該当行の承認/却下ボタンをローディング表示にし、スワイプも無効化する。\n    busyHistoryIds?: ID[];\n    // 一括承認の実行中。「すべて承認」ボタンをローディング表示にする。\n    isApprovingAll?: boolean;\n};", "const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReject, onApproveAll, busyHistoryIds = [], isApprovingAll = false }) => {")
-* 承認待ちが多いときのために全体を折りたたみ可能にする`collapsed`ステート（既定は展開状態）を持ち、`pendingQuests`が複数件あるときは`onApproveAll`を呼ぶ一括承認ボタンを表示する。各行は`SwipeableRow`でラップされ、右スワイプ=承認、左スワイプ=却下のジェスチャーに対応する一方、スワイプに気づかない人のために既存の個別ボタンも廃止せず併存させている。
-* 根拠: `collapsed`ステートと一括承認ボタン (行番号: 60〜61, 87〜89 / 抜粋: "// 承認待ちが多いときに折りたためるように(デフォルトは開いた状態)\n    const [collapsed, setCollapsed] = useState(false);", "{pendingQuests.length > 1 && (\n                        <div className=\"flex justify-end mb-2\">\n                            <Button variant=\"success\" size=\"sm\" onClick={onApproveAll} isLoading={isApprovingAll}>")
+* 承認待ちが多いときのために全体を折りたたみ可能にする`collapsed`ステート（既定は閉じた状態。自分の「いまやること」が画面の外に出ないようにするため。件数の見出しは残る）を持ち、承認待ちが0件になると閉じた状態へ戻す。`pendingQuests`が複数件あるときは`onApproveAll`を呼ぶ一括承認ボタンを表示する。各行は`SwipeableRow`でラップされ、右スワイプ=承認、左スワイプ=却下のジェスチャーに対応する一方、スワイプに気づかない人のために既存の個別ボタンも廃止せず併存させている。
+* 根拠: `collapsed`ステートと一括承認ボタン (行番号: 62, 90〜92 / 抜粋: "const [collapsed, setCollapsed] = useState(true);", "{pendingQuests.length > 1 && (\n                        <div className=\"flex justify-end mb-2\">\n                            <Button variant=\"success\" size=\"sm\" onClick={onApproveAll} isLoading={isApprovingAll}>")
 * 根拠: `SwipeableRow`とスワイプ操作のコメント (参照: ApprovalList / 抜粋: "const ApprovalList: React.FC<Props>")
 * コード中に「`{/* --- クエスト承認リスト (既存) --- */}`」というコメントが残っており、かつてクエスト一覧と並んで別の承認待ちリスト（アイテム使用承認リストと見られる。`pendingItems`/`currentUser`/`Modal`/`consumeMutation`等を伴う設計）が本コンポーネント内に存在していたことを示唆する。しかし現在のPropsやimportにその痕跡は無く、クエスト承認機能のみが本ファイルの現行スコープである（詳細は「8. 保守上の注意点」参照）。
-* 根拠: (行番号: 98 / 抜粋: "{/* --- クエスト承認リスト (既存) --- */}")
+* 根拠: (行番号: 101 / 抜粋: "{/* --- クエスト承認リスト (既存) --- */}")
 
 ## 3. 外部依存関係
 
@@ -80,18 +80,18 @@
 ### `getUserName`
 
 * **役割**: `userId`を元に`users`配列からユーザー名を検索して返す関数。ユーザーが見つからない場合は`userId`をそのまま返す。
-* 根拠: (行番号: 63〜65 / 抜粋: "const getUserName = (userId: string) => {\n        return users.find(u => u.user_id === userId)?.name || userId;\n    };")
+* 根拠: (行番号: 66〜68 / 抜粋: "const getUserName = (userId: string) => {\n        return users.find(u => u.user_id === userId)?.name || userId;\n    };")
 
 * **引数/リクエスト**: `userId: string`
 * **戻り値/レスポンス**: `string` (ユーザー名、または userId)
 * **副作用**: なし
 * **エラーハンドリング**: ユーザーが見つからない場合にオプショナルチェーンと論理和を用いてフォールバック（`userId`を返す）処理を行う。
-* 根拠: (行番号: 64 / 抜粋: "return users.find(u => u.user_id === userId)?.name || userId;")
+* 根拠: (行番号: 67 / 抜粋: "return users.find(u => u.user_id === userId)?.name || userId;")
 
 ### `ApprovalList`
 
 * **（2026-09-06 品質監査で修正）** 報酬表示を `{quest.gold_earned ?? 0}G` にした。`gold_earned` は `gameDataSchema.ts` で nullable のため、`null` の行では「報酬: G」と描画されていた。
-* 根拠: (行番号: 118 / 抜粋: "担当: {getUserName(quest.user_id)} / 報酬: {quest.gold_earned ?? 0}G")
+* 根拠: (行番号: 121 / 抜粋: "担当: {getUserName(quest.user_id)} / 報酬: {quest.gold_earned ?? 0}G")
 
 * **役割**: 承認待ちクエストの一覧を表示し、各クエストについて親から渡されたハンドラ（`onApprove`/`onReject`）を、複数件あれば一括承認ハンドラ（`onApproveAll`）を、ボタン押下またはスワイプ操作から呼び出すReactコンポーネント。`pendingQuests`が空の場合は何も描画しない。`collapsed`が真の間は見出し行のみを表示し、詳細リストを畳む。
 * 根拠: (行番号: 57〜133 / 抜粋: "const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReject, onApproveAll, busyHistoryIds = [], isApprovingAll = false }) => {")
@@ -102,13 +102,15 @@
 * 根拠: (行番号: 7〜18, 57)
 
 * **戻り値/レスポンス**: JSX.Element（`pendingQuests`が1件以上ある場合）または `null`（0件の場合）
-* 根拠: (行番号: 67 / 抜粋: "if (pendingQuests.length === 0) return null;")
+* 根拠: (行番号: 70 / 抜粋: "if (pendingQuests.length === 0) return null;")
 
 * **副作用**:
   * クエスト行のボタン押下、またはスワイプ（`SwipeableRow`）で、親から渡された`onApprove`/`onReject`をそのまま呼び出す（本コンポーネント自体はAPI通信を一切行わない）。
   * 根拠: (行番号: 94〜95, 110, 113 / 抜粋: "onSwipeApprove={() => onApprove(quest)}\n                                onSwipeReject={() => onReject(quest)}", "<Button variant=\"danger\" size=\"sm\" className=\"min-h-[44px] min-w-[44px]\" onClick={() => onReject(quest)}>")
   * `pendingQuests`が複数件（`pendingQuests.length > 1`）のとき表示される一括承認ボタン押下で、親から渡された`onApproveAll`をそのまま呼び出す(一括承認の実行中は`isApprovingAll`でボタンをローディング表示にする)。
-  * 根拠: (行番号: 87〜89 / 抜粋: "{pendingQuests.length > 1 && (\n                        <div className=\"flex justify-end mb-2\">\n                            <Button variant=\"success\" size=\"sm\" onClick={onApproveAll} isLoading={isApprovingAll}>")
+  * 根拠: (行番号: 90〜92 / 抜粋: "{pendingQuests.length > 1 && (\n                        <div className=\"flex justify-end mb-2\">\n                            <Button variant=\"success\" size=\"sm\" onClick={onApproveAll} isLoading={isApprovingAll}>")
+  * `pendingQuests`が0件になったとき、開いていれば`collapsed`を真に戻す（次の承認待ちが開いた状態で出ないように）。
+  * 根拠: (行番号: 64 / 抜粋: "if (pendingQuests.length === 0 && !collapsed) setCollapsed(true);")
   * `collapsed`ボタン押下で折りたたみ状態をトグルする。
   * 根拠: (行番号: 66〜69 / 抜粋: "<button\n                onClick={() => setCollapsed(c => !c)}")
 
@@ -189,7 +191,7 @@ graph TD
 | --- | --- | --- | --- |
 | 高 | 本コンポーネントを呼び出す親コンポーネント (`App.tsx`, `FamilyDashboard.tsx`) | `pendingQuests`, `users`がどこで取得・ポーリングされてPropsとして渡されるか、`onApprove`/`onReject`/`onApproveAll`の実装（承認・却下記録名義、一括承認時のメダル演出等）を把握するため。 | 根拠: [Props型定義] (行番号: 7〜13 / 抜粋: "type Props = {") |
 | 中 | `@/types.ts` | `QuestHistory`, `User` の全体スキーマを把握し、他に必要な情報がコンポーネント内で活用できるか確認するため。 | 根拠: [インポート] (行番号: 5 / 抜粋: "import { ID, QuestHistory, User } from '@/types';") |
-| 低 | `family-quest/src/features/shop/components/InventoryList.tsx` | 「8. 保守上の注意点」で触れる、かつて本コンポーネントに存在したと見られるアイテム使用承認UIが、廃止後の現行の即時使用フローでどのように実装されているかを確認するため。 | 根拠: [コメント] (行番号: 98 / 抜粋: "{/* --- クエスト承認リスト (既存) --- */}") |
+| 低 | `family-quest/src/features/shop/components/InventoryList.tsx` | 「8. 保守上の注意点」で触れる、かつて本コンポーネントに存在したと見られるアイテム使用承認UIが、廃止後の現行の即時使用フローでどのように実装されているかを確認するため。 | 根拠: [コメント] (行番号: 101 / 抜粋: "{/* --- クエスト承認リスト (既存) --- */}") |
 
 ## 8. 保守上の注意点
 
@@ -197,7 +199,7 @@ graph TD
 * 根拠: (行番号: 24〜25 / 抜粋: "// スワイプで承認/却下できる行ラッパー。右スワイプ=承認、左スワイプ=却下。\n// ボタンは廃止せず併存させ、スワイプに気づかない人でも従来通り操作できるようにする。")
 * `pendingQuests`のデータ取得・ポーリングは本コンポーネントの外側（親コンポーネント、`useGameData`）の責務であり、本ファイル単体からは取得間隔や更新タイミングは判断できない。
 * コード中の`{/* --- クエスト承認リスト (既存) --- */}`というコメント（対比すべき別リストへの言及を伴わない、孤立した状態のコメント）は、かつて本コンポーネントにクエスト以外の承認待ちリスト（アイテム使用承認。旧`pendingItems`/`Modal`/`consumeMutation`等を伴う設計だったと見られる）が併存していた名残と考えられる。2026-08-29のコミット`9d5edec`（アイテム使用時の親承認フロー廃止、`family-quest/CLAUDE.md`の改訂メモに記載）以降、本ファイルはクエスト承認のみを扱うスコープに縮小されており、Props(`Props`型)にもアイテム関連のフィールド（`pendingItems`/`currentUser`等）は一切存在しない。新規に承認対象を追加する際は、このコメントを削除するか実態に合わせて更新することが望ましい。
-* 根拠: (行番号: 7〜13, 98 / 抜粋: "type Props = {\n    pendingQuests: QuestHistory[];\n    users: User[];\n    onApprove: (history: QuestHistory) => void;\n    onReject: (history: QuestHistory) => void;\n    onApproveAll: () => void;\n};", "{/* --- クエスト承認リスト (既存) --- */}")
+* 根拠: (行番号: 7〜13, 101 / 抜粋: "type Props = {\n    pendingQuests: QuestHistory[];\n    users: User[];\n    onApprove: (history: QuestHistory) => void;\n    onReject: (history: QuestHistory) => void;\n    onApproveAll: () => void;\n};", "{/* --- クエスト承認リスト (既存) --- */}")
 
 ## 9. 不明事項一覧
 
