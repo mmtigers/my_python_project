@@ -247,22 +247,39 @@ const QuestItem: React.FC<{
     if (isDone) nodeClass = theme.nodeDone;
     else if (isActionable) nodeClass = `${theme.node} ${!panelMode ? 'animate-pulse' : ''}`;
 
+    // Enter・Space での操作。押しっぱなしの連続入力(repeat)は無視する。取り消した直後に
+    // 同じ要素が「完了」に変わるため、続けて完了の確認まで開いてしまうのを防ぐ。
+    const activateByKey = (action: () => void) => (e: React.KeyboardEvent) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        if (!e.repeat) action();
+    };
+
+    // #1284: 押せる状態(取り消し・完了)のどちらも、キーボードと読み上げから使えるようにする。
+    // 未開放・完了済みで取り消せない行は、押せないので何も付けない。
+    const isDisabled = isEffectivelyLocked || isProcessing || (!canCancel && isCooldown);
+    const buttonProps = {
+        role: 'button' as const,
+        tabIndex: isDisabled ? -1 : 0,
+        'aria-disabled': isDisabled || undefined,
+    };
     const interactiveProps = canCancel
         ? {
-              // #660: 取消は長押し専用のため、キーボードからも到達できるよう
-              // role/tabIndex/Enter・Spaceでの取消操作を明示的に用意する。
-              role: 'button' as const,
-              tabIndex: isEffectivelyLocked || isProcessing ? -1 : 0,
+              // #660: 取消は長押し専用のため、Enter・Space での取消操作を明示的に用意する。
+              ...buttonProps,
               'aria-label': `${quest.title} の完了を取り消す`,
-              onKeyDown: (e: React.KeyboardEvent) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      runCancel();
-                  }
-              },
+              onKeyDown: activateByKey(runCancel),
               ...longPressHandlers,
           }
-        : {};
+        : isActionable || forceSlim
+          ? {
+                // 名前は中の文字(題名・報酬・説明)がそのまま読まれるので、aria-label は付けない。
+                // キー操作に長押しの余韻の click は来ないため、handleTapComplete の抑止は通さない。
+                ...buttonProps,
+                onClick: handleTapComplete,
+                onKeyDown: activateByKey(runComplete),
+            }
+          : {};
 
     return (
         <div className="flex gap-3">
@@ -334,7 +351,6 @@ const QuestItem: React.FC<{
                         )}
 
                         <div
-                            onClick={canCancel ? undefined : handleTapComplete}
                             {...interactiveProps}
                             className={`relative z-10 ${!isEffectivelyLocked ? 'cursor-pointer active:scale-[0.98] select-none' : 'opacity-60 cursor-not-allowed'}`}
                         >
@@ -383,7 +399,6 @@ const QuestItem: React.FC<{
                     // しまうため)、タップで完了確認を開けるようにする(カード表示側の
                     // handleTapComplete と同じ経路)。
                     <div
-                        onClick={forceSlim ? handleTapComplete : undefined}
                         {...interactiveProps}
                         className={`flex flex-col gap-0.5 h-full ${(canCancel || forceSlim) ? 'cursor-pointer select-none' : ''}`}
                     >
