@@ -276,7 +276,9 @@ class TestDiscordErrorHandlerContentLimit:
         with patch("core.discord.requests.post") as mock_post:
             handler.emit(record)
             deadline = time.monotonic() + 3
-            while mock_post.call_count == 0 and time.monotonic() < deadline:
+            # 送信は別スレッド。Mock は call_count を増やした後に call_args を入れるので、
+            # call_count で待つと、その間に読んで None になることがある。
+            while mock_post.call_args is None and time.monotonic() < deadline:
                 time.sleep(0.02)
             assert mock_post.call_count == 1
             return mock_post.call_args.kwargs["json"]["content"]
