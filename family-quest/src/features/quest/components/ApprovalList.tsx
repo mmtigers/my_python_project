@@ -76,7 +76,7 @@ const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReje
             >
                 <span className="flex items-center gap-2">
                     <span className="animate-pulse">🔔</span> 承認待ちのアクション
-                    <span className="bg-yellow-500 text-white text-xs px-2 py-0.5 rounded-full">{totalCount}</span>
+                    <span className="bg-pending text-pending-ink text-xs px-2 py-0.5 rounded-full">{totalCount}</span>
                 </span>
                 {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
             </button>
@@ -91,7 +91,7 @@ const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReje
                         </div>
                     )}
 
-                    <p className="text-[11px] text-yellow-700/70 mb-2">→ スワイプで承認 / ← スワイプで却下</p>
+                    <p className="text-xs text-yellow-800 mb-2">→ スワイプで承認 / ← スワイプで却下</p>
 
                     <div className="space-y-3">
                         {/* --- クエスト承認リスト (既存) --- */}

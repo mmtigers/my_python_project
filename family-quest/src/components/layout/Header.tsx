@@ -111,18 +111,18 @@ const Header: React.FC<HeaderProps> = ({
                         onClick={onBackToMain}
                         aria-pressed={viewMode === 'user'}
                         aria-label="ホーム"
-                        className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${viewMode === 'user' ? 'scale-110 -translate-y-1 z-10' : 'scale-95 opacity-60 hover:opacity-100 hover:scale-100'
+                        className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${viewMode === 'user' ? 'scale-110 -translate-y-1 z-10' : 'scale-95 hover:scale-100'
                             }`}
                     >
                         <div className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center relative transition-colors ${viewMode === 'user'
                             ? 'border-yellow-400 ring-4 ring-yellow-500/30 bg-gray-800 text-yellow-400'
-                            : 'border-gray-600 bg-gray-900 text-gray-400'
+                            : 'border-gray-600 bg-gray-900 text-gray-400 opacity-70'
                             }`}>
                             <Home size={32} />
                         </div>
                         <div className={`mt-2 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap ${viewMode === 'user'
-                            ? 'bg-yellow-600 text-white border border-yellow-300 transform scale-110'
-                            : 'bg-gray-800 text-gray-400 border border-gray-600'
+                            ? 'bg-yellow-600 text-yellow-950 border border-yellow-300 transform scale-110'
+                            : 'bg-gray-800 text-gray-300 border border-gray-600'
                             }`}>
                             ホーム
                         </div>
@@ -141,7 +141,7 @@ const Header: React.FC<HeaderProps> = ({
                             onClick={() => onUserSwitch(idx)}
                             aria-pressed={isActive}
                             aria-label={user.name}
-                            className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${isActive ? 'scale-110 -translate-y-1 z-10' : 'scale-95 opacity-60 hover:opacity-100 hover:scale-100'
+                            className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${isActive ? 'scale-110 -translate-y-1 z-10' : 'scale-95 hover:scale-100'
                                 }`}
                         >
                             {/* Avatar Circle */}
@@ -149,7 +149,7 @@ const Header: React.FC<HeaderProps> = ({
                 w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg overflow-hidden relative transition-colors
                 ${isActive
                                     ? 'border-yellow-400 ring-4 ring-yellow-500/30 bg-gray-800'
-                                    : 'border-gray-600 bg-gray-900'}
+                                    : 'border-gray-600 bg-gray-900 opacity-60'}
               `}>
                                 {isSameOriginAvatarPath(user.avatar) ? (
                                     <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
@@ -164,8 +164,8 @@ const Header: React.FC<HeaderProps> = ({
                             <div className={`
                 mt-2 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap
                 ${isActive
-                                    ? 'bg-yellow-600 text-white border border-yellow-300 transform scale-110'
-                                    : 'bg-gray-800 text-gray-400 border border-gray-600'}
+                                    ? 'bg-yellow-600 text-yellow-950 border border-yellow-300 transform scale-110'
+                                    : 'bg-gray-800 text-gray-300 border border-gray-600'}
               `}>
                                 {user.name}
                             </div>
@@ -188,14 +188,14 @@ const Header: React.FC<HeaderProps> = ({
                         onClick={onLogSwitch}
                         aria-pressed={viewMode === 'familyLog'}
                         aria-label="記録"
-                        className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${viewMode === 'familyLog' ? 'scale-110 -translate-y-1 z-10' : 'scale-95 opacity-60 hover:opacity-100 hover:scale-100'
+                        className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${viewMode === 'familyLog' ? 'scale-110 -translate-y-1 z-10' : 'scale-95 hover:scale-100'
                             }`}
                     >
                         <div className={`
                 w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center relative transition-colors
                 ${viewMode === 'familyLog'
                                 ? 'border-purple-400 ring-4 ring-purple-500/30 bg-gray-800 text-purple-400'
-                                : 'border-gray-600 bg-gray-900 text-gray-400'}
+                                : 'border-gray-600 bg-gray-900 text-gray-400 opacity-70'}
               `}>
                             <Scroll size={32} />
                         </div>
@@ -203,7 +203,7 @@ const Header: React.FC<HeaderProps> = ({
                 mt-2 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-md transition-colors whitespace-nowrap
                 ${viewMode === 'familyLog'
                                 ? 'bg-purple-600 text-white border border-purple-300 transform scale-110'
-                                : 'bg-gray-800 text-gray-400 border border-gray-600'}
+                                : 'bg-gray-800 text-gray-300 border border-gray-600'}
               `}>
                             記録
                         </div>

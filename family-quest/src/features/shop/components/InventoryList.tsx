@@ -232,10 +232,10 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
                 {announcementBanner}
                 {tvBlockBanner}
                 {dailyBudgetBanner}
-                <div className="text-center p-8 bg-white/50 rounded-xl border-2 border-dashed border-slate-300">
-                    <div className="text-6xl mb-4 opacity-50">🎒</div>
-                    <h3 className="text-lg font-bold text-slate-600 mb-2">まだなにも持っていません</h3>
-                    <p className="text-sm text-slate-500">
+                <div className="text-center p-8 rounded-xl border-2 border-dashed border-gray-700">
+                    <div className="text-6xl mb-4">🎒</div>
+                    <h3 className="text-lg font-bold text-page-ink mb-2">まだなにも持っていません</h3>
+                    <p className="text-sm text-gray-300">
                         「ごほうび」タブで、ためたゴールドを使って<br />
                         アイテムをゲットしよう！
                     </p>
@@ -389,7 +389,7 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
             >
                 <p className="text-center">「{itemToUse?.title}」を使いますか？</p>
                 {itemToUse?.is_youtube_reward && tvBlock?.next_block_starts_at && (
-                    <p className="text-center text-xs text-slate-500 mt-2">
+                    <p className="text-center text-xs text-dialog-sub mt-2">
                         {tvBlock.next_block_starts_at}からテレビがおやすみになるよ
                     </p>
                 )}

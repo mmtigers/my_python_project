@@ -15,6 +15,7 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1286 で変更）** 文字と背景の比が 4.5:1 に満たない組を直した。日付の文字を明るくした。
 * 更新履歴（バージョン・日付・変更点）を新しい順に一覧表示するモーダル。タイトルは「アップデートのれきし」。
 * Props は `isOpen` / `onClose` のみ。内容は `CHANGELOG` を全件描画する（長いときは `Modal` の枠がスクロールする。Issue #1287 で独自の高さ指定をやめた）。
 * 履歴データの正は `src/lib/changelog.json`（`src/lib/changelog.ts` が型付きで公開する `CHANGELOG` を import する）。#933 でデータが `changelog.ts` から `changelog.json` へ移ったことに伴い、コメントのみ更新された（コンポーネントの挙動に変更はない）。根拠: [import] (行番号: 3 / 抜粋: "import { CHANGELOG } from '@/lib/changelog';")、[コメント] (行番号: 11)

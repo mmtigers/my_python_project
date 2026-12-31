@@ -47,7 +47,7 @@ const SettingsModal: React.FC<Props> = ({ isOpen, onClose, users }) => {
                 {/* 非識字モード対象ユーザー */}
                 <section>
                     <h4 className="text-sm font-bold text-slate-300 mb-1">アイコン主体表示（文字が読めない子ども向け）</h4>
-                    <p className="text-xs text-slate-500 mb-2">選んだ人のクエスト一覧は、説明文を隠してアイコンを大きく表示します。</p>
+                    <p className="text-xs text-dialog-sub mb-2">選んだ人のクエスト一覧は、説明文を隠してアイコンを大きく表示します。</p>
                     <div className="space-y-2">
                         {users.map(user => {
                             const checked = iconFirstUserIds.includes(user.user_id);

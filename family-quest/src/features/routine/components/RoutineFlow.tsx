@@ -64,7 +64,7 @@ const THEME = {
         nodeDone: 'bg-purple-900/40 border-purple-500 text-purple-300',
         seg: 'bg-purple-500',
         spotlight: 'bg-gradient-to-br from-purple-900/50 to-purple-900/10 border-purple-500/60',
-        btn: 'bg-gradient-to-r from-purple-300 to-purple-500 text-white shadow-purple-500/40',
+        btn: 'bg-gradient-to-r from-now-pm to-now-pm-end text-now-pm-ink shadow-purple-500/40',
         banner: 'bg-purple-900/30 border-purple-500/50',
     },
 } as const;

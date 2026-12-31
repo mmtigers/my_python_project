@@ -15,6 +15,7 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1286 で変更）** 文字と背景の比が 4.5:1 に満たない組を直した。「見る」の地を濃くした。
 * 新しいアップデートがあるときだけ画面上部に出す案内帯（`UpdateNoticeBanner`）。版数を表示し、「見る」ボタンと閉じる（×）ボタンを呼び出し側へ通知する。
 * 根拠: `const UpdateNoticeBanner: React.FC<Props> = ({ entry, onOpen, onDismiss }) => (` (行番号: 15 / 抜粋: "const UpdateNoticeBanner: React.FC<Props> = ({ entry, onOpen, onDismiss }) => (")
 
