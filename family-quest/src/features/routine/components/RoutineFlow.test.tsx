@@ -98,7 +98,7 @@ describe('RoutineFlow', () => {
 
     it('shows the live departure-bonus preview alongside the checklist', () => {
         render(<RoutineFlow flowKey="am" flow={amFlow} onCompleteStep={vi.fn()} />);
-        expect(screen.getByText('ボーナス 50 / 150')).toBeInTheDocument();
+        expect(screen.getByText('出発ボーナス 50 / 150')).toBeInTheDocument();
     });
 
     it('shows the gentle "まだだよ" reminder for a forced-skipped step instead of a penalty', () => {
@@ -181,7 +181,7 @@ describe('RoutineFlow (pm evening checklist)', () => {
 
     it('does not show a departure-bonus chip for a checklist positioned after the checkpoint', () => {
         render(<RoutineFlow flowKey="pm" flow={pmFlow} onCompleteStep={vi.fn()} />);
-        expect(screen.queryByText(/ボーナス/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/出発ボーナス/)).not.toBeInTheDocument();
     });
 });
 
@@ -190,7 +190,7 @@ describe('RoutineFreeTimeBanner', () => {
 
     it('shows the checkpoint time as the next transition', () => {
         render(<RoutineFreeTimeBanner flowKey="am" flow={{ ...amFlow, in_free_time: true }} />);
-        expect(screen.getByText('07:50 になったら つぎへ すすむよ')).toBeInTheDocument();
+        expect(screen.getByText('07:50 になったら次へ進むよ')).toBeInTheDocument();
     });
 
     it('renders nothing when not currently in free time', () => {
@@ -349,8 +349,8 @@ describe('RoutineFlow (road: 昼の道のり)', () => {
         expect(screen.queryByText('宿題')).not.toBeInTheDocument();
         expect(screen.queryByText('明日の準備')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /handwash/ })).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'できた！' }));
-        fireEvent.click(screen.getByRole('button', { name: 'できた！' }));
+        fireEvent.click(screen.getByRole('button', { name: '完了！' }));
+        fireEvent.click(screen.getByRole('button', { name: '完了！' }));
         expect(onCompleteStep.mock.calls).toEqual([['piano']]);
     });
 
@@ -359,7 +359,7 @@ describe('RoutineFlow (road: 昼の道のり)', () => {
         const free = steps.map((s) => (s.key === 'piano' ? { ...s, status: 'done' as const, can_undo: true } : s.key === 'free' ? { ...s, status: 'current' as const } : s));
         render(<RoutineFreeTimeBanner road flowKey="pm" flow={{ ...day, steps: free, current_step_index: 3, in_free_time: true }} onUndoStep={onUndoStep} />);
         expect(screen.getByText('18:00 まで')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'できた！' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: '完了！' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: '宿題を もどす' }));
         expect(onUndoStep).toHaveBeenCalledWith('homework');
     });

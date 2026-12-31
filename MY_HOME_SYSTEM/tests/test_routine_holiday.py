@@ -100,7 +100,7 @@ class TestHolidayMorningDeadline:
         daughter = routine_service.get_today_state('daughter', now=_at(HOLIDAY_MONDAY, 6, 0))
         s = {st['key']: st for st in son['flows']['am']['steps']}
         d = {st['key']: st for st in daughter['flows']['am']['steps']}
-        assert s['print']['label'] == 'あさの プリント 1まいで 100てんを とる'
+        assert s['print']['label'] == '朝のプリント1枚で100点をとる'
         assert s['print']['status'] == 'current' and s['print']['hidden'] is False
         assert d['print']['label'] == '朝のプリント1枚'
 

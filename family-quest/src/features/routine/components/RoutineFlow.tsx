@@ -130,8 +130,7 @@ const RoutineRoad: React.FC<{
     onUndoStep?: (stepKey: string) => void;
     isCompleting: boolean;
     compact: boolean;
-    isAdult?: boolean;
-}> = ({ flow, onCompleteStep, onUndoStep, isCompleting, compact, isAdult }) => {
+}> = ({ flow, onCompleteStep, onUndoStep, isCompleting, compact }) => {
     const lastTapRef = useRef(-REPEAT_TAP_MS);
     const checkpointIndex = flow.steps.findIndex((step) => step.is_checkpoint);
     // 済みなのに取り消せないのは、今日は出番の無いもの(休日の手洗い・給食袋、繰り越した宿題)。やったように見えるので出さない。
@@ -191,7 +190,7 @@ const RoutineRoad: React.FC<{
                             disabled={isCompleting}
                             className={`w-full rounded-full font-black shadow-lg disabled:opacity-50 ${compact ? 'mt-2 py-2' : 'mt-3 py-3 text-lg'} ${THEME.pm.btn}`}
                         >
-                            {isAdult ? '完了！' : 'できた！'}
+                            完了！
                         </button>
                     )}
                 </div>
@@ -246,8 +245,7 @@ const NightTile: React.FC<{
             {art
                 ? <img src={art} alt="" draggable={false} className="block aspect-square w-full rounded-2xl object-cover" />
                 : <StepIcon iconKey={step.icon_key} className={`${compact ? 'h-6 w-6' : 'h-10 w-10'} ${isDone ? 'text-white' : 'text-yellow-400'}`} />}
-            {/* ひらがなの名前が語の途中で折れないよう、空白で折り返す(入らないときだけ途中で折る)。 */}
-            <span className={`flex flex-wrap items-center justify-center gap-x-1.5 font-bold leading-tight break-keep wrap-anywhere ${compact ? 'text-xs' : 'text-base'}`}>
+            <span className={`flex flex-wrap items-center justify-center gap-x-1.5 font-bold leading-tight ${compact ? 'text-xs' : 'text-base'}`}>
                 {step.label}
                 <RoutineStepRewardChip flowKey="pm" step={step} />
             </span>
@@ -312,14 +310,13 @@ export const RoutineFreeTimeBanner: React.FC<{
     // 最後の1つを押し間違えると一覧が閉じてしまうので、ここからも戻せるようにする。
     const undoable = flow.steps.filter((step) => step.can_undo);
     const last = undoable[undoable.length - 1];
-    const freeStep = flow.steps.find((step) => step.is_checkpoint);
     return (
         <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${theme.banner}`}>
             <Star size={16} className={theme.text} />
             <div className="flex-1 min-w-0">
-                <div className={`font-bold ${theme.text}`}>{freeStep?.label ?? '自由時間'}中</div>
+                <div className={`font-bold ${theme.text}`}>自由時間中</div>
                 {flow.checkpoint_time && (
-                    <div className="text-gray-300 truncate">{flow.checkpoint_time} になったら つぎへ すすむよ</div>
+                    <div className="text-gray-300 truncate">{flow.checkpoint_time} になったら次へ進むよ</div>
                 )}
             </div>
             {last && onUndoStep && <UndoButton step={last} onUndo={onUndoStep} disabled={!!isCompleting} />}
@@ -345,7 +342,7 @@ const RoutineFlow: React.FC<RoutineFlowProps> = ({ flowKey, flow, onCompleteStep
     }
 
     if (road && isDaytimePm(flowKey, flow)) {
-        return <RoutineRoad flow={flow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} isCompleting={!!isCompleting} compact={!!compact} isAdult={isAdult} />;
+        return <RoutineRoad flow={flow} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} isCompleting={!!isCompleting} compact={!!compact} />;
     }
 
     if (road && flowKey === 'pm') {
@@ -441,10 +438,10 @@ const RoutineChecklistBlock: React.FC<{
     return (
         <div className={`rounded-2xl border p-4 mb-4 ${theme.spotlight}`}>
             <div className="flex items-center justify-between gap-2 mb-3">
-                <span className={`text-xs font-bold break-keep wrap-anywhere ${theme.text}`}>{isAdult ? 'できたらチェック！(じゅんばんは自由だよ)' : 'できたらチェック！ (じゅんばんは じゆうだよ)'}</span>
+                <span className={`text-xs font-bold ${theme.text}`}>できたらチェック！(じゅんばんは自由だよ)</span>
                 {previewBonusGold !== null && (
                     <span className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${theme.chip}`}>
-                        <Coins size={12} />{isAdult && '出発'}ボーナス {previewBonusGold} / {fullBonusGold}
+                        <Coins size={12} />出発ボーナス {previewBonusGold} / {fullBonusGold}
                     </span>
                 )}
             </div>

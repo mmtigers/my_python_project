@@ -294,38 +294,16 @@ ADULT_DEFAULT_ROUTINE_FLOWS = _build_adult_flows([
 # - pmの帰宅後の一本道: 「手洗い・うがい → おやつ休憩 → 宿題」を「手洗い・うがい →
 #   給食袋や体操服、親への連絡物を出す → 宿題」に変えた(要件)。学校の持ち物の話なので
 #   休日はスキップする(手洗い・おやつと同じ。休日の宿題は従来どおり繰り越し判定に従う)。
-# - amの休日だけ出る朝のプリント: 「1枚で100点をとる」まで表示名に入れた(要件)。
+# - amの休日だけ出る朝のプリント: 表示名を「朝のプリント1枚で100点をとる」に変えた(要件)。
 #   key('print')・報酬按分・平日スキップは子ども用と同一で、変えるのは label だけ
 #   (進捗DBは key で保存しているため、既存の進捗はそのまま引き継がれる)。
-# - 表示名はひらがなにする(要件確認済み、2026-12-31: 小1には読めない漢字が多かった)。_SON_LABELS が正。
 # - pmの宿題のすぐ後に「ピアノの練習」を足した(要件確認済み、2026-12-30)。休日も毎日出し、
 #   歯車で遊ぶ条件にも入れる(services/quest/gear_service.py)。とくべつガチャは宿題だけで引ける。
 # 涼花は対象外(DAUGHTER_ROUTINE_FLOWS)。
-_SON_LABELS: dict[str, str] = {
-    'meal': 'あさごはん',
-    'clothes': 'きがえる',
-    'wash': 'かおを あらう',
-    'teeth': 'はみがき',
-    'print': 'あさの プリント 1まいで 100てんを とる',
-    'free': 'じゆうじかん',
-    'handwash': 'てあらい・うがい',
-    'unpack': 'きゅうしょく ぶくろ・ たいそうふく・ おてがみを だす',
-    'homework': 'しゅくだい',
-    'piano': 'ピアノの れんしゅう',
-    'dinner': 'ばんごはん',
-    'bath': 'おふろ',
-    'nightclothes': 'きがえ',
-    'nightteeth': 'はみがき',
-    'tomorrow_prep': 'あしたの じゅんび',
-}
-
-
-def _with_son_labels(steps: List[RoutineStep]) -> List[RoutineStep]:
-    """智矢用の表示名に替える。表に無いステップ(トイレ等)は元の名前のまま。"""
-    return [{**step, 'label': _SON_LABELS.get(step['key'], step['label'])} for step in steps]
-
-
-_SON_AM_STEPS: List[RoutineStep] = _with_son_labels(ROUTINE_FLOWS['am']['steps'])
+_SON_AM_STEPS: List[RoutineStep] = [
+    {**step, 'label': '朝のプリント1枚で100点をとる'} if step['key'] == 'print' else step
+    for step in ROUTINE_FLOWS['am']['steps']
+]
 # 智矢は金曜に療育(あこーでぃおん)へ行き、締切の17:30を過ぎてから帰宅する。
 # 平日と同じ17:30のままだと帰宅時点で寝る準備へ強制遷移済みで、自由時間(=YouTube券・
 # TV解錠)に一度も入れないため、金曜(平日の場合)だけ締切を19:00にする(要件確認済み、
@@ -333,7 +311,7 @@ _SON_AM_STEPS: List[RoutineStep] = _with_son_labels(ROUTINE_FLOWS['am']['steps']
 SON_ACCORDION_WEEKDAY = 4  # 金曜
 SON_ACCORDION_CHECKPOINT_TIME = '19:00'
 _SON_PIANO_STEP: RoutineStep = {'key': 'piano', 'label': 'ピアノの練習', 'icon_key': 'piano', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': False, 'weekend_carryover': False, 'checklist': False}
-_SON_PM_STEPS: List[RoutineStep] = _with_son_labels([
+_SON_PM_STEPS: List[RoutineStep] = [
     {'key': 'unpack', 'label': '給食袋・体操服・連絡物を出す', 'icon_key': 'unpack', 'checkpoint_time': None, 'weekend_checkpoint_time': None, 'weekend_skip': True, 'weekend_carryover': False, 'checklist': False}
     if step['key'] == 'snack'
     else {**step, 'weekday_checkpoint_overrides': {SON_ACCORDION_WEEKDAY: SON_ACCORDION_CHECKPOINT_TIME}}
@@ -341,7 +319,7 @@ _SON_PM_STEPS: List[RoutineStep] = _with_son_labels([
     else step
     for base_step in ROUTINE_FLOWS['pm']['steps']
     for step in ([base_step, _SON_PIANO_STEP] if base_step['key'] == 'homework' else [base_step])
-])
+]
 SON_ROUTINE_FLOWS: dict[str, RoutineFlow] = {
     'am': {**ROUTINE_FLOWS['am'], 'steps': _SON_AM_STEPS},
     'pm': {**ROUTINE_FLOWS['pm'], 'steps': _SON_PM_STEPS},
