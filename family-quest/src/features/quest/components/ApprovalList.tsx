@@ -57,8 +57,11 @@ const SwipeableRow: React.FC<{
 };
 
 const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReject, onApproveAll, busyHistoryIds = [], isApprovingAll = false }) => {
-    // 承認待ちが多いときに折りたためるように(デフォルトは開いた状態)
-    const [collapsed, setCollapsed] = useState(false);
+    // 最初は閉じておく。開いたままだと、下にある自分の「いまやること」が画面の外に出る。
+    // 件数の見出しは残るので、承認待ちがあることは分かる。
+    const [collapsed, setCollapsed] = useState(true);
+    // 全部片づいたら閉じた状態へ戻す(出したままの画面で、次の承認待ちが開いて出ないように)。
+    if (pendingQuests.length === 0 && !collapsed) setCollapsed(true);
 
     const getUserName = (userId: string) => {
         return users.find(u => u.user_id === userId)?.name || userId;

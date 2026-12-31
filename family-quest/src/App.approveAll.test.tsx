@@ -89,6 +89,8 @@ function renderApp(): ReactElement | void {
   );
 }
 
+// 承認一覧は最初は閉じているので、開いてから押す。
+const openApprovals = () => fireEvent.click(screen.getByRole('button', { name: /承認待ちのアクション/ }));
 const approveAllButton = () => screen.getByRole('button', { name: /クエストをすべて承認/ });
 
 beforeEach(() => {
@@ -112,6 +114,7 @@ afterEach(() => {
 describe('一括承認: 全件成功', () => {
   it('承認待ちの全件を承認し、成功トーストを出す', async () => {
     renderApp();
+    openApprovals();
     fireEvent.click(approveAllButton());
 
     await waitFor(() => expect(mocks.approveQuest).toHaveBeenCalledTimes(3));
@@ -129,6 +132,7 @@ describe('一括承認: 部分失敗', () => {
       .mockResolvedValueOnce(ok());
 
     renderApp();
+    openApprovals();
     fireEvent.click(approveAllButton());
 
     // 2件目が失敗しても3件目を試す(= break しない)
@@ -142,6 +146,7 @@ describe('一括承認: 部分失敗', () => {
       .mockResolvedValueOnce(ng());
 
     renderApp();
+    openApprovals();
     fireEvent.click(approveAllButton());
 
     expect(await screen.findByText('一部の承認に失敗しました (1/3件成功)')).toBeInTheDocument();
@@ -154,6 +159,7 @@ describe('一括承認: 部分失敗', () => {
       .mockResolvedValueOnce(ng());
 
     renderApp();
+    openApprovals();
     fireEvent.click(approveAllButton());
     await screen.findByText('一部の承認に失敗しました (1/3件成功)');
 
@@ -189,6 +195,7 @@ describe('一括承認: 兄妹連携クエストのカスケード', () => {
     mocks.approveQuest.mockResolvedValue(ok());
 
     renderApp();
+    openApprovals();
     fireEvent.click(approveAllButton());
 
     // 1 を承認するとサーバー側で 2 も承認される。2 は呼ばずに飛ばす
@@ -208,6 +215,7 @@ describe('一括承認: 兄妹連携クエストのカスケード', () => {
     mocks.approveQuest.mockResolvedValueOnce(ng()).mockResolvedValueOnce(ok());
 
     renderApp();
+    openApprovals();
     fireEvent.click(approveAllButton());
 
     // カスケードは起きていないので 2 も個別に送る(失敗時にスキップすると取り残される)
@@ -224,6 +232,7 @@ describe('一括承認: 兄妹連携クエストのカスケード', () => {
     mocks.approveQuest.mockResolvedValue(ok({ earnedMedals: 1, partnerEarnedMedals: 2 }));
 
     renderApp();
+    openApprovals();
     fireEvent.click(approveAllButton());
 
     // #238: 相方のメダルを取りこぼさない(1 + 2 = 3枚)
@@ -239,6 +248,7 @@ describe('一括承認: 二重送信の防止', () => {
     );
 
     renderApp();
+    openApprovals();
     fireEvent.click(approveAllButton());
     await waitFor(() => expect(mocks.approveQuest).toHaveBeenCalledTimes(1));
 
@@ -255,6 +265,7 @@ describe('一括承認: 表示条件', () => {
   it('承認待ちが1件だけならボタンを出さない', () => {
     mocks.pendingQuests = [history(1)];
     renderApp();
+    openApprovals();
 
     expect(screen.queryByRole('button', { name: /クエストをすべて承認/ })).toBeNull();
   });

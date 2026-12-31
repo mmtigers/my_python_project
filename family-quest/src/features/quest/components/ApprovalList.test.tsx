@@ -15,6 +15,8 @@ const rows: QuestHistory[] = [
     { id: 2, user_id: 'son', quest_id: 11, quest_title: 'おかたづけ', status: 'pending', gold_earned: 5 },
 ];
 
+const openList = () => fireEvent.click(screen.getByRole('button', { name: /承認待ちのアクション/ }));
+
 describe('ApprovalList busy state (#391 / F-L8)', () => {
     afterEach(() => {
         cleanup();
@@ -33,6 +35,7 @@ describe('ApprovalList busy state (#391 / F-L8)', () => {
                 busyHistoryIds={[1]}
             />
         );
+        openList();
 
         const approveButtons = screen.getAllByRole('button', { name: /承認$/ });
         expect(approveButtons).toHaveLength(2);
@@ -58,9 +61,40 @@ describe('ApprovalList busy state (#391 / F-L8)', () => {
                 busyHistoryIds={[1, 2]}
             />
         );
+        openList();
         const bulk = screen.getByRole('button', { name: /クエストをすべて承認/ });
         expect(bulk).toBeDisabled();
         fireEvent.click(bulk);
         expect(onApproveAll).not.toHaveBeenCalled();
+    });
+});
+
+describe('ApprovalList 開閉', () => {
+    afterEach(() => {
+        cleanup();
+    });
+
+    it('最初は件数の見出しだけを出し、押すと開く。空になったら次は閉じて出る', () => {
+        const view = (pendingQuests: QuestHistory[]) => (
+            <ApprovalList pendingQuests={pendingQuests} users={users} onApprove={vi.fn()} onReject={vi.fn()} onApproveAll={vi.fn()} />
+        );
+        const { rerender } = render(view(rows));
+        const header = () => screen.getByRole('button', { name: /承認待ちのアクション/ });
+
+        expect(header()).toHaveTextContent('2');
+        expect(header()).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByText('歯みがき')).toBeNull();
+
+        openList();
+        expect(header()).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByText('歯みがき')).toBeInTheDocument();
+
+        // 1件片づいただけでは閉じない
+        rerender(view([rows[1]]));
+        expect(header()).toHaveAttribute('aria-expanded', 'true');
+
+        rerender(view([]));
+        rerender(view(rows));
+        expect(header()).toHaveAttribute('aria-expanded', 'false');
     });
 });

@@ -394,7 +394,7 @@ describe('RoutineFlow (road: 夜のタイル)', () => {
         const onUndoStep = vi.fn();
         render(<RoutineFlow road flowKey="pm" flow={night} onCompleteStep={onCompleteStep} onUndoStep={onUndoStep} artOwner="son" />);
 
-        expect(names()).toEqual(['晩ごはん', 'お風呂', '着替え', '歯磨き', 'おやつ休憩', '宿題']);
+        expect(names()).toEqual(['晩ごはん', 'お風呂', '着替え', '歯磨き', '宿題', 'おやつ休憩']);
         expect(screen.queryByText(/まだだよ/)).toBeNull();
         expect(screen.queryByText('自由時間')).toBeNull();
 
@@ -429,7 +429,7 @@ describe('RoutineFlow (road: 夜のタイル)', () => {
         tap(/歯磨き/);
         expect(onCompleteStep.mock.calls).toEqual([['nightteeth']]);
         rerender(view(done, true));
-        expect(names()).toEqual(['晩ごはん', 'お風呂', '着替え', '歯磨き', 'おやつ休憩', '宿題']);
+        expect(names()).toEqual(['晩ごはん', 'お風呂', '着替え', '歯磨き', '宿題', 'おやつ休憩']);
         now += 400;
         tap(/歯磨き/);
         expect(onUndoStep).not.toHaveBeenCalled();
@@ -439,6 +439,21 @@ describe('RoutineFlow (road: 夜のタイル)', () => {
         expect(onUndoStep.mock.calls).toEqual([['nightteeth']]);
         expect(onCompleteStep).toHaveBeenLastCalledWith('homework');
         clock.mockRestore();
+    });
+
+    it('やり残しを押しても並びは動かず、人を切り替えたらその人の並びになる', () => {
+        const view = (owner: string, flow: RoutineActiveFlow) => (
+            <RoutineFlow road flowKey="pm" flow={flow} onCompleteStep={vi.fn()} onUndoStep={vi.fn()} artOwner={owner} />
+        );
+        const { rerender } = render(view('son', night));
+        const before = names();
+        rerender(view('son', { ...night, steps: nightSteps({ homework: { status: 'done', can_undo: true } }) }));
+        expect(names()).toEqual(before);
+
+        rerender(view('mom', { ...night, steps: nightSteps({
+            snack: { status: 'remind', can_undo: false }, homework: { status: 'done', can_undo: true },
+        }) }));
+        expect(names()).toEqual(['晩ごはん', 'お風呂', '着替え', '歯磨き', 'おやつ休憩', '宿題']);
     });
 
     it('その人の絵のファイルがあるステップだけ、マークの代わりに絵を出す', () => {
