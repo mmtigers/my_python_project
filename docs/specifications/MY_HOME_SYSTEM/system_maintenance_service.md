@@ -9,7 +9,7 @@
 
 ## 関連ドキュメント
 
-* [core_logger.md](./core_logger.md) - `setup_logging`の実体
+* [logger.md](./logger.md) - `setup_logging`の実体
 * [system_router.md](./system_router.md) - `restart_home_system`の呼び出し元(`POST /api/system/restart`)
 * [log_tab.md](./log_tab.md) - Issue #829でStreamlit版から廃止された「メンテナンス操作」画面。本ファイルはその再起動処理を独立させたもの
 

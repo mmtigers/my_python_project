@@ -73,7 +73,7 @@
 
 ### `handlePlay` (RecordView内ローカル関数)
 
-* **役割**: 入力された日付・時刻をもとに、各カメラの録画オフセットをAPIから取得してシーク秒数を算出し、再生用のURLサフィックスとオフセット一覧をstateにセットする。**（Issue #392 / F-L4で修正）** 冒頭で`isPreparing`（準備中フラグ）による多重実行ガードを追加し、取得中は「再生開始」ボタンを「準備中...」表示＋`disabled`にする。カメラごとのオフセット取得は`for...of`内の逐次`await`から`Promise.all(cameras.map(...))`による並列取得に変更し、待機時間がカメラ台数に比例しないようにした（個々の失敗時に`totalSeconds`へフォールバックする挙動は維持）。**（Issue #1091で変更）** シーク位置は「指定時刻 − 最初のファイルの開始時刻」ではなく、`/info` が返す録画ファイルごとの対応表(`files`)を使って [recordTimeline.md](../../recordTimeline.md) の `recordPositionForTime` で求める。録画VODのプレイリストが NAS 上の録画 MP4 をそのまま並べたものになり、録画が欠けている時間帯がプレイリスト上で詰まるようになったため。
+* **役割**: 入力された日付・時刻をもとに、各カメラの録画オフセットをAPIから取得してシーク秒数を算出し、再生用のURLサフィックスとオフセット一覧をstateにセットする。**（Issue #392 / F-L4で修正）** 冒頭で`isPreparing`（準備中フラグ）による多重実行ガードを追加し、取得中は「再生開始」ボタンを「準備中...」表示＋`disabled`にする。カメラごとのオフセット取得は`for...of`内の逐次`await`から`Promise.all(cameras.map(...))`による並列取得に変更し、待機時間がカメラ台数に比例しないようにした（個々の失敗時に`totalSeconds`へフォールバックする挙動は維持）。**（Issue #1091で変更）** シーク位置は「指定時刻 − 最初のファイルの開始時刻」ではなく、`/info` が返す録画ファイルごとの対応表(`files`)を使って [recordTimeline.md](../recordTimeline.md) の `recordPositionForTime` で求める。録画VODのプレイリストが NAS 上の録画 MP4 をそのまま並べたものになり、録画が欠けている時間帯がプレイリスト上で詰まるようになったため。
 * 根拠: [`handlePlay`] (行番号: 32〜67 / 抜粋: "const handlePlay = async () => {\n        if (isPreparing) return;")、[並列化] (行番号: 66 / 抜粋: "const entries = await Promise.all(cameras.map(async (camera) => {")
 
 

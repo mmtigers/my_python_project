@@ -21,8 +21,11 @@
 
 ## セットアップ
 
+DDD専用の`requirements.txt`は無い。直接依存(`yt-dlp`・`curl_cffi`)も`MY_HOME_SYSTEM/requirements.in`に含まれており、
+次の1つを入れればDDDも動く(Issue #1090):
+
 ```bash
-/home/masahiro/develop/MY_HOME_SYSTEM/.venv/bin/pip install -r requirements.txt
+cd /home/masahiro/develop/MY_HOME_SYSTEM && .venv/bin/pip install -r requirements.txt
 ```
 
 ## テスト

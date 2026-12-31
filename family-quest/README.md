@@ -23,4 +23,5 @@
 npm run dev      # 開発サーバー (HMR)
 npm run build    # 本番ビルド → dist/
 npm run lint     # ESLint
+npm test         # Vitest
 ```
