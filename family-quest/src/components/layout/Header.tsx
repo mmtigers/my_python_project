@@ -65,7 +65,7 @@ const Header: React.FC<HeaderProps> = ({
                 >
                     <History size={18} />
                     {hasNewUpdate && (
-                        <span className="absolute -top-1 -right-1 px-1 rounded-full bg-red-600 text-white text-[9px] font-black leading-4 border border-white animate-pulse">
+                        <span className="absolute -top-1 -right-1 px-1 rounded-full bg-red-600 text-white text-[9px] font-black leading-4 border border-white">
                             NEW
                         </span>
                     )}
@@ -127,7 +127,7 @@ const Header: React.FC<HeaderProps> = ({
                             ホーム
                         </div>
                         {viewMode === 'user' && (
-                            <div className="absolute -bottom-2 text-yellow-400 animate-bounce text-xs">▲</div>
+                            <div className="absolute -bottom-2 text-yellow-400 text-xs">▲</div>
                         )}
                     </button>
                 )}
@@ -171,7 +171,7 @@ const Header: React.FC<HeaderProps> = ({
                             </div>
 
                             {isActive && (
-                                <div className="absolute -bottom-2 text-yellow-400 animate-bounce text-xs">▲</div>
+                                <div className="absolute -bottom-2 text-yellow-400 text-xs">▲</div>
                             )}
                         </button>
                     );
@@ -208,7 +208,7 @@ const Header: React.FC<HeaderProps> = ({
                             記録
                         </div>
                         {viewMode === 'familyLog' && (
-                            <div className="absolute -bottom-2 text-purple-400 animate-bounce text-xs">▲</div>
+                            <div className="absolute -bottom-2 text-purple-400 text-xs">▲</div>
                         )}
                     </button>
                 )}

@@ -142,7 +142,7 @@ const FamilyLog: React.FC<FamilyLogProps> = ({ chronicle, users, initialUserId }
     };
 
     return (
-        <div className="space-y-3 animate-in fade-in duration-500 pb-6">
+        <div className="space-y-3 pb-6">
             <div className="flex items-center gap-2 text-white border-b border-gray-700 pb-2">
                 <History className="text-blue-400" />
                 <h2 className="font-bold text-lg">冒険の記録</h2>

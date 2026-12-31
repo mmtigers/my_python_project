@@ -69,14 +69,14 @@ const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReje
     const totalCount = pendingQuests.length;
 
     return (
-        <div className="bg-yellow-50 border-l-4 border-yellow-400 rounded shadow-sm animate-fade-in overflow-hidden">
+        <div className="bg-yellow-50 border-l-4 border-yellow-400 rounded shadow-sm overflow-hidden">
             <button
                 onClick={() => setCollapsed(c => !c)}
                 aria-expanded={!collapsed}
                 className="w-full min-h-[44px] flex items-center justify-between gap-2 px-4 py-2 font-bold text-yellow-800"
             >
                 <span className="flex items-center gap-2">
-                    <span className="animate-pulse">🔔</span> 承認待ちのアクション
+                    <span>🔔</span> 承認待ちのアクション
                     <span className="bg-pending text-pending-ink text-xs px-2 py-0.5 rounded-full">{totalCount}</span>
                 </span>
                 {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}

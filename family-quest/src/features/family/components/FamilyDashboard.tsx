@@ -78,7 +78,7 @@ const FamilyDashboard: React.FC<FamilyDashboardProps> = ({
     };
 
     return (
-        <div className="flex flex-col gap-4 animate-in fade-in duration-300">
+        <div className="flex flex-col gap-4">
             {representativeParent && (
                 <ApprovalList
                     pendingQuests={pendingQuests}

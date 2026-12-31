@@ -12,7 +12,7 @@ const UserStatusCard: React.FC<UserStatusCardProps> = ({ user, onAvatarClick }) 
     if (!user) return null;
 
     return (
-        <div className="border-4 border-double border-white bg-blue-800 rounded-lg p-2 shadow-xl relative animate-in fade-in duration-300">
+        <div className="border-4 border-double border-white bg-blue-800 rounded-lg p-2 shadow-xl relative">
             <div className="flex items-center gap-3 relative z-10">
                 {/* アバター */}
                 {/* #412(F-L5): 以前はonClick付きのdivで、キーボード操作(Tab移動・Enter/Space)

@@ -116,7 +116,7 @@ export const Modal: React.FC<ModalProps> = ({
     const handleClose = preventClose ? undefined : onClose;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             {/* 背景 (Backdrop) */}
             <div
                 className="absolute inset-0 bg-black/80 backdrop-blur-sm"
@@ -133,7 +133,7 @@ export const Modal: React.FC<ModalProps> = ({
                 aria-labelledby={title ? titleId : undefined}
                 tabIndex={-1}
                 className={cn(
-                    "relative bg-dialog border-2 border-slate-600 rounded-lg shadow-2xl w-full max-h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none animate-in zoom-in-95 duration-200",
+                    "relative bg-dialog border-2 border-slate-600 rounded-lg shadow-2xl w-full max-h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none",
                     maxWidthClasses[maxWidth]
                 )}>
                 {/* ヘッダー */}

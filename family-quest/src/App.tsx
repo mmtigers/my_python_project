@@ -624,7 +624,7 @@ function App() {
 
             {/* 角度⑯: 左右スワイプでもクエスト/ごほうびタブを切り替えられるようにする */}
             <motion.div
-              className="min-h-[300px] animate-fade-in"
+              className="min-h-[300px]"
               onPanEnd={(_e, info) => {
                 const order: Array<'quest' | 'shop' | 'inventory'> = ['quest', 'shop', 'inventory'];
                 const idx = order.indexOf(activeTab);
@@ -694,7 +694,7 @@ function App() {
               )}
 
               {activeTab === 'shop' && (
-                <div className="animate-slide-in-right">
+                <div>
                   <RewardShop
                     rewards={rewards}
                     currentUser={currentUser}
@@ -704,7 +704,7 @@ function App() {
               )}
 
               {activeTab === 'inventory' && (
-                <div className="animate-slide-in-right">
+                <div>
                   <InventoryList userId={currentUser.user_id} />
                 </div>
               )}

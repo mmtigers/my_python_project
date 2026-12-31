@@ -38,7 +38,7 @@ const RewardList: React.FC<RewardListProps> = ({ rewards, userGold, onBuy, curre
   }, [rewards, currentUser]);
 
   return (
-    <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-300">
+    <div className="space-y-2">
       {sortedRewards.length === 0 && (
         <div className="text-center text-gray-400 py-4 text-xs">商品が入荷待ちです...</div>
       )}

@@ -49,6 +49,7 @@
 ## 2. ファイルの概要
 
 
+* **（Issue #1290 で変更）** 定義が無く動いていなかった演出クラスを消した。
 * **（更新履歴機能）** `changelogOpen` stateと`lazy`読込の`ChangelogModal`を追加。`Header`の`onChangelogClick`（右上の「アップデートのれきし」ボタン）で開く。データは`src/lib/changelog.json`(`src/lib/changelog.ts`が読み込む)。
 * **（Issue #660 で変更）** ユーザー切替・タブ切替のスワイプ判定に使う移動量(60px)は `src/lib/uiConstants.ts` の `VIEW_SWIPE_THRESHOLD_PX` から取る。以前は本ファイルと `FamilyLog.tsx` に同じ数値が直書きされており、感度の調整が片方だけに入る状態だった。
 

@@ -80,9 +80,11 @@ const QuestItem: React.FC<{
     // 「もっと見る」で展開されるまでカードにせず縮小1行のままにする。QuestList側で
     // ソート順に基づいて算出し、個々のQuestItemはこのフラグに従うだけ。
     forceSlim?: boolean;
+    // 次にやる1件。丸の点滅はこの1件だけに付ける(#1290: 何件も同時に点滅させない)。
+    isNext?: boolean;
     panelMode?: boolean;
     iconFirst?: boolean;
-}> = ({ quest, completedQuests, pendingQuests, currentUser, onClick, completedSignal, isProcessing = false, isLast, forceSlim = false, panelMode, iconFirst }) => {
+}> = ({ quest, completedQuests, pendingQuests, currentUser, onClick, completedSignal, isProcessing = false, isLast, forceSlim = false, isNext = false, panelMode, iconFirst }) => {
 
     const [isCooldown, setIsCooldown] = useState(false);
     const COOLDOWN_MS = 60000;
@@ -208,7 +210,7 @@ const QuestItem: React.FC<{
     if (isPending) {
         badgeCandidates.push({
             key: 'pending', priority: 2, node: (
-                <span key="pending" className={`bg-yellow-500 text-black ${badgeSizeClasses} px-1.5 py-0.5 rounded font-bold animate-pulse flex items-center gap-1`}>
+                <span key="pending" className={`bg-yellow-500 text-black ${badgeSizeClasses} px-1.5 py-0.5 rounded font-bold flex items-center gap-1`}>
                     <Clock size={10} /> 申請中
                 </span>
             )
@@ -224,7 +226,7 @@ const QuestItem: React.FC<{
     if (isTimeLimited && !isDone && !isPending && !isLocked) {
         badgeCandidates.push({
             key: 'timeLimited', priority: 4, node: (
-                <span key="timeLimited" className={`bg-yellow-500 text-black ${badgeSizeClasses} px-1.5 py-0.5 rounded font-bold animate-pulse flex items-center gap-1`}>
+                <span key="timeLimited" className={`bg-yellow-500 text-black ${badgeSizeClasses} px-1.5 py-0.5 rounded font-bold flex items-center gap-1`}>
                     ⏰ {quest.start_time}~{quest.end_time}
                 </span>
             )
@@ -245,7 +247,7 @@ const QuestItem: React.FC<{
 
     let nodeClass = 'border-gray-600 bg-gray-800 text-gray-500';
     if (isDone) nodeClass = theme.nodeDone;
-    else if (isActionable) nodeClass = `${theme.node} ${!panelMode ? 'animate-pulse' : ''}`;
+    else if (isActionable) nodeClass = `${theme.node} ${isNext && !panelMode ? 'animate-pulse' : ''}`;
 
     // Enter・Space での操作。押しっぱなしの連続入力(repeat)は無視する。取り消した直後に
     // 同じ要素が「完了」に変わるため、続けて完了の確認まで開いてしまうのを防ぐ。
@@ -385,7 +387,7 @@ const QuestItem: React.FC<{
                     {/* ボーナス演出は「UP!」バッジのみに統一(カード全体の点滅アニメと二重に効いていたのを解消)。
                         カード本体の外側(overflow-hiddenでない側)に置き、角からはみ出させる。 */}
                     {hasBonus && !isPending && (
-                        <div className="absolute -top-2 -right-2 bg-gradient-to-r from-red-600 to-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg border border-white flex items-center gap-1 z-30 animate-bounce pointer-events-none">
+                        <div className="absolute -top-2 -right-2 bg-gradient-to-r from-red-600 to-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg border border-white flex items-center gap-1 z-30 pointer-events-none">
                             <TrendingUp size={10} />
                             <span>UP!</span>
                         </div>
@@ -407,7 +409,9 @@ const QuestItem: React.FC<{
                             {isLocked && <span className="text-[10px] text-gray-500 ml-1 flex-none">未開放</span>}
                             {isDone && (
                                 isProcessing ? (
-                                    <Loader2 size={12} className="animate-spin ml-auto flex-none text-gray-400" />
+                                    <span className="text-[10px] text-gray-400 ml-auto flex-none flex items-center gap-1">
+                                        <Loader2 size={12} className="animate-spin" />送信中
+                                    </span>
                                 ) : (
                                     <span className="text-[10px] text-red-400 ml-auto flex-none flex items-center gap-1">
                                         <Undo2 size={11} />長押しで取消
@@ -438,24 +442,26 @@ function computeOverflow(
     currentUser: User,
     completedQuests: QuestHistory[],
     pendingQuests: QuestHistory[],
-): { activeCount: number; forceSlimIds: Set<number>; overflowCount: number; cutoffQuestId?: number } {
+): { activeCount: number; forceSlimIds: Set<number>; overflowCount: number; cutoffQuestId?: number; nextQuest?: Quest } {
     let activeCount = 0;
     let countedForLimit = 0;
     const forceSlim = new Set<number>();
     let cutoffId: number | undefined;
+    let nextQuest: Quest | undefined;
     for (const q of list) {
         const { isLocked, isDone, isPending } = getQuestLockState(q, currentUser, completedQuests, pendingQuests);
         if (isLocked || isDone) continue;
         activeCount++;
         if (isPending) continue; // 申請中は常にカード表示のままにする(件数上限の対象外)
         countedForLimit++;
+        nextQuest ??= q;
         if (countedForLimit <= ACTIONABLE_CARD_LIMIT) {
             cutoffId = q.quest_id;
         } else if (q.quest_id !== undefined) {
             forceSlim.add(q.quest_id);
         }
     }
-    return { activeCount, forceSlimIds: forceSlim, overflowCount: forceSlim.size, cutoffQuestId: cutoffId };
+    return { activeCount, forceSlimIds: forceSlim, overflowCount: forceSlim.size, cutoffQuestId: cutoffId, nextQuest };
 }
 
 export default function QuestList({ quests, completedQuests, pendingQuests, currentUser, onQuestClick, completedSignal, processingQuestKeys, panelMode, iconFirst }: QuestListProps) {
@@ -538,6 +544,7 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
         () => computeOverflow(bonusQuests, currentUser, completedQuests, pendingQuests),
         [bonusQuests, currentUser, completedQuests, pendingQuests]
     );
+    const nextQuest = requiredOverflow.nextQuest ?? bonusOverflow.nextQuest;
     const activeCount = requiredOverflow.activeCount + bonusOverflow.activeCount;
 
     // 一度「もっと見る」を開いたら、その画面を見ている間は展開したままにする
@@ -548,9 +555,7 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
     // 既定は畳んだ状態にする。
     const [bonusExpanded, setBonusExpanded] = useState(false);
 
-    const listContainerClass = panelMode
-        ? 'flex flex-col animate-in fade-in duration-300'
-        : 'flex flex-col animate-in fade-in slide-in-from-bottom-2 duration-300 pb-20';
+    const listContainerClass = panelMode ? 'flex flex-col' : 'flex flex-col pb-20';
     const headerClass = panelMode
         ? 'text-center border-b border-gray-600 pb-1 mb-2 text-yellow-300 text-xs font-bold'
         : 'text-center border-b border-gray-600 pb-1 mb-3 text-yellow-300 text-sm font-bold';
@@ -582,6 +587,7 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
                         isProcessing={!!processingQuestKeys?.includes(getQuestProcessingKey(currentUser.user_id, q.quest_id))}
                         isLast={index === list.length - 1}
                         forceSlim={!showAll && overflow.forceSlimIds.has(q.quest_id ?? -1)}
+                        isNext={q === nextQuest}
                         panelMode={panelMode}
                         iconFirst={iconFirst}
                     />
