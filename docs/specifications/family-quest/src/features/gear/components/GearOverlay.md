@@ -14,6 +14,7 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1293 で変更）** 中身が開くまで「よみこみちゅう」と「もどる」を出す。
 * 遊びのアプリ（歯車は `public/gear/index.html`、涼花のぬいぐるみは `public/nui/index.html`）を全画面の iframe で開く。
 * 根拠: ` * 遊びのアプリ(歯車は public/gear/、ぬいぐるみは public/nui/)を全画面の iframe で開く。` (行番号: 32 / 抜粋: " * 遊びのアプリ(歯車は public/gear/、ぬいぐるみは public/nui/)を全画面の iframe で開く。")
 
@@ -72,7 +73,7 @@
 * **引数/リクエスト**: `GearOverlayProps`
 * 根拠: `const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) => {` (行番号: 27 / 抜粋: "const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) => {")
 * **戻り値/レスポンス**: 全画面の `dialog`。状態が取れるまでは iframe を出さない
-* 根拠: `{frame !== null && (` (行番号: 118 / 抜粋: "{frame !== null && (")
+* 根拠: `{frame !== null && (` (行番号: 132 / 抜粋: "{frame !== null && (")
 * **副作用**: `message` の購読、とくべつガチャのAPI呼び出し、遊べなくなったときに保存を頼む `postMessage`
 * 根拠: `window.addEventListener('message', handleMessage);` (行番号: 72 / 抜粋: "window.addEventListener('message', handleMessage);")
 * **エラーハンドリング**: 同一オリジンかつこの iframe からの合図以外は無視する。保存の返事が来なければ1秒で閉じる。引けなかったときは種類の代わりに `null` を返す

@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { History, Clock } from 'lucide-react';
 import { ChronicleItem } from '@/hooks/useGameData';
 import { User } from '@/types';
+import { StatusView } from '@/components/ui/StatusView';
 import { isSameOriginAvatarPath } from '../../../lib/utils';
 
 interface FamilyLogProps {
@@ -47,7 +48,7 @@ const UserLogColumn: React.FC<{ user: User; entries: ChronicleItem[] }> = ({ use
             </div>
 
             {entries.length === 0 && (
-                <div className="text-center text-gray-500 text-xs py-4">まだ記録がありません</div>
+                <StatusView kind="empty" icon="📜" title="まだ記録がありません" />
             )}
 
             {Object.entries(groupedChronicle).map(([date, logs]: [string, ChronicleItem[]]) => (
@@ -125,7 +126,7 @@ const FamilyLog: React.FC<FamilyLogProps> = ({ chronicle, users, initialUserId }
         () => initialUserId ?? users[0]?.user_id
     );
 
-    if (!chronicle) return <div className="text-center py-10">冒険の記録を読み込んでいます...</div>;
+    if (!chronicle) return <StatusView kind="loading" title="よみこみちゅう…" />;
 
     const selectedIndex = users.findIndex(user => user.user_id === selectedUserId);
     const handleSwipe = (offsetX: number) => {

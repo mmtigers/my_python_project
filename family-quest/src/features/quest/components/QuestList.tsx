@@ -102,7 +102,7 @@ const QuestItem: React.FC<{
     // #363: 横画面の4人パネルでは同じ completedSignal が全パネルの同一クエストに届くため、
     // クエストidだけでなく「誰の完了か」(userId)も一致する場合のみクールダウンに入れる。
     // 以前は id しか見ておらず、兄が完了した無限クエストが妹・パパ・ママのパネルでも
-    // 60秒 "Wait..." になっていた(サーバー側のクールダウンは (user, quest) 単位)。
+    // 60秒の待ち時間に入っていた(サーバー側のクールダウンは (user, quest) 単位)。
     // #567: 上記のuserId一致チェックだけでは2つの誤動作が残っていた。
     // (a) 兄が完了しクールダウン中に妹へユーザー切替すると、userId不一致でeffectは
     //     早期returnするが、既にtrueになっているisCooldownを戻す処理が無く、
@@ -337,7 +337,7 @@ const QuestItem: React.FC<{
                             <div className="absolute inset-0 bg-black/40 z-20 flex items-center justify-center rounded-2xl cursor-not-allowed">
                                 <div className="bg-white/90 text-black px-3 py-1 rounded-full text-xs font-bold flex items-center gap-2 shadow-lg">
                                     <CooldownRing durationMs={COOLDOWN_MS} size={24} />
-                                    Wait...
+                                    ちょっと まってね
                                 </div>
                             </div>
                         )}

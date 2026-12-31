@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Reward, User } from '@/types';
 import { Card } from '@/components/ui/Card';
+import { StatusView } from '@/components/ui/StatusView';
 
 interface RewardListProps {
   rewards: Reward[];
@@ -40,7 +41,7 @@ const RewardList: React.FC<RewardListProps> = ({ rewards, userGold, onBuy, curre
   return (
     <div className="space-y-2">
       {sortedRewards.length === 0 && (
-        <div className="text-center text-gray-400 py-4 text-xs">商品が入荷待ちです...</div>
+        <StatusView kind="empty" icon="🎁" title="ごほうびは じゅんびちゅう" />
       )}
 
       {sortedRewards.map((reward, index) => {

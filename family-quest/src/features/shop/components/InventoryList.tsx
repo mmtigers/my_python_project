@@ -5,11 +5,12 @@ import { apiClient } from '../../../lib/apiClient';
 import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { Modal } from '../../../components/ui/Modal';
+import { StatusView } from '../../../components/ui/StatusView';
 import { useSound } from '../../../hooks/useSound';
 import { useTvBlockCountdown } from '../../../hooks/useTvBlock';
 import TvBlockBanner from '../../../components/ui/TvBlockBanner';
 import { useToast } from '../../../context/useToast';
-import { Loader2, PackageOpen, Lock } from 'lucide-react';
+import { PackageOpen, Lock } from 'lucide-react';
 import { InventoryItem, InventoryResponse } from '../../../types';
 // M-6-3/#412(品質): apiClient側でスローされるErrorのmessageには、バックエンドが返す
 // {"detail": "..."} の内容が入っている(apiClient.ts参照)。以前はこのファイルと
@@ -54,7 +55,7 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
     const isUsingItemRef = useRef(false);
 
     // データ取得
-    const { data, isLoading, isError, error } = useQuery({
+    const { data, isLoading, isError, error, refetch } = useQuery({
         queryKey: queryKey,
         queryFn: () => apiClient.fetchInventory(userId),
         refetchInterval: INVENTORY_POLL_INTERVAL_MS
@@ -159,10 +160,17 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
         }
     });
 
-    if (isLoading) return (
-        <div className="flex justify-center items-center py-10 text-slate-400">
-            <Loader2 className="animate-spin mr-2" /> 読み込み中...
-        </div>
+    if (isLoading) return <StatusView kind="loading" title="よみこみちゅう…" />;
+
+    // #1293: 一度も読めていないときに「まだなにも持っていません」と出すと、券が消えたように見える。
+    if (isError && !data) return (
+        <StatusView
+            kind="error"
+            icon="📡"
+            title="よみこめませんでした"
+            text="すこし まってから、もう一度ためしてね"
+            onRetry={() => { void refetch(); }}
+        />
     );
 
     // YouTubeの視聴制限の猶予期間中(実際の制限開始前)の予告バナー。
@@ -232,14 +240,12 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
                 {announcementBanner}
                 {tvBlockBanner}
                 {dailyBudgetBanner}
-                <div className="text-center p-8 rounded-xl border-2 border-dashed border-gray-700">
-                    <div className="text-6xl mb-4">🎒</div>
-                    <p className="text-lg font-bold text-page-ink mb-2">まだなにも持っていません</p>
-                    <p className="text-sm text-gray-300">
-                        「ごほうび」タブで、ためたゴールドを使って<br />
-                        アイテムをゲットしよう！
-                    </p>
-                </div>
+                <StatusView
+                    kind="empty"
+                    icon="🎒"
+                    title="まだなにも持っていません"
+                    text={<>「ごほうび」タブで、ためたゴールドを使って<br />アイテムをゲットしよう！</>}
+                />
             </div>
         );
     }

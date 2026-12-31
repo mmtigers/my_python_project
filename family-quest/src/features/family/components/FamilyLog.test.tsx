@@ -57,7 +57,7 @@ afterEach(() => {
 describe('FamilyLog', () => {
     it('読み込み前は読み込み中を出す', () => {
         render(<FamilyLog chronicle={undefined as unknown as ChronicleItem[]} users={users} />);
-        expect(screen.getByText('冒険の記録を読み込んでいます...')).toBeInTheDocument();
+        expect(screen.getByText('よみこみちゅう…')).toBeInTheDocument();
     });
 
     it('ユーザーごとに自分の記録だけを出す', () => {

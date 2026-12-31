@@ -36,6 +36,7 @@ import TvBlockHeaderBanner from './components/layout/TvBlockHeaderBanner';
 import UpdateNoticeBanner from './components/layout/UpdateNoticeBanner';
 import { useChangelogUnread } from './hooks/useChangelogUnread';
 import BottomNav, { BottomNavTab } from './components/layout/BottomNav';
+import { StatusView } from './components/ui/StatusView';
 import MessageModal from './components/ui/MessageModal';
 import { ConfirmModal } from './components/ui/ConfirmModal';
 import ChunkErrorBoundary from './components/ui/ChunkErrorBoundary';
@@ -497,7 +498,11 @@ function App() {
   // 角度⑧: 表示密度設定を反映する余白のクラス
   const densityWrapperClass = density === 'compact' ? 'p-2 space-y-2' : 'p-4 space-y-4';
 
-  if (isLoading) return <div className="p-10 text-center">Loading Family Quest...</div>;
+  if (isLoading) return (
+    <div className="min-h-screen bg-page flex items-center justify-center p-6">
+      <div className="w-full max-w-sm"><StatusView kind="loading" title="よみこみちゅう…" /></div>
+    </div>
+  );
 
   return (
     // #659: 進行中のクエスト操作(完了通知・送信中キー・承認中id)は、以前
