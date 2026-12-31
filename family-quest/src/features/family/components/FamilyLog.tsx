@@ -155,7 +155,7 @@ const FamilyLog: React.FC<FamilyLogProps> = ({ chronicle, users, initialUserId }
                         key={user.user_id}
                         onClick={() => setSelectedUserId(user.user_id)}
                         aria-pressed={user.user_id === selectedUserId}
-                        className={`flex-1 min-h-[36px] px-1 rounded-lg text-xs font-bold truncate transition-colors ${user.user_id === selectedUserId
+                        className={`flex-1 min-h-[44px] px-1 rounded-lg text-xs font-bold truncate transition-colors ${user.user_id === selectedUserId
                             ? 'bg-purple-600 text-white shadow-md'
                             : 'bg-gray-800 text-gray-400'
                             }`}

@@ -609,7 +609,7 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
                             <button
                                 type="button"
                                 onClick={onShowAll}
-                                className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
+                                className="flex items-center gap-1 min-h-[44px] pr-4 text-xs text-gray-300 hover:text-white"
                             >
                                 <ChevronDown size={14} />
                                 もっと見る ({overflow.overflowCount}件)

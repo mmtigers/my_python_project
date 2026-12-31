@@ -32,12 +32,12 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             outline: "bg-transparent border-2 border-slate-600 text-slate-300 hover:border-slate-400 hover:text-white",
         };
 
-        // サイズ
+        // サイズ。どれも押せる範囲を44px以上にする(#1291)
         const sizes = {
-            sm: "h-8 px-3 text-xs",
-            md: "h-10 px-4 py-2 text-sm",
+            sm: "min-h-[44px] px-3 text-xs",
+            md: "min-h-[44px] px-4 py-2 text-sm",
             lg: "h-12 px-6 text-base",
-            icon: "h-10 w-10",
+            icon: "h-11 w-11",
         };
 
         // ★ラップ関数: 音を鳴らしてから元のonClickを実行

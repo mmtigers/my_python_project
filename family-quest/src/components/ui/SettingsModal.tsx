@@ -86,20 +86,24 @@ const SettingsModal: React.FC<Props> = ({ isOpen, onClose, users }) => {
                     <h3 className="text-sm font-bold text-slate-300 mb-2">パネルのアクセントカラー（横画面表示）</h3>
                     <div className="space-y-2">
                         {users.map(user => (
-                            <div key={user.user_id} className="flex items-center gap-3">
+                            <div key={user.user_id} className="flex flex-col sm:flex-row sm:items-center sm:gap-3">
                                 <span className="text-sm text-white w-16 truncate">{user.name}</span>
-                                <div role="group" aria-label={`${user.name}の色`} className="flex gap-1.5 flex-wrap">
+                                <div role="group" aria-label={`${user.name}の色`} className="flex flex-wrap -ml-2 sm:ml-0">
                                     {THEME_COLORS.map(color => (
                                         <button
                                             key={color.key}
                                             aria-label={color.label}
                                             aria-pressed={userThemeColors[user.user_id] === color.key}
                                             onClick={() => setUserThemeColor(user.user_id, color.key)}
-                                            className={`w-6 h-6 rounded-full ${color.className} border-2 transition-all ${userThemeColors[user.user_id] === color.key
-                                                ? 'border-white scale-110'
-                                                : 'border-transparent opacity-70 hover:opacity-100'
-                                                }`}
-                                        />
+                                            className="w-11 h-11 flex items-center justify-center"
+                                        >
+                                            <span
+                                                aria-hidden="true"
+                                                className={`w-7 h-7 rounded-full ${color.className} border-2 flex items-center justify-center text-black text-sm font-black ${userThemeColors[user.user_id] === color.key ? 'border-white' : 'border-transparent'}`}
+                                            >
+                                                {userThemeColors[user.user_id] === color.key && '✓'}
+                                            </span>
+                                        </button>
                                     ))}
                                 </div>
                             </div>

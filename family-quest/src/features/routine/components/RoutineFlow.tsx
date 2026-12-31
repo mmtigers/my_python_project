@@ -105,9 +105,10 @@ const UndoButton: React.FC<{ step: RoutineStep; onUndo: (stepKey: string) => voi
         aria-label={`${step.label}を もどす`}
         onClick={() => onUndo(step.key)}
         disabled={disabled}
-        className="ml-auto flex-none rounded-full border border-gray-500 bg-gray-800/60 px-3 py-1 text-[11px] font-bold text-gray-200 disabled:opacity-50"
+        className="ml-auto flex-none min-h-[44px] min-w-[44px] flex items-center justify-center disabled:opacity-50"
     >
-        もどす
+        {/* 見た目は小さいまま、押せる範囲だけを44pxにする(#1291) */}
+        <span className="rounded-full border border-gray-500 bg-gray-800/60 px-3 py-1 text-xs font-bold text-gray-200">もどす</span>
     </button>
 );
 
@@ -576,7 +577,7 @@ const RoutineStepRow: React.FC<{
                                 type="button"
                                 onClick={onComplete}
                                 disabled={isCompleting}
-                                className={`ml-auto flex-none rounded-full border px-3 py-1 text-[11px] font-bold disabled:opacity-50 ${
+                                className={`ml-auto flex-none rounded-full border px-3 min-h-[44px] text-xs font-bold disabled:opacity-50 ${
                                     showRemind
                                         ? 'border-orange-500 bg-orange-900/40 text-orange-200'
                                         : 'border-gray-500 bg-gray-800/60 text-gray-200'
