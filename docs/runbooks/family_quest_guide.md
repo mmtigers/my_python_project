@@ -22,7 +22,7 @@ Family Quest の「誰が・いつ・何をするか」「YouTube はいつ見�
   (`YOUTUBE_DAILY_LIMIT_MINUTES_WEEKDAY`/`_HOLIDAY`、`YOUTUBE_REWARD_COOLDOWN_*`、
   `YOUTUBE_EXTENSION_*`、`YOUTUBE_NAP_BLOCK_*`、`YOUTUBE_REWARD_IDS` 等)
 - `config.py` の `GEAR_DAILY_LIMIT_SECONDS_*`(「はぐるまで あそぶ」の1日の時間。2026-12-30 追加)
-- `config.py` の `GEAR_PLAY_END`(「はぐるまで あそぶ」で遊べる終わりの時刻。2026-12-31 追加、ガイドには未反映)
+- `config.py` の `GEAR_PLAY_END`(「はぐるまで あそぶ」「ぬいぐるみの おへや」で遊べる終わりの時刻。2026-12-31 追加、ガイドには未反映)
 - `services/quest/gear_service.py`(ガチャを引ける条件と回数、遊べる条件)
 - `services/routine_service.py` の `is_user_currently_in_free_time`(YouTubeの券を使える自由時間の判定)
 - `services/switchbot_service.py` の `TV_OFFDAY_BLOCKED_HOURS`・`NIGHT_START_HOUR`(テレビおやすみの時間)

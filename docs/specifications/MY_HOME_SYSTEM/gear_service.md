@@ -32,7 +32,7 @@
 | `json` | 標準ライブラリ | 進み具合の読み出し | 根拠: `import json` (行番号: 14 / 抜粋: "import json") |
 | `random` | 標準ライブラリ | 引くギアの抽選 | 根拠: `import random` (行番号: 15 / 抜粋: "import random") |
 | `Any` | 型 | 戻り値の型注釈 | 根拠: `from typing import Any` (行番号: 17 / 抜粋: "from typing import Any") |
-| `config` | モジュール | 1日の上限秒数と、歯車の終わりの時刻 | 根拠: `import config` (行番号: 19 / 抜粋: "import config") |
+| `config` | モジュール | 1日の上限秒数と、遊べる終わりの時刻 | 根拠: `import config` (行番号: 19 / 抜粋: "import config") |
 | `get_db_cursor` | 関数 | DB接続 | 根拠: `from core.database import get_db_cursor` (行番号: 20 / 抜粋: "from core.database import get_db_cursor") |
 | `is_offday` | 関数 | 休日判定 | 根拠: `from core.jp_holidays import is_offday` (行番号: 21 / 抜粋: "from core.jp_holidays import is_offday") |
 | `HTTPException` | 例外 | 引けないときの409 | 根拠: `from fastapi import HTTPException` (行番号: 22 / 抜粋: "from fastapi import HTTPException") |
@@ -178,44 +178,31 @@
 * **エラーハンドリング**: なし（呼び出し先の例外をそのまま伝える）
 * 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 161 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
 
-### `_is_past_play_end`
-
-* **役割**: 歯車で遊べる時刻（`config.GEAR_PLAY_END`、21時）を過ぎているかを返す。涼花と大人は対象外で、常に `False`
-* 根拠: `def _is_past_play_end(user_id: str, now: datetime.datetime) -> bool:` (行番号: 175 / 抜粋: "def _is_past_play_end(user_id: str, now: datetime.datetime) -> bool:")
-* **引数/リクエスト**: `user_id`・`now`（`to_routine_now` を通した時刻。0時〜5時は前の日の23:59:59なので、過ぎた扱いになる）
-* 根拠: `def _is_past_play_end(user_id: str, now: datetime.datetime) -> bool:` (行番号: 175 / 抜粋: "def _is_past_play_end(user_id: str, now: datetime.datetime) -> bool:")
-* **戻り値/レスポンス**: `bool`
-* 根拠: `return user_id not in SPECIAL_KINDS_BY_USER and now.time() >= config.GEAR_PLAY_END` (行番号: 177 / 抜粋: "return user_id not in SPECIAL_KINDS_BY_USER and now.time() >= config.GEAR_PLAY_END")
-* **副作用**: なし
-* 根拠: `def _is_past_play_end(user_id: str, now: datetime.datetime) -> bool:` (行番号: 175 / 抜粋: "def _is_past_play_end(user_id: str, now: datetime.datetime) -> bool:")
-* **エラーハンドリング**: なし
-* 根拠: `def _is_past_play_end(user_id: str, now: datetime.datetime) -> bool:` (行番号: 175 / 抜粋: "def _is_past_play_end(user_id: str, now: datetime.datetime) -> bool:")
-
 ### `draw_special_gear`
 
 * **役割**: とくべつガチャを1回引く。まだ持っていない種類から選ぶ。
-* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 180 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 175 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
-* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 180 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 175 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **戻り値/レスポンス**: `{"kind": 種類}`
-* 根拠: `return {"kind": kind}` (行番号: 197 / 抜粋: "return {"kind": kind}")
+* 根拠: `return {"kind": kind}` (行番号: 192 / 抜粋: "return {"kind": kind}")
 * **副作用**: `DRAW_TABLES` のうち、その日の何回目かに当たるテーブルへ1行追加する
-* 根拠: `table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]` (行番号: 192 / 抜粋: "table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]")
+* 根拠: `table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]` (行番号: 187 / 抜粋: "table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]")
 * **エラーハンドリング**: 引ける分が無い、または全種類そろっているときは409
 * 根拠: `raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")` (行番号: 106 / 抜粋: "raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")")
 
 ### `get_gear_state`
 
-* **役割**: 歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。0時〜5時は`to_routine_now`で前の日の続きとして扱い、夜更かしした日に次の日の持ち時間まで遊べないようにする。歯車（智矢）の `can_play` は21時から `False` になる。ガチャの回数は時刻で変わらない。
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 200 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* **役割**: 歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。0時〜5時は`to_routine_now`で前の日の続きとして扱い、夜更かしした日に次の日の持ち時間まで遊べないようにする。子どもの `can_play` は `config.GEAR_PLAY_END`（21時）から `False` になる。ガチャの回数は時刻で変わらない。
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 195 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 200 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 195 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **戻り値/レスポンス**: `date`・`can_play`・`daily_limit_seconds`・`special_draws_left`・`special_kinds`
-* 根拠: `"special_draws_left": special_draws_left,` (行番号: 224 / 抜粋: ""special_draws_left": special_draws_left,")
+* 根拠: `"special_draws_left": special_draws_left,` (行番号: 220 / 抜粋: ""special_draws_left": special_draws_left,")
 * **副作用**: なし（DBへの書き込みをしない）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 200 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 195 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **エラーハンドリング**: なし（呼び出し先の例外をそのまま伝える）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 200 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 195 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 
 ## 5. 処理フロー図
 
@@ -235,7 +222,6 @@ flowchart TD
 ```mermaid
 graph TD
     get_gear_state --> _is_night_routine_cleared
-    get_gear_state --> _is_past_play_end
     get_gear_state --> _undrawn_dates
     get_gear_state --> _owned_special_kinds
     get_gear_state --> is_offday
@@ -257,7 +243,7 @@ graph TD
 * 根拠: `# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること` (行番号: 27 / 抜粋: "# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること")
 
 * 大人は `can_play` が常に `True`。集めたおみやげをいつでも見られるようにするため。
-* 根拠: `"can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (` (行番号: 216 / 抜粋: ""can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (")
+* 根拠: `"can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (` (行番号: 212 / 抜粋: ""can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (")
 * おみやげの名前・絵・説明は `family-quest/public/omiyage/index.html` の `ITEMS` だけを直せばよい。id の形を変えるときは両方を揃える。
 * 根拠: `# 名前・絵・説明は public/omiyage/index.html だけが持つ。` (行番号: 55 / 抜粋: "# 名前・絵・説明は public/omiyage/index.html だけが持つ。")
 

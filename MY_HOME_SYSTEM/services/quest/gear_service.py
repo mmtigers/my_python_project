@@ -2,7 +2,7 @@
 """子どもの遊び(歯車・ぬいぐるみ)の可否の判定と、とくべつガチャ・大人のおみやげガチャ。
 
 智矢は「はぐるまで あそぶ」(family-quest/public/gear/)、涼花は「ぬいぐるみの おへや」
-(family-quest/public/nui/)。違うのは、ガチャから出るものと、歯車だけ21時までなこと。
+(family-quest/public/nui/)で、ルールは同じ。ガチャから出るものだけが人ごとに違う。
 大人は「おみやげガチャ」(family-quest/public/omiyage/)だけで、遊ぶ時間の条件は無い。
 
 遊んだ時間・コイン・コインのガチャで出たギアは端末の localStorage に人ごとに保存され、
@@ -172,11 +172,6 @@ def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:
     return bool(required) and all(step["status"] == "done" for step in required)
 
 
-def _is_past_play_end(user_id: str, now: datetime.datetime) -> bool:
-    """歯車で遊べる時刻(21時)を過ぎているか。歯車で遊ぶ人だけが対象。"""
-    return user_id not in SPECIAL_KINDS_BY_USER and now.time() >= config.GEAR_PLAY_END
-
-
 def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
     """ガチャを1回引く。はずれは無く、全部そろうまで同じものは出ない。"""
     drawn_at = now or datetime.datetime.now(JST)
@@ -201,7 +196,8 @@ def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[s
     """いま遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。
 
     遊べるのは、その日の宿題(智矢はピアノの練習も)と夜のすごろくが全部終わってから
-    (要件確認済み、2026-12-30)。歯車は21時まで(同、2026-12-31)。ガチャは時刻に関係なく別枠で、朝の準備が全部終わったとき、
+    (要件確認済み、2026-12-30)。遊べるのは21時まで(同、2026-12-31・2027-01-01)。
+    ガチャは時刻に関係なく別枠で、朝の準備が全部終わったとき、
     宿題が終わったとき、夜のチェックリストが全部終わったときに1回ずつ引ける。
     大人は遊ぶ時間が無く、集めたおみやげをいつでも見られるので、can_play は常に True。
     """
@@ -214,7 +210,7 @@ def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[s
     return {
         "date": now.strftime("%Y-%m-%d"),
         "can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (
-            _is_night_routine_cleared(user_id, now) and not _is_past_play_end(user_id, now)
+            now.time() < config.GEAR_PLAY_END and _is_night_routine_cleared(user_id, now)
         ),
         "daily_limit_seconds": (
             config.GEAR_DAILY_LIMIT_SECONDS_OFFDAY
