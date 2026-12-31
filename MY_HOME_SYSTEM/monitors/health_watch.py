@@ -31,6 +31,7 @@ scheduler_boot.py 配下の監視群(server_watchdog等)は home_system.service 
   15. TVプラグを切るときに、テレビを消せたか確認できていたか
       (点灯したまま100Vを断つと、休日13:59のプラグONで通電が戻った瞬間に
       テレビがオンへ復帰する=「休日の14時にテレビが勝手につく」の検知)
+  16. DBバックアップが毎日作られているか(最新のバックアップが古すぎないか)
 
 異常があれば notification_service 経由でDiscordのerrorチャンネルへ要約を通知する。
 自動復旧(systemctl restart等)は行わない(ランブックのガードレール参照)。
@@ -44,7 +45,7 @@ scheduler_boot.py 配下の監視群(server_watchdog等)は home_system.service 
 本スクリプトの実行完了ごとに外部デッドマンスイッチ(healthchecks.io等)へ
 ハートビートを送る(_ping_deadman_switch)。電源断・SDカード故障・ネットワーク断・
 systemdごと巻き込むハングでcron自体が動かなくなると、通知を出す主体そのものが
-止まるため上記チェック1〜14のDiscord通知では検知できない。外部サービス側で
+止まるため上記チェック1〜16のDiscord通知では検知できない。外部サービス側で
 ハートビートの途絶を検知させることでこの穴を塞ぐ(通知経路はDiscordに依存しない)。
 未設定なら従来どおり送信しない。
 """
@@ -73,7 +74,7 @@ from core import state_file
 from core.database import get_ro_connection
 from core.logger import setup_logging
 from core.utils import get_now_jst
-from services import recording_status_service
+from services import db_retention_service, recording_status_service
 from services.notification_service import send_push
 from services.system_maintenance_service import (
     DEPLOY_BRANCH, DEPLOY_STATE_FILE, PHASE_RESTARTING, PHASE_RUNNING,
@@ -107,10 +108,11 @@ INVESTIGATE_COOLDOWN_SEC: int = 24 * 3600
 #   - deploy_config  : 実機の crontab/systemd/logrotate が deploy/ と食い違う → 反映で解消する
 #   - python_version : 実機の Python が .python-version とずれる → 環境の作り直しで解消する
 #   - tv_lock        : テレビのリモコン設定・プラグの電力取得の問題 → 記録された理由で解消する
+#   - backup         : バックアップが止まっている → cron と logs/backup.log を見て解消する
 # それ以外(service・api・journal・app_logs・disk・memory・nas・recording・quest_master・
 # orphaned_rows)は原因が自明でないため、従来どおり層2の対象にする。
 INVESTIGATE_NOTIFY_ONLY_KEYS: frozenset = frozenset(
-    {"repo_behind", "stale_code", "deploy_config", "python_version", "tv_lock"}
+    {"repo_behind", "stale_code", "deploy_config", "python_version", "tv_lock", "backup"}
 )
 # マーカーが無い初回実行時に遡る時間
 DEFAULT_LOOKBACK_SEC: int = 3600
@@ -232,6 +234,35 @@ def check_python_version_drift(running: Optional[tuple[int, int]] = None) -> Opt
         f"{expected[0]}.{expected[1]} と一致しません(CIが通らない版の挙動差を検知できません):\n"
         f"  → 実機の .venv を {expected[0]}.{expected[1]} で作り直す、または .python-version・"
         f"test.yml・CLAUDE.md を {running[0]}.{running[1]} に揃える"
+    )
+
+
+# === DBバックアップの停止検知 (チェック16) ===
+# `backup_service.perform_backup` は「失敗したとき」しか通知しないので、cron が起動しない・
+# 途中で固まる等で「動いていないとき」は誰も気づけず、復元が必要になって初めて分かる。
+# 毎日 04:00 の1回が抜けたら当日中に知らせる(24時間 + 所要時間と再実行の余裕)。
+BACKUP_STALE_HOURS: int = 30
+
+
+def check_backup_stale() -> str | None:
+    """最新のDBバックアップが古すぎないか(毎日のバックアップが止まっていないか)を確認する。
+
+    判定は行削除の前提条件と同じ `db_retention_service.recent_backup` に任せる。
+    NAS 未マウント時はチェック7が、NAS が応答しないときはチェック10が報告するため、
+    ここでは判定しない。
+    """
+    if not os.path.ismount(config.NAS_MOUNT_POINT):
+        return None
+    try:
+        ok, detail = db_retention_service.recent_backup(BACKUP_STALE_HOURS)
+    except OSError as e:
+        logger.warning(f"DBバックアップの保存先を読めません: {e}")
+        return None
+    if ok:
+        return None
+    return (
+        f"DBバックアップが作られていない可能性があります: {detail}\n"
+        "  → `logs/backup.log` と crontab を確認し、ダッシュボードの「今すぐバックアップ」で取り直してください"
     )
 
 
@@ -1300,6 +1331,7 @@ def run_checks() -> int:
         ("stale_code", check_service_running_stale_code),
         ("python_version", check_python_version_drift),
         ("tv_lock", check_tv_ungraceful_cut),
+        ("backup", check_backup_stale),
     ]
 
     anomalies: List[str] = []

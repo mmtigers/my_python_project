@@ -5,6 +5,8 @@
 3つの独立したサブシステムで構成され、互いに連携しながら自律的・非同期に稼働している。
 全体アーキテクチャは[docs/specifications/全体設計書.md](docs/specifications/全体設計書.md)を参照。
 
+**はじめて触る人・久しぶりに触る人は[docs/README.md](docs/README.md)から読む**(読む順番、どの文書が正か、困ったときの手順)。
+
 ## 構成
 
 | ディレクトリ | 役割 |
@@ -22,7 +24,7 @@
 [MY_HOME_SYSTEM/deploy/systemd/README.md](./MY_HOME_SYSTEM/deploy/systemd/README.md)・
 [MY_HOME_SYSTEM/deploy/logrotate/README.md](./MY_HOME_SYSTEM/deploy/logrotate/README.md)・
 [deploy/git-hooks/README.md](./deploy/git-hooks/README.md)を参照。
-実機側の`crontab`/systemd/logrotateがこれらのファイルと乖離すると、毎時cronの`monitors/health_watch.py`(チェック7)がDiscordへ通知する。
+実機側の`crontab`/systemd/logrotateがこれらのファイルと乖離すると、毎時cronの`monitors/health_watch.py`(`deploy_config`)がDiscordへ通知する。
 
 ## CI
 
@@ -34,8 +36,11 @@
 | `claude-review.yml` | PR | Claude Code Actionによる自動コードレビュー(`CLAUDE.md`の規約を踏まえた指摘をPRコメントとして投稿)。 |
 | `spec-drift-pr-check.yml` | PR | ソースと`docs/specifications/`の対応関係チェック(PR差分)。非ブロッキングでPRコメントに結果を投稿。 |
 | `spec-drift-weekly-audit.yml` | 週次 | 同チェックのリポジトリ全体監査。検知があればIssue(`spec-drift-audit`ラベル)を自動起票/更新。 |
+| `changelog-pr-check.yml` | PR(`family-quest/src`) | ファミクエの変更に「アップデートのれきし」(`changelog.json`)の追記があるかを確認し、無ければPRコメントで知らせる。非ブロッキング。 |
+| `dashboard-mobile-e2e.yml` | PR(ダッシュボード関連。draft では走らない) | ダッシュボードを起動し、スマホ幅のレイアウトをChromiumで検証する。非ブロッキング。 |
+| `family-quest-viewport.yml` | PR(ファミクエの画面。draft では走らない) | 6つの画面サイズで横はみ出しとダイアログの崩れを確認する。非ブロッキング。 |
 | `dependabot-auto-merge.yml` | PR(Dependabot) | minor/patch 更新PRの auto-merge を有効化(required checks 成功後にGitHubがマージ。メジャー更新は対象外)。 |
-| `pip-audit-weekly-audit.yml` | 週次 | `requirements*.txt`(MY_HOME_SYSTEM・DDD)の既知CVE監査。検知があればIssue(`pip-audit-audit`ラベル)を自動起票/更新。 |
+| `pip-audit-weekly-audit.yml` | 週次 | `MY_HOME_SYSTEM/requirements*.txt`(DDDの依存も含む)の既知CVE監査。検知があればIssue(`pip-audit-audit`ラベル)を自動起票/更新。 |
 
 依存関係の更新は`.github/dependabot.yml`(GitHub Actions・pip・npm、週次)で自動起票され、minor/patchは`dependabot-auto-merge.yml`がCI成功後に自動マージする。
 

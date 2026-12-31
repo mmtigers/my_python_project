@@ -13,6 +13,7 @@ import os
 import stat
 import subprocess
 import sys
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -1550,6 +1551,68 @@ class TestCheckTvUngracefulCut:
         health_watch.run_checks()
 
         assert any("テレビを消せたか確認できない" in m[0]["text"] for m in sent)
+
+
+class TestCheckBackupStale:
+    """DBバックアップの停止検知(チェック16)。毎日のバックアップが動いていないことを知らせる。"""
+
+    @pytest.fixture(autouse=True)
+    def _setup(self, monkeypatch, tmp_path):
+        self.dir = tmp_path / "db_backups"
+        self.dir.mkdir()
+        monkeypatch.setattr(config, "DB_BACKUPS_DIR", str(self.dir))
+        monkeypatch.setattr(health_watch.os.path, "ismount", lambda path: True)
+
+    def _backup(self, name, hours_ago):
+        path = self.dir / name
+        path.write_bytes(b"")
+        at = time.time() - hours_ago * 3600
+        os.utime(path, (at, at))
+
+    def test_daily_backup_is_healthy(self):
+        """04:00 の次の実行の直前(24時間前)でも異常にしない。"""
+        self._backup("home_system_20261230_040000.db", 24)
+        assert health_watch.check_backup_stale() is None
+
+    def test_reports_when_the_latest_backup_is_old(self):
+        self._backup("home_system_20261228_040000.db", 80)
+        self._backup("home_system_20261229_040000.db", 56)
+        result = health_watch.check_backup_stale()
+        assert result is not None
+        assert "home_system_20261229_040000.db" in result and "56.0 時間前" in result
+
+    def test_reports_when_there_is_no_db_backup(self):
+        """設定ファイルのバックアップだけがあっても、DBのバックアップとは数えない。"""
+        self._backup("config_20261230_040000.py", 1)
+        assert "ありません" in (health_watch.check_backup_stale() or "")
+
+    def test_unmounted_or_unresponsive_nas_is_left_to_the_nas_checks(self, monkeypatch):
+        def _raise(path):
+            raise OSError(112, "Host is down")
+
+        with monkeypatch.context() as m:
+            m.setattr(health_watch.db_retention_service.os, "listdir", _raise)
+            assert health_watch.check_backup_stale() is None
+        monkeypatch.setattr(health_watch.os.path, "ismount", lambda path: False)
+        assert health_watch.check_backup_stale() is None
+
+    def test_same_stop_keeps_the_same_fingerprint(self):
+        """止まっている間、経過時間が増えるだけで毎時再通知にならないこと。"""
+        self._backup("home_system_20261229_040000.db", 56)
+        first = health_watch._anomaly_summary("backup", health_watch.check_backup_stale())
+        self._backup("home_system_20261229_040000.db", 57)
+        assert health_watch._anomaly_summary("backup", health_watch.check_backup_stale()) == first
+
+    def test_is_registered_as_a_notify_only_check(self, monkeypatch, tmp_path):
+        assert "backup" in health_watch.INVESTIGATE_NOTIFY_ONLY_KEYS
+        _stub_every_check(monkeypatch)
+        monkeypatch.setattr(health_watch, "check_backup_stale", lambda: "DBバックアップが作られていない")
+        monkeypatch.setattr(health_watch, "NOTIFY_STATE_FILE", str(tmp_path / "notify"))
+        monkeypatch.setattr(health_watch, "MARKER_FILE", str(tmp_path / "marker"))
+        sent = []
+        monkeypatch.setattr(health_watch, "send_push", lambda msgs, **kw: sent.append(msgs) or True)
+        health_watch.run_checks()
+        assert any("DBバックアップが作られていない" in m[0]["text"] for m in sent)
 
 
 class TestEveryCheckHasADashboardLabel:

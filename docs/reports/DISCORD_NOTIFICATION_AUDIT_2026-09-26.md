@@ -222,7 +222,7 @@ Family Quest（子供のクエスト管理）関連の通知は、LINE（親グ�
 3. **`WATCHDOG_NOTIFY_WEBHOOK_URL`が実質`DISCORD_WEBHOOK_ERROR`の別名になっている**: 6.1で確認した通り、値そのものが`DISCORD_WEBHOOK_ERROR`と同一である。
    **→ 対応済み(ドキュメントのみ)**: コードの一本化は行わず(挙動を変えるリスクを避けた)、[.env.example](../../MY_HOME_SYSTEM/.env.example)のコメントを「実機では同一URLを設定している」という確定情報に更新。
 4. **DDDの二重エラー経路の可視化**: `DDD/newface_monitor.py`は`core.logger.get_logger`経由のため、`logger.error()`が(a)本来意図した`DiscordNotifier`系の明示通知と、(b)MY_HOME_SYSTEMの`DiscordErrorHandler`経由の自動通知の**両方**を発火させる(6.1で実機のimportが成功することを確認済み)。一方`batch_download_discord.py`は標準の`logging.getLogger`のみで後者が発火しない。
-   **→ 対応済み(ドキュメントのみ)**: [DDD/newface_monitor.py](../../DDD/newface_monitor.py)・[DDD/batch_download_discord.py](../../DDD/batch_download_discord.py)の該当箇所にこの非対称性を説明するコメントを追加。挙動は変更していない。
+   **→ 対応済み(ドキュメントのみ)**: `DDD/newface_monitor.py`(その後、機能ごと廃止)・[DDD/batch_download_discord.py](../../DDD/batch_download_discord.py)の該当箇所にこの非対称性を説明するコメントを追加。挙動は変更していない。
 5. **`devices.json`の`notify_settings.notify_mode`が死んでいる設定項目になっている**(6.2で確認): 実機の18台全てで`notify_mode: "LOG_ONLY"`が設定されているが、これを読んで通知の送信/抑制を分岐しているコードが無いため、見守り・防犯・電力の通知(N030〜N033)は`notify_mode`の値に関わらず常にDiscordへ送信されている。
    **→ 対応済み(ドキュメントのみ、実装は見送り)**: ユーザーの判断により、コードでの`notify_mode`の有効化(=見守り通知を実際に抑制する変更)は実施せず、[config.py](../../MY_HOME_SYSTEM/config.py)の`NotifySettings`モデルに「現状この値を読む分岐は存在しない」ことを明記するコメントを追加した。見守り・防犯・電力の通知は従来通りすべてDiscordへ送信され続ける。
 

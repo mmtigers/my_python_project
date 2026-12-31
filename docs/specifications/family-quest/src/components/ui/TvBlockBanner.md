@@ -9,7 +9,7 @@
 
 ## 関連ドキュメント
 
-* [../../../hooks/useTvBlock.md](../../../hooks/useTvBlock.md) - おやすみ状態と残り秒数を供給する側
+* [../../hooks/useTvBlock.md](../../hooks/useTvBlock.md) - おやすみ状態と残り秒数を供給する側
 * [../layout/TvBlockHeaderBanner.md](../layout/TvBlockHeaderBanner.md) - 画面上部での利用
 * [../../features/shop/components/InventoryList.md](../../features/shop/components/InventoryList.md) - ごほうび画面での利用
 

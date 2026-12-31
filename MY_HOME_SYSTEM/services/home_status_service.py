@@ -1768,6 +1768,7 @@ HEALTH_CHECK_LABELS: dict[str, str] = {
     # テレビを消せたか確認できないままプラグを切った(休日13:59の通電復帰で
     # テレビがオンに戻る原因)。家族向けのホームには出さず、システムページだけに出す。
     "tv_lock": "テレビのロック",
+    "backup": "DBのバックアップ",
 }
 # ホームのサマリーに出す(家の状態に関わる)チェック。それ以外は管理者向けでシステムページだけに出す。
 HEALTH_HOME_KEYS: frozenset[str] = frozenset({"service", "api", "disk", "memory", "nas", "recording"})
