@@ -20,8 +20,9 @@ import { QuestActivityProvider } from '../../quest/context/QuestActivityContext'
 import { getQuestProcessingKey } from '../../quest/hooks/useQuestStatus';
 
 vi.mock('@/hooks/useSound', () => ({ useSound: () => ({ play: vi.fn() }) }));
+const routine = vi.hoisted(() => ({ flows: undefined as unknown }));
 vi.mock('@/hooks/useRoutineData', () => ({
-  useRoutineData: () => ({ flows: [], completeStep: vi.fn(), isCompleting: false }),
+  useRoutineData: () => ({ flows: routine.flows, completeStep: vi.fn(), isCompleting: false }),
 }));
 
 // 歯車の入口は子どものパネルにだけ出る(大人は useGearState に undefined を渡す)。
@@ -54,6 +55,7 @@ const SHARED_QUEST: Quest = {
 function renderDashboard(overrides: {
   completedSignal?: CompletedSignal | null;
   processingQuestKeys?: string[];
+  quests?: Quest[];
 } = {}) {
   render(
     <SettingsProvider>
@@ -65,7 +67,7 @@ function renderDashboard(overrides: {
         >
           <FamilyDashboard
             users={[DAD, MOM, SON, DAUGHTER]}
-            quests={[SHARED_QUEST]}
+            quests={overrides.quests ?? [SHARED_QUEST]}
             completedQuests={[]}
             pendingQuests={[]}
             rewards={[]}
@@ -150,5 +152,52 @@ describe('FamilyDashboard: 送信中表示の独立性 (#391)', () => {
     renderDashboard();
 
     expect(screen.queryByText('送信中...')).not.toBeInTheDocument();
+  });
+});
+
+describe('FamilyDashboard: やることの目立たせ方', () => {
+  afterEach(() => { routine.flows = undefined; });
+
+  const pm = (over: object, status = 'current') => ({
+    am: { started: false, title: 'x' },
+    pm: {
+      started: true, title: 'x', checkpoint_time: '17:30', current_step_index: 0, in_free_time: false, is_complete: false,
+      steps: [
+        { key: 'work', label: 'お仕事', icon_key: 'work', is_checkpoint: false, is_checklist: false, status, gold: 0, exp: 0 },
+        { key: 'free', label: '自由時間', icon_key: 'free', is_checkpoint: true, is_checklist: false, status: 'locked', gold: 0, exp: 0 },
+      ],
+      ...over,
+    },
+  });
+  const isDim = () => document.querySelector('[data-tap-user="dad"]')!.classList.contains('opacity-70');
+
+  it('クエストが無くても、すごろくの途中とやり残しがある間は薄くしない', () => {
+    renderDashboard({ quests: [] });
+    expect(isDim()).toBe(true);
+    cleanup();
+    routine.flows = pm({});
+    renderDashboard({ quests: [] });
+    expect(isDim()).toBe(false);
+    cleanup();
+    routine.flows = pm({ is_complete: true, current_step_index: 2 }, 'remind');
+    renderDashboard({ quests: [] });
+    expect(isDim()).toBe(false);
+    cleanup();
+    routine.flows = pm({ is_complete: true, current_step_index: 2 }, 'done');
+    renderDashboard({ quests: [] });
+    expect(isDim()).toBe(true);
+  });
+
+  it('遊びの入口は、終えていないクエストがある間だけ一覧の下に出す', () => {
+    const isBelow = () => {
+      const panel = within(document.querySelector<HTMLElement>('[data-tap-user="son"]')!);
+      const play = panel.getByRole('button', { name: /はぐるまで あそぶ/ });
+      return !!(panel.getByText(/食器の片付け/).compareDocumentPosition(play) & Node.DOCUMENT_POSITION_FOLLOWING);
+    };
+    renderDashboard({ quests: [{ ...SHARED_QUEST, quest_type: 'daily' }] });
+    expect(isBelow()).toBe(true);
+    cleanup();
+    renderDashboard(); // 何度でもできるものだけ
+    expect(isBelow()).toBe(false);
   });
 });

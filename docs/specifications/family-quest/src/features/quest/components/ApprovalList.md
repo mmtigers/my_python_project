@@ -90,8 +90,8 @@
 
 ### `ApprovalList`
 
-* **（2026-09-06 品質監査で修正）** 報酬表示を `{quest.gold_earned ?? 0}G` にした。`gold_earned` は `gameDataSchema.ts` で nullable のため、`null` の行では「報酬: G」と描画されていた。
-* 根拠: (行番号: 121 / 抜粋: "担当: {getUserName(quest.user_id)} / 報酬: {quest.gold_earned ?? 0}G")
+* **（2026-09-06 品質監査で修正）** `null` を 0 として出す。**（2026-12-31 UI 評価で変更）** 書き方を「2,000 G」の形にした。`gold_earned` は `gameDataSchema.ts` で nullable のため、`null` の行では「報酬: G」と描画されていた。
+* 根拠: (行番号: 121 / 抜粋: "担当: {getUserName(quest.user_id)} / 報酬: {(quest.gold_earned ?? 0).toLocaleString()} G")
 
 * **役割**: 承認待ちクエストの一覧を表示し、各クエストについて親から渡されたハンドラ（`onApprove`/`onReject`）を、複数件あれば一括承認ハンドラ（`onApproveAll`）を、ボタン押下またはスワイプ操作から呼び出すReactコンポーネント。`pendingQuests`が空の場合は何も描画しない。`collapsed`が真の間は見出し行のみを表示し、詳細リストを畳む。
 * 根拠: (行番号: 57〜133 / 抜粋: "const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReject, onApproveAll, busyHistoryIds = [], isApprovingAll = false }) => {")

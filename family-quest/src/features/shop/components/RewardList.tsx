@@ -81,8 +81,12 @@ const RewardList: React.FC<RewardListProps> = ({ rewards, userGold, onBuy, curre
             </div>
 
             {/* ★変更: 右側の価格エリア (flex-shrink-0で価格が潰れるのを防ぐ) */}
-            <div className={`flex-shrink-0 flex items-center gap-1 font-bold pl-2 ${canAfford ? 'text-yellow-300' : 'text-red-400'}`}>
-              {cost.toLocaleString()} <span className="text-[10px]">G</span>
+            <div className="flex-shrink-0 pl-2 text-right">
+              <div className={`font-bold ${canAfford ? 'text-yellow-300' : 'text-red-400'}`}>
+                {cost.toLocaleString()} <span className="text-[10px]">G</span>
+              </div>
+              {/* 買えない理由。色だけに頼らず、足りない分を言葉で出す。 */}
+              {!canAfford && <div className="text-xs text-gray-300">あと {(cost - userGold).toLocaleString()} G</div>}
             </div>
           </Card>
         );

@@ -9,13 +9,13 @@ import RewardShop from '../../shop/components/RewardShop';
 import { InventoryList } from '../../shop/components/InventoryList';
 import { useSettings } from '@/context/useSettings';
 import { THEME_BORDER_CLASSES, THEME_RING_CLASSES } from '@/context/settingsShared';
-import { getQuestLockState } from '../../quest/hooks/useQuestStatus';
+import { getQuestLockState, hasRemainingQuest } from '../../quest/hooks/useQuestStatus';
 import { isQuestVisibleToUser } from '@/lib/questTargeting';
 import { useRoutineData } from '@/hooks/useRoutineData';
 import RoutineFlow, { RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
 import PictureRoutine from '../../routine/components/PictureRoutine';
 import PlayLauncher from '../../gear/components/PlayLauncher';
-import { selectRoutineFlow } from '@/lib/routineDataSchema';
+import { hasLeftoverStep, selectRoutineFlow } from '@/lib/routineDataSchema';
 import { isPictureUser, isRoadUser } from '@/lib/pictureUi';
 import { useSound } from '@/hooks/useSound';
 import { useToast } from '@/context/useToast';
@@ -160,10 +160,14 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
         // 大人用フローに寄せたステップ(ママの「夕食を作る」等)の即時報酬。
         (reward) => {
             play('clear');
-            showToast({ title: 'クリア！', text: `${user.name}は ${reward.gold} G を手に入れた！`, icon: '💰' });
+            showToast({ title: 'クリア！', text: `${user.name}は ${reward.gold.toLocaleString()} G を手に入れた！`, icon: '💰' });
         }
     );
     const { activeKey: activeRoutineKey, freeTimeKey: freeTimeRoutineKey, panelKey: panelRoutineKey } = selectRoutineFlow(routineFlows);
+    // すごろくの途中と、夜のやり残しがある間は、クエストが無くてもやることがある。
+    const isDimmed = isIdle && !activeRoutineKey && !(panelRoutineKey && hasLeftoverStep(routineFlows?.[panelRoutineKey]));
+    // やることが残っている間は、遊び・ガチャの入口をクエストの下に置く。
+    const isPlayBelowQuests = !activeRoutineKey && hasRemainingQuest(quests, user, completedQuests, pendingQuests);
 
     // ★バグ修正: 以前はテーマカラーを isActive(直前に操作したパネル)の時だけ適用していたため、
     // 設定画面で色を選んでも、操作するまでメイン画面(横画面)に何も反映されなかった。
@@ -183,7 +187,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
             // パネルの人・タブが「選択中のユーザー」とは限らないため、パネル自身が申告する。
             data-tap-user={user.user_id}
             data-tap-screen={tab}
-            className={`flex flex-col bg-black/30 border-2 rounded-xl overflow-hidden min-w-0 transition-all duration-300 ${borderClass} ${ringClass} ${isIdle ? 'opacity-70' : ''}`}
+            className={`flex flex-col bg-black/30 border-2 rounded-xl overflow-hidden min-w-0 transition-all duration-300 ${borderClass} ${ringClass} ${isDimmed ? 'opacity-70' : ''}`}
         >
             <div className="p-2 border-b border-gray-700">
                 <UserStatusCard user={user} onAvatarClick={onAvatarClick} />
@@ -246,7 +250,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                     />
                 ))}
 
-                {tab === 'quest' && (
+                {tab === 'quest' && !isPlayBelowQuests && (
                     <div className={`empty:hidden ${panelRoutineKey ? 'mt-2' : 'mb-2'}`}>
                         <PlayLauncher user={user} onOpen={onOpenGear} compact />
                     </div>
@@ -287,6 +291,11 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                             panelMode
                             iconFirst={iconFirst}
                         />
+                        {isPlayBelowQuests && (
+                            <div className="empty:hidden mt-2">
+                                <PlayLauncher user={user} onOpen={onOpenGear} compact />
+                            </div>
+                        )}
                     </>
                 )}
                 {tab === 'shop' && (

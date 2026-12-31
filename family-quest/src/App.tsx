@@ -25,7 +25,7 @@ import { InventoryList } from './features/shop/components/InventoryList';
 import FamilyDashboard from './features/family/components/FamilyDashboard';
 
 import { CompletedSignal, ID, Quest, QuestHistory, Reward, User } from '@/types';
-import { getQuestLockState, getQuestProcessingKey } from './features/quest/hooks/useQuestStatus';
+import { getQuestLockState, getQuestProcessingKey, hasRemainingQuest } from './features/quest/hooks/useQuestStatus';
 import { useBusyKeys } from './features/quest/hooks/useBusyKeys';
 import { isParentUser, getRepresentativeParent } from './lib/userRole';
 import { ActionResult, resolveErrorText } from './lib/actionResult';
@@ -235,7 +235,7 @@ function App() {
           setCompletedSignal({ id: idForSignal, userId: user.user_id, nonce: Date.now() });
         }
         if (res.status === 'pending') {
-          showToast({ title: "申請完了", text: res.message || "親の承認待ちになりました", icon: '📨' });
+          showToast({ title: "つたえたよ！", text: res.message || "おうちの ひとが みるまで まってね", icon: '📨' });
         } else if ((res.earnedMedals ?? 0) > 0) {
           // ★バグ修正(要件8): サーバーは正しくメダルを付与していたが、以前はフロントが
           // res.earnedMedals を一切参照しておらず無反応だった。leveledUpと同様に扱う。
@@ -504,6 +504,9 @@ function App() {
   if (!isOnline) topBannerPadding = gameDataError ? 'pt-16' : 'pt-7';
   else if (gameDataError) topBannerPadding = 'pt-9';
 
+  // やることが残っている間は、遊び・ガチャの入口をクエストの下に置く(一番目立つのを「いまやること」にするため)。
+  const isPlayBelowQuests = !activeRoutineKey && hasRemainingQuest(quests, currentUser, completedQuests, pendingQuests);
+
   if (isLoading) return (
     <div className="min-h-screen bg-page flex items-center justify-center p-6">
       <div className="w-full max-w-sm"><StatusView kind="loading" title="よみこみちゅう…" /></div>
@@ -663,7 +666,7 @@ function App() {
                 />
               ))}
 
-              {activeTab === 'quest' && (
+              {activeTab === 'quest' && !isPlayBelowQuests && (
                 <div className={`empty:hidden ${panelRoutineKey ? 'mt-3' : 'mb-3'}`}>
                   <PlayLauncher user={currentUser} onOpen={openGear} />
                 </div>
@@ -701,6 +704,11 @@ function App() {
                     processingQuestKeys={processingQuestKeys}
                     iconFirst={iconFirstUserIds.includes(currentUser.user_id)}
                   />
+                  {isPlayBelowQuests && (
+                    <div className="empty:hidden mt-3">
+                      <PlayLauncher user={currentUser} onOpen={openGear} />
+                    </div>
+                  )}
                 </>
               )}
 

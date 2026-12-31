@@ -98,7 +98,7 @@ describe('RoutineFlow', () => {
 
     it('shows the live departure-bonus preview alongside the checklist', () => {
         render(<RoutineFlow flowKey="am" flow={amFlow} onCompleteStep={vi.fn()} />);
-        expect(screen.getByText('出発ボーナス 50 / 150')).toBeInTheDocument();
+        expect(screen.getByText('ボーナス 50 / 150')).toBeInTheDocument();
     });
 
     it('shows the gentle "まだだよ" reminder for a forced-skipped step instead of a penalty', () => {
@@ -181,7 +181,7 @@ describe('RoutineFlow (pm evening checklist)', () => {
 
     it('does not show a departure-bonus chip for a checklist positioned after the checkpoint', () => {
         render(<RoutineFlow flowKey="pm" flow={pmFlow} onCompleteStep={vi.fn()} />);
-        expect(screen.queryByText(/出発ボーナス/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/ボーナス/)).not.toBeInTheDocument();
     });
 });
 
@@ -190,7 +190,7 @@ describe('RoutineFreeTimeBanner', () => {
 
     it('shows the checkpoint time as the next transition', () => {
         render(<RoutineFreeTimeBanner flowKey="am" flow={{ ...amFlow, in_free_time: true }} />);
-        expect(screen.getByText('07:50 になったら次へ進むよ')).toBeInTheDocument();
+        expect(screen.getByText('07:50 になったら つぎへ すすむよ')).toBeInTheDocument();
     });
 
     it('renders nothing when not currently in free time', () => {
@@ -349,8 +349,8 @@ describe('RoutineFlow (road: 昼の道のり)', () => {
         expect(screen.queryByText('宿題')).not.toBeInTheDocument();
         expect(screen.queryByText('明日の準備')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /handwash/ })).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: '完了！' }));
-        fireEvent.click(screen.getByRole('button', { name: '完了！' }));
+        fireEvent.click(screen.getByRole('button', { name: 'できた！' }));
+        fireEvent.click(screen.getByRole('button', { name: 'できた！' }));
         expect(onCompleteStep.mock.calls).toEqual([['piano']]);
     });
 
@@ -359,7 +359,7 @@ describe('RoutineFlow (road: 昼の道のり)', () => {
         const free = steps.map((s) => (s.key === 'piano' ? { ...s, status: 'done' as const, can_undo: true } : s.key === 'free' ? { ...s, status: 'current' as const } : s));
         render(<RoutineFreeTimeBanner road flowKey="pm" flow={{ ...day, steps: free, current_step_index: 3, in_free_time: true }} onUndoStep={onUndoStep} />);
         expect(screen.getByText('18:00 まで')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: '完了！' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'できた！' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: '宿題を もどす' }));
         expect(onUndoStep).toHaveBeenCalledWith('homework');
     });
@@ -454,6 +454,42 @@ describe('RoutineFlow (road: 夜のタイル)', () => {
             snack: { status: 'remind', can_undo: false }, homework: { status: 'done', can_undo: true },
         }) }));
         expect(names()).toEqual(['晩ごはん', 'お風呂', '着替え', '歯磨き', 'おやつ休憩', '宿題']);
+    });
+
+    it('やり残しも全部終えたときだけ「ぜんぶ できた！」を出す', () => {
+        const done = { status: 'done' as const, can_undo: true };
+        const allNight = { dinner: done, nightclothes: done, nightteeth: done };
+        const view = (steps: RoutineStep[], is_complete: boolean) => (
+            <RoutineFlow road flowKey="pm" flow={{ ...night, is_complete, steps }} onCompleteStep={vi.fn()} artOwner="son" />
+        );
+        const { rerender } = render(view(nightSteps(), false));
+        expect(screen.queryByText(/ぜんぶ できた/)).toBeNull();
+        rerender(view(nightSteps(allNight), true));
+        expect(screen.queryByText(/ぜんぶ できた/)).toBeNull();
+        rerender(view(nightSteps({ ...allNight, homework: done }), true));
+        expect(screen.getByRole('status')).toHaveTextContent('ぜんぶ できた！');
+    });
+
+    it('全部終えた直後は、並びが下がっても隣のチェックを外さない', () => {
+        const onUndoStep = vi.fn();
+        const clock = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+        const done = { status: 'done' as const, can_undo: true };
+        const steps = nightSteps({ dinner: done, nightclothes: done, nightteeth: done, homework: done });
+        const view = (isCompleting: boolean) => (
+            <RoutineFlow road flowKey="pm" flow={{ ...night, is_complete: true, steps }} onCompleteStep={vi.fn()} onUndoStep={onUndoStep} isCompleting={isCompleting} artOwner="son" />
+        );
+        const { rerender } = render(view(true));
+        rerender(view(false));
+        const tap = (at: number) => {
+            const event = new MouseEvent('click', { bubbles: true });
+            Object.defineProperty(event, 'timeStamp', { value: at });
+            fireEvent(screen.getByRole('button', { name: /お風呂/ }), event);
+        };
+        tap(10_300);
+        expect(onUndoStep).not.toHaveBeenCalled();
+        tap(11_000);
+        expect(onUndoStep).toHaveBeenCalledWith('bath');
+        clock.mockRestore();
     });
 
     it('その人の絵のファイルがあるステップだけ、マークの代わりに絵を出す', () => {

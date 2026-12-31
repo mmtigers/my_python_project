@@ -131,10 +131,23 @@
 * **エラーハンドリング**: なし（`flow`が`undefined`の場合も`!!flow`により`false`を返す）
 * 根拠: (行番号: 67)
 
+### `hasLeftoverStep` (export関数)
+
+* **役割**: 時間を過ぎても終わっていないやり残し（`remind`）があるか。隠したステップとチェックポイントは数えない。`RoutineFlow.tsx` と `FamilyDashboard.tsx` が使う。
+* 根拠: `hasLeftoverStep` (行番号: 87 / 抜粋: "export const hasLeftoverStep = (flow: RoutineFlowState | undefined): boolean =>")
+* **引数/リクエスト**: `flow`
+* 根拠: `hasLeftoverStep` (行番号: 87 / 抜粋: "export const hasLeftoverStep = (flow: RoutineFlowState | undefined): boolean =>")
+* **戻り値/レスポンス**: `boolean`（未開始・`undefined` は偽）
+* 根拠: `hasLeftoverStep` (行番号: 87 / 抜粋: "export const hasLeftoverStep = (flow: RoutineFlowState | undefined): boolean =>")
+* **副作用**: なし
+* 根拠: `hasLeftoverStep` (行番号: 87 / 抜粋: "export const hasLeftoverStep = (flow: RoutineFlowState | undefined): boolean =>")
+* **エラーハンドリング**: なし
+* 根拠: `hasLeftoverStep` (行番号: 87 / 抜粋: "export const hasLeftoverStep = (flow: RoutineFlowState | undefined): boolean =>")
+
 ### `RoutineFlowsMap` / `SelectedRoutineFlow` (export型定義)
 
 * **役割**: **（コードレビューで発覚した重複を解消するために新規追加）** `selectRoutineFlow`の入出力型。`RoutineFlowsMap`は`RoutineTodayResponse['flows']`（`{ am: RoutineFlowState; pm: RoutineFlowState }`）のエイリアス。`SelectedRoutineFlow`は`activeKey`/`freeTimeKey`(いずれも`'am' | 'pm' | null`)の2フィールドを持つインターフェースで、コメントにより`activeKey`は「誘導中(すごろくが画面を占有すべき)のフローキー」、`freeTimeKey`は「誘導中のフローが無い場合のみ、自由時間中バナーを出すべきフローキー」と定義されている。
-* 根拠: [型定義] (行番号: 80〜87 / 抜粋: "export type RoutineFlowsMap = RoutineTodayResponse['flows'];\n\nexport interface SelectedRoutineFlow {\n    // 誘導中(すごろくが画面を占有すべき)のフローキー。無ければnull。\n    activeKey: 'am' | 'pm' | null;\n    // 誘導中のフローが無い場合のみ、自由時間中バナーを出すべきフローキー。\n    freeTimeKey: 'am' | 'pm' | null;\n}")
+* 根拠: [型定義] (行番号: 84〜91 / 抜粋: "export type RoutineFlowsMap = RoutineTodayResponse['flows'];\n\nexport interface SelectedRoutineFlow {\n    // 誘導中(すごろくが画面を占有すべき)のフローキー。無ければnull。\n    activeKey: 'am' | 'pm' | null;\n    // 誘導中のフローが無い場合のみ、自由時間中バナーを出すべきフローキー。\n    freeTimeKey: 'am' | 'pm' | null;\n}")
 
 * **引数/リクエスト**: 該当なし
 * **戻り値/レスポンス**: 該当なし
@@ -150,7 +163,7 @@
 * 根拠: (行番号: 81)
 
 * **戻り値/レスポンス**: `SelectedRoutineFlow`(`{activeKey, freeTimeKey, panelKey}`)。`panelKey` はすごろくを出すフローで、誘導中のものに加えて、夜は全部終えた後も `'pm'` になる
-* 根拠: (行番号: 102, 120 / 抜粋: "if (!flows) return { activeKey: null, freeTimeKey: null, panelKey: null };", "return { activeKey, freeTimeKey, panelKey: activeKey ?? (isNightDone ? 'pm' : null) };")
+* 根拠: (行番号: 106, 124 / 抜粋: "if (!flows) return { activeKey: null, freeTimeKey: null, panelKey: null };", "return { activeKey, freeTimeKey, panelKey: activeKey ?? (isNightDone ? 'pm' : null) };")
 
 * **副作用**: なし
 * **エラーハンドリング**: なし（`flows`が`undefined`でも例外を投げず早期returnする）

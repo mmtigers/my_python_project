@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { ID, User, Quest, QuestHistory } from '@/types';
+import { isQuestVisibleToUser } from '@/lib/questTargeting';
 
 // #391: 「このユーザーのこのクエストに対する完了/取消APIが送信中か」を表す集合のキー。
 // 横画面の4人パネルでは同じクエスト(target all)を別々のユーザーが同時に完了しうるため、
@@ -87,6 +88,19 @@ export function getQuestLockState(
         completedEntry: myCompletions[myCompletions.length - 1],
     };
 }
+
+/** その人に、まだ終えていないクエストがあるか。申請中のものと、何度でもできるもの(終わりが無い)は数えない。
+ * 遊び・ガチャの入口を、やることの下に置くかどうかに使う。 */
+export const hasRemainingQuest = (
+    quests: Quest[],
+    user: User,
+    completedQuests: QuestHistory[],
+    pendingQuests: QuestHistory[]
+): boolean => quests.some((quest) => {
+    if (!isQuestVisibleToUser(quest, user)) return false;
+    const { isLocked, isDone, isPending, isInfinite } = getQuestLockState(quest, user, completedQuests, pendingQuests);
+    return !isLocked && !isDone && !isPending && !isInfinite;
+});
 
 /**
  * 「長押しで取り消せるか」の判定。完了済み(isDone)または申請中(isPending)なら取り消し可能。
