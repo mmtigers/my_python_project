@@ -227,7 +227,7 @@ def _select_target_files(camera_name: str, target_date, start_time_str, end_time
         target_files = _filter_files_by_time_range(target_files, target_date, start_time, end_time)
 
     if not target_files:
-        logger.info(f"対象期間の録画ファイルが存在しません。処理を終了します。")
+        logger.info("対象期間の録画ファイルが存在しません。処理を終了します。")
         return None
     return target_files, start_time, end_time
 
@@ -246,7 +246,7 @@ def run_daily_timelapse(camera_name: str, target_date_str: str = None, start_tim
     target_date, target_date_str = resolved
 
     time_range_log = f" (時間指定: {start_time_str or '開始'} ～ {end_time_str or '終了'})" if start_time_str or end_time_str else ""
-    logger.info(f"==========【日次タイムラプスバッチ開始】==========")
+    logger.info("==========【日次タイムラプスバッチ開始】==========")
     logger.info(f"カメラ: {camera_name}, 対象日: {target_date_str}{time_range_log}")
 
     selected = _select_target_files(camera_name, target_date, start_time_str, end_time_str)
@@ -301,7 +301,7 @@ def run_daily_timelapse(camera_name: str, target_date_str: str = None, start_tim
                     return
 
                 logger.info(f"全 {len(target_files)} ファイルの解析完了。有効クリップ総数: {len(all_clip_files)} 件")
-                logger.info(f"クリップの一括結合と全体サムネイル生成を開始します...")
+                logger.info("クリップの一括結合と全体サムネイル生成を開始します...")
 
                 # 4. 全クリップを1本の動画に結合
                 if video_builder._build_concat(all_clip_files, sum_info.output_path, temp_dir):

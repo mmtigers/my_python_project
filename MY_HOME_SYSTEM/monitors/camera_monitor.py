@@ -365,7 +365,7 @@ def check_camera_time(devicemgmt: Any, cam_name: str) -> bool:
 
         if diff > 300: # 5分以上のズレ
             logger.warning(f"⏰ [{cam_name}] Time Drift Detected! Camera(UTC): {cam_time_utc}, Server(UTC): {now_utc}, Diff: {diff:.0f}s")
-            logger.warning(f"   -> ONVIF authentication requires synchronized clocks. Please check camera settings.")
+            logger.warning("   -> ONVIF authentication requires synchronized clocks. Please check camera settings.")
             return False
         return True
     except Exception as e:
