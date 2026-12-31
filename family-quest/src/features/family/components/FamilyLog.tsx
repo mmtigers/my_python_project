@@ -145,7 +145,7 @@ const FamilyLog: React.FC<FamilyLogProps> = ({ chronicle, users, initialUserId }
         <div className="space-y-3 animate-in fade-in duration-500 pb-6">
             <div className="flex items-center gap-2 text-white border-b border-gray-700 pb-2">
                 <History className="text-blue-400" />
-                <h3 className="font-bold text-lg">冒険の記録</h3>
+                <h2 className="font-bold text-lg">冒険の記録</h2>
             </div>
 
             {/* スマホ幅専用の名前タブ。sm以上は全員並列表示になるため不要で隠す。 */}
@@ -154,6 +154,7 @@ const FamilyLog: React.FC<FamilyLogProps> = ({ chronicle, users, initialUserId }
                     <button
                         key={user.user_id}
                         onClick={() => setSelectedUserId(user.user_id)}
+                        aria-pressed={user.user_id === selectedUserId}
                         className={`flex-1 min-h-[36px] px-1 rounded-lg text-xs font-bold truncate transition-colors ${user.user_id === selectedUserId
                             ? 'bg-purple-600 text-white shadow-md'
                             : 'bg-gray-800 text-gray-400'

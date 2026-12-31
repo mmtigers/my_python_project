@@ -643,6 +643,7 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
                     <button
                         type="button"
                         onClick={() => setBonusExpanded(v => !v)}
+                        aria-expanded={bonusExpanded}
                         className={`flex items-center gap-1.5 w-full text-left text-gray-400 hover:text-gray-200 border-t border-gray-700 pt-2 ${panelMode ? 'text-xs' : 'text-sm'}`}
                     >
                         <ChevronDown

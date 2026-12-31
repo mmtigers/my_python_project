@@ -234,7 +234,7 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
                 {dailyBudgetBanner}
                 <div className="text-center p-8 rounded-xl border-2 border-dashed border-gray-700">
                     <div className="text-6xl mb-4">🎒</div>
-                    <h3 className="text-lg font-bold text-page-ink mb-2">まだなにも持っていません</h3>
+                    <p className="text-lg font-bold text-page-ink mb-2">まだなにも持っていません</p>
                     <p className="text-sm text-gray-300">
                         「ごほうび」タブで、ためたゴールドを使って<br />
                         アイテムをゲットしよう！
@@ -338,12 +338,12 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
                             {item.icon}
                         </div>
                         <div className="flex-1 min-w-0">
-                            <h3 className="font-bold text-sm leading-tight truncate">
+                            <div className="font-bold text-sm leading-tight truncate">
                                 {item.title}
                                 {count > 1 && (
                                     <span className="ml-1 text-xs font-bold text-yellow-300">×{count}</span>
                                 )}
-                            </h3>
+                            </div>
                             {/* 使えない理由は、途中で切らずに全部見せる(#1288) */}
                             <p className={`text-xs text-gray-300 ${isLocked ? '' : 'truncate'}`}>
                                 {isLocked ? lockedReason : (item.desc || '説明はありません')}

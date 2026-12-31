@@ -72,6 +72,7 @@ const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReje
         <div className="bg-yellow-50 border-l-4 border-yellow-400 rounded shadow-sm animate-fade-in overflow-hidden">
             <button
                 onClick={() => setCollapsed(c => !c)}
+                aria-expanded={!collapsed}
                 className="w-full min-h-[44px] flex items-center justify-between gap-2 px-4 py-2 font-bold text-yellow-800"
             >
                 <span className="flex items-center gap-2">
@@ -118,7 +119,7 @@ const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReje
                                         </p>
                                     </div>
                                     <div className="flex gap-2 flex-shrink-0">
-                                        <Button variant="danger" size="sm" className="min-h-[44px] min-w-[44px]" onClick={() => onReject(quest)} disabled={busy}>
+                                        <Button variant="danger" size="sm" className="min-h-[44px] min-w-[44px]" aria-label={`${quest.quest_title}を却下`} onClick={() => onReject(quest)} disabled={busy}>
                                             <XCircle size={18} />
                                         </Button>
                                         <Button variant="primary" size="sm" className="min-h-[44px]" onClick={() => onApprove(quest)} isLoading={busy}>

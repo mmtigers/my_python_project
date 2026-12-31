@@ -141,7 +141,7 @@ export const Modal: React.FC<ModalProps> = ({
                 {/* 下の文字が透けないよう、枠と同じ色を敷いてから半透明の色を重ねる */}
                 <div className="sticky top-0 z-10 bg-dialog">
                 <div className="flex items-center justify-between p-4 border-b border-slate-700 bg-slate-900/50">
-                    <h3 id={titleId} className="text-lg font-bold text-white flex-1">{title}</h3>
+                    <h2 id={titleId} className="text-lg font-bold text-white flex-1">{title}</h2>
                     <Button variant="ghost" size="icon" onClick={handleClose} disabled={preventClose} aria-label="閉じる" className="h-8 w-8 -mr-2">
                         <X size={18} />
                     </Button>

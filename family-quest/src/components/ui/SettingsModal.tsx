@@ -23,12 +23,13 @@ const SettingsModal: React.FC<Props> = ({ isOpen, onClose, users }) => {
             <div className="space-y-6">
                 {/* 表示密度 */}
                 <section>
-                    <h4 className="text-sm font-bold text-slate-300 mb-2">表示密度</h4>
+                    <h3 className="text-sm font-bold text-slate-300 mb-2">表示密度</h3>
                     <div className="flex gap-2">
                         <Button
                             variant={density === 'comfortable' ? 'primary' : 'outline'}
                             size="sm"
                             className="flex-1"
+                            aria-pressed={density === 'comfortable'}
                             onClick={() => setDensity('comfortable')}
                         >
                             <Rows3 size={16} className="mr-1" /> ゆったり
@@ -37,6 +38,7 @@ const SettingsModal: React.FC<Props> = ({ isOpen, onClose, users }) => {
                             variant={density === 'compact' ? 'primary' : 'outline'}
                             size="sm"
                             className="flex-1"
+                            aria-pressed={density === 'compact'}
                             onClick={() => setDensity('compact')}
                         >
                             <LayoutGrid size={16} className="mr-1" /> コンパクト
@@ -46,7 +48,7 @@ const SettingsModal: React.FC<Props> = ({ isOpen, onClose, users }) => {
 
                 {/* 非識字モード対象ユーザー */}
                 <section>
-                    <h4 className="text-sm font-bold text-slate-300 mb-1">アイコン主体表示（文字が読めない子ども向け）</h4>
+                    <h3 className="text-sm font-bold text-slate-300 mb-1">アイコン主体表示（文字が読めない子ども向け）</h3>
                     <p className="text-xs text-dialog-sub mb-2">選んだ人のクエスト一覧は、説明文を隠してアイコンを大きく表示します。</p>
                     <div className="space-y-2">
                         {users.map(user => {
@@ -81,16 +83,17 @@ const SettingsModal: React.FC<Props> = ({ isOpen, onClose, users }) => {
 
                 {/* ユーザーごとのテーマカラー */}
                 <section>
-                    <h4 className="text-sm font-bold text-slate-300 mb-2">パネルのアクセントカラー（横画面表示）</h4>
+                    <h3 className="text-sm font-bold text-slate-300 mb-2">パネルのアクセントカラー（横画面表示）</h3>
                     <div className="space-y-2">
                         {users.map(user => (
                             <div key={user.user_id} className="flex items-center gap-3">
                                 <span className="text-sm text-white w-16 truncate">{user.name}</span>
-                                <div className="flex gap-1.5 flex-wrap">
+                                <div role="group" aria-label={`${user.name}の色`} className="flex gap-1.5 flex-wrap">
                                     {THEME_COLORS.map(color => (
                                         <button
                                             key={color.key}
                                             aria-label={color.label}
+                                            aria-pressed={userThemeColors[user.user_id] === color.key}
                                             onClick={() => setUserThemeColor(user.user_id, color.key)}
                                             className={`w-6 h-6 rounded-full ${color.className} border-2 transition-all ${userThemeColors[user.user_id] === color.key
                                                 ? 'border-white scale-110'

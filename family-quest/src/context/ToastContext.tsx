@@ -49,8 +49,9 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         <ToastContext.Provider value={value}>
             {children}
 
-            {/* トーストスタック: 複数連続完了でも作業を止めずに積み上げて表示する */}
-            <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4">
+            {/* トーストスタック: 複数連続完了でも作業を止めずに積み上げて表示する。
+                読み上げられるよう、空のときも通知領域(role="status")として置いておく(#1289) */}
+            <div role="status" className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4">
                 <AnimatePresence>
                     {toasts.map(t => (
                         <motion.div

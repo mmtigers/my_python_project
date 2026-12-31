@@ -471,6 +471,7 @@ const RoutineChecklistItem: React.FC<{
     return (
         <button
             type="button"
+            aria-pressed={checked}
             onClick={onTap}
             disabled={isCompleting}
             className={`flex items-center gap-3 w-full rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-50 ${rowClass}`}

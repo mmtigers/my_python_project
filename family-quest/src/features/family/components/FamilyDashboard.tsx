@@ -196,6 +196,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                 <button
                     onClick={() => setTab('quest')}
                     aria-label="クエスト"
+                    aria-pressed={tab === 'quest'}
                     className={`flex-1 min-h-[44px] py-2 rounded-lg flex items-center justify-center transition-all ${tab === 'quest' ? 'bg-blue-600 text-white shadow-md' : 'text-gray-400 bg-gray-900/60'
                         }`}
                 >
@@ -204,6 +205,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                 <button
                     onClick={() => setTab('shop')}
                     aria-label="ごほうび"
+                    aria-pressed={tab === 'shop'}
                     className={`flex-1 min-h-[44px] py-2 rounded-lg flex items-center justify-center transition-all ${tab === 'shop' ? 'bg-orange-500 text-white shadow-md' : 'text-gray-400 bg-gray-900/60'
                         }`}
                 >
@@ -212,6 +214,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
                 <button
                     onClick={() => setTab('inventory')}
                     aria-label="もちもの"
+                    aria-pressed={tab === 'inventory'}
                     className={`flex-1 min-h-[44px] py-2 rounded-lg flex items-center justify-center transition-all ${tab === 'inventory' ? 'bg-green-600 text-white shadow-md' : 'text-gray-400 bg-gray-900/60'
                         }`}
                 >

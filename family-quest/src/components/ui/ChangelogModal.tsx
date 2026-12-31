@@ -16,7 +16,7 @@ const ChangelogModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 {CHANGELOG.map(entry => (
                     <section key={entry.version}>
                         <div className="flex items-baseline gap-2 mb-1">
-                            <h4 className="text-sm font-bold text-yellow-400">v{entry.version}</h4>
+                            <h3 className="text-sm font-bold text-yellow-400">v{entry.version}</h3>
                             <span className="text-xs text-dialog-sub">{entry.date}</span>
                         </div>
                         <ul className="list-disc pl-5 space-y-1 text-sm text-slate-200">
