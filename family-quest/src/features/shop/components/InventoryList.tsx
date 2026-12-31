@@ -273,7 +273,7 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
     }
 
     return (
-        <div className={`grid ${gridClass} gap-2 pb-20`}>
+        <div className={`grid ${gridClass} gap-2`}>
             {announcementBanner && (
                 <div className="col-span-full">{announcementBanner}</div>
             )}

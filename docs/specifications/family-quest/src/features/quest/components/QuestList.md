@@ -20,6 +20,7 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1294 で変更）** 下余白は `App` だけが持つ。
 * **（Issue #1293 で変更）** 待ち時間の表示を「Wait...」から「ちょっと まってね」にした。
 * **（Issue #1291 で変更）** 押せる範囲を44px以上にした。「もっと見る」が対象。
 * **（Issue #1290 で変更）** 定義が無く動いていなかった演出クラスを消した。丸の点滅は次にやる1件（必須クエスト優先。無ければボーナス）だけにし、「申請中」「時間限定」「UP!」の動きは止めた。取り消しの送信中は文字も出す。
@@ -39,7 +40,7 @@
 * 根拠: ソートの最終タイブレーク修正 (行番号: 509〜513行目、M-6-5バグ修正、#291でさらに簡略化 / 抜粋: "// #291: idフィールド自体が幽霊フィールドとして型定義から削除されたため、\n            // quest_idのみを参照する。\n            const idA = Number(a.quest_id ?? 0);\n            const idB = Number(b.quest_id ?? 0);\n            return idB - idA;")
 * 根拠: `ACTIONABLE_CARD_LIMIT`定数とその趣旨コメント (行番号: 43〜48 / 抜粋: "// 角度②: 実行可能なクエストが多いと、スポットライト・ライトカードが何枚も並んで\n// 何をやればいいか一目でわからなくなる(特に低学年の子ども)。同時にカード表示するのは\n// 優先度順(ソート順)で上位何件かに絞り、残りは「もっと見る」の先に回す。\n// 申請中(isPending)はこの上限の対象外(常にカード表示のままにする。件数も少なく、\n// 本人がまだ気にしている状態のため)。\nconst ACTIONABLE_CARD_LIMIT = 3;")
 * 根拠: `forceSlimIds`/`overflowCount`/`cutoffQuestId`の算出(**2026-09-23 で変更**: 必須クエスト・ボーナスクエストの列ごとに独立に算出するため、`useMemo`の中身を`computeOverflow`関数へ切り出した) (行番号: 440, 539, 543 / 抜粋: "function computeOverflow(", "const requiredOverflow = useMemo(", "const bonusOverflow = useMemo(")
-* 根拠: 「もっと見る」トグルの差し込み (行番号: 597〜598 / 抜粋: "// 上限に達した直後に「もっと見る」を差し込む。レールの接続線を途切れさせない\n            // よう、ノード列を持つ疑似アイテムとして描画する(QuestItemのノード+線と同じ構造)。")
+* 根拠: 「もっと見る」トグルの差し込み (行番号: 596〜597 / 抜粋: "// 上限に達した直後に「もっと見る」を差し込む。レールの接続線を途切れさせない\n            // よう、ノード列を持つ疑似アイテムとして描画する(QuestItemのノード+線と同じ構造)。")
 
 ## 3. 外部依存関係
 
@@ -77,11 +78,11 @@
 ### `QuestListProps` / `BadgeCandidate` / `QuestItem`のprops型 / `QUEST_THEME`
 
 * **役割**: `QuestList`が受け取るProps型定義(`QuestListProps`)。`panelMode`（パネル内固定レイアウト用）と`iconFirst`（アイコン主体・非識字年齢向け表示用）に加え、Issue #102で`completedSignal: CompletedSignal | null`が追加された（完了APIが実際に成功した時点でのみ対象クエストの完了音・無限クエストのクールダウンを発火させるため、`App`側から通知される）。`BadgeCandidate`はバッジ表示の優先度付け（`key`, `priority`, `node`）に使う内部型。`QuestItem`側にも同じ`completedSignal`を含むprops型が個別に定義され、`QuestList`から素通しで渡される。**（Issue #391で追加）** `QuestListProps`に任意の`processingQuestKeys?: string[]`（完了/取消APIが送信中の`(user_id, quest_id)`キー集合、`App`側で管理）が追加され、`QuestList`は各カードについて`getQuestProcessingKey(currentUser.user_id, q.quest_id)`が含まれるかを`QuestItem`の`isProcessing?: boolean`として渡す。**（すごろく風UI化で追加）** `QuestItem`のprops型に`isLast: boolean`が新設され、`QuestList`が`renderQuestCards`内でマップ中の`index === list.length - 1`から算出して渡す。これは自分がレールの最後の項目かどうか（＝自分の下に接続線を描かないか）を`QuestItem`自身が知るためのフラグで、`RoutineFlow.tsx`の`RoutineStepRow`の`isLast`と同じ役割を持つ。**（実行可能クエスト過多への対応で追加）** `QuestItem`のprops型に任意の`forceSlim?: boolean`（既定`false`）が新設された。`QuestList`が件数上限(`ACTIONABLE_CARD_LIMIT`)超過分の`quest_id`を`forceSlimIds`に集約し、`showAllActionable`が偽の間は該当する`QuestItem`へ`forceSlim={true}`を渡す。`QuestItem`はこれを`isActionable`の算出に`&& !forceSlim`として組み込むだけで、他の判定ロジック（`isDone`/`isLocked`等）には影響しない。
-* 根拠: `processingQuestKeys` / `isProcessing` (行番号: 21〜23, 77, 587 / 抜粋: "// #391: 完了/取消APIが送信中の (user_id, quest_id) キー集合(App側で管理)。\n    // 該当カードはローディング表示になりタップ・長押しを受け付けない。\n    processingQuestKeys?: string[];", "isProcessing?: boolean;", "isProcessing={!!processingQuestKeys?.includes(getQuestProcessingKey(currentUser.user_id, q.quest_id))}")
+* 根拠: `processingQuestKeys` / `isProcessing` (行番号: 21〜23, 77, 586 / 抜粋: "// #391: 完了/取消APIが送信中の (user_id, quest_id) キー集合(App側で管理)。\n    // 該当カードはローディング表示になりタップ・長押しを受け付けない。\n    processingQuestKeys?: string[];", "isProcessing?: boolean;", "isProcessing={!!processingQuestKeys?.includes(getQuestProcessingKey(currentUser.user_id, q.quest_id))}")
 * 根拠: `interface QuestListProps {` (行番号: 11〜30 / 抜粋: "onQuestClick: (quest: Quest) => void;\n    // #102: 完了APIが実際に成功した時点でのみ、対象クエストの完了音・無限クエストの\n    // クールダウンを発火させるための通知(App側で管理)。\n    completedSignal: CompletedSignal | null;")
 * 根拠: `BadgeCandidate` (行番号: 34〜38 / 抜粋: "interface BadgeCandidate {\n    key: string;\n    priority: number;\n    node: React.ReactNode;\n}")
 * 根拠: `QuestItem`のprops型と`isLast`/`forceSlim` (行番号: 69〜84 / 抜粋: "const QuestItem: React.FC<{\n    quest: Quest;\n    completedQuests: QuestHistory[];\n    pendingQuests: QuestHistory[];\n    currentUser: User;\n    onClick: (q: Quest) => void;\n    completedSignal: CompletedSignal | null;\n    isProcessing?: boolean;\n    isLast: boolean;")
-* 根拠: `renderQuestCards`での`isLast`/`forceSlim`算出 (行番号: 588〜589 / 抜粋: "isLast={index === list.length - 1}\n                        forceSlim={!showAll && overflow.forceSlimIds.has(q.quest_id ?? -1)}")
+* 根拠: `renderQuestCards`での`isLast`/`forceSlim`算出 (行番号: 587〜588 / 抜粋: "isLast={index === list.length - 1}\n                        forceSlim={!showAll && overflow.forceSlimIds.has(q.quest_id ?? -1)}")
 
 * **（すごろく風UI化で新設）役割**: `QUEST_THEME`は、`useQuestStatus`が返す`variant`（`'default'|'completed'|'pending'|'infinite'|'timeLimit'|'random'|'limited'|'locked'`、モジュールレベルの`QuestVariant`型として本ファイルに再掲）をキーに、ノード（アイコン円）・完了済みノード・接続線・スポットライト・ライトカードの4種のTailwindクラス文字列を定義する定数オブジェクト。以前`Card.tsx`が担っていた「`variant`→配色」の対応表を、`Card`を使わなくなった本ファイル側に持たせたもので、`RoutineFlow.tsx`の`THEME`（`am`/`pm`キー）と同じ設計。判定ロジック自体（`variant`の算出）は`useQuestStatus`のまま変更していない。
 * 根拠: `type QuestVariant` と `QUEST_THEME` (行番号: 42〜56 / 抜粋: "type QuestVariant = 'default' | 'completed' | 'pending' | 'infinite' | 'timeLimit' | 'random' | 'limited' | 'locked';")
@@ -151,10 +152,10 @@
 * 根拠: `listContainerClass`/`headerClass`（単一カラム化） (行番号: 557〜562 / 抜粋: "const listContainerClass = panelMode\n        ? 'flex flex-col animate-in fade-in duration-300'\n        : 'flex flex-col animate-in fade-in slide-in-from-bottom-2 duration-300 pb-20';")
 * 根拠: `renderQuestCards`（汎用化されたノード配列組み立てと「もっと見る」の差し込み） (行番号: 542〜589 / 抜粋: "const renderQuestCards = (\n        list: Quest[],\n        overflow: { forceSlimIds: Set<number>; overflowCount: number; cutoffQuestId?: number },\n        showAll: boolean,\n        onShowAll: () => void,\n    ) => {")
 * 根拠: 必須列の常時描画とボーナス列の折りたたみ表示 (行番号: 629〜649 / 抜粋: "{renderQuestCards(requiredQuests, requiredOverflow, showAllRequired, () => setShowAllRequired(true))}\n\n            {bonusQuests.length > 0 && (")
-* 根拠: `QuestItem`への`completedSignal`転送 (行番号: 586 / 抜粋: "completedSignal={completedSignal}")
+* 根拠: `QuestItem`への`completedSignal`転送 (行番号: 585 / 抜粋: "completedSignal={completedSignal}")
 
 * **（2026-12-30で変更）** 「-- クエスト一覧 --」の見出しは、昼を道のりで見せる人（`isRoadUser`）には出さない。
-* 根拠: `{!panelMode && !isRoadUser(currentUser) && (` (行番号: 627 / 抜粋: "{!panelMode && !isRoadUser(currentUser) && (")
+* 根拠: `{!panelMode && !isRoadUser(currentUser) && (` (行番号: 626 / 抜粋: "{!panelMode && !isRoadUser(currentUser) && (")
 
 * **引数/リクエスト**: `QuestListProps` (`{ quests: Quest[], completedQuests: QuestHistory[], pendingQuests: QuestHistory[], currentUser: User, onQuestClick: (quest: Quest) => void, completedSignal: CompletedSignal | null, processingQuestKeys?: string[], panelMode?: boolean, iconFirst?: boolean }`)
 * 根拠: インターフェース定義および引数 (行番号: 11〜30, 445 / 抜粋: "interface QuestListProps {")
@@ -358,7 +359,7 @@ graph TD
 * **（実行可能クエスト過多への対応で追加）申請中(`isPending`)は件数上限のカウント対象から明示的に除外される**: `forceSlimIds`算出の`useMemo`内で、`isPending`な項目は`activeCount`にこそ加算するが`countedForLimit`はインクリメントせず`continue`するため、`ACTIONABLE_CARD_LIMIT`を超えるほど申請中のクエストが同時に存在しても、それらは強制的に縮小1行にはならず常にカード表示のままになる。件数の少なさと「本人がまだ気にしている状態」であることを理由としたコード内コメントがある。
 * 根拠: (行番号: 455 / 抜粋: "if (isPending) continue; // 申請中は常にカード表示のままにする(件数上限の対象外)")
 * **（実行可能クエスト過多への対応で追加）「もっと見る」ボタンはノード列を持つ疑似アイテムとして描画される**: 単純な全幅ボタンをレールの途中に差し込むと、その位置でノード+接続線の縦のラインが視覚的に途切れてしまう（ボタンには自前のノード円が無いため）。これは完了済み・未開放を隠すトグルを廃止した理由（非表示ノードをまたぐ接続線は不自然）と同じ問題であるため、「もっと見る」自体もグレーの`⋯`アイコンを持つノード＋接続線を自前で描画し、レールの見た目上の連続性を保っている。この疑似アイテムは`overflowCount > 0`かつ`!showAllActionable`のときだけ`cutoffQuestId`に一致するクエストの直後に挿入され、`key="more-toggle"`という固定キーを持つ（`sortedQuests`の`quest_id`とは重複しない前提）。
-* 根拠: (行番号: 597〜598 / 抜粋: "// 上限に達した直後に「もっと見る」を差し込む。レールの接続線を途切れさせない\n            // よう、ノード列を持つ疑似アイテムとして描画する(QuestItemのノード+線と同じ構造)。")
+* 根拠: (行番号: 596〜597 / 抜粋: "// 上限に達した直後に「もっと見る」を差し込む。レールの接続線を途切れさせない\n            // よう、ノード列を持つ疑似アイテムとして描画する(QuestItemのノード+線と同じ構造)。")
 * **[修正済み] `forceSlim`が完了済み(`isDone`)と同じ見た目・非操作扱いになっていた**: 縮小1行表示は元々「完了済み」「未開放」の2状態だけを前提にしており、`forceSlim`（件数上限超過による強制縮小、`isDone`でも`isLocked`でもない）もこの分岐に含めた際、(1) スタイルの条件分岐が`isLocked`かどうかだけで取り消し線の有無を決めていたため、まだ実行可能な`forceSlim`のクエストにも「完了済み」と同じ取り消し線が付いてしまい、(2) タップハンドラは`canCancel`（`isDone || isPending`）のときにしか付与していなかったため、`forceSlim`の行は「もっと見る」で展開するまでタップしても何も起きなかった。修正後は`isDone`のときだけ取り消し線を付け、`forceSlim`の行には`handleTapComplete`をタップハンドラとして直接付与し、スポットライト・ライトカードと同じ経路でタップ即完了確認が開くようにした。
 * 根拠: (行番号: 407 / 抜粋: "isLocked ? 'text-gray-500' : isDone ? 'text-gray-400 line-through decoration-2' : 'text-gray-300'"), (行番号: 276 / 抜粋: ": isActionable || forceSlim")
 

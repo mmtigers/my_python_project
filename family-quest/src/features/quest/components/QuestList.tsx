@@ -555,7 +555,6 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
     // 既定は畳んだ状態にする。
     const [bonusExpanded, setBonusExpanded] = useState(false);
 
-    const listContainerClass = panelMode ? 'flex flex-col' : 'flex flex-col pb-20';
     const headerClass = panelMode
         ? 'text-center border-b border-gray-600 pb-1 mb-2 text-yellow-300 text-xs font-bold'
         : 'text-center border-b border-gray-600 pb-1 mb-3 text-yellow-300 text-sm font-bold';
@@ -623,7 +622,7 @@ export default function QuestList({ quests, completedQuests, pendingQuests, curr
     };
 
     return (
-        <div className={listContainerClass}>
+        <div className="flex flex-col">
             {!panelMode && !isRoadUser(currentUser) && (
                 <div className={headerClass}>
                     -- クエスト一覧 --

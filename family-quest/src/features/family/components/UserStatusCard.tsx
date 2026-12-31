@@ -35,9 +35,13 @@ const UserStatusCard: React.FC<UserStatusCardProps> = ({ user, onAvatarClick }) 
 
                 {/* ステータス詳細 */}
                 <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex justify-between items-baseline border-b border-blue-600 pb-1">
-                        <span className="text-base font-bold text-yellow-300 tracking-widest truncate">{user.name}</span>
-                        <span className="text-xs text-cyan-200 whitespace-nowrap">{user.job_class || '冒険者'} Lv.{user.level}</span>
+                    <div className="flex justify-between items-baseline gap-2 border-b border-blue-600 pb-1">
+                        {/* 狭いときは職業名から省く。名前とレベルは切らない(#1294) */}
+                        <span className="text-base font-bold text-yellow-300 tracking-widest whitespace-nowrap flex-none">{user.name}</span>
+                        <span className="text-xs text-cyan-200 min-w-0 flex gap-1">
+                            <span className="truncate">{user.job_class || '冒険者'}</span>
+                            <span className="flex-none">Lv.{user.level}</span>
+                        </span>
                     </div>
 
                     {/* ゴールドとメダルは1行にまとめる(カードの縦幅を抑えるため) */}

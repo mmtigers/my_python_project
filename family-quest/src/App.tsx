@@ -498,6 +498,11 @@ function App() {
   // 角度⑧: 表示密度設定を反映する余白のクラス
   const densityWrapperClass = density === 'compact' ? 'p-2 space-y-2' : 'p-4 space-y-4';
 
+  // 通信の帯は、オフライン(28px)とエラー(34px)の2種類。両方出ることもある。
+  let topBannerPadding = '';
+  if (!isOnline) topBannerPadding = gameDataError ? 'pt-16' : 'pt-7';
+  else if (gameDataError) topBannerPadding = 'pt-9';
+
   if (isLoading) return (
     <div className="min-h-screen bg-page flex items-center justify-center p-6">
       <div className="w-full max-w-sm"><StatusView kind="loading" title="よみこみちゅう…" /></div>
@@ -515,7 +520,8 @@ function App() {
       processingQuestKeys={processingQuestKeys}
       busyHistoryIds={approvingHistoryIds}
     >
-    <div className="min-h-screen bg-gray-900 pb-20 font-sans text-gray-100">
+    // #1294: 上の帯(fixed)の高さぶん下げ、右上のボタンに重ならないようにする。
+    <div className={`min-h-screen bg-page pb-20 font-sans text-page-ink ${topBannerPadding}`}>
       {!isOnline && (
         <div className="fixed top-0 inset-x-0 z-40 bg-red-800 text-white text-xs font-bold text-center py-1.5 flex items-center justify-center gap-2">
           <WifiOff size={14} /> オフラインです。最新の情報ではない可能性があります

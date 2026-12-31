@@ -13,7 +13,7 @@ interface RewardShopProps {
 // もちもの(所持品)は独立した別タブ(InventoryList)に戻したため、ここでは扱わない。
 const RewardShop: React.FC<RewardShopProps> = ({ rewards, currentUser, onBuy }) => {
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-6">
       <RewardList
         rewards={rewards}
         userGold={currentUser.gold}

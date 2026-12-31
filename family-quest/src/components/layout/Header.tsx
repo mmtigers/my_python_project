@@ -65,7 +65,7 @@ const Header: React.FC<HeaderProps> = ({
                 >
                     <History size={18} />
                     {hasNewUpdate && (
-                        <span className="absolute -top-1 -right-1 px-1 rounded-full bg-red-600 text-white text-[9px] font-black leading-4 border border-white">
+                        <span className="absolute -top-1 -right-1 px-1 rounded-full bg-red-600 text-white text-[10px] font-black leading-4 border border-white">
                             NEW
                         </span>
                     )}
@@ -114,7 +114,7 @@ const Header: React.FC<HeaderProps> = ({
                         className={`relative transition-all duration-300 flex flex-col items-center group p-1 ${viewMode === 'user' ? 'scale-110 -translate-y-1 z-10' : 'scale-95 hover:scale-100'
                             }`}
                     >
-                        <div className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center relative transition-colors ${viewMode === 'user'
+                        <div className={`w-16 h-16 max-[359px]:w-14 max-[359px]:h-14 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center relative transition-colors ${viewMode === 'user'
                             ? 'border-yellow-400 ring-4 ring-yellow-500/30 bg-gray-800 text-yellow-400'
                             : 'border-gray-600 bg-gray-900 text-gray-400 opacity-70'
                             }`}>
@@ -146,7 +146,7 @@ const Header: React.FC<HeaderProps> = ({
                         >
                             {/* Avatar Circle */}
                             <div className={`
-                w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg overflow-hidden relative transition-colors
+                w-16 h-16 max-[359px]:w-14 max-[359px]:h-14 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg overflow-hidden relative transition-colors
                 ${isActive
                                     ? 'border-yellow-400 ring-4 ring-yellow-500/30 bg-gray-800'
                                     : 'border-gray-600 bg-gray-900 opacity-60'}
@@ -192,7 +192,7 @@ const Header: React.FC<HeaderProps> = ({
                             }`}
                     >
                         <div className={`
-                w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center relative transition-colors
+                w-16 h-16 max-[359px]:w-14 max-[359px]:h-14 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center relative transition-colors
                 ${viewMode === 'familyLog'
                                 ? 'border-purple-400 ring-4 ring-purple-500/30 bg-gray-800 text-purple-400'
                                 : 'border-gray-600 bg-gray-900 text-gray-400 opacity-70'}

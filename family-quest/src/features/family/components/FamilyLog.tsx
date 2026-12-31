@@ -54,36 +54,36 @@ const UserLogColumn: React.FC<{ user: User; entries: ChronicleItem[] }> = ({ use
             {Object.entries(groupedChronicle).map(([date, logs]: [string, ChronicleItem[]]) => (
                 <div key={date} className="relative pl-3 border-l-2 border-gray-700">
                     <div className="absolute -left-[7px] top-0 w-3 h-3 rounded-full bg-blue-500 border-2 border-black"></div>
-                    <div className="text-[10px] text-gray-400 mb-1.5 font-bold">{date}</div>
+                    <div className="text-xs text-gray-300 mb-1.5 font-bold">{date}</div>
 
                     <div className="space-y-1.5">
                         {/* #412(F-L2): timestampが同秒のイベントが複数あるとkeyが衝突するため、
                             リスト内の位置も組み合わせて一意にする。 */}
                         {logs.map((log: ChronicleItem, i: number) => (
                             <div key={`${log.timestamp}-${i}`} className="bg-blue-950/30 p-1.5 rounded border border-blue-900/50">
-                                <div className="flex items-center gap-1 text-[9px] text-gray-400 mb-0.5">
+                                <div className="flex items-center gap-1 text-xs sm:text-[10px] text-gray-300 mb-0.5">
                                     <Clock size={9} />
                                     {formatTime(log.timestamp)}
                                 </div>
 
-                                <div className="text-[11px] text-white leading-snug">
+                                <div className="text-sm sm:text-xs text-white leading-snug">
                                     {log.text}
                                 </div>
                                 {/* すごろく(朝のじゅんび等)のまとめ行は、できた項目を小さく添える */}
                                 {log.type === 'routine' && log.detail && (
-                                    <div className="text-[10px] text-gray-300 leading-snug mt-0.5">
+                                    <div className="text-xs sm:text-[10px] text-gray-300 leading-snug mt-0.5">
                                         {log.detail}
                                     </div>
                                 )}
                                 <div className="flex gap-1.5 mt-0.5">
                                     {log.type === 'routine' && (
-                                        <span className="text-[9px] font-bold px-1 rounded text-emerald-300 bg-emerald-900/30">
+                                        <span className="text-xs sm:text-[10px] font-bold px-1 rounded text-emerald-300 bg-emerald-900/30">
                                             ✅ すごろく
                                         </span>
                                     )}
                                     {/* アイテム(ごほうび券)を使った記録。ゴールド・経験値は動かないので印だけ付ける */}
                                     {log.type === 'item' && (
-                                        <span className="text-[9px] font-bold px-1 rounded text-sky-300 bg-sky-900/30">
+                                        <span className="text-xs sm:text-[10px] font-bold px-1 rounded text-sky-300 bg-sky-900/30">
                                             🎫 つかった
                                         </span>
                                     )}
@@ -92,7 +92,7 @@ const UserLogColumn: React.FC<{ user: User; entries: ChronicleItem[] }> = ({ use
                                         // "-N G"、クエスト達成(type='quest')は獲得のため"+N G"と表示する。
                                         // 以前は購入も一律"+N G"(獲得)表示になっていた。
                                         <span
-                                            className={`text-[9px] font-bold px-1 rounded ${log.type === 'reward'
+                                            className={`text-xs sm:text-[10px] font-bold px-1 rounded ${log.type === 'reward'
                                                 ? 'text-red-400 bg-red-900/30'
                                                 : 'text-yellow-400 bg-yellow-900/30'
                                                 }`}
@@ -158,7 +158,7 @@ const FamilyLog: React.FC<FamilyLogProps> = ({ chronicle, users, initialUserId }
                         aria-pressed={user.user_id === selectedUserId}
                         className={`flex-1 min-h-[44px] px-1 rounded-lg text-xs font-bold truncate transition-colors ${user.user_id === selectedUserId
                             ? 'bg-purple-600 text-white shadow-md'
-                            : 'bg-gray-800 text-gray-400'
+                            : 'bg-gray-800 text-gray-300'
                             }`}
                     >
                         {user.name}
