@@ -291,7 +291,7 @@
         position: fixed; left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 1000;
         max-width: 480px; margin: 0 auto;
         padding: 14px 16px; border-radius: var(--radius); font-weight: bold; font-size: 0.875rem;
-        color: #fff; 
+        color: #fff;
     }
     .dashboard-toast.ok { background: #1f7a3d; }
     .dashboard-toast.ng { background: #b3261e; }
