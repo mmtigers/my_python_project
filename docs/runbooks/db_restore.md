@@ -29,19 +29,30 @@
 オフサイトへ上書き複製される(`services/backup_service.py` の `_copy_latest_offsite`)。
 NAS が故障して `db_backups/` ごと失われた場合は、ここから取得して下記4の「復元」に進む。
 
-### 前提: rclone の `gdrive` に自分用の OAuth クライアント ID を設定しておくこと
+実機では 2026-10-04 に、自分用の OAuth クライアント ID での複製の成功を確認している(#721・#891)。
+**今も続いているかは、次の一覧の日付で確かめる**(`home_system_latest.db` が今朝のものか)。
 
-**2026-09-19 時点で実機のオフサイト複製は一時無効**(`.env` の `DB_BACKUP_OFFSITE_REMOTE` を
-コメントアウト済み)。実機の rclone(v1.60.1)の `gdrive` リモートは `client_id` を持たず、
-rclone に組み込みの**全ユーザー共用の OAuth クライアント**(`project_number:202264815644`)で
-Google Drive API を呼んでいる。この共用枠の毎分上限に当たり
-(`403: Quota exceeded for quota metric 'Queries' ... rateLimitExceeded`)、155MB の DB は
-データ本体を送り終えても最後の確定処理が完了しなかった(既定の 8MB 分割でも 64MB 分割でも
-同じ。20MB 程度の小さなファイルは通る)。毎晩 03:00 の `docs/` の rclone 同期も同じ共用枠を使う。
+```bash
+rclone lsl "gdrive:お家開発/db_backup_latest"
+```
 
-次の手順で自分用のクライアント ID を作り、rclone を再認証してから `.env` の
-`DB_BACKUP_OFFSITE_REMOTE` のコメントを外す(参考: rclone 公式ドキュメント
-"Making your own client_id")。
+取得と確認:
+
+```bash
+rclone copyto "gdrive:お家開発/db_backup_latest/home_system_latest.db" /tmp/home_system_latest.db
+sqlite3 /tmp/home_system_latest.db "PRAGMA integrity_check;"   # ok と出ること
+```
+
+オフサイトには最新世代に加え、毎週日曜の世代が `home_system_weekly_YYYYMMDD.db` として直近4週ぶん残る
+(Issue #1163。latest が論理的に壊れていた場合は `rclone lsl "gdrive:お家開発/db_backup_latest"` で
+一覧を見て、壊れる前の週次ファイルを同じ手順で取得する)。それより古い世代・`devices.json` は NAS 側にしか無い。
+`devices.json` はカメラの接続情報を含むためオフサイトへは送っていない。
+
+### rclone の認証を作り直すとき
+
+rclone に組み込みの**全ユーザー共用の OAuth クライアント**では、155MB の DB を送り終えられない
+(共用枠の毎分上限に当たり、`403: ... rateLimitExceeded` になる。20MB 程度のファイルは通る)。
+そのため自分用のクライアント ID が要る(参考: rclone 公式ドキュメント "Making your own client_id")。
 
 1. Google Cloud Console でプロジェクトを作成し、「Google Drive API」を有効化する
 2. 「OAuth 同意画面」を外部(External)で作成し、自分のアカウントをテストユーザーに追加する。
@@ -55,17 +66,13 @@ Google Drive API を呼んでいる。この共用枠の毎分上限に当たり
    手順4のトークンを貼り付けて再認証する
 6. 疎通確認: `rclone copyto <NAS上の最新バックアップ> gdrive:お家開発/db_backup_latest/home_system_latest.db -v`
    が数分以内に `Copied` で終わること
-7. `.env` の `DB_BACKUP_OFFSITE_REMOTE` のコメントを外す(翌朝 04:00 のバックアップから有効)
+7. `.env` に `DB_BACKUP_OFFSITE_REMOTE` を設定する(翌朝 04:00 のバックアップから有効)
 
-```bash
-rclone copyto "gdrive:お家開発/db_backup_latest/home_system_latest.db" /tmp/home_system_latest.db
-sqlite3 /tmp/home_system_latest.db "PRAGMA integrity_check;"   # ok と出ること
-```
+### マイグレーションの直前の状態へ戻したいとき
 
-オフサイトには最新世代に加え、毎週日曜の世代が `home_system_weekly_YYYYMMDD.db` として直近4週ぶん残る
-(Issue #1163。latest が論理的に壊れていた場合は `rclone lsl "gdrive:お家開発/db_backup_latest"` で
-一覧を見て、壊れる前の週次ファイルを同じ手順で取得する)。それより古い世代・`devices.json` は NAS 側にしか無い。
-`devices.json` はカメラの接続情報を含むためオフサイトへは送っていない。
+未適用のマイグレーションがある起動では、適用の直前の DB が実機の
+`MY_HOME_SYSTEM/pre_migration_backups/` に残る(新しい2世代。Issue #1311)。適用で壊れたときは、
+下記4-1の `SRC` にこのファイルを使う。**先にコードを適用前の版へ戻す**(戻さずに起動すると、また適用される)。
 
 ## 1. 復元前の確認
 
