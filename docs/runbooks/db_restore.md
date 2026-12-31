@@ -9,10 +9,10 @@
 | ファイル | バックアップ名 | 含まれるか |
 | --- | --- | --- |
 | `home_system.db`(SQLite 本体) | `home_system_<YYYYMMDD_HHMMSS>.db`(`sqlite3` の backup API で作成、WAL 反映済みの整合スナップショット) | 含まれる |
-| `config.py` | `config_<timestamp>.py` | 含まれる |
-| `devices.json` | `devices_<timestamp>.json` | 含まれる |
+| `config.py` | `config_<timestamp>.py` | 含まれる(認証情報らしい値は伏せ字) |
+| `devices.json` | `devices_<timestamp>.json` | 含まれる。ただし**パスワード等の認証情報は `***REDACTED-BY-backup_service***` に伏せてある**(Issue #829、`backup_service.redact_backup_text`)。そのまま戻すとカメラにつながらない(下記4-2) |
+| `family_members.local.json` / `quest_users.local.json` | `family_members.local_<timestamp>.json` / `quest_users.local_<timestamp>.json` | 実機にあれば含まれる(Issue #753。無い環境では作られない) |
 | `.env`(全シークレット) | — | **含まれない**(Issue #649。以前は平文で NAS へコピーしていたが、NAS 共有の閲覧権限がそのままシークレットの閲覧権限になるため除外した) |
-| `family_members.local.json` / `quest_users.local.json` | — | 含まれない(`config.BACKUP_FILES` に無い。必要なら追加する) |
 
 保持期間は `DB_BACKUP_RETENTION_DAYS`(既定 30 日)で、`monitors/nas_monitor.py` の
 `run_retention_cleanup` が古いものを削除する。
@@ -20,6 +20,7 @@
 **`.env` はリポジトリにも NAS にも無い。** 復元時に必要な値(SwitchBot / LINE / Discord / Gemini の
 トークン、`SWITCHBOT_WEBHOOK_TOKEN`、`ALEXA_SKILL_ID` 等。一覧は `MY_HOME_SYSTEM/.env.example`)は
 パスワードマネージャ等リポジトリ外の秘匿情報として別途保管しておくこと。
+**カメラのパスワード(`devices.json`)も同じ**で、バックアップからは復元できない。
 
 ## 0. NAS ごと失われた場合(オフサイトの最新世代・週次の世代から復元)
 
@@ -86,25 +87,60 @@ pgrep -af "unified_server.py|scheduler_boot.py|camera_monitor.py"   # 何も出�
 
 ## 3. 現在のファイルを退避
 
+壊れていても必ず残す(調べる手がかりと、復元に失敗したときの戻り先になる)。
+**`退避OK` が出なければ手順4へ進まない**(ディスクの空き不足など)。
+
 ```bash
 cd /home/masahiro/develop/MY_HOME_SYSTEM
-mkdir -p ~/restore_backup_$(date +%Y%m%d_%H%M%S) && cp -a home_system.db* config.py devices.json ~/restore_backup_*/ 2>/dev/null
+RESTORE_DIR=~/restore_backup_$(date +%Y%m%d_%H%M%S)
+mkdir "$RESTORE_DIR"
+NG=0
+for f in home_system.db home_system.db-wal home_system.db-shm config.py devices.json \
+         family_members.local.json quest_users.local.json; do
+  if [ -e "$f" ]; then cp -a "$f" "$RESTORE_DIR/" && cmp "$f" "$RESTORE_DIR/$f" || NG=1; fi
+done
+[ "$NG" = 0 ] && echo "退避OK: $RESTORE_DIR" || echo "退避に失敗しました。手順4へ進まないこと"
+ls -l "$RESTORE_DIR"
 ```
 
 ## 4. 復元
 
+### 4-1. DB
+
+先に別名でコピーして確かめ、**`ok` が出てから**本体と入れ替える(コピー途中で NAS が切れても、
+今のファイルを失わない)。
+
 ```bash
 cd /home/masahiro/develop/MY_HOME_SYSTEM
-rm -f home_system.db home_system.db-wal home_system.db-shm
-# バックアップは backup API で作成した整合スナップショットなので、そのままコピーでよい
-cp /mnt/nas/home_system/db_backups/home_system_<timestamp>.db home_system.db
-# (別の方法) sqlite3 home_system.db ".restore /mnt/nas/home_system/db_backups/home_system_<timestamp>.db"
-chown masahiro:masahiro home_system.db
-sqlite3 home_system.db "PRAGMA integrity_check;"
+SRC=/mnt/nas/home_system/db_backups/home_system_<timestamp>.db
+cp "$SRC" home_system.db.restoring && cmp "$SRC" home_system.db.restoring && echo "コピーOK"
+sqlite3 home_system.db.restoring "PRAGMA integrity_check;"   # ok と出ること
+```
 
-# 設定ファイル(必要な場合のみ。config.py は通常 git 管理の最新版を使うので、バックアップからの復元は
-# git のチェックアウトより古い版に戻したいときだけ)
-cp /mnt/nas/home_system/db_backups/devices_<timestamp>.json devices.json
+`コピーOK` と `ok` の両方を確かめたら、入れ替える。
+
+```bash
+# 古い WAL を残すと、新しい本体に別の DB の変更が混ざるので先に消す
+rm -f home_system.db-wal home_system.db-shm home_system.db.restoring-wal home_system.db.restoring-shm
+mv home_system.db.restoring home_system.db
+chown masahiro:masahiro home_system.db
+```
+
+### 4-2. 設定ファイル(失われた・壊れたときだけ)
+
+`config.py` は通常 git 管理の最新版を使うので、バックアップからは戻さない。
+`devices.json` は**認証情報が伏せ字**なので、手順3で退避した元のファイルが読めるならそちらを使う。
+バックアップから戻すときは、別名で置いて値を入れ直してから入れ替える。
+
+```bash
+cp /mnt/nas/home_system/db_backups/devices_<timestamp>.json devices.json.restoring
+grep -n "REDACTED-BY-backup_service" devices.json.restoring   # 入れ直す箇所(パスワードマネージャ等から)
+# エディタで値を入れ直したあと
+if grep -q "REDACTED-BY-backup_service" devices.json.restoring; then
+  echo "伏せ字が残っています。入れ替えません"
+else
+  python3 -m json.tool devices.json.restoring > /dev/null && mv devices.json.restoring devices.json && echo "入れ替えOK"
+fi
 ```
 
 `.env` はパスワードマネージャ等から `.env.example` の構成に沿って再作成する。
@@ -129,6 +165,10 @@ journalctl -u home_system.service -n 50 --no-pager    # Migration failed / CRITI
 年に1回程度、上記 1〜5 を**別の SQLite ファイル名**(例: `restore_test.db`)で通し、
 `PRAGMA integrity_check` と `SELECT COUNT(*) FROM quest_history` 等でデータが読めることを確認する。
 演習で気づいた落とし穴はこのファイルに追記する。
+
+2026-12-31 に、手順3・4の書き方を直した(退避先を `restore_backup_*` で指していて過去の退避先と
+混ざりえた・退避のエラーを捨てたまま本体を削除していた・伏せ字の `devices.json` をそのまま戻していた)。
+新しい手順3・4は開発環境のダミーファイルで動きを確かめたもので、**実機ではまだ通していない**。
 
 ### 実施記録
 
@@ -160,6 +200,7 @@ cp /mnt/nas/home_system/db_backups/home_system_20260919_040002.db /tmp/<work>/re
 
 ## 関連
 
+- [保守チェックリスト](../MAINTENANCE_CHECKLIST.md)(バックアップの確認・復元演習の時期)
 - `MY_HOME_SYSTEM/services/backup_service.py`、[backup_service.md](../specifications/MY_HOME_SYSTEM/backup_service.md)
 - `MY_HOME_SYSTEM/config.py` の `BACKUP_FILES` / `DB_BACKUP_RETENTION_DAYS`
 - `MY_HOME_SYSTEM/deploy/systemd/README.md`(サービスの停止・起動)
