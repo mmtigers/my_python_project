@@ -7,6 +7,7 @@ import CameraSettingsModal from './CameraSettingsModal';
 import { CameraConfig } from '../types';
 import { Camera, Settings } from 'lucide-react';
 import { apiClient } from '@/lib/apiClient';
+import { Button } from '@/components/ui/Button';
 // ★バグ修正(Issue #121): apiClient側でスローされるErrorのmessageには、バックエンドが
 // 返す{"detail": "..."}の内容が入っている(apiClient.ts参照)。CameraDashboardは
 // main.tsxでToastProvider配下ではなく独立してマウントされるため(/cameraは
@@ -64,7 +65,7 @@ const CameraDashboard: React.FC = () => {
                     </h1>
                     <button
                         aria-label="カメラ設定"
-                        className="p-2 rounded-full text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+                        className="w-11 h-11 flex items-center justify-center rounded-full text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
                         onClick={() => setSettingsOpen(true)}
                     >
                         <Settings size={22} />
@@ -74,28 +75,29 @@ const CameraDashboard: React.FC = () => {
                 {fetchError && (
                     <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-red-700 bg-red-950/40 px-4 py-3 text-sm text-red-300">
                         <span>⚠️ カメラ設定の取得に失敗しました: {fetchError}</span>
-                        <button
-                            onClick={() => refetch()}
-                            className="shrink-0 rounded bg-red-800 px-3 py-1 font-bold text-white hover:bg-red-700 transition-colors"
-                        >
+                        <Button silent variant="danger" className="shrink-0" onClick={() => refetch()}>
                             再試行
-                        </button>
+                        </Button>
                     </div>
                 )}
 
                 <div className="flex gap-2 mb-6 pb-2">
-                    <button
-                        className={`px-6 py-2 font-bold rounded transition-colors ${activeTab === 'live' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+                    <Button
+                        silent
+                        variant={activeTab === 'live' ? 'primary' : 'secondary'}
+                        aria-pressed={activeTab === 'live'}
                         onClick={() => setActiveTab('live')}
                     >
                         🟢 ライブ映像
-                    </button>
-                    <button
-                        className={`px-6 py-2 font-bold rounded transition-colors ${activeTab === 'record' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+                    </Button>
+                    <Button
+                        silent
+                        variant={activeTab === 'record' ? 'primary' : 'secondary'}
+                        aria-pressed={activeTab === 'record'}
                         onClick={() => setActiveTab('record')}
                     >
                         📼 録画再生
-                    </button>
+                    </Button>
                 </div>
 
                 {activeTab === 'live' ? (

@@ -13,6 +13,7 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1289 で変更）** 見た目を変えずに、読み上げへ状態を伝える。選択中のタブに `aria-current="page"`。
 画面下部に固定表示されるフッターナビゲーションを提供するコンポーネントである。「クエスト」「ごほうび」「もちもの」「記録」の4タブで構成され、全4タブに`iconOnly: true`が指定されているため、いずれのタブもラベルを非表示にしてアイコンのみで表示する。ファイル内のコメントによれば、これは以前存在した「上部stickyタブ＋ヘッダーの記録ボタン」という二重のナビゲーション構造を廃止し、フッター1本の4タブ構成に統一した実装であるとされている。なお、11〜12行目の別コメントは「クエスト/ごほうび/もちものはアイコンのみ表示(iconOnly)にする」と述べ「記録」タブを対象から除外しているが、実際の`TABS`定数（17行目）では「記録」タブにも`iconOnly: true`が指定されており、コメントと実装が一致していない。
 
 * 根拠: `const TABS: { key: BottomNavTab; label: string; icon: React.ElementType; activeColor: string; iconOnly?: boolean }[] = [\n    { key: 'quest', label: 'クエスト', icon: Sword, activeColor: 'text-blue-400', iconOnly: true },\n    { key: 'shop', label: 'ごほうび', icon: ShoppingBag, activeColor: 'text-orange-400', iconOnly: true },\n    { key: 'inventory', label: 'もちもの', icon: Package, activeColor: 'text-green-400', iconOnly: true },\n    { key: 'familyLog', label: '記録', icon: Scroll, activeColor: 'text-purple-400', iconOnly: true },\n];` (行番号: 13〜18)

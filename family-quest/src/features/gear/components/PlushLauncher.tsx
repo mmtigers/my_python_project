@@ -37,7 +37,7 @@ const PlushLauncher: React.FC<PlushLauncherProps> = ({ user, onOpen, compact }) 
             <span className="flex shrink-0 flex-col items-center gap-1">
                 <span
                     aria-hidden="true"
-                    className={`leading-tight ${compact ? 'text-4xl' : 'text-6xl'} ${isBright ? 'animate-pulse motion-reduce:animate-none' : 'opacity-60'}`}
+                    className={`leading-tight ${compact ? 'text-4xl' : 'text-6xl'} ${isBright ? 'play-motion animate-pulse motion-reduce:animate-none' : 'opacity-60'}`}
                 >
                     {hasDraw ? '🎁' : '🧸'}
                 </span>

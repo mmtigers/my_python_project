@@ -18,11 +18,13 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1294 で変更）** 狭いときは職業名を省略し、名前とレベルは切らない。
+* **（Issue #1290 で変更）** 定義が無く動いていなかった演出クラスを消した。
 * **（Issue #660 で変更）** アバター画像の `alt` を固定文字列 `"avatar"` から `"<ユーザー名> のアバター"` に変更した(誰のアバターかが読み上げで分かるようにするため)。
 
 ユーザー（冒険者）の名前・職業クラス・レベル・所持ゴールド・獲得メダル数を表示する、シンプルなステータスカードUIを描画するコンポーネント。アバター（アップロード画像パス、またはアイコン文字/絵文字のフォールバック）をクリックした際に、Propsで渡されたコールバック関数を発火させるインタラクションを提供する。
 
-* 根拠: コンポーネント定義とProps使用箇所 (行番号: 11, 34〜48 / 抜粋: "const UserStatusCard: React.FC<UserStatusCardProps> = ({ user, onAvatarClick }) => {", "<span className=\"text-base font-bold text-yellow-300 tracking-widest truncate\">{user.name}</span>")
+* 根拠: コンポーネント定義とProps使用箇所 (参照: UserStatusCard / 抜粋: "const UserStatusCard: React.FC<UserStatusCardProps>")
 * 根拠: アバタークリックのイベントハンドラ (行番号: 22 / 抜粋: "onClick={() => onAvatarClick(user)}")
 
 ## 3. 外部依存関係
@@ -71,7 +73,7 @@
 
 
 * **戻り値/レスポンス**: JSX.Element（`div`要素） または `null`
-* 根拠: (行番号: 12, 14〜53 / 抜粋: "if (!user) return null;", "return (\n        <div className=\"border-4 border-double border-white bg-blue-800 rounded-lg p-2 shadow-xl relative animate-in fade-in duration-300\">")
+* 根拠: (参照: UserStatusCard / 抜粋: "const UserStatusCard: React.FC<UserStatusCardProps>")
 
 
 * **副作用**: なし（純粋な描画処理。ただしクリック時の `onAvatarClick(user)` の発火により親コンポーネント側で副作用が生じる可能性あり）
@@ -127,11 +129,11 @@ graph TD
 
 
 * **フォールバック処理**: `user.gold`, `user.medal_count` が存在しない（falsyな）場合、`0` にフォールバックされる仕様となっている。
-* 根拠: (行番号: 47, 51 / 抜粋: "<CountUp value={user.gold || 0} suffix=\" G\" />", "<CountUp value={user.medal_count || 0} suffix=\" 枚\" />")
+* 根拠: (行番号: 51, 55 / 抜粋: "<CountUp value={user.gold || 0} suffix=\" G\" />", "<CountUp value={user.medal_count || 0} suffix=\" 枚\" />")
 
 
 * **プロパティの欠損による表示不備リスク**: `user.job_class` が無い（`null`含む）場合は `'冒険者'` にフォールバックするが、`user.avatar` が未定義/`null`の場合はハードコードされた絵文字 `'🙂'` が表示される。`user.level` にはフォールバックがなく、`undefined`の場合は`"Lv.undefined"`のような表示になり得る。
-* 根拠: (行番号: 32, 40 / 抜粋: "user.avatar || '🙂'", "{user.job_class || '冒険者'} Lv.{user.level}")
+* 根拠: (参照: UserStatusCard / 抜粋: "const UserStatusCard: React.FC<UserStatusCardProps>")
 
 
 

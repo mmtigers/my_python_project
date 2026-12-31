@@ -111,21 +111,21 @@ describe('FamilyDashboard: クールダウンの独立性 (#363)', () => {
   it('完了した本人のパネルだけがクールダウンに入る', () => {
     renderDashboard({ completedSignal: { id: 10, userId: 'son', nonce: Date.now() } });
 
-    // 兄だけが "Wait..."。同じ completedSignal を受け取る他の3枚は操作可能なまま
-    expect(within(panelOf('ともや')).getByText('Wait...')).toBeInTheDocument();
-    expect(screen.getAllByText('Wait...')).toHaveLength(1);
+    // 兄だけが "ちょっと まってね"。同じ completedSignal を受け取る他の3枚は操作可能なまま
+    expect(within(panelOf('ともや')).getByText('ちょっと まってね')).toBeInTheDocument();
+    expect(screen.getAllByText('ちょっと まってね')).toHaveLength(1);
   });
 
   it('別のクエストidの完了では誰もクールダウンに入らない', () => {
     renderDashboard({ completedSignal: { id: 99, userId: 'son', nonce: Date.now() } });
 
-    expect(screen.queryByText('Wait...')).not.toBeInTheDocument();
+    expect(screen.queryByText('ちょっと まってね')).not.toBeInTheDocument();
   });
 
   it('completedSignal が無ければ4枚とも操作可能', () => {
     renderDashboard();
 
-    expect(screen.queryByText('Wait...')).not.toBeInTheDocument();
+    expect(screen.queryByText('ちょっと まってね')).not.toBeInTheDocument();
   });
 });
 

@@ -59,7 +59,8 @@ export const ConfirmModal = ({
                             <button
                                 key={r}
                                 onClick={() => onSelectRejectReason(r)}
-                                className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold border-2 transition-colors ${rejectReason === r
+                                aria-pressed={rejectReason === r}
+                                className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-bold border-2 transition-colors ${rejectReason === r
                                     ? 'bg-red-600 border-red-400 text-white'
                                     : 'bg-slate-800 border-slate-600 text-slate-300 hover:border-slate-400'
                                     }`}

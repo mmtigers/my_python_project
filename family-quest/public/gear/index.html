@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>ぐるぐるギア</title>
+<title>はぐるまで あそぶ</title>
 <!--
   「はぐるまで あそぶ」の中身。もとは単体アプリ「ぐるぐるギア」で、React にはせず1ファイルのまま取り込んでいる。
   src/features/gear/components/GearOverlay.tsx が iframe で開く。
@@ -211,7 +211,9 @@ nav button[aria-selected=true]{background:var(--chrome);color:var(--sun)}
 #slock svg{width:22px;height:22px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#cap.drop{opacity:1}}
 #bk{height:44px;flex:none;border:0;border-radius:22px;background:#fff;color:#163aa0;display:flex;align-items:center;padding:0 14px 0 6px;font-size:16px;font-weight:800;white-space:nowrap}#bk svg{width:26px;height:26px}
-header h1{font-size:clamp(17px,5vw,28px)}@media(max-width:430px){.logo{display:none}header{gap:7px}.coins{font-size:18px;padding-right:10px}.coins svg{width:24px;height:24px}}
+header h1{font-size:clamp(17px,5vw,28px)}@media(max-width:430px){header h1{font-size:14px;white-space:normal;word-break:keep-all;line-height:1.2;gap:0}.logo{display:none}header{gap:7px}.coins{font-size:18px;padding-right:10px}.coins svg{width:24px;height:24px}}
+/* 題名が入らない幅では、もどる・コイン・ボタンを優先して題名を省く */
+@media(max-width:389px){header h1{display:none}header .coins{margin-left:auto}}
 .sp #v-gacha{background:#33206e;color:#fff}.sp #machine [fill="#e8302a"]{fill:#8a4bea}.sp #machine [fill="#a51e17"]{fill:#55259f}.sp #machine [fill="#ff6a5e"]{fill:#b98bff}
 .only nav,.only .coins,.only #parent,.only #tbo{display:none}.only{grid-template-rows:auto minmax(0,1fr)}
 #rv[data-r="4"]{background:#6a35d0}.chip[data-r="4"]{border-color:#8a4bea}
@@ -226,7 +228,7 @@ header h1{font-size:clamp(17px,5vw,28px)}@media(max-width:430px){.logo{display:n
 </svg>
 <header>
  <button id="bk" aria-label="ファミクエに もどる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>もどる</button>
- <h1><svg class="logo" aria-hidden="true"><use href="#gearI"/></svg>ぐるぐるギア</h1>
+ <h1><svg class="logo" aria-hidden="true"><use href="#gearI"/></svg>はぐるまで あそぶ</h1>
  <div class="coins" aria-label="コイン"><svg aria-hidden="true"><use href="#coin"/></svg><b id="cn">0</b></div>
  <button id="parent" aria-label="おうちの かたへ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
  <button id="snd" aria-label="おと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16 9l6 6M22 9l-6 6"/></svg></button>
@@ -323,7 +325,7 @@ header h1{font-size:clamp(17px,5vw,28px)}@media(max-width:430px){.logo{display:n
 <div id="pm" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="pmh">
  <div class="pcard wide">
   <p class="ptag">保護者の方へ</p>
-  <h2 id="pmh">ぐるぐるギア</h2>
+  <h2 id="pmh">はぐるまで あそぶ</h2>
   <h3>このアプリで育つこと</h3>
   <ul class="learn"><li><b>大きさと速さ：</b>小さい歯車ほど速く回る（ギア比）を、指で回して体で覚えます。</li><li><b>向きと順番：</b>かみ合うと向きが逆になる、チェーンなら同じ向き、という原因と結果をためせます。</li><li><b>数と言葉：</b>歯の数をかぞえ、読み上げで おだいを聞いて、字が読めなくても進められます。</li><li><b>身近な機械：</b>自転車・あわだて器・オルゴールの中の歯車を「なかを みる」で見られます。</li><li><b>ためして直す：</b>ギアが止まったら、どこが引っかかっているかを自分で探します。</li></ul>
   <p class="pnote">遊んだ記録と残り時間は、この端末の中だけに、人ごとに保存します。別の端末とは共有されません。とくべつガチャのギアだけはファミクエに保存するので、どの端末でも同じです。</p>

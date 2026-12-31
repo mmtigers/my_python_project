@@ -6,7 +6,7 @@ import { CompletedSignal, Quest, QuestHistory, User } from '@/types';
 
 // #363: 横画面4人パネルでは App が管理する同じ completedSignal が全パネルの
 // QuestList に渡される。無限クエスト(target all)を兄が完了したとき、兄のパネル
-// だけがクールダウン("Wait...")に入り、他のメンバーのパネルは操作可能なままで
+// だけがクールダウン("ちょっと まってね")に入り、他のメンバーのパネルは操作可能なままで
 // あることを検証する(サーバー側のクールダウンは (user, quest) 単位)。
 
 const son: User = { user_id: 'son', name: 'ともや', level: 1, exp: 0, gold: 0, role: 'role_child' };
@@ -42,24 +42,24 @@ describe('QuestList completedSignal cooldown (#363)', () => {
     it('puts the completing user\'s own panel into cooldown', () => {
         const signal: CompletedSignal = { id: 10, userId: 'son', nonce: Date.now() };
         renderPanel(son, signal);
-        expect(screen.getByText('Wait...')).toBeInTheDocument();
+        expect(screen.getByText('ちょっと まってね')).toBeInTheDocument();
     });
 
     it('does NOT lock the same infinite quest on another member\'s panel', () => {
         const signal: CompletedSignal = { id: 10, userId: 'son', nonce: Date.now() };
         renderPanel(daughter, signal);
-        expect(screen.queryByText('Wait...')).not.toBeInTheDocument();
+        expect(screen.queryByText('ちょっと まってね')).not.toBeInTheDocument();
     });
 
     it('ignores a signal for a different quest id even for the same user', () => {
         const signal: CompletedSignal = { id: 99, userId: 'son', nonce: Date.now() };
         renderPanel(son, signal);
-        expect(screen.queryByText('Wait...')).not.toBeInTheDocument();
+        expect(screen.queryByText('ちょっと まってね')).not.toBeInTheDocument();
     });
 
     it('does nothing without a signal', () => {
         renderPanel(son, null);
-        expect(screen.queryByText('Wait...')).not.toBeInTheDocument();
+        expect(screen.queryByText('ちょっと まってね')).not.toBeInTheDocument();
     });
 });
 
@@ -74,7 +74,7 @@ describe('QuestList completedSignal cooldown edge cases (#567)', () => {
         // クールダウンはとっくに終わっているはずで、再ロックしてはならない。
         const signal: CompletedSignal = { id: 10, userId: 'son', nonce: Date.now() - 70_000 };
         renderPanel(son, signal);
-        expect(screen.queryByText('Wait...')).not.toBeInTheDocument();
+        expect(screen.queryByText('ちょっと まってね')).not.toBeInTheDocument();
     });
 
     it('clears cooldown when the panel switches away from the completing user', () => {
@@ -92,7 +92,7 @@ describe('QuestList completedSignal cooldown edge cases (#567)', () => {
                 panelMode
             />
         );
-        expect(screen.getByText('Wait...')).toBeInTheDocument();
+        expect(screen.getByText('ちょっと まってね')).toBeInTheDocument();
 
         rerender(
             <QuestList
@@ -105,7 +105,7 @@ describe('QuestList completedSignal cooldown edge cases (#567)', () => {
                 panelMode
             />
         );
-        expect(screen.queryByText('Wait...')).not.toBeInTheDocument();
+        expect(screen.queryByText('ちょっと まってね')).not.toBeInTheDocument();
     });
 });
 
@@ -369,5 +369,18 @@ describe('QuestList keyboard completion (#1284)', () => {
         renderQuests({ quests: [quests[0], { ...quests[1], pre_requisite_quest_id: 1 }] });
         expect(screen.getByText('未開放')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /クエスト2/ })).not.toBeInTheDocument();
+    });
+});
+
+// #1290: 何件も同時に点滅させない。
+describe('クエストの丸の点滅 (#1290)', () => {
+    afterEach(() => cleanup());
+
+    it('次にやる1件だけに付く', () => {
+        const quests = [1, 2, 3].map(id => ({ ...infiniteQuest, quest_id: id, title: `クエスト${id}`, quest_type: 'daily' as const }));
+        const { container } = render(
+            <QuestList quests={quests} completedQuests={[]} pendingQuests={[]} currentUser={son} onQuestClick={vi.fn()} completedSignal={null} />
+        );
+        expect(container.querySelectorAll('.animate-pulse')).toHaveLength(1);
     });
 });

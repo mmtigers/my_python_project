@@ -69,14 +69,15 @@ const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReje
     const totalCount = pendingQuests.length;
 
     return (
-        <div className="bg-yellow-50 border-l-4 border-yellow-400 rounded shadow-sm animate-fade-in overflow-hidden">
+        <div className="bg-yellow-50 border-l-4 border-yellow-400 rounded shadow-sm overflow-hidden">
             <button
                 onClick={() => setCollapsed(c => !c)}
+                aria-expanded={!collapsed}
                 className="w-full min-h-[44px] flex items-center justify-between gap-2 px-4 py-2 font-bold text-yellow-800"
             >
                 <span className="flex items-center gap-2">
-                    <span className="animate-pulse">🔔</span> 承認待ちのアクション
-                    <span className="bg-yellow-500 text-white text-xs px-2 py-0.5 rounded-full">{totalCount}</span>
+                    <span>🔔</span> 承認待ちのアクション
+                    <span className="bg-pending text-pending-ink text-xs px-2 py-0.5 rounded-full">{totalCount}</span>
                 </span>
                 {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
             </button>
@@ -91,7 +92,7 @@ const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReje
                         </div>
                     )}
 
-                    <p className="text-[11px] text-yellow-700/70 mb-2">→ スワイプで承認 / ← スワイプで却下</p>
+                    <p className="text-xs text-yellow-800 mb-2">→ スワイプで承認 / ← スワイプで却下</p>
 
                     <div className="space-y-3">
                         {/* --- クエスト承認リスト (既存) --- */}
@@ -118,7 +119,7 @@ const ApprovalList: React.FC<Props> = ({ pendingQuests, users, onApprove, onReje
                                         </p>
                                     </div>
                                     <div className="flex gap-2 flex-shrink-0">
-                                        <Button variant="danger" size="sm" className="min-h-[44px] min-w-[44px]" onClick={() => onReject(quest)} disabled={busy}>
+                                        <Button variant="danger" size="sm" className="min-h-[44px] min-w-[44px]" aria-label={`${quest.quest_title}を却下`} onClick={() => onReject(quest)} disabled={busy}>
                                             <XCircle size={18} />
                                         </Button>
                                         <Button variant="primary" size="sm" className="min-h-[44px]" onClick={() => onApprove(quest)} isLoading={busy}>

@@ -18,7 +18,7 @@ interface GearOverlayProps {
 // 歯車アプリから「ほぞんした」の返事が来ないときに、待たずに閉じるまでの時間。
 const CLOSE_FALLBACK_MS = 1000;
 
-// 中身の読み込みを待つ時間。通信が返ってこないと、もどるボタンの無い画面のまま止まるため。
+// 中身の読み込みを待つ時間。通信が返ってこないと、読み込み中の画面のまま止まるため。
 const LOAD_TIMEOUT_MS = 15 * 1000;
 
 // 同じファイルを Service Worker のスコープ(/quest/)の外で配るパス(unified_server.py の /quest_static)。
@@ -75,7 +75,7 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, o
 
     // 更新前の Service Worker が残っていると、遊びの代わりにファミクエ本体が返る。入れ替わるまで何度押しても
     // 開かないので、一度だけ Service Worker を通さずサーバーから直接開き直す(どの遊びも、もどるボタンの id は bk)。
-    // それでも開けないとき(通信できないなど)は閉じる。「もどる」ボタンは中身の側にしか無く、画面から戻れなくなるため。
+    // それでも開けないとき(通信できないなど)は閉じる。
     const handleOpenFailed = useCallback(() => {
         if (directSrc === null) {
             // クエリは、ブラウザに残った古いファイルを使わせないため。
@@ -115,6 +115,20 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, o
 
     return (
         <div role="dialog" aria-modal="true" aria-label={app.title} className="fixed inset-0 z-50 bg-[#1f4fd1]">
+            {/* #1293: 中身が開くまで「もどる」が無かった。開いた後は中身の「もどる」に任せて消す。 */}
+            {!isLoaded && (
+                <div role="status" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 text-white">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="absolute top-2 left-3 min-h-[48px] px-4 rounded-full bg-white text-blue-900 font-bold"
+                    >
+                        ‹ もどる
+                    </button>
+                    <div aria-hidden="true" className="w-14 h-14 rounded-full border-[6px] border-white/30 border-t-white animate-spin" />
+                    <p className="text-2xl font-bold">よみこみちゅう</p>
+                </div>
+            )}
             {frame !== null && (
                 <iframe
                     // src だけ替えると端末の「戻る」の履歴が増えるので、作り直す。

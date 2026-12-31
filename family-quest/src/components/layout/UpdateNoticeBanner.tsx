@@ -20,12 +20,12 @@ const UpdateNoticeBanner: React.FC<Props> = ({ entry, onOpen, onDismiss }) => (
         <span className="text-xl leading-none flex-shrink-0">🆕</span>
         <p className="flex-1 min-w-0">
             <span className="font-bold">アップデートがありました</span>
-            <span className="opacity-70">(v{entry.version})</span>
+            <span className="opacity-90">(v{entry.version})</span>
         </p>
         <button
             type="button"
             onClick={onOpen}
-            className="min-h-[44px] px-3 rounded-lg bg-emerald-600 text-white font-bold text-xs flex-shrink-0"
+            className="min-h-[44px] px-3 rounded-lg bg-emerald-700 text-white font-bold text-xs flex-shrink-0"
         >
             見る
         </button>

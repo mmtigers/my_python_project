@@ -64,9 +64,9 @@ describe('RewardList の表示対象の絞り込み', () => {
         expect(screen.queryByText('謎の商品')).not.toBeInTheDocument();
     });
 
-    it('対象が1件も無ければ入荷待ちの文言を出す', () => {
+    it('対象が1件も無ければ準備中の文言を出す', () => {
         renderList([reward({ title: 'ビール', target: 'adults' })], child);
-        expect(screen.getByText('商品が入荷待ちです...')).toBeInTheDocument();
+        expect(screen.getByText('ごほうびは じゅんびちゅう')).toBeInTheDocument();
     });
 });
 

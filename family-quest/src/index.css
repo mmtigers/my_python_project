@@ -5,19 +5,51 @@
  * v3の tailwind.config.js にあった theme.extend 相当。v4では設定ファイルではなく
  * CSSの @theme に書く。content の指定も不要になった(v4はソースを自動検出する)。
  *
- * この wiggle アニメーションは現時点でどのコンポーネントからも使われていないが、
- * v3から引き継いだ定義をこの移行で黙って落とさないよう残している。
+ * 色は役割の名前で置く(#1285)。どれをいつ使うかは .claude/rules/family-quest-ui.md の1章。
+ * 文字と背景は組で決めてあるので、ばらばらに選ばない。
+ * inline は、Tailwind の色をそのまま指すため(値を写すと、二重に管理することになる)。
  */
-@theme {
-  --animate-wiggle: wiggle 0.3s ease-in-out infinite;
+@theme inline {
+  /* 面と文字 */
+  --color-page: var(--color-gray-900);
+  --color-page-ink: var(--color-gray-100);
+  --color-card: var(--color-gray-800);
+  --color-card-ink: var(--color-gray-100);
+  --color-card-sub: var(--color-gray-400);
+  --color-dialog: var(--color-slate-800);
+  --color-dialog-ink: var(--color-slate-200);
+  --color-dialog-sub: var(--color-slate-400);
+  /* 操作 */
+  --color-primary: var(--color-blue-600);
+  --color-primary-hover: var(--color-blue-700);
+  --color-primary-ink: var(--color-white);
+  --color-success: var(--color-green-700);
+  --color-success-hover: var(--color-green-800);
+  --color-success-ink: var(--color-white);
+  --color-danger: var(--color-red-600);
+  --color-danger-hover: var(--color-red-700);
+  --color-danger-ink: var(--color-white);
+  /* 状態 */
+  --color-now-am: var(--color-yellow-400);
+  --color-now-am-ink: var(--color-yellow-950);
+  --color-now-pm: var(--color-purple-600);
+  --color-now-pm-end: var(--color-purple-700);
+  --color-now-pm-ink: var(--color-white);
+  --color-pending: var(--color-yellow-500);
+  --color-pending-ink: var(--color-black);
+  --color-notice: var(--color-amber-50);
+  --color-notice-ink: var(--color-amber-900);
 }
 
-@keyframes wiggle {
-  0%,
-  100% {
-    transform: rotate(-3deg);
-  }
-  50% {
-    transform: rotate(3deg);
+/*
+ * 端末で「視差効果を減らす」などを選んでいる人には、繰り返す動きを止める(#1290)。
+ * 読み込みの回転が止まっても分かるよう、回転には必ず文字を添えること。
+ * framer-motion の動きは main.tsx の MotionConfig が同じ設定に従う。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin,
+  .animate-pulse,
+  .animate-bounce {
+    animation: none;
   }
 }

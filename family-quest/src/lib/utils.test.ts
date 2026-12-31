@@ -39,3 +39,18 @@ describe('isSameOriginAvatarPath', () => {
         expect(isSameOriginAvatarPath('')).toBe(false);
     });
 });
+
+// #1285: 役割の名前の色も「色」として扱われ、後に書いたほうが勝つこと。
+describe('cn と役割の色 (#1285)', () => {
+    it('背景・文字・枠の色を、後のものが上書きする', () => {
+        expect(cn('bg-primary', 'bg-slate-700')).toBe('bg-slate-700');
+        expect(cn('bg-blue-600', 'bg-primary')).toBe('bg-primary');
+        expect(cn('hover:bg-primary-hover', 'hover:bg-danger-hover')).toBe('hover:bg-danger-hover');
+        expect(cn('text-dialog-ink', 'text-card-sub')).toBe('text-card-sub');
+    });
+
+    it('文字の大きさ・枠の太さは消さない', () => {
+        expect(cn('text-sm', 'text-primary-ink')).toBe('text-sm text-primary-ink');
+        expect(cn('border-2', 'border-danger')).toBe('border-2 border-danger');
+    });
+});

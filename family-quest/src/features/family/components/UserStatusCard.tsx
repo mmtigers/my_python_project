@@ -12,7 +12,7 @@ const UserStatusCard: React.FC<UserStatusCardProps> = ({ user, onAvatarClick }) 
     if (!user) return null;
 
     return (
-        <div className="border-4 border-double border-white bg-blue-800 rounded-lg p-2 shadow-xl relative animate-in fade-in duration-300">
+        <div className="border-4 border-double border-white bg-blue-800 rounded-lg p-2 shadow-xl relative">
             <div className="flex items-center gap-3 relative z-10">
                 {/* アバター */}
                 {/* #412(F-L5): 以前はonClick付きのdivで、キーボード操作(Tab移動・Enter/Space)
@@ -35,9 +35,13 @@ const UserStatusCard: React.FC<UserStatusCardProps> = ({ user, onAvatarClick }) 
 
                 {/* ステータス詳細 */}
                 <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex justify-between items-baseline border-b border-blue-600 pb-1">
-                        <span className="text-base font-bold text-yellow-300 tracking-widest truncate">{user.name}</span>
-                        <span className="text-xs text-cyan-200 whitespace-nowrap">{user.job_class || '冒険者'} Lv.{user.level}</span>
+                    <div className="flex justify-between items-baseline gap-2 border-b border-blue-600 pb-1">
+                        {/* 狭いときは職業名から省く。名前とレベルは切らない(#1294) */}
+                        <span className="text-base font-bold text-yellow-300 tracking-widest whitespace-nowrap flex-none">{user.name}</span>
+                        <span className="text-xs text-cyan-200 min-w-0 flex gap-1">
+                            <span className="truncate">{user.job_class || '冒険者'}</span>
+                            <span className="flex-none">Lv.{user.level}</span>
+                        </span>
                     </div>
 
                     {/* ゴールドとメダルは1行にまとめる(カードの縦幅を抑えるため) */}

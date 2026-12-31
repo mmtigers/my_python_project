@@ -15,6 +15,9 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1293 で変更）** 空のときを `StatusView` の「ごほうびは じゅんびちゅう」にした。
+* **（Issue #1290 で変更）** 定義が無く動いていなかった演出クラスを消した。
+* **（Issue #1288 で変更）** 買える・買えないの色分けを `Card` の `variant` に移した。説明は 12px にした。
 * **（Issue #660 で変更）** 購入できない(`canAfford` が偽の)商品にも `onClick` を渡す実装のため `role="button"` のままだったので、`aria-disabled` と `tabIndex={-1}` を付けて「押せない」ことを支援技術にも伝えるようにした。
 
 * ユーザー情報と保有ゴールドに基づいて、購入可能な商品のリストをフィルタリングおよび価格順にソートして表示するUIコンポーネント。
@@ -57,7 +60,7 @@
 
 
 * **戻り値/レスポンス**: `JSX.Element`
-* 根拠: コンポーネント戻り値 (行番号: 38〜93 / 抜粋: `return (\n    <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-300">`)
+* 根拠: コンポーネント戻り値 (参照: RewardList / 抜粋: "const RewardList: React.FC<RewardListProps>")
 
 
 * **副作用**: なし (純粋なUIレンダリングのみ。実際の購入副作用は引数`onBuy`へ委譲)

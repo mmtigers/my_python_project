@@ -16,6 +16,10 @@
 
 ## 2. ファイルの概要
 
+* **（Issue #1298 で変更）** 押しても音を鳴らさない `silent` を足した（カメラの画面用）。
+* **（Issue #1291 で変更）** 押せる範囲を44px以上にした。`sm`・`md`・`icon` が対象。
+* **（Issue #1286 で変更）** 文字と背景の比が 4.5:1 に満たない組を直した。緑・橙の地と、マウスを乗せたときの色を濃くした。
+* **（Issue #1285 で変更）** 色を役割の名前(`index.css` の `@theme`)で指定した。見た目は変わらない。
 Framer Motionを利用したアニメーション付きのボタンコンポーネントを提供する。バリエーション（色・見た目）、サイズ、ローディング状態をプロパティで制御し、クリック時に外部フックを用いた音声再生処理と元のクリックイベントハンドラを実行する責務を持つ。
 
 ## 3. 外部依存関係
@@ -52,11 +56,11 @@ Framer Motionを利用したアニメーション付きのボタンコンポー�
 
 
 * **戻り値/レスポンス**: `React.ReactNode`（`motion.button` コンポーネント）
-* 根拠: `return ( <motion.button...` (行番号: 53〜54 / 抜粋: "return (\n            <motion.button")
+* 根拠: `return ( <motion.button...` (行番号: 55〜56 / 抜粋: "return (\n            <motion.button")
 
 
 * **副作用**: `useSound` の呼び出しによる初期化。
-* 根拠: `const { play } = useSound();` (行番号: 19 / 抜粋: "const { play } = useSound();")
+* 根拠: `const { play } = useSound();` (行番号: 21 / 抜粋: "const { play } = useSound();")
 
 
 * **エラーハンドリング**: なし
@@ -71,7 +75,7 @@ Framer Motionを利用したアニメーション付きのボタンコンポー�
 
 
 * **引数/リクエスト**: `e: React.MouseEvent<HTMLButtonElement>`
-* 根拠: `(e: React.MouseEvent<HTMLButtonElement>)` (行番号: 44 / 抜粋: "const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {")
+* 根拠: `(e: React.MouseEvent<HTMLButtonElement>)` (行番号: 46 / 抜粋: "const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {")
 
 
 * **戻り値/レスポンス**: `void`

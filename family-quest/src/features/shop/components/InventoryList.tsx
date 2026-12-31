@@ -5,11 +5,12 @@ import { apiClient } from '../../../lib/apiClient';
 import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { Modal } from '../../../components/ui/Modal';
+import { StatusView } from '../../../components/ui/StatusView';
 import { useSound } from '../../../hooks/useSound';
 import { useTvBlockCountdown } from '../../../hooks/useTvBlock';
 import TvBlockBanner from '../../../components/ui/TvBlockBanner';
 import { useToast } from '../../../context/useToast';
-import { Loader2, PackageOpen, Lock } from 'lucide-react';
+import { PackageOpen, Lock } from 'lucide-react';
 import { InventoryItem, InventoryResponse } from '../../../types';
 // M-6-3/#412(品質): apiClient側でスローされるErrorのmessageには、バックエンドが返す
 // {"detail": "..."} の内容が入っている(apiClient.ts参照)。以前はこのファイルと
@@ -54,7 +55,7 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
     const isUsingItemRef = useRef(false);
 
     // データ取得
-    const { data, isLoading, isError, error } = useQuery({
+    const { data, isLoading, isError, error, refetch } = useQuery({
         queryKey: queryKey,
         queryFn: () => apiClient.fetchInventory(userId),
         refetchInterval: INVENTORY_POLL_INTERVAL_MS
@@ -159,10 +160,17 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
         }
     });
 
-    if (isLoading) return (
-        <div className="flex justify-center items-center py-10 text-slate-400">
-            <Loader2 className="animate-spin mr-2" /> 読み込み中...
-        </div>
+    if (isLoading) return <StatusView kind="loading" title="よみこみちゅう…" />;
+
+    // #1293: 一度も読めていないときに「まだなにも持っていません」と出すと、券が消えたように見える。
+    if (isError && !data) return (
+        <StatusView
+            kind="error"
+            icon="📡"
+            title="よみこめませんでした"
+            text="すこし まってから、もう一度ためしてね"
+            onRetry={() => { void refetch(); }}
+        />
     );
 
     // YouTubeの視聴制限の猶予期間中(実際の制限開始前)の予告バナー。
@@ -232,14 +240,12 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
                 {announcementBanner}
                 {tvBlockBanner}
                 {dailyBudgetBanner}
-                <div className="text-center p-8 bg-white/50 rounded-xl border-2 border-dashed border-slate-300">
-                    <div className="text-6xl mb-4 opacity-50">🎒</div>
-                    <h3 className="text-lg font-bold text-slate-600 mb-2">まだなにも持っていません</h3>
-                    <p className="text-sm text-slate-500">
-                        「ごほうび」タブで、ためたゴールドを使って<br />
-                        アイテムをゲットしよう！
-                    </p>
-                </div>
+                <StatusView
+                    kind="empty"
+                    icon="🎒"
+                    title="まだなにも持っていません"
+                    text={<>「ごほうび」タブで、ためたゴールドを使って<br />アイテムをゲットしよう！</>}
+                />
             </div>
         );
     }
@@ -267,7 +273,7 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
     }
 
     return (
-        <div className={`grid ${gridClass} gap-2 pb-20`}>
+        <div className={`grid ${gridClass} gap-2`}>
             {announcementBanner && (
                 <div className="col-span-full">{announcementBanner}</div>
             )}
@@ -331,31 +337,29 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
                         // ★バグ修正: 「つかう」ボタンを廃止し、カード自体をタップしたら
                         // つかう確認モーダルを開くようにする(1行のコンパクト表示にするため)
                         onClick={() => { if (!isLocked) setItemToUse(item); }}
-                        className={`flex items-center gap-2 p-2 transition-all border-slate-200 shadow-sm ${
-                            isLocked
-                                ? 'bg-slate-100 opacity-70 cursor-not-allowed'
-                                : 'bg-white hover:shadow-md active:scale-[0.98] cursor-pointer'
-                        }`}
+                        variant={isLocked ? 'disabled' : 'item'}
+                        className="gap-2"
                     >
-                        <div className={`${iconBoxClass} flex items-center justify-center rounded-xl flex-shrink-0 bg-slate-100`}>
+                        <div className={`${iconBoxClass} flex items-center justify-center rounded-xl flex-shrink-0`}>
                             {item.icon}
                         </div>
                         <div className="flex-1 min-w-0">
-                            <h3 className="font-bold text-sm text-slate-800 leading-tight truncate">
+                            <div className="font-bold text-sm leading-tight truncate">
                                 {item.title}
                                 {count > 1 && (
-                                    <span className="ml-1 text-xs font-bold text-blue-600">×{count}</span>
+                                    <span className="ml-1 text-xs font-bold text-yellow-300">×{count}</span>
                                 )}
-                            </h3>
-                            <p className="text-[10px] text-slate-500 truncate">
+                            </div>
+                            {/* 使えない理由は、途中で切らずに全部見せる(#1288) */}
+                            <p className={`text-xs text-gray-300 ${isLocked ? '' : 'truncate'}`}>
                                 {isLocked ? lockedReason : (item.desc || '説明はありません')}
                             </p>
                         </div>
 
                         {isLocked ? (
-                            <Lock size={18} className="text-slate-400 flex-shrink-0" />
+                            <Lock size={18} className="text-gray-400 flex-shrink-0" />
                         ) : (
-                            <PackageOpen size={18} className="text-blue-500 flex-shrink-0" />
+                            <PackageOpen size={18} className="text-yellow-300 flex-shrink-0" />
                         )}
                     </Card>
                 );
@@ -389,7 +393,7 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
             >
                 <p className="text-center">「{itemToUse?.title}」を使いますか？</p>
                 {itemToUse?.is_youtube_reward && tvBlock?.next_block_starts_at && (
-                    <p className="text-center text-xs text-slate-500 mt-2">
+                    <p className="text-center text-xs text-dialog-sub mt-2">
                         {tvBlock.next_block_starts_at}からテレビがおやすみになるよ
                     </p>
                 )}
