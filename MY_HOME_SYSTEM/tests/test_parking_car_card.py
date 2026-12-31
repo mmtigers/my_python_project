@@ -1,5 +1,5 @@
 # MY_HOME_SYSTEM/tests/test_parking_car_card.py
-"""ダッシュボードの「駐車場」カードを、車の在否で示すテスト(#1117)。
+"""ダッシュボードの「🚗 駐車場」カードを、車の在否で示すテスト(#1117)。
 
 在否は `parking_occupancy_service.current_state`、まとめは `parking_record_service.get_car_summary`、
 カードの値・色・補足は `home_status_service.get_car_status` / `describe_car` / `build_status_cards`。
@@ -82,19 +82,19 @@ def _summary(state, since=None, last_minutes_ago=5, trips_today=0):
 
 class TestCarCard:
     @pytest.mark.parametrize("state,expected", [
-        (P, ("駐車中", "theme-green")),
-        (A, ("外出中", "theme-blue")),
-        (U, ("判定できません", "theme-gray")),
+        (P, ("🅿️ 駐車中", "theme-green")),
+        (A, ("🚙 外出中", "theme-blue")),
+        (U, ("⚪ 判定できません", "theme-gray")),
     ])
     def test_在否で値と色を決める(self, state, expected):
         assert home_status_service.get_car_status(_summary(state), NOW) == expected
 
     def test_判定が古ければ止まっていると示す(self):
         stale = _summary(P, last_minutes_ago=home_status_service.CAR_STATE_STALE_MINUTES + 1)
-        assert home_status_service.get_car_status(stale, NOW) == ("判定が止まっています", "theme-yellow")  # #1227: 「判定できません」(灰)と見分ける
+        assert home_status_service.get_car_status(stale, NOW) == ("🟡 判定が止まっています", "theme-yellow")  # #1227: 「判定できません」(灰)と見分ける
         assert home_status_service.describe_car(stale, NOW) == "最終判定 11:14"
         fresh = _summary(P, last_minutes_ago=home_status_service.CAR_STATE_STALE_MINUTES - 1)
-        assert home_status_service.get_car_status(fresh, NOW)[0] == "駐車中"
+        assert home_status_service.get_car_status(fresh, NOW)[0] == "🅿️ 駐車中"
 
     def test_データが無ければ_None(self):
         assert home_status_service.get_car_status(None, NOW) is None
@@ -111,25 +111,25 @@ class TestCarCard:
     def test_タイムゾーン付きの現在時刻でも比べられる(self):
         aware_now = home_status_service.pytz.timezone("Asia/Tokyo").localize(NOW)
         summary = _summary(A, since=datetime.datetime(2026, 11, 24, 9, 30))
-        assert home_status_service.get_car_status(summary, aware_now) == ("外出中", "theme-blue")
+        assert home_status_service.get_car_status(summary, aware_now) == ("🚙 外出中", "theme-blue")
         assert home_status_service.describe_car(summary, aware_now) == "09:30 に出発"
 
 
 def _parking_card(cards):
-    return next(c for c in cards if c.title == "駐車場")
+    return next(c for c in cards if c.title == "🚗 駐車場")
 
 
 class TestBuildStatusCards:
     def test_在否の判定があればカードに出す(self):
         car = _summary(A, since=datetime.datetime(2026, 11, 24, 9, 30), trips_today=1)
         card = _parking_card(home_status_service.build_status_cards(NOW, pd.DataFrame(), None, None, None, car=car))
-        assert (card.value, card.theme, card.sub) == ("外出中", "theme-blue", "09:30 に出発・今日 1回外出")
+        assert (card.value, card.theme, card.sub) == ("🚙 外出中", "theme-blue", "09:30 に出発・今日 1回外出")
         # 詳細(駐車場カメラの映像)へのリンク先は変わらない
         assert card.anchor == f"/live?camera={home_status_service.PARKING_CAMERA_ID}"
 
     def test_判定が無ければ従来どおり動体検知を出す(self):
         card = _parking_card(home_status_service.build_status_cards(NOW, pd.DataFrame(), None, None, None))
-        assert (card.value, card.theme, card.sub) == ("データなし", "theme-gray", None)
+        assert (card.value, card.theme, card.sub) == ("⚪ データなし", "theme-gray", None)
 
     def test_ホームと自動更新は同じカードを組み立てる(self, monkeypatch):
         car = _summary(P, since=datetime.datetime(2026, 11, 24, 9, 30))
@@ -138,7 +138,7 @@ class TestBuildStatusCards:
         monkeypatch.setattr(home_status_service, "get_cached_materials", lambda: home_status_service.DashboardMaterials(
             **{**{f: None for f in home_status_service.DashboardMaterials._fields}, "df_sensor": pd.DataFrame()}))
         cards, _ = home_status_service.collect_status_cards(NOW)
-        assert _parking_card(cards).value == "駐車中"
+        assert _parking_card(cards).value == "🅿️ 駐車中"
 
     def test_サーバー本体は_OpenCV_を読み込まない(self):
         """判定と集計だけを使うダッシュボードのために、OpenCV は解析する時だけ読み込む。"""

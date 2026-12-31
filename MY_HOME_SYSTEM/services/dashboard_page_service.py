@@ -84,28 +84,15 @@ def _script_tag(filename: str) -> str:
 # 画面下のナビ。ページ間の移動はここだけに集約する(以前はサブページ上部の「ホームへ戻る」・
 # ページ切替タブ・ホーム下部の「メニュー」カードが同じ行き先で重複し、各ページの先頭を占有していた)。
 # 「アップデート」は毎日見るものではないため常設せず、システムページからの導線にした。
-# (ダッシュボード直下からのパス, アイコン(`_NAV_ICONS`のキー), 表示名, 現在地のキー)。ホームは5つの真ん中に置き、
-# 丸く大きく浮かせて目立たせる(`.bn-home`)。「カメラ」はいちばんよく開くライブ映像への近道。
+# (ダッシュボード直下からのパス, アイコン, 表示名, 現在地のキー)。ホームは5つの真ん中に置き、
+# 丸く大きく浮かせて目立たせる(`.bn-home`)。「📷 カメラ」はいちばんよく開くライブ映像への近道。
 _FOOTER_ITEMS: tuple[tuple[str, str, str, str], ...] = (
-    ("watch", "eye", "見守り", "watch"),
-    ("life", "thermometer", "くらし", "life"),
-    ("", "house", "ホーム", "home"),
-    ("sys", "server", "システム", "sys"),
-    ("watch/live", "camera", "カメラ", "camera"),
+    ("watch", "👀", "見守り", "watch"),
+    ("life", "💡", "くらし", "life"),
+    ("", "🏠", "ホーム", "home"),
+    ("sys", "🔧", "システム", "sys"),
+    ("watch/live", "📷", "カメラ", "camera"),
 )
-
-# 下部ナビの線画(24x24・線の太さは共通)。絵文字は端末ごとに絵柄と色が変わり、画面の色数も増やすため使わない。
-_NAV_ICONS: dict[str, str] = {
-    "eye": '<path d="M2 12c2.7-4.4 6-6.5 10-6.5s7.3 2.1 10 6.5c-2.7 4.4-6 6.5-10 6.5S4.7 16.4 2 12z"/><circle cx="12" cy="12" r="3"/>',
-    "thermometer": '<path d="M9 13.5V5a3 3 0 0 1 6 0v8.5a5 5 0 1 1-6 0z"/><path d="M12 9v8"/>',
-    "house": '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/>',
-    "server": '<path d="M4 4h16v7H4zM4 13h16v7H4z"/><path d="M7.5 7.5h2M7.5 16.5h2"/>',
-    "camera": '<path d="M3 7h12v10H3z"/><path d="m15 11 6-3.5v9L15 13"/>',
-}
-
-
-def _nav_icon(name: str) -> str:
-    return f'<svg viewBox="0 0 24 24" focusable="false">{_NAV_ICONS[name]}</svg>'
 
 
 def _render_bottom_nav(dashboard_path: str, current: str | None) -> str:
@@ -117,7 +104,7 @@ def _render_bottom_nav(dashboard_path: str, current: str | None) -> str:
         attr = ' aria-current="page"' if key == current else ""
         cls = ' class="bn-home"' if key == "home" else ""
         items.append(
-            f'<li{cls}><a href="{href}"{attr}><span class="bn-icon" aria-hidden="true">{_nav_icon(icon)}</span>'
+            f'<li{cls}><a href="{href}"{attr}><span class="bn-icon" aria-hidden="true">{icon}</span>'
             f"<span>{html.escape(label)}</span></a></li>"
         )
     return f'<nav class="bottom-nav" aria-label="メインメニュー"><ul>{"".join(items)}</ul></nav>'
@@ -213,7 +200,7 @@ def render_error_page(
     label = back_label or "ホーム"
     body = (
         f'<div class="page-head"><a class="back-link" href="{html.escape(href)}">← {html.escape(label)}へ戻る</a></div>'
-        f"<h1>{html.escape(heading)}</h1>"
+        f"<h1>⚠️ {html.escape(heading)}</h1>"
         f'<p class="alerts alerts-warn error-message">{html.escape(message)}</p>'
         '<p><button type="button" class="primary" onclick="location.reload()">もう一度読み込む</button></p>'
     )
@@ -229,11 +216,11 @@ def _render_external_link(href: str, label: str, healthy: bool | str | None) -> 
     if healthy is None:
         css, state = "external-card", ""
     elif healthy == home_status_service.LINK_UNREACHABLE:
-        css, state = "external-card", f'<span class="link-state">{home_status_service.status_mark_html("theme-gray")}確認できません</span>'
+        css, state = "external-card", '<span class="link-state">● 確認できません</span>'
     elif healthy:
-        css, state = "external-card external-up", f'<span class="link-state">{home_status_service.status_mark_html("theme-green")}稼働中</span>'
+        css, state = "external-card external-up", '<span class="link-state">● 稼働中</span>'
     else:
-        css, state = "external-card external-down", f'<span class="link-state">{home_status_service.status_mark_html("theme-red")}停止中</span>'
+        css, state = "external-card external-down", '<span class="link-state">● 停止中</span>'
     # 別アプリへの遷移なのでダッシュボードを閉じないよう新しいタブで開く(rel=noopenerでwindow.openerを渡さない)。
     # #1229: ダッシュボード内の移動(「›」)と見分けられるよう「↗ 開く」を付け、読み上げでも別の画面で開くと伝える。
     plain = re.sub(r"<[^>]+>", "", label + state).strip()
@@ -250,21 +237,26 @@ def _render_external_links(
     link_health: dict[str, bool | str | None] | None,
     yoru_note_url: str | None = None,
 ) -> str:
-    """システムの「アプリ」詳細画面のリンク(ファミクエ・あさノート・よるノート)。`link_health`は
+    """システムの「📱 アプリ」詳細画面のリンク(ファミクエ・あさノート・よるノート)。`link_health`は
     `home_status_service.collect_link_health`の戻り値(キー`quest`/`asa_note`/`yoru_note`)。
     よるノートは`yoru_note_url`を渡したときだけ載せる。どのリンクも新しいタブで開く。"""
     health = link_health or {}
     yoru_html = (
-        _render_external_link(yoru_note_url, "よるノート", health.get("yoru_note")) if yoru_note_url else ""
+        _render_external_link(yoru_note_url, "🌙 よるノート", health.get("yoru_note")) if yoru_note_url else ""
     )
     return (
         "<h2>アプリを開く</h2>"
         '<div class="link-grid">'
-        f'{_render_external_link(quest_path, "ファミクエ", health.get("quest"))}'
-        f'{_render_external_link(asa_note_url, "あさノート", health.get("asa_note"))}'
+        f'{_render_external_link(quest_path, "⚔️ ファミクエ", health.get("quest"))}'
+        f'{_render_external_link(asa_note_url, "📝 あさノート", health.get("asa_note"))}'
         f"{yoru_html}"
         "</div>"
     )
+
+
+# ホームのカードの見た目(`home_status_service.render_status_grid_html` の `variants`)。
+# スマホ(390x844)で、見守り4枚・室温4枚・システムとサービス5枚(#1233で録画のタイルをやめた)が下部ナビの上に収まる大きさにする。
+_HOME_GRID_VARIANTS = {"watch": "compact", "climate": "mini", "service": "tiles"}
 
 
 def _home_cards(cards, service_cards) -> list:
@@ -284,7 +276,7 @@ def render_home_page(
     alerts_html: str = "",
     pending: bool = False,
 ) -> str:
-    """ホームページ。上から「結論(サマリー)→ 家ごとの様子と室温 → 駐車場・カメラ → システム・サービス」。
+    """ホームページ。上から「いまの状態(サマリー)→ 見守り4枚 → 室温4枚 → システム・サービス」。
 
     スマホで開いたとき、スクロールせずに1画面で家・実家・各拠点・システムとアプリの状態が
     分かることを優先する。以前あった今日の天気・取得時刻と自動更新の表示は(見ても行動が変わらない
@@ -297,7 +289,7 @@ def render_home_page(
     `pending`(取得が間に合わなかった材料がある)なら、自動更新が周期を待たずに数秒後に取り直す。
     """
     body = (
-        '<h1 class="home-title">おうちの様子</h1>'
+        "<h1>🏠 おうちの様子</h1>"
         f"{_render_status_section(cards, fetched_at, dashboard_path=dashboard_path, service_cards=service_cards, alerts_html=alerts_html, pending=pending)}"
     )
     extra_head = _status_refresh_script(status_path, refresh_sec)
@@ -341,14 +333,20 @@ def _render_status_section(
     pending: bool = False,
 ) -> str:
     # 取得時刻は画面には出さない(要望で外した)。不具合調査用に属性としてだけ残す。
-    body_html = home_status_service.render_home_body_html(
-        _home_cards(cards, service_cards), dashboard_path=dashboard_path
+    # グループごとに囲む。スマホは縦に並び、PCでは見守りと室温が左右に並ぶ(dashboard.css の `.home-groups`)。
+    groups_html = "".join(
+        f'<section class="home-group home-group-{html.escape(group_key or "other")}">'
+        + home_status_service.render_status_grid_html(
+            group, dashboard_path=dashboard_path, variants=_HOME_GRID_VARIANTS
+        )
+        + "</section>"
+        for group_key, group in home_status_service.group_cards(_home_cards(cards, service_cards))
     )
     return (
         f'<div id="{STATUS_SECTION_ID}" class="home-status" data-fetched-at="{fetched_at.strftime("%Y-%m-%dT%H:%M:%S")}"'
         f'{_PENDING_ATTR if pending else ""}>'
         f"{alerts_html}"
-        f"{body_html}"
+        f'<div class="home-groups">{groups_html}</div>'
         "</div>"
     )
 
@@ -451,7 +449,7 @@ def _render_timelapse_card(
     thumb = (
         f'<img class="tl-thumb" src="{thumb_url}" alt="" loading="lazy" width="96" height="54">'
         if item.has_thumbnail
-        else '<span class="tl-thumb tl-thumb-none" aria-hidden="true">画像なし</span>'
+        else '<span class="tl-thumb tl-thumb-none" aria-hidden="true">🎞️</span>'
     )
     poster = f' poster="{thumb_url}"' if item.has_thumbnail else ""
     camera = camera_names.get(item.camera, item.camera)
@@ -464,7 +462,7 @@ def _render_timelapse_card(
         "</summary>"
         '<div class="tl-body">'
         f'<video controls playsinline preload="none"{poster} src="{video_url}"></video>'
-        f'<a class="tl-save" href="{video_url}" download>保存する</a>'
+        f'<a class="tl-save" href="{video_url}" download>⬇️ 保存する</a>'
         "</div></details>"
     )
 
@@ -477,9 +475,9 @@ def _render_timelapse_section(
     show_all: bool = False,
     url_prefix: str = timelapse_service.URL_PREFIX,
 ) -> str:
-    """カメラのページ(`/watch/live`)の「タイムラプス」。新しい順で、先頭10件だけ出し、残りは`?tl_all=1`で出す。
+    """カメラのページ(`/watch/live`)の「🎞️ タイムラプス」。新しい順で、先頭10件だけ出し、残りは`?tl_all=1`で出す。
     カードをタップするとその場で再生する(動画は開くまで読み込まない)。動画の無いときは案内だけ。"""
-    heading = '<div id="timelapse-section"><h2>タイムラプス</h2>'
+    heading = '<div id="timelapse-section"><h2>🎞️ タイムラプス</h2>'
     if not items:
         return heading + '<p class="empty-note">タイムラプスはまだありません(毎日、朝と午後の玄関の動きから自動で作られます)</p></div>'
     shown = items if show_all else items[:_TIMELAPSE_VISIBLE]
@@ -840,8 +838,8 @@ def merge_open_close_events(df: pd.DataFrame) -> pd.DataFrame:
 
 _RECORDING_BADGES = {
     "ok": ("rec-ok", "● 録画中"),
-    "stalled": ("rec-bad", "録画停止"),
-    "missing": ("rec-bad", "録画なし"),
+    "stalled": ("rec-bad", "✕ 録画停止"),
+    "missing": ("rec-bad", "✕ 録画なし"),
 }
 
 
@@ -856,9 +854,9 @@ def _render_camera_selector(
 
     以前はページを開いた時点で全台のライブ(HLS)を同時に始めていた。ログを見たいだけのときも
     全台分のffmpegとカメラへの接続が立ち上がり、外出先では通信量も増える。再生前は最後の検知時の
-    写真(`posters`=`latest_snapshot_by_camera`)を見せ、「ライブを見る」で1台ずつ始める
+    写真(`posters`=`latest_snapshot_by_camera`)を見せ、「▶ ライブを見る」で1台ずつ始める
     (`static/dashboard/camera.js`。別のカメラを始めると前のカメラは止まる)。
-    カメラが2台以上あるときは、一覧の上に「全部まとめて見る」ボタンを置く。押すと全台を同時に再生し、
+    カメラが2台以上あるときは、一覧の上に「▶ 全部まとめて見る」ボタンを置く。押すと全台を同時に再生し、
     ボタンは「■ すべて止める」に変わる。
 
     接続できないときは「接続できません」と「もう一度試す」を出す(以前は黒い枠で読み込み中の
@@ -893,7 +891,7 @@ def _render_camera_selector(
             f'<div class="camera-name">{html.escape(cam["name"])}{badge}</div>'
             '<div class="camera-video-box">'
             f'<video class="camera-video" data-camera-id="{cam_id}" muted playsinline preload="none"{poster}></video>'
-            '<button type="button" class="camera-overlay camera-play">ライブを見る</button>'
+            '<button type="button" class="camera-overlay camera-play">▶ ライブを見る</button>'
             '<div class="camera-overlay camera-loading" role="status">接続しています…</div>'
             '<div class="camera-overlay camera-error" role="alert">'
             '<p class="camera-error-text">接続できません</p>'
@@ -906,7 +904,7 @@ def _render_camera_selector(
     # 切り替え・停止は camera.js)。ふだんは1台ずつにしているのは、開くだけ・1台見たいだけのときに
     # 全台分のカメラ接続を立ち上げないため。
     all_button = (
-        '<button type="button" class="camera-all" id="cameraAllBtn" aria-pressed="false">全部まとめて見る</button>'
+        '<button type="button" class="camera-all" id="cameraAllBtn" aria-pressed="false">▶ 全部まとめて見る</button>'
         if len(cameras) >= 2 else ""
     )
     return f'{all_button}<div class="camera-grid">{"".join(tiles)}</div>'
@@ -1060,8 +1058,8 @@ CLIMATE_DEFAULT_SOURCE = "security"
 # 表示の切り替え(`?hm_view=`)。days=1つの拠点の過去30日(行=日付)、day=1日分を拠点ごとに並べる(行=拠点)。
 CLIMATE_VIEWS = ("days", "day")
 CLIMATE_DEFAULT_VIEW = "days"
-_CLIMATE_VIEW_LABELS = {"days": "30日の推移", "day": "拠点を並べる"}
-_CLIMATE_METRIC_LABELS = {"temp": "温度", "hum": "湿度", "act": "動き", "car": "車"}
+_CLIMATE_VIEW_LABELS = {"days": "📅 30日の推移", "day": "🏘️ 拠点を並べる"}
+_CLIMATE_METRIC_LABELS = {"temp": "🌡️ 温度", "hum": "💧 湿度", "act": "🏃 動き", "car": "🚗 車"}
 _CLIMATE_METRIC_COLUMNS = {"temp": "temp_avg", "hum": "hum_avg"}
 _CLIMATE_METRIC_UNITS = {"temp": "℃", "hum": "%"}
 # 段階の境界(各値未満の段階 → 最後だけ以上)。
@@ -1111,7 +1109,7 @@ def parse_climate_source(value: str | None) -> str:
 def activity_hourly_grids(df: pd.DataFrame) -> dict[str, dict[str, list[int]]]:
     """動きを`{対象: {日付(YYYY-MM-DD): [0〜23時の回数]}}`に集計する(過去30日の動きヒートマップ用)。
 
-    数え方は「今日の動き」と同じ(`activity_source_frames`: 防犯=カメラの動体検知、高砂・伊丹=
+    数え方は「📊 今日の動き」と同じ(`activity_source_frames`: 防犯=カメラの動体検知、高砂・伊丹=
     状態が変わった行を開→閉でまとめたもの)。入力は`analysis_service.load_activity_events`の戻り値。
     記録のない日は含めない(描画側が0回として扱う)。"""
     grids: dict[str, Any] = {src: {} for src in HEATMAP_SOURCES}
@@ -1334,7 +1332,7 @@ def render_home_climate_heatmap(
     (関数名に`home`が残っているのは、以前はホームにあったため。毎日見るものではないので移した)
 
     温度・湿度は1時間の平均(`df`=`load_hourly_climate`の結果。記録のない時間は枠線だけ)、
-    動きは1時間の回数(`activity`=`activity_hourly_grids`の結果。「今日の動き」と同じ4段階の赤。
+    動きは1時間の回数(`activity`=`activity_hourly_grids`の結果。「📊 今日の動き」と同じ4段階の赤。
     動きなしは灰色の0回で、記録なしとは区別しない)。まだ来ていない時間は枠線だけ。
     マスをタップすると、その日時と値が上の1行に出る(#1231。`_heat_cell`・`heatmap.js`)。
     温度・湿度は記録のある拠点だけを切り替えに出す(1つも無ければ案内だけ)。
@@ -1422,7 +1420,7 @@ def _render_car_away_heatmap(
     source: str,
     days: int,
 ) -> str:
-    """「車」: 行=日付(新しい日が上)、列=0〜23時。色は1時間のうち車が駐車場に無かった分数(4段階の赤)。
+    """「🚗 車」: 行=日付(新しい日が上)、列=0〜23時。色は1時間のうち車が駐車場に無かった分数(4段階の赤)。
 
     `car_away` は `parking_record_service.get_hourly_away` の結果(日付 → 24時間の不在の分)。
     記録のない時間(判定が不明・録画の欠け)と、まだ来ていない時間は、車があった(0分)と区別して枠線だけにする。
@@ -1523,7 +1521,7 @@ def _render_climate_day_compare(
 
 # 活動ヒートマップ・時間帯詳細の対象。キーは`?src=`の値。
 HEATMAP_SOURCES = ("security", "takasago", "itami")
-_HEATMAP_SOURCE_LABELS = {"security": "防犯", "takasago": "高砂(実家)", "itami": "伊丹(自宅)"}
+_HEATMAP_SOURCE_LABELS = {"security": "🛡️ 防犯", "takasago": "👵 高砂(実家)", "itami": "🏠 伊丹(自宅)"}
 _HEATMAP_SOURCE_ANCHORS = {"security": "security-log", "takasago": "takasago-log", "itami": "itami-log"}
 _HEATMAP_SOURCE_COLUMNS = {
     "security": {"timestamp": "検知時刻", "friendly_name": "カメラ"},
@@ -1648,7 +1646,7 @@ def activity_source_frames(df: pd.DataFrame, device: str | None = None) -> dict[
 
 
 def render_home_activity_heatmaps(df_today: pd.DataFrame, now: datetime, *, dashboard_path: str) -> str:
-    """見守りページの「今日の動き」: 防犯・高砂・伊丹を機器を合算した1行ずつにまとめて並べる。
+    """見守りページの「📊 今日の動き」: 防犯・高砂・伊丹を機器を合算した1行ずつにまとめて並べる。
 
     マスをタップすると、その詳細画面の該当時間のログ(`/watch/<src>?date=今日&hour=`)へ移る。
     機器別の行は各詳細画面にある(一覧では一目で分かるよう3行に絞る)。以前はホームにあった。
@@ -1662,7 +1660,7 @@ def render_home_activity_heatmaps(df_today: pd.DataFrame, now: datetime, *, dash
             _total_hourly_counts(frames[src], day),
             lambda hour, s=src: _hour_detail_href(dashboard_path, day, hour, s),
         ))
-    return f'<h2>今日の動き</h2>{_render_heatmap_rows(rows, day, now, hint=True)}'
+    return f'<h2>📊 今日の動き</h2>{_render_heatmap_rows(rows, day, now, hint=True)}'
 
 
 def _render_hour_detail(
@@ -1700,9 +1698,9 @@ def _render_hour_detail(
     )
     return (
         '<div id="hour-log">'
-        f"<h2>{day.strftime('%m/%d')} {hour}時台のログ</h2>"
+        f"<h2>🔎 {day.strftime('%m/%d')} {hour}時台のログ</h2>"
         f'<p class="meta">{html.escape(_HEATMAP_SOURCE_LABELS[src])}{device_note} ・ {len(in_hour)}件</p>'
-        f'<div class="hour-nav">{_link("‹ 前の時間", hour - 1)}{_link("次の時間 ›", hour + 1)}'
+        f'<div class="hour-nav">{_link("◀ 前の時間", hour - 1)}{_link("次の時間 ▶", hour + 1)}'
         f'<a href="{html.escape(close_href)}">閉じる</a></div>'
         f"{table}"
         "</div>"
@@ -1711,11 +1709,13 @@ def _render_hour_detail(
 
 # 見守りの詳細画面(`/watch/<src>`)の見出し・ログ表の上の説明。
 _WATCH_DETAIL_TITLES = {
-    "security": "防犯ログ(カメラの動き)",
-    "takasago": "高砂(実家)",
-    "itami": "伊丹(自宅)",
+    "security": "🛡️ 防犯ログ(カメラの動き)",
+    "takasago": "👵 高砂(実家)",
+    "itami": "🏠 伊丹(自宅)",
 }
 _WATCH_DETAIL_LOCATIONS = {"takasago": "高砂", "itami": "伊丹"}
+# 見守りページのカードの見た目(ホームと同じ。`render_status_grid_html` の `variants`)。
+_WATCH_GRID_VARIANTS = {"watch": "compact"}
 
 
 def render_watch_page(
@@ -1726,7 +1726,7 @@ def render_watch_page(
     df_today: pd.DataFrame | None = None,
     now: datetime | None = None,
 ) -> str:
-    """見守り(一覧): 見守りの4枚のカード → カメラの写真 → 今日の動き → 防犯ログ・タイムラプスへの入口。
+    """👀 見守り(一覧): 見守りの4枚のカード → カメラの写真 → 今日の動き → 防犯ログ・タイムラプスへの入口。
 
     スマホで下までスクロールしなくても全体が分かるよう、ホームと同じカードを先頭に置き、
     ログ・ヒートマップの機器別の行・日付での絞り込みは、カードをタップした先の詳細画面
@@ -1743,15 +1743,15 @@ def render_watch_page(
         stills = '<p class="empty-note">カメラが登録されていません</p>'
     now = now or home_status_service.get_now_jst()
     body = (
-        "<h1>見守り</h1>"
-        f"{home_status_service.render_status_grid_html(watch_cards, dashboard_path=dashboard_path, show_group_titles=False)}"
-        '<div id="camera-section"><h2>カメラ</h2>'
+        "<h1>👀 見守り</h1>"
+        f"{home_status_service.render_status_grid_html(watch_cards, dashboard_path=dashboard_path, show_group_titles=False, variants=_WATCH_GRID_VARIANTS)}"
+        '<div id="camera-section"><h2>🎥 カメラ</h2>'
         f"{stills}</div>"
         f"{render_home_activity_heatmaps(df_today if df_today is not None else pd.DataFrame(), now, dashboard_path=dashboard_path)}"
         '<div class="link-grid">'
-        f'<a class="nav-card" href="{html.escape(base)}/watch/security">防犯ログ'
+        f'<a class="nav-card" href="{html.escape(base)}/watch/security">🛡️ 防犯ログ'
         '<span class="nav-card-sub">カメラが動きを検知した記録</span></a>'
-        f'<a class="nav-card" href="{html.escape(base)}/watch/live#timelapse-section">写真・タイムラプス'
+        f'<a class="nav-card" href="{html.escape(base)}/watch/live#timelapse-section">🎞️ 写真・タイムラプス'
         '<span class="nav-card-sub">最近の写真と、朝・午後の玄関の早送り動画</span></a>'
         "</div>"
     )
@@ -1817,7 +1817,7 @@ def render_watch_detail_page(
     card_html = ""
     if card is not None:
         card_html = home_status_service.render_status_grid_html(
-            [card], show_group_titles=False
+            [card], show_group_titles=False, variants=_WATCH_GRID_VARIANTS
         )
     body = (
         f"{_back_link(dashboard_path, 'watch', '見守り')}"
@@ -1826,9 +1826,9 @@ def render_watch_detail_page(
         f"{_render_log_date_filter(dashboard_path, selected_date, device_options, selected_device, page=f'watch/{src}')}"
         f"{hour_html}"
         f'<div id="{_HEATMAP_SOURCE_ANCHORS[src]}">'
-        "<h2>動き(1時間ごと)</h2>"
+        "<h2>📊 動き(1時間ごと)</h2>"
         f"{_render_activity_heatmap(heat_frame, day, now, link=_link)}"
-        "<h2>ログ</h2>"
+        "<h2>📋 ログ</h2>"
         f"{_render_collapsible_log_table(df_log, _HEATMAP_SOURCE_COLUMNS[src], limit=limit)}"
         "</div>"
     )
@@ -1843,24 +1843,24 @@ def render_watch_live_page(
     timelapses: list[timelapse_service.Timelapse] | None = None,
     show_all_timelapses: bool = False,
 ) -> str:
-    """カメラ(`/watch/live`。下部ナビの「カメラ」): ライブ映像(タップしたカメラだけ再生)・最近の写真・タイムラプス。
+    """📷 カメラ(`/watch/live`。下部ナビの「カメラ」): ライブ映像(タップしたカメラだけ再生)・最近の写真・タイムラプス。
 
     `?camera=<id>` で開くとそのカメラを先頭に移して再生を始める(`static/dashboard/camera.js`。
-    「駐車場」カード・見守りページのカメラの写真から来る)。各カメラの名前の横に録画の状態を出す。
+    「🚗 駐車場」カード・見守りページのカメラの写真から来る)。各カメラの名前の横に録画の状態を出す。
     `timelapses`(`timelapse_service.list_timelapses` の結果。新しい順)は先頭10件だけ出し、
     `show_all_timelapses` で上限を外す。
     """
     cameras = _enabled_cameras()
     base = html.escape(dashboard_path.rstrip("/"))
     body = (
-        "<h1>カメラ</h1>"
+        "<h1>📷 カメラ</h1>"
         '<div id="camera-section">'
         f"{_render_camera_selector(cameras, posters=latest_snapshot_by_camera(cameras), snapshot_url_prefix=snapshot_url_prefix, recording=home_status_service.get_camera_recording_states())}"
         "</div>"
-        '<h2 id="recent-photos">最近の写真</h2>'
+        '<h2 id="recent-photos">🖼️ 最近の写真</h2>'
         f"{_render_snapshot_gallery(snapshot_url_prefix)}"
         f"{_render_timelapse_section(timelapses or [], dashboard_path=dashboard_path, camera_names={c['id']: c['name'] for c in cameras}, show_all=show_all_timelapses)}"
-        f'<div class="link-grid"><a class="nav-card" href="{base}/watch/security">防犯ログ'
+        f'<div class="link-grid"><a class="nav-card" href="{base}/watch/security">🛡️ 防犯ログ'
         '<span class="nav-card-sub">カメラが動きを検知した記録</span></a></div>'
     )
     return _page_shell("カメラ - おうちの様子", body, extra_head=_camera_script(), dashboard_path=dashboard_path, current="camera")
@@ -1872,7 +1872,7 @@ def render_watch_live_page(
 def _render_daily_cost_history(rows: list[tuple[Any, int]], today: date | None = None) -> str:
     """日別の電気代(概算)を横棒グラフ付きの簡易リストで表示する(新しい順、先頭が今日)。
 
-    「電気」ページの「今月のまとめ」で、今月の日別の推移として使う(以前はくらしページに
+    「⚡ 電気」ページの「今月のまとめ」で、今月の日別の推移として使う(以前はくらしページに
     30日分が並んでいたが、見ても使い道が分かりにくいとのことで優先度を下げて電気ページへ移した)。
     金額・日付は折り返さない(スマホで「円」だけが次の行に落ちてレイアウトが崩れていた)。
     """
@@ -1894,6 +1894,8 @@ def _render_daily_cost_history(rows: list[tuple[Any, int]], today: date | None =
     return f'<div class="cost-history">{"".join(items)}</div>'
 
 
+# くらしページのカードの見た目(`render_status_grid_html` の `variants`)。室温はホームと同じ小さめのカード。
+_LIFE_GRID_VARIANTS = {"life": "compact", "climate": "mini"}
 
 
 def _format_minutes(minutes: float | None) -> str:
@@ -1905,7 +1907,7 @@ def _format_minutes(minutes: float | None) -> str:
 
 
 def render_car_usage_trends(trends: Any) -> str:
-    """車の利用の傾向(#1183): 曜日ごと・出発の時間帯ごとの外出回数と平均の外出時間。
+    """🚗 車の利用の傾向(#1183): 曜日ごと・出発の時間帯ごとの外出回数と平均の外出時間。
 
     `trends` は `parking_occupancy_service.UsageTrends`。データが無い(None)・外出が0回なら節ごと出さない。
     """
@@ -1921,7 +1923,7 @@ def render_car_usage_trends(trends: Any) -> str:
                 f"<th>平均の外出</th></tr></thead><tbody>{rows}</tbody></table>")
 
     return (
-        "<h2>車の利用の傾向</h2>"
+        "<h2>🚗 車の利用の傾向</h2>"
         f"{table('曜日', trends.by_weekday)}"
         f"{table('出発の時間帯', trends.by_departure_band)}"
         '<p class="meta">駐車場カメラの録画から判定した、直近8週間の外出です(合計 '
@@ -1936,10 +1938,10 @@ def render_life_page(
     climate_html: str = "",
     car_usage: Any = None,
 ) -> str:
-    """くらし: 今月の電気代のカード(タップで「電気」ページ)・室温のカード・過去30日の推移(ヒートマップ)。
+    """💡 くらし: 今月の電気代のカード(タップで「⚡ 電気」ページ)・室温のカード・過去30日の推移(ヒートマップ)。
 
     スマホで開いてすぐ全体が分かるよう、カードを先頭にまとめて小さめにし、日別の電気代(30日)は
-    「電気」ページの「今月のまとめ」へ移した(以前はここで約1画面を占め、室温・ヒートマップを
+    「⚡ 電気」ページの「今月のまとめ」へ移した(以前はここで約1画面を占め、室温・ヒートマップを
     押し下げていた)。`climate_html`(`render_home_climate_heatmap`の出力)の見出しのid
     `climate-heatmap` が室温カードのリンク先。
     """
@@ -1948,13 +1950,13 @@ def render_life_page(
     climate_block = ""
     if climate_cards or climate_html:
         climate_block = (
-            "<h2>室温</h2>"
-            f"{home_status_service.render_status_grid_html(climate_cards, dashboard_path=dashboard_path, show_group_titles=False)}"
+            "<h2>🌡️ 室温</h2>"
+            f"{home_status_service.render_status_grid_html(climate_cards, dashboard_path=dashboard_path, show_group_titles=False, variants=_LIFE_GRID_VARIANTS)}"
             f"{climate_html}"
         )
     body = (
-        "<h1>くらし</h1>"
-        f"{home_status_service.render_status_grid_html(life_cards, dashboard_path=dashboard_path, show_group_titles=False)}"
+        "<h1>💡 くらし</h1>"
+        f"{home_status_service.render_status_grid_html(life_cards, dashboard_path=dashboard_path, show_group_titles=False, variants=_LIFE_GRID_VARIANTS)}"
         '<p class="meta">電気代はスマートメーターの記録からの概算です。カードをタップすると内訳を見られます。</p>'
         f"{climate_block}"
         f"{render_car_usage_trends(car_usage)}"
@@ -1990,7 +1992,7 @@ def build_freshness_rows(
 
     #1182: `car`(`home_status_service.get_car_summary()`)があれば、10分ごとに更新される
     駐車場の在否判定の最後の観測の時刻を出し、止まっていれば赤にする。止まっているかの判定は
-    ホームの「駐車場」カードと同じ `home_status_service.car_is_stale` を使う(判定をこちらに
+    ホームの「🚗 駐車場」カードと同じ `home_status_service.car_is_stale` を使う(判定をこちらに
     書かない)。判定のデータが無い(None)ときは行を出さない。
 
     専門用語を避け、閾値を超えたものだけ赤くする(項目3)。カメラ(駐車場)は
@@ -2011,7 +2013,7 @@ def build_freshness_rows(
             state = "ok" if threshold_min is not None else "info"
             rows.append({"label": label, "text": at_text, "state": state})
 
-    _add("電気・環境の見守り", _electric_last_updated(df_sensor), 30)
+    _add("⚡ 電気・環境の見守り", _electric_last_updated(df_sensor), 30)
 
     nas_at = None
     if nas_data is not None:
@@ -2021,10 +2023,10 @@ def build_freshness_rows(
                 nas_at = None
         except (KeyError, TypeError):
             nas_at = None
-    _add("NAS", nas_at, 15)  # #1228: カード・定期チェックと同じ呼び名
+    _add("🗄️ NAS", nas_at, 15)  # #1228: カード・定期チェックと同じ呼び名
 
     if car is not None:
-        label = "駐車場の在否判定"
+        label = "🚗 駐車場の在否判定"
         if car.last_observed_at is None:
             rows.append({"label": label, "text": "データがありません", "state": "red"})
         else:
@@ -2035,10 +2037,10 @@ def build_freshness_rows(
                 rows.append({"label": label, "text": at_text, "state": "ok"})
 
     parking_at = home_status_service.latest_parking_motion_at(df_sensor)
-    _add("駐車場カメラ(参考)", parking_at, None)
+    _add("🚗 駐車場カメラ(参考)", parking_at, None)
 
     rows.append({
-        "label": "サーバー本体",
+        "label": "🖥️ サーバー本体",
         "text": "正常に応答しています" if memory else "応答を確認できませんでした",
         "state": "ok" if memory else "red",
     })
@@ -2057,7 +2059,7 @@ def _render_freshness_rows(rows: list[dict[str, Any]]) -> str:
 
 
 def _render_health_check_box(health: dict[str, Any] | None) -> str:
-    """定期チェック: `monitors/health_watch.py`(毎時)の最新結果と、異常の組が変わった履歴。
+    """🩺 定期チェック: `monitors/health_watch.py`(毎時)の最新結果と、異常の組が変わった履歴。
 
     以前は結果がDiscordにしか出ず、ダッシュボードからは「録画が止まっている」「保存装置が
     外れている」等が分からなかった。`health`は`home_status_service.read_health_result()`の戻り値。
@@ -2068,11 +2070,11 @@ def _render_health_check_box(health: dict[str, Any] | None) -> str:
         checked = home_status_service.format_short_timestamp(health["checked_at"])
         if health["stale"]:
             body = (
-                '<p class="alerts alerts-bad">定期チェックが止まっています'
+                '<p class="alerts alerts-bad">⚠️ 定期チェックが止まっています'
                 f"(最後のチェック: {html.escape(checked)})</p>"
             )
         elif not health["anomalies"]:
-            body = f'<p class="alerts alerts-ok">異常は見つかっていません</p><p class="meta">最後のチェック: {html.escape(checked)}</p>'
+            body = f'<p class="alerts alerts-ok">✅ 異常は見つかっていません</p><p class="meta">最後のチェック: {html.escape(checked)}</p>'
         else:
             items = "".join(
                 f'<li><strong>{html.escape(a["label"])}</strong>'
@@ -2080,7 +2082,7 @@ def _render_health_check_box(health: dict[str, Any] | None) -> str:
                 for a in health["anomalies"]
             )
             body = (
-                f'<p class="alerts alerts-bad">{len(health["anomalies"])}件の異常を検知しています</p>'
+                f'<p class="alerts alerts-bad">⚠️ {len(health["anomalies"])}件の異常を検知しています</p>'
                 f'<ul class="health-list">{items}</ul>'
                 f'<p class="meta">最後のチェック: {html.escape(checked)}</p>'
             )
@@ -2091,15 +2093,15 @@ def _render_health_check_box(health: dict[str, Any] | None) -> str:
                 for h in health["history"]
             )
             body += f'<details><summary>これまでの記録({len(health["history"])}件)</summary><ul class="health-history">{rows}</ul></details>'
-    return f'<div class="info-box" id="health-check"><h2>定期チェック(1時間ごと)</h2>{body}</div>'
+    return f'<div class="info-box" id="health-check"><h2>🩺 定期チェック(1時間ごと)</h2>{body}</div>'
 
 
 def render_sys_summary(sys_cards, *, dashboard_path: str) -> str:
     """システム冒頭のサマリー。一覧に並ぶ赤のカードを、ホームと同じ関数(`build_attention_alerts`)で数える。
 
     #1223: 以前は最終更新の赤と定期チェックの件数だけを数えていたため、NASの応答なし・メモリ不足・
-    アプリの停止でカードが赤でも冒頭は「すべて正常です」のままだった。定期チェックの異常・停止は
-    「定期チェック」カード自体が赤になるので、`health` は渡さず二重に数えない。件数は赤のカードの
+    アプリの停止でカードが赤でも冒頭は「✅ すべて正常です」のままだった。定期チェックの異常・停止は
+    「🩺 定期チェック」カード自体が赤になるので、`health` は渡さず二重に数えない。件数は赤のカードの
     枚数と一致し、内訳をカードの詳細画面へのリンクで1行ずつ出す。
     """
     alerts = home_status_service.build_attention_alerts(sys_cards, dashboard_path=dashboard_path)
@@ -2307,7 +2309,7 @@ def render_updates_page(
     dashboard_path: str,
     selected_app: str | None = None,
 ) -> str:
-    """アップデート: ダッシュボード・ファミクエ・あさノート・よるノートの更新履歴を、
+    """📜 アップデート: ダッシュボード・ファミクエ・あさノート・よるノートの更新履歴を、
     日付の新しい順に1本で表示する。
 
     `entries`/`sources`は`release_history_service.get_release_history`の戻り値。
@@ -2329,7 +2331,7 @@ def render_updates_page(
         for s in sources
     ]
     warnings = "".join(
-        f'<p class="release-warn">{html.escape(s["label"])}: {html.escape(s["error"])}</p>'
+        f'<p class="release-warn">⚠️ {html.escape(s["label"])}: {html.escape(s["error"])}</p>'
         for s in sources
         if not s["ok"] and (selected_app is None or selected_app == s["app"])
     )
@@ -2345,10 +2347,10 @@ def render_updates_page(
             else ""
         )
         cards = head + more
-    # #1236: 開いた元は「管理者向け」(`/sys/admin` のリンク)なので、そこへ戻す(以前はシステム一覧へ戻っていた)。
+    # #1236: 開いた元は「🛠️ 管理者向け」(`/sys/admin` のリンク)なので、そこへ戻す(以前はシステム一覧へ戻っていた)。
     body = (
         f"{_back_link(dashboard_path, 'sys/admin', '管理者向け')}"
-        "<h1>アップデート</h1>"
+        "<h1>📜 アップデート</h1>"
         '<p class="meta">ダッシュボード・ファミクエ・あさノート・よるノートの更新履歴を、新しい順にまとめています。</p>'
         f'<div class="release-filter">{"".join(chips)}</div>'
         f"{warnings}"
@@ -2400,14 +2402,14 @@ def _render_boot_history_box(boots: list[dict[str, Any]]) -> str:
             f'<ul class="boot-list">{"".join(cards)}</ul>'
             '<p class="meta">起動した時刻の履歴です(停電などの異常終了そのものは記録されません)。</p>'
         )
-    return f'<div class="info-box" id="boot-history"><h2>サーバーの起動履歴</h2>{body}</div>'
+    return f'<div class="info-box" id="boot-history"><h2>🔁 サーバーの起動履歴</h2>{body}</div>'
 
 
 def _render_git_status_box() -> str:
     """Gitの状態の枠。中身はページ表示後に`static/dashboard/git_status.js`が`/api/system/git/status`から埋める
     (`git fetch`を含み遅いので、ページ本体では待たない)。"""
     return (
-        '<div class="info-box" id="git-status"><h2>Gitの状態</h2>'
+        '<div class="info-box" id="git-status"><h2>🔀 Gitの状態</h2>'
         '<div id="gitStatusBody"><p class="meta">確認中...</p></div></div>'
     )
 
@@ -2415,7 +2417,7 @@ def _render_git_status_box() -> str:
 
 
 def _render_log_download_box(log_groups: list[Any], *, sys_path: str) -> str:
-    """ログのダウンロード。チェックで選んだログをまとめて1つのテキストとして保存できる。
+    """📄 ログのダウンロード。チェックで選んだログをまとめて1つのテキストとして保存できる。
 
     `x.log` と、logrotateで退避された `x.log.1` は1つのチェックボックスにまとめる(古い順に連結される)。
     機密情報は伏せて返る。
@@ -2451,7 +2453,7 @@ def _render_log_download_box(log_groups: list[Any], *, sys_path: str) -> str:
         )
     return (
         '<div class="info-box" id="log-download">'
-        "<h2>ログのダウンロード</h2>"
+        "<h2>📄 ログのダウンロード</h2>"
         '<p class="meta">チェックしたログを1つのテキストにまとめて保存します。トークン等は伏せて返しますが、'
         "氏名やIPアドレスは伏せません。"
         f"一度に保存できるのは合計 {int(config.LOG_DOWNLOAD_MAX_TOTAL_MB)}MB までです。</p>"
@@ -2462,39 +2464,44 @@ def _render_log_download_box(log_groups: list[Any], *, sys_path: str) -> str:
 
 # システムの詳細画面(`/sys/<キー>`)。(キー, 見出し)。並びは一覧のカードの順。
 SYS_SECTIONS: tuple[tuple[str, str], ...] = (
-    ("server", "サーバー"),
-    ("nas", "NAS"),
-    ("health", "定期チェック"),
-    ("backup", "バックアップ"),
-    ("data", "データの更新"),
-    ("apps", "アプリ"),
-    ("admin", "管理者向け"),
+    ("server", "🖥️ サーバー"),
+    ("nas", "🗄️ NAS"),
+    ("health", "🩺 定期チェック"),
+    ("backup", "📦 バックアップ"),
+    ("data", "⚡ データの更新"),
+    ("apps", "📱 アプリ"),
+    ("admin", "🛠️ 管理者向け"),
 )
 SYS_SECTION_TITLES: dict[str, str] = dict(SYS_SECTIONS)
+_SYS_GRID_VARIANTS = {"sys": "compact"}
 
 
 def _health_card_status(health: dict[str, Any] | None) -> tuple[str, str, str | None]:
-    """「定期チェック」カードの(値, 色, 補足)。`health` は `read_health_result()` の戻り値。"""
+    """「🩺 定期チェック」カードの(値, 色, 補足)。`health` は `read_health_result()` の戻り値。"""
     if health is None:
-        return "記録なし", "theme-gray", None
+        return "⚪ 記録なし", "theme-gray", None
     checked = f"最後のチェック: {home_status_service.format_short_timestamp(health['checked_at'])}"
     if health["stale"]:
-        return "止まっています", "theme-red", checked
+        return "🔴 止まっています", "theme-red", checked
     if health["anomalies"]:
-        return f"{len(health['anomalies'])}件の異常", "theme-red", checked
-    return "異常なし", "theme-green", checked
+        return f"🔴 {len(health['anomalies'])}件の異常", "theme-red", checked
+    return "🟢 異常なし", "theme-green", checked
 
 
 def _data_card_status(rows: list[dict[str, Any]]) -> tuple[str, str, str | None]:
-    """「データの更新」カードの(値, 色, 補足)。`build_freshness_rows` の全行を見る。
+    """「⚡ データの更新」カードの(値, 色, 補足)。`build_freshness_rows` の全行を見る。
 
-    「サーバー本体」の行も含める: 「サーバー」カードは応答が取れないとき灰(分からない)になり
+    「🖥️ サーバー本体」の行も含める: 「🖥️ サーバー」カードは応答が取れないとき灰(分からない)になり
     赤にならないため、ここで数えないとシステム冒頭のサマリー(赤のカードの数、#1223)から抜け落ちる。
     """
     red = [r for r in rows if r["state"] == "red"]
     if red:
-        return f"{len(red)}件停止", "theme-red", "・".join(r["label"] for r in red)
-    return "正常", "theme-green", "電気・環境・NAS・駐車場カメラ"
+        return f"🔴 {len(red)}件停止", "theme-red", "・".join(_strip_label_icon(r["label"]) for r in red)
+    return "🟢 正常", "theme-green", "電気・環境・NAS・駐車場カメラ"
+
+
+def _strip_label_icon(label: str) -> str:
+    return label.split(" ", 1)[-1]
 
 
 # 外部アプリがこの数以上まとめて「確認できません」なら、こちらの回線を疑う補足を出す(#1240)。
@@ -2502,7 +2509,7 @@ _APPS_UNREACHABLE_NETWORK_HINT_MIN = 2
 
 
 def _apps_card_status(link_health: dict[str, bool | str | None] | None) -> tuple[str, str, str | None]:
-    """「アプリ」カードの(値, 色, 補足)。`collect_link_health` の結果を見る(None はまだ確認中)。
+    """「📱 アプリ」カードの(値, 色, 補足)。`collect_link_health` の結果を見る(None はまだ確認中)。
 
     #1240: 停止中(赤)に数えるのは、相手が答えてエラーだったもの(False)だけ。接続できない・時間切れ
     (`LINK_UNREACHABLE`)は「確認できません」(灰)にし、複数がまとめて確かめられないときは
@@ -2512,16 +2519,16 @@ def _apps_card_status(link_health: dict[str, bool | str | None] | None) -> tuple
     health = link_health or {}
     down = [names.get(k, k) for k, v in health.items() if v is False]
     if down:
-        return f"{len(down)}件停止", "theme-red", "・".join(down)
+        return f"🔴 {len(down)}件停止", "theme-red", "・".join(down)
     unreachable = [names.get(k, k) for k, v in health.items() if v == home_status_service.LINK_UNREACHABLE]
     if unreachable:
         sub = "・".join(unreachable)
         if len(unreachable) >= _APPS_UNREACHABLE_NETWORK_HINT_MIN:
             sub += "(インターネットにつながっていない可能性があります)"
-        return f"{len(unreachable)}件 確認できません", "theme-gray", sub
+        return f"⚪ {len(unreachable)}件 確認できません", "theme-gray", sub
     if not health or any(v is None for v in health.values()):
-        return "確認中", "theme-gray", None
-    return "すべて稼働中", "theme-green", "・".join(names.get(k, k) for k in health)
+        return "⚪ 確認中", "theme-gray", None
+    return "🟢 すべて稼働中", "theme-green", "・".join(names.get(k, k) for k in health)
 
 
 def build_sys_cards(
@@ -2538,21 +2545,21 @@ def build_sys_cards(
     """
     card = home_status_service.StatusCard
     by_title = {c.title: c for c in cards}
-    server = by_title.get("サーバー") or card("サーバー", "取得できません", "theme-gray")
-    nas = by_title.get("NAS") or card("NAS", "データなし", "theme-gray")
+    server = by_title.get("🖥️ サーバー") or card("🖥️ サーバー", "⚪ 取得できません", "theme-gray")
+    nas = by_title.get("🗄️ NAS") or card("🗄️ NAS", "⚪ データなし", "theme-gray")
     health_val, health_theme, health_sub = _health_card_status(health)
     data_val, data_theme, data_sub = _data_card_status(rows)
     apps_val, apps_theme, apps_sub = _apps_card_status(link_health)
     return [
         server._replace(group="sys", tab="sys", anchor="/server"),
         nas._replace(group="sys", tab="sys", anchor="/nas"),
-        card("定期チェック", health_val, health_theme, tab="sys", group="sys", sub=health_sub, anchor="/health"),
+        card("🩺 定期チェック", health_val, health_theme, tab="sys", group="sys", sub=health_sub, anchor="/health"),
         # #1227: バックアップ・管理者向けは状態を持たない入口なので、状態の色ではなくナビの見た目にする。
-        card("バックアップ", "手動で実行", home_status_service.NAV_CARD_THEME, tab="sys", group="sys",
+        card("📦 バックアップ", "手動で実行", home_status_service.NAV_CARD_THEME, tab="sys", group="sys",
              sub="最新の確認もここから", anchor="/backup"),
-        card("データの更新", data_val, data_theme, tab="sys", group="sys", sub=data_sub, anchor="/data"),
-        card("アプリ", apps_val, apps_theme, tab="sys", group="sys", sub=apps_sub, anchor="/apps"),
-        card("管理者向け", "更新・再起動", home_status_service.NAV_CARD_THEME, tab="sys", group="sys",
+        card("⚡ データの更新", data_val, data_theme, tab="sys", group="sys", sub=data_sub, anchor="/data"),
+        card("📱 アプリ", apps_val, apps_theme, tab="sys", group="sys", sub=apps_sub, anchor="/apps"),
+        card("🛠️ 管理者向け", "更新・再起動", home_status_service.NAV_CARD_THEME, tab="sys", group="sys",
              sub="ログ・アップデート履歴", anchor="/admin"),
     ]
 
@@ -2564,7 +2571,7 @@ def render_sys_page(
     dashboard_path: str,
     health: dict[str, Any] | None = None,
 ) -> str:
-    """システム(一覧): 全体サマリーとカード(`build_sys_cards`)。カードをタップすると詳細画面を開く。
+    """🔧 システム(一覧): 全体サマリーとカード(`build_sys_cards`)。カードをタップすると詳細画面を開く。
 
     以前は各機能の最終更新・定期チェック・NASの容量推移・バックアップ・管理者向けの折りたたみが
     1ページに縦に並び、スマホでは下までスクロールしないと全体が分からなかった。ホームと同じ
@@ -2574,9 +2581,9 @@ def render_sys_page(
     `rows`・`health` はカードの判定(`build_sys_cards`)に使い済みで、ここでは数えない(互換のため引数は残す)。
     """
     body = (
-        '<h1 class="home-title">システム</h1>'
+        "<h1>🔧 システム</h1>"
         f"{render_sys_summary(sys_cards, dashboard_path=dashboard_path)}"
-        f"{home_status_service.render_status_grid_html(sys_cards, dashboard_path=dashboard_path, show_group_titles=False)}"
+        f"{home_status_service.render_status_grid_html(sys_cards, dashboard_path=dashboard_path, show_group_titles=False, variants=_SYS_GRID_VARIANTS)}"
         f"{_render_app_link(dashboard_path)}"
         f"{_render_help_link(dashboard_path)}"
     )
@@ -2589,18 +2596,18 @@ def _render_app_link(dashboard_path: str) -> str:
     """システム一覧の下に置く「アプリと通知」への入口。"""
     href = html.escape(f"{dashboard_path.rstrip('/')}/app")
     return (
-        f'<div class="link-grid"><a class="nav-card" href="{href}">アプリと通知'
+        f'<div class="link-grid"><a class="nav-card" href="{href}">📲 アプリと通知'
         '<span class="nav-card-sub">ホーム画面への追加・このスマホへの通知</span></a></div>'
     )
 
 
 def render_app_page(*, dashboard_path: str) -> str:
-    """「アプリと通知」。端末ごとの状態はブラウザにしか分からないので、ボタンと文言は
+    """「📲 アプリと通知」。端末ごとの状態はブラウザにしか分からないので、ボタンと文言は
     `static/dashboard/push.js` が切り替える(読み込めるまでは押せない)。"""
     base = html.escape(config.DASHBOARD_BASE_PATH)
     body = (
         _back_link(dashboard_path, "sys", "システム")
-        + "<h1>アプリと通知</h1>"
+        + "<h1>📲 アプリと通知</h1>"
         "<h2>ホーム画面に追加</h2>"
         '<p id="installState">ブラウザのメニュー(︙)の「アプリをインストール」または'
         "「ホーム画面に追加」で追加できます。</p>"
@@ -2623,13 +2630,13 @@ def _render_help_link(dashboard_path: str) -> str:
     """システム一覧の下に置く「見方」ページへの入口(下部ナビは増やさない)。ホームから2タップで開ける。"""
     href = html.escape(f"{dashboard_path.rstrip('/')}/help")
     return (
-        f'<div class="link-grid"><a class="nav-card" href="{href}">カードの色と見方'
+        f'<div class="link-grid"><a class="nav-card" href="{href}">📖 カードの色と見方'
         '<span class="nav-card-sub">色の意味・「静か」等になる基準</span></a></div>'
     )
 
 
-def _help_rows() -> list[tuple[str, list[tuple[str, str, str]]]]:
-    """カードごとの(見出し, [(色のテーマ, 表示, いつそうなるか)])。基準の数値はすべて判定に使っている定数から作る
+def _help_rows() -> list[tuple[str, list[tuple[str, str]]]]:
+    """カードごとの(見出し, [(表示, いつそうなるか)])。基準の数値はすべて判定に使っている定数から作る
     (定数を変えると説明も変わる。文書と実装がずれないように)。"""
     h = home_status_service
 
@@ -2637,80 +2644,78 @@ def _help_rows() -> list[tuple[str, list[tuple[str, str, str]]]]:
         return f"{minutes / 60:g}時間"
 
     return [
-        ("高砂 (実家)", [
-            ("theme-green", "元気", f"最後に動きがあってから{hours(h.TAKASAGO_ACTIVE_MIN)}以内"),
-            ("theme-yellow", "静か", f"{hours(h.TAKASAGO_ACTIVE_MIN)}〜{hours(h.TAKASAGO_QUIET_MIN)}、動きがない"),
-            ("theme-red", "N時間 動きなし", f"{hours(h.TAKASAGO_QUIET_MIN)}以上、動きがない"),
+        ("👵 高砂 (実家)", [
+            ("🟢 元気", f"最後に動きがあってから{hours(h.TAKASAGO_ACTIVE_MIN)}以内"),
+            ("🟡 静か", f"{hours(h.TAKASAGO_ACTIVE_MIN)}〜{hours(h.TAKASAGO_QUIET_MIN)}、動きがない"),
+            ("🔴 N時間 動きなし", f"{hours(h.TAKASAGO_QUIET_MIN)}以上、動きがない"),
         ]),
-        ("伊丹 (自宅)", [
-            ("theme-green", "活動中 (今)", f"人感センサーが{h.ITAMI_NOW_MIN}分以内に動きを検知"),
-            ("theme-green", "活動中", f"{h.ITAMI_ACTIVE_MIN}分以内に動きを検知(人感センサーの記録が無いときはドアの開閉)"),
-            ("theme-yellow", "静か", f"{h.ITAMI_ACTIVE_MIN}分以上、動きがない"),
+        ("🏠 伊丹 (自宅)", [
+            ("🟢 活動中 (今)", f"人感センサーが{h.ITAMI_NOW_MIN}分以内に動きを検知"),
+            ("🟢 活動中", f"{h.ITAMI_ACTIVE_MIN}分以内に動きを検知(人感センサーの記録が無いときはドアの開閉)"),
+            ("🟡 静か", f"{h.ITAMI_ACTIVE_MIN}分以上、動きがない"),
         ]),
-        ("駐車場", [
-            ("theme-green", "駐車中", "駐車場カメラの録画から、車があるかを10分ごとに判定"),
-            ("theme-blue", "外出中", "同じ判定で、車が無いとき(お知らせなので印は付けません)"),
-            ("theme-yellow", "判定が止まっています", f"最後の判定から{h.CAR_STATE_STALE_MINUTES}分以上たっている"),
-            ("theme-gray", "判定できません", "判定の結果が分からない"),
+        ("🚗 駐車場", [
+            ("🅿️ 駐車中 / 🚙 外出中", "駐車場カメラの録画から、車があるかを10分ごとに判定(外出中は青=お知らせ)"),
+            ("🟡 判定が止まっています", f"最後の判定から{h.CAR_STATE_STALE_MINUTES}分以上たっている"),
+            ("⚪ 判定できません", "判定の結果が分からない"),
         ]),
-        ("カメラ", [
-            ("theme-green", "録画中", "すべてのカメラが録画できている"),
-            ("theme-red", "録画停止", "1台でも録画が止まっている(止まったカメラの名前が出ます)"),
-            ("theme-blue", "N分前に検知", "録画の状態が分からないときは、最後に動きを検知した時刻をお知らせ"),
-            ("theme-gray", "24時間 検知なし", "録画の状態が分からず、24時間動きを検知していない"),
+        ("🎥 カメラ", [
+            ("🟢 録画中", "すべてのカメラが録画できている"),
+            ("🔴 録画停止", "1台でも録画が止まっている(止まったカメラの名前が出ます)"),
+            ("🔵 N分前に検知", "録画の状態が分からないときは、最後に動きを検知した時刻をお知らせ"),
+            ("⚪ 24時間 検知なし", "録画の状態が分からず、24時間動きを検知していない"),
         ]),
-        ("室温", [
-            ("theme-red", "補足に「暑い」", f"{h.CLIMATE_HOT_C:g}℃以上"),
-            ("theme-yellow", "補足に「寒い」", f"{h.CLIMATE_COLD_C:g}℃未満"),
-            ("theme-green", "温度だけ", f"{h.CLIMATE_COLD_C:g}℃以上{h.CLIMATE_HOT_C:g}℃未満"),
-            ("theme-blue", "補足に「乾燥」", f"湿度{h.CLIMATE_DRY_PCT:g}%未満"),
-            ("theme-yellow", "補足に「更新が止まっています」", f"最後の記録から{h.CLIMATE_STALE_MIN}分以上たっている"),
-            ("theme-gray", "データなし", f"{hours(h.CLIMATE_MAX_AGE_MIN)}以上、記録がない"),
+        ("🌡️ 室温", [
+            ("🔴 (補足に「暑い」)", f"{h.CLIMATE_HOT_C:g}℃以上"),
+            ("🟡 (補足に「寒い」)", f"{h.CLIMATE_COLD_C:g}℃未満"),
+            ("🟢", f"{h.CLIMATE_COLD_C:g}℃以上{h.CLIMATE_HOT_C:g}℃未満"),
+            ("補足に「乾燥」", f"湿度{h.CLIMATE_DRY_PCT:g}%未満"),
+            ("🟡 (補足に「更新が止まっています」)", f"最後の記録から{h.CLIMATE_STALE_MIN}分以上たっている"),
+            ("⚪ データなし", f"{hours(h.CLIMATE_MAX_AGE_MIN)}以上、記録がない"),
         ]),
-        ("サーバー", [
-            ("theme-red", "メモリ不足", f"メモリの使用率が{h.SERVER_MEMORY_ALERT_PERCENT}%以上"),
-            ("theme-gray", "取得できません", "状態を読み取れなかった"),
+        ("🖥️ サーバー", [
+            ("🔴 メモリ不足", f"メモリの使用率が{h.SERVER_MEMORY_ALERT_PERCENT}%以上"),
+            ("⚪ 取得できません", "状態を読み取れなかった"),
         ]),
-        ("NAS(録画や写真を保存している装置)", [
-            ("theme-red", "応答なし", "NASが応答しない"),
-            ("theme-gray", "データなし", "状態の記録がない"),
+        ("🗄️ NAS(録画や写真を保存している装置)", [
+            ("🔴 応答なし", "NASが応答しない"),
+            ("⚪ データなし", "状態の記録がない"),
         ]),
-        ("定期チェック", [
-            ("theme-red", "N件の異常", "1時間ごとのチェックで異常が見つかった"),
-            ("theme-red", "止まっています", f"チェックの結果が{hours(h.HEALTH_RESULT_STALE_MIN)}以上更新されていない(チェック自体が止まっている)"),
+        ("🩺 定期チェック", [
+            ("🔴 N件の異常", "1時間ごとのチェックで異常が見つかった"),
+            ("🔴 止まっています", f"チェックの結果が{hours(h.HEALTH_RESULT_STALE_MIN)}以上更新されていない(チェック自体が止まっている)"),
         ]),
-        ("アプリ(ファミクエ・あさノート・よるノート)", [
-            ("theme-red", "停止中", "アプリに接続でき、エラーが返ってきた"),
-            ("theme-gray", "確認できません", "アプリに接続できなかった・時間切れ(家のインターネットの不調でもこうなります)"),
+        ("📱 アプリ(ファミクエ・あさノート・よるノート)", [
+            ("🔴 停止中", "アプリに接続でき、エラーが返ってきた"),
+            ("⚪ 確認できません", "アプリに接続できなかった・時間切れ(家のインターネットの不調でもこうなります)"),
         ]),
     ]
 
 
 def render_help_page(*, dashboard_path: str) -> str:
-    """「カードの色と見方」(#1230)。色の意味(`home_status_service.CARD_THEME_MEANINGS`)と、
+    """「📖 カードの色と見方」(#1230)。色の意味(`home_status_service.CARD_THEME_MEANINGS`)と、
     カードごとに「静か」「判定が止まっています」等になる基準を1ページで示す。
 
-    以前は基準がコードの中にしか無く、「静か」が異常なのか、灰色が何かを家族が確かめられなかった。
+    以前は基準がコードの中にしか無く、「🟡 静か」が異常なのか、「⚪」が何かを家族が確かめられなかった。
     """
     colors = "".join(
-        f'<tr><td>{home_status_service.status_mark_html(theme)}{html.escape(name)}</td>'
+        f'<tr><td class="help-color"><span class="help-swatch {html.escape(theme)}"></span>{html.escape(name)}</td>'
         f"<td>{html.escape(meaning)}</td></tr>"
         for theme, name, meaning in home_status_service.CARD_THEME_MEANINGS
     )
     sections = "".join(
         f'<h2>{html.escape(title)}</h2><table class="simple-table help-table"><tbody>'
-        + "".join(f"<tr><td>{home_status_service.status_mark_html(theme)}{html.escape(label)}</td><td>{html.escape(rule)}</td></tr>"
-                  for theme, label, rule in rows)
+        + "".join(f"<tr><td>{html.escape(label)}</td><td>{html.escape(rule)}</td></tr>" for label, rule in rows)
         + "</tbody></table>"
         for title, rows in _help_rows()
     )
     body = (
         f"{_back_link(dashboard_path, 'sys', 'システム')}"
-        "<h1>カードの色と見方</h1>"
+        "<h1>📖 カードの色と見方</h1>"
         '<h2>色の意味</h2><table class="simple-table help-table"><tbody>'
         f"{colors}</tbody></table>"
-        '<p class="meta">色だけでなく、印の形と文字でも分かるようにしています。'
-        "「バックアップ」「管理者向け」は状態ではなく、画面への入口です。</p>"
+        '<p class="meta">色だけでなく、先頭の記号(🟢🟡🔴⚪)や文字でも分かるようにしています。'
+        "「📦 バックアップ」「🛠️ 管理者向け」のように色の帯が無いカードは、状態ではなく画面への入口です。</p>"
         f"{sections}"
     )
     return _page_shell("カードの見方 - おうちの様子", body, dashboard_path=dashboard_path, current="sys")
@@ -2733,17 +2738,17 @@ def _render_backup_box() -> str:
     # 日常的に使える安全な操作。影響の大きい再起動系は「管理者向け」の詳細画面にまとめる。
     return (
         '<div class="maintenance-box" id="backup">'
-        "<h3>バックアップ</h3>"
+        "<h3>📦 バックアップ</h3>"
         "<p>データベースを今すぐバックアップします。</p>"
         '<p class="meta" id="backupLatest">最新のバックアップ: 確認中...</p>'
         '<button type="button" class="primary" id="backupBtn" onclick="dashboardBackup()">'
-        "今すぐバックアップ</button>"
+        "📦 今すぐバックアップ</button>"
         '<div id="backupResult" class="maintenance-result" role="status" aria-live="polite"></div>'
         "</div>"
     )
 
 
-# 「電気」ページで家族向けに「準備中」と出る項目の、管理者向けの確認方法(#1234)。
+# 「⚡ 電気」ページで家族向けに「準備中」と出る項目の、管理者向けの確認方法(#1234)。
 # 以前は電気ページ(家族向け)にコマンドや設定名がそのまま出ていた。
 _POWER_SETUP_NOTES: tuple[tuple[str, str], ...] = (
     ("気温との関係が出ない", "実機で python monitors/weather_monitor.py --backfill-days 400 を一度実行すると過去分が入り、以降は自動で更新されます。"),
@@ -2758,7 +2763,7 @@ def _render_power_setup_notes() -> str:
         for title, text in _POWER_SETUP_NOTES
     )
     return (
-        '<details class="info-box" id="power-setup"><summary>電気ページに出ない項目があるとき</summary>'
+        '<details class="info-box" id="power-setup"><summary>⚡ 電気ページに出ない項目があるとき</summary>'
         f'<ul class="health-list">{items}</ul></details>'
     )
 
@@ -2768,35 +2773,35 @@ def _render_admin_section(dashboard_path: str, log_groups: list[Any]) -> str:
     sys_path = dashboard_path.rstrip("/") + "/sys"
     return (
         f'<div class="link-grid"><a class="nav-card" href="{base}/updates">'
-        'アップデート<span class="nav-card-sub">各アプリの更新履歴</span></a></div>'
+        '📜 アップデート<span class="nav-card-sub">各アプリの更新履歴</span></a></div>'
         '<div class="box-grid">'
         f"{_render_git_status_box()}"
         f"{_render_log_download_box(log_groups, sys_path=sys_path)}"
         "</div>"
-        '<h2 id="maintenance">メンテナンス</h2>'
+        '<h2 id="maintenance">🛠️ メンテナンス</h2>'
         '<div class="maintenance-group">'
-        '<p class="alerts alerts-warn">次の2つは再起動を伴います。再起動中はダッシュボードやIoT機器の操作が'
+        '<p class="alerts alerts-warn">⚠️ 次の2つは再起動を伴います。再起動中はダッシュボードやIoT機器の操作が'
         "一時的に使えなくなり、数分かかることがあります。</p>"
         '<div class="box-grid">'
         '<div class="maintenance-box is-danger">'
-        "<h3>最新に更新して再起動</h3>"
+        "<h3>⬇️ 最新に更新して再起動</h3>"
         "<p>GitHubの最新を取り込んで、システムを再起動します。"
         "取り込みに失敗した場合は再起動しません(新しい内容が無いときも再起動しません)。</p>"
         '<label class="confirm-row"><input type="checkbox" id="deployConfirm" onchange="'
         'document.getElementById(\'deployBtn\').disabled = !this.checked;">'
         "最新に更新して再起動することを理解しました</label>"
         '<button type="button" class="danger" id="deployBtn" disabled onclick="dashboardDeploy()">'
-        "最新に更新して再起動</button>"
+        "⬇️ 最新に更新して再起動</button>"
         '<div id="deployResult" class="maintenance-result" role="status" aria-live="polite"></div>'
         "</div>"
         '<div class="maintenance-box is-danger">'
-        "<h3>システム再起動</h3>"
+        "<h3>🔄 システム再起動</h3>"
         "<p>更新は取り込まず、システムだけを再起動します。</p>"
         '<label class="confirm-row"><input type="checkbox" id="restartConfirm" onchange="'
         'document.getElementById(\'restartBtn\').disabled = !this.checked;">'
         "再起動することを理解しました</label>"
         '<button type="button" class="danger" id="restartBtn" disabled onclick="dashboardRestart()">'
-        "システム再起動</button>"
+        "🔄 システム再起動</button>"
         '<div id="restartResult" class="maintenance-result" role="status" aria-live="polite"></div>'
         "</div>"
         "</div>"
@@ -2840,7 +2845,7 @@ def render_sys_detail_page(
     sys_path = dashboard_path.rstrip("/") + "/sys"
     card = next((c for c in sys_cards if c.anchor == f"/{section}"), None)
     card_html = (
-        home_status_service.render_status_grid_html([card], show_group_titles=False)
+        home_status_service.render_status_grid_html([card], show_group_titles=False, variants=_SYS_GRID_VARIANTS)
         if card is not None else ""
     )
     extra_head = ""

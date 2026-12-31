@@ -1,5 +1,5 @@
 # MY_HOME_SYSTEM/tests/test_dashboard_climate_cards.py
-"""ホームの「室温」グループ(拠点別の温湿度カード: 伊丹・伊丹のWIC・高砂・長岡京)のテスト。
+"""ホームの「🌡️ 室温」グループ(拠点別の温湿度カード: 伊丹・伊丹のWIC・高砂・長岡京)のテスト。
 
 判定(`get_climate_status`)・補足(`describe_climate`)・拠点の判定(`climate_location`)・
 カードの並びとリンク先、拠点の定義(`CLIMATE_SITES`)とヒートマップの切り替えの整合を確認する。
@@ -120,11 +120,11 @@ class TestGetClimateStatus:
 
     def test_older_than_a_day_is_no_data(self):
         df = _df(_row(24 * 60 + 1, 20.0, 50.0))
-        assert home_status_service.get_climate_status(df, "伊丹", NOW) == ("データなし", "theme-gray")
+        assert home_status_service.get_climate_status(df, "伊丹", NOW) == ("⚪ データなし", "theme-gray")
         assert home_status_service.describe_climate(df, "伊丹", NOW) is None
 
     def test_no_rows_is_no_data(self):
-        assert home_status_service.get_climate_status(pd.DataFrame(), "長岡京", NOW) == ("データなし", "theme-gray")
+        assert home_status_service.get_climate_status(pd.DataFrame(), "長岡京", NOW) == ("⚪ データなし", "theme-gray")
         assert home_status_service.describe_climate(pd.DataFrame(), "長岡京", NOW) is None
 
     def test_zero_humidity_is_treated_as_missing(self):
@@ -141,7 +141,7 @@ class TestGetClimateStatus:
                  _row(8, 22.0, 50.0, device_id=NAGAOKAKYO_ID, name="ハブ2"))
         assert home_status_service.get_climate_status(df, "高砂", NOW)[0] == "10.0℃ / 40%"
         assert home_status_service.get_climate_status(df, "長岡京", NOW)[0] == "22.0℃ / 50%"
-        assert home_status_service.get_climate_status(df, "伊丹", NOW)[0] == "データなし"
+        assert home_status_service.get_climate_status(df, "伊丹", NOW)[0] == "⚪ データなし"
 
     def test_newest_device_wins_within_a_location(self):
         df = _df(_row(5, 23.0, 50.0, device_id="remo-a", name="伊丹_Remo"),
@@ -168,9 +168,9 @@ class TestClimateCards:
 
     def test_four_cards_sit_between_watch_and_life(self):
         titles = [card.title for card in self._cards()]
-        start = titles.index("カメラ") + 1
-        assert titles[start:start + 4] == ["伊丹の室温", "伊丹のWIC", "高砂の室温", "長岡京の室温"]
-        assert titles[start + 4] == "今月の電気代"
+        start = titles.index("🎥 カメラ") + 1
+        assert titles[start:start + 4] == ["🏠 伊丹の室温", "👔 伊丹のWIC", "👵 高砂の室温", "🧳 長岡京の室温"]
+        assert titles[start + 4] == "💰 今月の電気代"
 
     def test_titles_are_unique(self):
         titles = [card.title for card in self._cards()]
@@ -188,12 +188,12 @@ class TestClimateCards:
 
     def test_values_come_from_the_sensor_frame(self):
         df = _df(_row(3, 19.3, 43.0, device_id=NAGAOKAKYO_ID, name="ハブ2"))
-        (card,) = [card for card in self._cards(df) if card.title == "長岡京の室温"]
+        (card,) = [card for card in self._cards(df) if card.title == "🧳 長岡京の室温"]
         assert (card.value, card.theme, card.sub) == ("19.3℃ / 43%", "theme-green", "3分前")
 
     def test_group_title_is_rendered(self):
         html_out = home_status_service.render_status_grid_html(self._cards(), dashboard_path="/dashboard/")
-        assert html_out.index("見守り") < html_out.index("室温") < html_out.index("くらし")
+        assert html_out.index("👀 見守り") < html_out.index("🌡️ 室温") < html_out.index("💡 くらし")
 
 
 class TestHeatmapWithThreeLocations:

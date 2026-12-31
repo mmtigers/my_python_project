@@ -233,7 +233,7 @@ class TestLegacyUrlRedirects:
 
 
 class TestSubPages:
-    """見守り・くらし・システム・カメラのページと、見守り・システムの詳細画面。"""
+    """👀見守り・💡くらし・🔧システム・📷カメラのページと、見守り・システムの詳細画面。"""
 
     def _get(self, path, **overrides):
         patches = _stub_loaders(**overrides)
@@ -258,12 +258,12 @@ class TestSubPages:
         """見守りは一覧(カード・カメラの写真・今日の動き)・カメラ(ライブ・写真・タイムラプス)・
         詳細画面(防犯/高砂/伊丹のログ)に分かれている。"""
         overview = self._get("watch").text
-        assert "見守り" in overview and "今日の動き" in overview and "防犯ログ" in overview
+        assert "👀 見守り" in overview and "📊 今日の動き" in overview and "🛡️ 防犯ログ" in overview
         live = self._get("watch/live").text
         assert 'id="camera-section"' in live and "最近の写真" in live
         assert "防犯ログ" in self._get("watch/security").text
-        assert "高砂(実家)" in self._get("watch/takasago").text
-        assert "伊丹(自宅)" in self._get("watch/itami").text
+        assert "👵 高砂(実家)" in self._get("watch/takasago").text
+        assert "🏠 伊丹(自宅)" in self._get("watch/itami").text
 
     def test_unknown_watch_detail_redirects_to_the_overview(self):
         with patch.object(home_status_service, "get_sensor_data_today", return_value=pd.DataFrame()):
@@ -299,12 +299,12 @@ class TestSubPages:
 
     def test_life_page_shows_the_life_group_cards_only(self):
         res = self._get("life")
-        assert "今月の電気代" in res.text
-        assert "高砂 (実家)" not in res.text
+        assert "💰 今月の電気代" in res.text
+        assert "👵 高砂 (実家)" not in res.text
 
     def test_power_page_shows_this_month_summary_and_daily_cost(self):
         """不具合修正: 電気代カードをタップしても、以前は同じカードの再掲だけで
-        詳細と呼べる情報が無かった。カードのタップ先(「電気」ページ)の先頭に今月のまとめ
+        詳細と呼べる情報が無かった。カードのタップ先(「⚡ 電気」ページ)の先頭に今月のまとめ
         (今月の累計・先月の同じ日までとの比較・今月の日別)が表示されること。"""
         from services import power_analysis_service
         report = {"days": 30, "unit_price": 31.0, "generated_at": datetime(2026, 9, 19, 12), "meter_has_data": False,
@@ -314,7 +314,7 @@ class TestSubPages:
         with patch.object(power_analysis_service, "build_power_report", return_value=report):
             res = self._get("power")
         text = res.text
-        assert text.index("今月のまとめ") < text.index("月ごとの推移")
+        assert text.index("🧾 今月のまとめ") < text.index("📈 月ごとの推移")
         assert "1,234円" in text and "1,000円" in text and "+234円(+23%)" in text
         assert "今月の日別を見る(1日)" in text and "cost-history" in text and "123円" in text
 
@@ -360,7 +360,7 @@ class TestSubPages:
         assert 'name="device"' not in res.text or "すべての機器" in res.text
 
     def test_updates_page_is_reached_from_the_system_page(self):
-        """「アップデート」は下部ナビ・ホームには常設せず、システムの「管理者向け」から開く。"""
+        """「アップデート」は下部ナビ・ホームには常設せず、システムの「🛠️ 管理者向け」から開く。"""
         res = self._get("sys/admin")
         assert f'href="{config.DASHBOARD_BASE_PATH}/updates"' in res.text
         assert "アップデート" in res.text
@@ -380,7 +380,7 @@ class TestSubPages:
 
     def test_life_page_cost_card_links_to_the_power_page(self):
         res = self._get("life")
-        card = res.text.split("今月の電気代", 1)[0].rsplit("<a ", 1)[1]
+        card = res.text.split("💰 今月の電気代", 1)[0].rsplit("<a ", 1)[1]
         assert f'href="{config.DASHBOARD_BASE_PATH}/power"' in card
 
     @pytest.mark.parametrize("query,expected_days", [
@@ -398,7 +398,7 @@ class TestSubPages:
                               "tv": {"configured": False, "has_data": False}}):
             res = self._get(f"power{query}")
         assert res.status_code == 200 and seen == [expected_days]
-        assert "電気" in res.text and "くらしへ戻る" in res.text
+        assert "⚡ 電気" in res.text and "くらしへ戻る" in res.text
 
     def test_sys_page_restart_button_is_disabled_until_confirmed(self):
         res = self._get("sys/admin")
@@ -564,7 +564,7 @@ class TestMobilePageHtmlSafety:
 
     def test_intentional_html_is_kept_when_the_card_asks_for_it(self):
         """`value_is_html=True` を指定した呼び出し元だけがHTML断片を埋め込めること。"""
-        cards = [home_status_service.StatusCard("テスト", "<b>3</b>台", "theme-green",
+        cards = [home_status_service.StatusCard("🔧 テスト", "<b>3</b>台", "theme-green",
                                                 value_is_html=True, group="watch")]
         page = dashboard_page_service.render_home_page(
             cards, NOW,
@@ -618,17 +618,17 @@ class TestCardsLinkToTheirDetail:
         cards, _ = self._collect()
         by_title = {card.title: card.tab for card in cards}
 
-        assert by_title["高砂 (実家)"] == "watch"
-        assert by_title["カメラ"] == "watch"
-        assert by_title["今月の電気代"] == "power"  # タップで「電気」ページ(今月のまとめ)
-        assert by_title["NAS"] == "sys"
+        assert by_title["👵 高砂 (実家)"] == "watch"
+        assert by_title["🎥 カメラ"] == "watch"
+        assert by_title["💰 今月の電気代"] == "power"  # タップで「⚡ 電気」ページ(今月のまとめ)
+        assert by_title["🗄️ NAS"] == "sys"
 
     def test_watch_group_cards_link_to_different_places_on_the_page(self):
         """不具合修正の回帰テスト: 以前は高砂・伊丹・駐車場・カメラの4枚が全部
         `tab="watch"`だけを持ち、`anchor`が無かったため、どれをタップしても
         同じURL(見守りページの先頭=カメラ映像)にしか飛べなかった。"""
         cards, _ = self._collect()
-        watch_titles = ("高砂 (実家)", "伊丹 (自宅)", "駐車場", "カメラ")
+        watch_titles = ("👵 高砂 (実家)", "🏠 伊丹 (自宅)", "🚗 駐車場", "🎥 カメラ")
         hrefs = {
             card.title: home_status_service.card_detail_href(card, "/dashboard/")
             for card in cards if card.title in watch_titles
@@ -643,7 +643,7 @@ class TestCardsLinkToTheirDetail:
         """不具合修正: NASカードをタップしても容量履歴を見る手段が無かったため、
         容量履歴のあるシステムのNASの詳細画面へ飛ぶ`anchor`を付けた。"""
         cards, _ = self._collect()
-        (nas_card,) = [card for card in cards if card.title == "NAS"]
+        (nas_card,) = [card for card in cards if card.title == "🗄️ NAS"]
 
         href = home_status_service.card_detail_href(nas_card, "/dashboard/")
 
@@ -800,7 +800,7 @@ class TestSupportingValues:
     """D: 「いまの値」だけでは判断できないカードに、比べる相手を添える。"""
 
     def test_the_card_shows_the_supporting_line(self):
-        card = home_status_service.StatusCard("今月の電気代", "1,234 円", "theme-blue",
+        card = home_status_service.StatusCard("💰 今月の電気代", "⚡ 1,234 円", "theme-blue",
                                               sub="先月同日 1,000円 (+234)")
 
         card_html = home_status_service.render_status_card_html(
@@ -884,9 +884,9 @@ class TestSupportingValues:
 
         assert len(cards) == EXPECTED_CARD_COUNT
         # サーバーだけは、値を「正常」にした代わりにメモリ使用率を補足へ出す
-        assert all(card.sub is None for card in cards if card.title != "サーバー")
-        (server,) = [card for card in cards if card.title == "サーバー"]
-        assert (server.value, server.sub) == ("正常", "メモリ 42%")
+        assert all(card.sub is None for card in cards if card.title != "🖥️ サーバー")
+        (server,) = [card for card in cards if card.title == "🖥️ サーバー"]
+        assert (server.value, server.sub) == ("🟢 正常", "メモリ 42%")
 
     def test_the_page_shows_them_too(self):
         patches = _stub_loaders()
@@ -935,33 +935,33 @@ class TestExternalLinkHealth:
     @staticmethod
     def _tile(text, title):
         """タイトルを含むタイル(`<a class="status-card ...">`)の開始タグ〜タイトルの直前。"""
-        return text.split("システム・サービス</h2>", 1)[-1].split(title, 1)[0].rsplit("<a ", 1)[1]
+        return text.split("</style>", 1)[-1].split(title, 1)[0].rsplit("<a ", 1)[1]
 
     def test_healthy_apps_are_green_with_label(self):
         res = self._home("/")
-        for title in ("ファミクエ", "あさノート", "よるノート"):
+        for title in ("⚔️ ファミクエ", "📝 あさノート", "🌙 よるノート"):
             assert "theme-green" in self._tile(res.text, title), title
-        assert res.text.split('システム・サービス</h2>', 1)[1].count('</span>稼働中<span class="external-mark"') == 3
+        assert res.text.count('<div class="status-value">🟢 稼働中</div>') == 3
 
     def test_down_app_is_red_and_other_stays_green(self, monkeypatch):
         monkeypatch.setattr(home_status_service, "check_asa_note_health", lambda url: False)
         res = self._home("/")
-        assert "theme-red" in self._tile(res.text, "あさノート")
-        assert "theme-green" in self._tile(res.text, "ファミクエ")
-        assert "停止中" in res.text
+        assert "theme-red" in self._tile(res.text, "📝 あさノート")
+        assert "theme-green" in self._tile(res.text, "⚔️ ファミクエ")
+        assert "🔴 停止中" in res.text
 
     def test_down_app_is_still_tappable(self, monkeypatch):
         monkeypatch.setattr(home_status_service, "check_quest_app_health", lambda: False)
         res = self._home("/")
-        tile = self._tile(res.text, "ファミクエ")
+        tile = self._tile(res.text, "⚔️ ファミクエ")
         assert 'class="status-card theme-red status-card-external" href="/quest"' in tile
 
     def test_app_tiles_open_in_a_new_tab_but_the_others_do_not(self):
         res = self._home("/")
-        for title in ("ファミクエ", "あさノート", "よるノート"):
+        for title in ("⚔️ ファミクエ", "📝 あさノート", "🌙 よるノート"):
             tile = self._tile(res.text, title)
             assert 'target="_blank"' in tile and 'rel="noopener"' in tile, title
-        for title in ("サーバー", "NAS", "録画"):
+        for title in ("🖥️ サーバー", "🗄️ NAS", "🎥 録画"):
             assert 'target="_blank"' not in self._tile(res.text, title), title
 
     def test_note_urls_point_to_the_deployed_apps(self):
@@ -971,15 +971,15 @@ class TestExternalLinkHealth:
     def test_down_yoru_note_is_red_and_only_that_tile(self, monkeypatch):
         monkeypatch.setattr(home_status_service, "check_asa_note_health", lambda url: "yorunote" not in url)
         text = self._home("/").text
-        assert "theme-red" in self._tile(text, "よるノート")
-        assert "theme-green" in self._tile(text, "あさノート")
+        assert "theme-red" in self._tile(text, "🌙 よるノート")
+        assert "theme-green" in self._tile(text, "📝 あさノート")
 
     def test_status_fragment_keeps_the_tiles_so_color_refreshes(self, monkeypatch):
         """自動更新はこのフラグメントで範囲ごと差し替わる。タイルが入っていないと更新で消える。"""
         monkeypatch.setattr(home_status_service, "check_asa_note_health", lambda url: False)
         res = self._home("/status")
-        assert "システム・サービス" in res.text
-        assert "theme-red" in self._tile(res.text, "あさノート")
+        assert "🖥️ システム・サービス" in res.text
+        assert "theme-red" in self._tile(res.text, "📝 あさノート")
         assert 'href="/quest"' in res.text
 
     def test_stopped_app_counts_in_the_home_summary(self, monkeypatch):
@@ -987,7 +987,7 @@ class TestExternalLinkHealth:
         monkeypatch.setattr(home_status_service, "check_quest_app_health", lambda: False)
         for path in ("/", "/status"):  # 自動更新のフラグメントでも同じ
             text = self._home(path).text
-            assert "すべて正常です" not in text, path
+            assert "✅ すべて正常です" not in text, path
             assert "ファミクエ: 停止中" in text, path
             assert 'href="/dashboard/sys/apps"' in text, path
 
@@ -997,7 +997,7 @@ class TestExternalLinkHealth:
                             lambda url: home_status_service.LINK_UNREACHABLE)
         text = self._home("/").text
         assert "確認できません" in text
-        assert "あさノート: " not in text.split("システム・サービス", 1)[0]
+        assert "あさノート: " not in text.split("🖥️ システム・サービス", 1)[0]
 
     def test_tiles_are_inside_the_refreshed_section(self):
         res = self._home("/")
@@ -1009,7 +1009,7 @@ class TestExternalLinkHealth:
         res = self._home("/sys/apps")
         assert res.text.count('class="external-card') == 3
         assert 'class="external-card external-down" href="https://asa-note.vercel.app/"' in res.text
-        assert "2件停止" in res.text  # 一覧と同じカードを先頭に出す
+        assert "🔴 2件停止" in res.text  # 一覧と同じカードを先頭に出す
 
     def test_render_without_health_keeps_plain_style(self):
         html = dashboard_page_service._render_external_links("/quest", "https://x.example/", None)
@@ -1026,13 +1026,13 @@ class TestExternalLinkHealth:
         started = time.monotonic()
         res = self._home("/")
         assert time.monotonic() - started < 0.9
-        assert "theme-gray" in self._tile(res.text, "あさノート")
-        assert "確認中" in res.text
+        assert "theme-gray" in self._tile(res.text, "📝 あさノート")
+        assert "⚪ 確認中" in res.text
         assert 'data-pending="1"' in res.text
 
         time.sleep(1.2)  # 裏での確認が終わったあとの取り直し
         res = self._home("/status")
-        assert "theme-red" in self._tile(res.text, "よるノート") and 'data-pending="1"' not in res.text
+        assert "theme-red" in self._tile(res.text, "🌙 よるノート") and 'data-pending="1"' not in res.text
 
     def test_health_is_cached_between_requests(self, monkeypatch):
         calls = []

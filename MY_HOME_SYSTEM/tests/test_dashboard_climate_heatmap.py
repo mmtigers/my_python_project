@@ -282,7 +282,7 @@ class TestLifePageIntegration:
 
     def test_heatmap_is_on_the_life_page_below_the_climate_cards(self):
         text = _home(LIFE).text
-        assert text.index("室温") < text.index('id="climate-heatmap"')
+        assert text.index("🌡️ 室温") < text.index('id="climate-heatmap"')
 
     def test_home_no_longer_has_the_heatmap(self):
         text = _home().text
@@ -311,7 +311,7 @@ class TestLifePageIntegration:
 
     def test_day_view_in_query_is_applied(self):
         text = _home(f"{LIFE}?hm_metric=temp&hm_view=day&hm_date=not-a-date").text
-        assert "温度を拠点で比べる" in text and "拠点を並べる" in text
+        assert "温度を拠点で比べる" in text and "🏘️ 拠点を並べる" in text
 
     def test_page_still_opens_when_climate_query_fails(self):
         res = _home(LIFE, climate=pd.DataFrame())
@@ -420,14 +420,14 @@ class TestActivityRender:
 
     def test_heading_subtitle_and_legend(self):
         html = self._render()
-        assert "動きの推移(過去30日)" in html
-        assert "防犯・1時間ごとの回数(「今日の動き」と同じ数え方)" in html
+        assert "🏃 動きの推移(過去30日)" in html
+        assert "🛡️ 防犯・1時間ごとの回数(「今日の動き」と同じ数え方)" in html
         for text in ("動きなし", "1〜2回", "3〜9回", "10回以上"):
             assert text in html
 
     def test_other_source_is_selected_and_empty_source_is_all_gray(self):
         html = self._render(source="itami")
-        assert "伊丹(自宅)・1時間ごとの回数" in html
+        assert "🏠 伊丹(自宅)・1時間ごとの回数" in html
         assert 'class="climate-cell hm-1"' not in html and 'class="climate-cell hm-3"' not in html
 
     def test_switch_links(self):
@@ -436,7 +436,7 @@ class TestActivityRender:
         assert 'href="/dashboard/life?hm_loc=itami&amp;hm_metric=act#climate-heatmap"' in html          # 防犯(既定)は hm_src を省く
         assert 'href="/dashboard/life?hm_loc=itami&amp;hm_metric=temp&amp;hm_src=takasago#climate-heatmap"' in html
         assert html.count('aria-current="true"') == 2
-        for label in ("温度", "湿度", "動き", "防犯", "高砂(実家)", "伊丹(自宅)"):
+        for label in ("🌡️ 温度", "💧 湿度", "🏃 動き", "🛡️ 防犯", "👵 高砂(実家)", "🏠 伊丹(自宅)"):
             assert label in html
 
     DEV_ACT = {
@@ -451,7 +451,7 @@ class TestActivityRender:
         html = dashboard_page_service.render_home_climate_heatmap(
             pd.DataFrame(), NOW, dashboard_path="/dashboard/", metric="act", activity=self.DEV_ACT, device="c1")
         assert 'title="10/16 9時台: 7回"' in html
-        assert "防犯・玄関・1時間ごとの回数" in html
+        assert "🛡️ 防犯・玄関・1時間ごとの回数" in html
         assert "hm_dev=c2" in html and "玄関" in html and "すべて" in html
 
     def test_invalid_device_falls_back_to_all_and_single_device_hides_row(self):
@@ -470,7 +470,7 @@ class TestActivityRender:
 
     def test_temperature_view_also_offers_the_activity_tab(self):
         html = dashboard_page_service.render_home_climate_heatmap(TestRender.DF, NOW, dashboard_path="/dashboard/")
-        assert "動き" in html and "hm_metric=act" in html
+        assert "🏃 動き" in html and "hm_metric=act" in html
 
 
 class TestActivityHome:
@@ -480,7 +480,7 @@ class TestActivityHome:
     def test_activity_view_is_applied_to_page_and_fragment(self):
         for path in (f"{LIFE}?hm_metric=act&hm_src=itami",):
             text = _home(path, activity=self._events_df()).text
-            assert "動きの推移(過去30日)" in text and "伊丹(自宅)・1時間ごとの回数" in text
+            assert "動きの推移(過去30日)" in text and "🏠 伊丹(自宅)・1時間ごとの回数" in text
 
     def test_activity_is_read_only_when_selected(self):
         with patch.object(home_status_service.analysis_service, "load_activity_events", return_value=pd.DataFrame()) as spy:
@@ -492,7 +492,7 @@ class TestActivityHome:
 
     def test_invalid_source_falls_back_to_security(self):
         text = _home("/dashboard/?hm_metric=act&hm_src=%3Cx%3E", activity=self._events_df()).text
-        assert "防犯・1時間ごとの回数" in text and "<x>" not in text
+        assert "🛡️ 防犯・1時間ごとの回数" in text and "<x>" not in text
 
     def test_activity_result_is_cached(self):
         home_status_service.clear_status_cache()

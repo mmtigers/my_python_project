@@ -26,17 +26,17 @@ class TestRenderStatusCardHtmlEscaping:
         assert "&lt;img src=x onerror=alert(1)&gt;" in html_out
 
     def test_plain_title_and_value_render_unchanged(self):
-        html_out = render_status_card_html("伊丹 (自宅)", "活動中 (今)", "theme-green")
-        assert "伊丹 (自宅)" in html_out
-        assert "活動中 (今)" in html_out
+        html_out = render_status_card_html("🏠 伊丹 (自宅)", "🟢 活動中 (今)", "theme-green")
+        assert "🏠 伊丹 (自宅)" in html_out
+        assert "🟢 活動中 (今)" in html_out
 
     def test_value_is_html_true_preserves_intentional_html_fragment(self):
         """色付け(<span>)や改行(<br>)を意図的に組み立てる呼び出し元は、
         value_is_html=True でHTML断片をそのまま埋め込めること。"""
-        intentional_html = "A: <b>3</b>件 <span class='diff-up'>(1)</span>"
-        html_out = render_status_card_html("テスト", intentional_html, "theme-yellow", value_is_html=True)
+        intentional_html = "A: <b>3</b>件 <span class='diff-up'>(🔺1)</span>"
+        html_out = render_status_card_html("🔧 テスト", intentional_html, "theme-yellow", value_is_html=True)
         assert "<b>3</b>" in html_out
-        assert "<span class='diff-up'>(1)</span>" in html_out
+        assert "<span class='diff-up'>(🔺1)</span>" in html_out
 
     def test_title_is_still_escaped_even_when_value_is_html(self):
         """value_is_html=True はvalueのみに適用され、titleは常にエスケープされること。"""
