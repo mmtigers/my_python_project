@@ -61,12 +61,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                             exit={{ opacity: 0, y: -10, scale: 0.95 }}
                             transition={{ type: 'spring', stiffness: 400, damping: 28 }}
                             onClick={() => dismiss(t.id)}
-                            className="pointer-events-auto w-full bg-slate-800 border-2 border-yellow-500/60 rounded-lg shadow-2xl px-3 py-2 flex items-center gap-3 cursor-pointer"
+                            className="pointer-events-auto w-full bg-dialog border-2 border-yellow-500/60 rounded-lg shadow-2xl px-3 py-2 flex items-center gap-3 cursor-pointer"
                         >
                             {t.icon && <span className="text-2xl leading-none">{t.icon}</span>}
                             <div className="flex-1 min-w-0">
                                 <div className="text-yellow-400 font-bold text-sm truncate">{t.title}</div>
-                                {t.text && <div className="text-gray-200 text-xs truncate">{t.text}</div>}
+                                {t.text && <div className="text-dialog-ink text-xs truncate">{t.text}</div>}
                             </div>
                         </motion.div>
                     ))}

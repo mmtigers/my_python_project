@@ -133,13 +133,13 @@ export const Modal: React.FC<ModalProps> = ({
                 aria-labelledby={title ? titleId : undefined}
                 tabIndex={-1}
                 className={cn(
-                    "relative bg-slate-800 border-2 border-slate-600 rounded-lg shadow-2xl w-full max-h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none animate-in zoom-in-95 duration-200",
+                    "relative bg-dialog border-2 border-slate-600 rounded-lg shadow-2xl w-full max-h-full overflow-x-hidden overflow-y-auto overscroll-contain outline-none animate-in zoom-in-95 duration-200",
                     maxWidthClasses[maxWidth]
                 )}>
                 {/* ヘッダー */}
                 {/* onCloseは必須propsなので常にヘッダーを表示、またはtitleがある時のみ表示など調整 */}
                 {/* 下の文字が透けないよう、枠と同じ色を敷いてから半透明の色を重ねる */}
-                <div className="sticky top-0 z-10 bg-slate-800">
+                <div className="sticky top-0 z-10 bg-dialog">
                 <div className="flex items-center justify-between p-4 border-b border-slate-700 bg-slate-900/50">
                     <h3 id={titleId} className="text-lg font-bold text-white flex-1">{title}</h3>
                     <Button variant="ghost" size="icon" onClick={handleClose} disabled={preventClose} aria-label="閉じる" className="h-8 w-8 -mr-2">
@@ -149,13 +149,13 @@ export const Modal: React.FC<ModalProps> = ({
                 </div>
 
                 {/* ボディ */}
-                <div className="p-6 text-slate-200">
+                <div className="p-6 text-dialog-ink">
                     {children}
                 </div>
 
                 {/* フッター */}
                 {footer && (
-                    <div className="sticky bottom-0 z-10 bg-slate-800">
+                    <div className="sticky bottom-0 z-10 bg-dialog">
                         <div className="p-4 bg-slate-900/50 border-t border-slate-700 flex justify-end gap-3">
                             {footer}
                         </div>
