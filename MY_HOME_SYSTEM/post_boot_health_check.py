@@ -19,6 +19,7 @@ try:
     from core.logger import setup_logging
     from services.notification_service import send_push
     from core.database import get_ro_connection
+    from core.config_validation import check_config
     from core.security_posture import check_security_posture
     from services import switchbot_service
 except ImportError as e:
@@ -482,6 +483,25 @@ class PostBootHealthCheck:
             f"{len(findings)}件の保護が無効\n{details}",
         ))
 
+    def check_config_values(self):
+        """`.env` の書き間違い・片方だけの設定を報告する (Issue #1323)。
+
+        判定は `core/config_validation.py` に集約してある。値そのものは載せない。
+        """
+        try:
+            findings = check_config()
+        except Exception as e:
+            logger.exception("config validation failed")
+            self.results.append(CheckResult("Config", STATUS_WARN, f"判定に失敗: {type(e).__name__}"))
+            return
+
+        if not findings:
+            self.results.append(CheckResult("Config", STATUS_OK, "おかしな値なし"))
+            return
+
+        details = "\n".join(f"> `{f.key}`: {f.problem}" for f in findings)
+        self.results.append(CheckResult("Config", STATUS_WARN, f"{len(findings)}件の設定を確認\n{details}"))
+
     # --- Execution ---
     def run(self):
         logger.info("Starting checks...")
@@ -492,6 +512,7 @@ class PostBootHealthCheck:
         self.check_services()
         self.check_recent_logs()
         self.check_security_posture()
+        self.check_config_values()
         self.check_ai_model()
         self._send_report()
 

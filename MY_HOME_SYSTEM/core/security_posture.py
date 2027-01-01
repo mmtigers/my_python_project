@@ -32,7 +32,7 @@
 - `NAS_IP` — 未設定なら ping をスキップしマウント/書き込みで判定する(#663 の設計)
 - `SPEAKER_BLUETOOTH_MAC` — `ENABLE_BLUETOOTH=False` で運用休止中(#723)
 - `YOUTUBE_COOKIES_FILE` — cookie 無し運用と決めた(#768)
-- `DB_BACKUP_OFFSITE_REMOTE` — rclone の OAuth 設定待ちで一時無効化中(#721)
+- `DB_BACKUP_OFFSITE_REMOTE` — 未設定ならオフサイトへの複製をしない(実機では 2026-10-04 に再開済み。#891)
 
 同様に「未設定だと**フェイルクローズ**する」ものも対象外である。
 `SWITCHBOT_WEBHOOK_TOKEN` 単独の未設定は #648 で 503 拒否になったため、

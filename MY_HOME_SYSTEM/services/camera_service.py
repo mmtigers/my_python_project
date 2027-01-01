@@ -165,6 +165,8 @@ def get_rtsp_url(cam_conf: Dict[str, Any]) -> str:
         mycam = ONVIFCamera(cam_conf['ip'], cam_conf.get('port', 80), cam_conf['user'], cam_conf.get('pass', ''), wsdl_dir=wsdl_path)
         media_service = mycam.create_media_service()
         profiles = media_service.GetProfiles()
+        if not profiles:
+            raise ValueError("ONVIF のプロファイルが返りませんでした")
         token = profiles[0].token
 
         req = media_service.create_type('GetStreamUri')
@@ -172,6 +174,8 @@ def get_rtsp_url(cam_conf: Dict[str, Any]) -> str:
         req.StreamSetup = {'Stream': 'RTP-Unicast', 'Transport': {'Protocol': 'RTSP'}}
         
         res = media_service.GetStreamUri(req)
+        if res is None:
+            raise ValueError("ONVIF の配信URLが返りませんでした")
         uri = res.Uri
 
         parsed = urllib.parse.urlparse(uri)

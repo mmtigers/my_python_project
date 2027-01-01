@@ -18,7 +18,7 @@
 ## 2. ファイルの概要
 
 `migrations/`ディレクトリ配下の`*.sql`ファイルをファイル名の昇順で適用し、適用済みバージョンを`schema_migrations`テーブルで管理する軽量なマイグレーションランナー。モジュールdocstringによれば、従来は`services/quest_service.py`の`sync_master_data()`内で「SELECTを試して失敗したらALTER TABLE」という実行時チェックとして場当たり的にスキーマ変更が追加されており、変更の追跡や複数プロセス同時実行時のレース懸念があったため、本モジュールが導入された(根拠: `[モジュールdocstring]` (行番号: 3〜15 / 抜粋: "これまでスキーマ変更は services/quest_service.py の sync_master_data() 内で"))。`MIGRATIONS_DIR`は本ファイル(`core/`配下)の親ディレクトリを基準に`migrations`サブディレクトリとして解決される(根拠: `[MIGRATIONS_DIR]` (行番号: 26 / 抜粋: "MIGRATIONS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), \"migrations\")"))。中心となる`apply_pending_migrations`は、追跡用テーブルの作成、適用済みバージョン一覧の取得、未適用の`.sql`ファイルの検出・`_split_statements`によるステートメント単位への分割・1文ずつの実行という流れで処理を行う（Issue #99で`conn.executescript`によるスクリプト一括実行から変更。詳細は`apply_pending_migrations`の項を参照）。`sqlite3.OperationalError`発生時は、モジュールレベルの定数`_ALREADY_APPLIED_ERROR_PATTERNS`（**Issue #440で修正**: 以前は`("duplicate column", "already exists")`という単純な文字列タプルを`in`演算子による部分文字列一致で判定しており、無関係なエラーメッセージがたまたまこれらの語を含む場合に誤って「適用済み」と握りつぶす恐れがあった。現在はSQLiteが実際に返す既知のエラー文言の形にアンカーした3つのコンパイル済み正規表現`re.compile(r"^duplicate column name: \S")`、`re.compile(r"^table \S+ already exists$")`、`re.compile(r"^index \S+ already exists$")`のタプルとなり、`pattern.search(message)`で判定する）に該当する既知のエラー文言の場合のみ「既に別経路で適用済み」とみなして警告ログを出しそのステートメントをスキップして次の文へ処理を継続するが、それ以外の`OperationalError`(DBロック・ディスクフル・SQL誤り等、原因不明のもの)は`conn.rollback()`のうえバージョンを記録せずそのまま再送出する(M-2で修正。以前は`OperationalError`を種類を問わず一律「適用済み」とみなして握りつぶしていたため、本来失敗すべきマイグレーションのスキーマドリフトを見逃す可能性があった)。
-* 根拠: `[_ALREADY_APPLIED_ERROR_PATTERNS]` (行番号: 35〜39 / 抜粋: "_ALREADY_APPLIED_ERROR_PATTERNS = (\n    re.compile(r\"^duplicate column name: \\S\"),\n    re.compile(r\"^table \\S+ already exists$\"),\n    re.compile(r\"^index \\S+ already exists$\"),\n)"), `[apply_pending_migrations docstring]` (行番号: 105〜113 / 抜粋: "「duplicate column」「already exists」のように「既に別経路\n    （旧来の実行時チェック等）で適用済み」と断定できる既知のエラー文言が出た"), `[except節の分岐]` (行番号: 131〜134 / 抜粋: "message = str(e).lower()\n                    if not any(pattern.search(message) for pattern in _ALREADY_APPLIED_ERROR_PATTERNS):")
+* 根拠: `[_ALREADY_APPLIED_ERROR_PATTERNS]` (行番号: 35〜39 / 抜粋: "_ALREADY_APPLIED_ERROR_PATTERNS = (\n    re.compile(r\"^duplicate column name: \\S\"),\n    re.compile(r\"^table \\S+ already exists$\"),\n    re.compile(r\"^index \\S+ already exists$\"),\n)"), `[apply_pending_migrations docstring]` (行番号: 201〜209 / 抜粋: "「duplicate column」「already exists」のように「既に別経路\n    （旧来の実行時チェック等）で適用済み」と断定できる既知のエラー文言が出た"), `[except節の分岐]` (行番号: 232〜235 / 抜粋: "message = str(e).lower()\n                    if not any(pattern.search(message) for pattern in _ALREADY_APPLIED_ERROR_PATTERNS):")
 
 ## 3. 外部依存関係
 
@@ -26,18 +26,18 @@
 
 | 名称 | 種類 | 用途 | 根拠 |
 | --- | --- | --- | --- |
-| `os` | 標準ライブラリ | パス組み立て(`MIGRATIONS_DIR`)・ディレクトリ存在確認・ディレクトリ内ファイル一覧取得 | 根拠: `[import os]` (行番号: 17 / 抜粋: "import os") |
-| `re`（Issue #440で追加） | 標準ライブラリ | `_ALREADY_APPLIED_ERROR_PATTERNS`をコンパイル済み正規表現のタプルとして定義するため | 根拠: `[import re]` (行番号: 18 / 抜粋: "import re") |
-| `sqlite3` | 標準ライブラリ | SQLite接続オブジェクト(`sqlite3.Connection`)の型ヒント、および`sqlite3.OperationalError`の捕捉 | 根拠: `[import sqlite3]` (行番号: 19 / 抜粋: "import sqlite3") |
+| `os` | 標準ライブラリ | パス組み立て(`MIGRATIONS_DIR`)・ディレクトリ存在確認・ディレクトリ内ファイル一覧取得 | 根拠: `[import os]` (行番号: 19 / 抜粋: "import os") |
+| `re`（Issue #440で追加） | 標準ライブラリ | `_ALREADY_APPLIED_ERROR_PATTERNS`をコンパイル済み正規表現のタプルとして定義するため | 根拠: `[import re]` (行番号: 20 / 抜粋: "import re") |
+| `sqlite3` | 標準ライブラリ | SQLite接続オブジェクト(`sqlite3.Connection`)の型ヒント、および`sqlite3.OperationalError`の捕捉 | 根拠: `[import sqlite3]` (行番号: 22 / 抜粋: "import sqlite3") |
 | `List`, `Set` | 標準ライブラリ(`typing`) | 関数の戻り値・型ヒント(`List[str]`, `Set[str]`)に使用 | 根拠: `[from typing import List, Set]` (行番号: 20 / 抜粋: "from typing import List, Set") |
-| `setup_logging` | 内部モジュール(`core.logger`) | 本モジュール用ロガー(`core.migrations`)の初期化 | 根拠: `[from core.logger import setup_logging]` (行番号: 22 / 抜粋: "from core.logger import setup_logging") |
+| `setup_logging` | 内部モジュール(`core.logger`) | 本モジュール用ロガー(`core.migrations`)の初期化 | 根拠: `[from core.logger import setup_logging]` (行番号: 26 / 抜粋: "from core.logger import setup_logging") |
 
 ### ブラックボックスとなる外部要素
 
 | 名称 | 理由 | 根拠 |
 | --- | --- | --- |
 | `migrations/*.sql`ファイルの内容 | 各マイグレーションファイル自体は本ファイルの解析範囲外であり、実際にどのようなDDL/DML(ALTER TABLE等)が実行されるかは提供されていないため。 | 根拠: `[sql読み込み・実行]` (参照: apply_pending_migrations / 抜粋: "with open(path, \"r\", encoding=\"utf-8\") as f:\n            sql = f.read()") |
-| `conn`(呼び出し元から渡される`sqlite3.Connection`) | 接続オブジェクトがどのDBファイルに対して開かれているか、どのようなisolation_level等の設定かは呼び出し元の実装に依存し、本ファイルからは不明であるため。 | 根拠: `[apply_pending_migrations引数]` (行番号: 97 / 抜粋: "def apply_pending_migrations(conn: sqlite3.Connection) -> None:") |
+| `conn`(呼び出し元から渡される`sqlite3.Connection`) | 接続オブジェクトがどのDBファイルに対して開かれているか、どのようなisolation_level等の設定かは呼び出し元の実装に依存し、本ファイルからは不明であるため。 | 根拠: `[apply_pending_migrations引数]` (行番号: 193 / 抜粋: "def apply_pending_migrations(conn: sqlite3.Connection) -> None:") |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
@@ -48,7 +48,7 @@
 
 
 * **引数/リクエスト**: `conn` (`sqlite3.Connection`。テーブル作成対象のDB接続)
-* 根拠: `[関数シグネチャ]` (行番号: 42 / 抜粋: "def _ensure_tracking_table(conn: sqlite3.Connection) -> None:")
+* 根拠: `[関数シグネチャ]` (行番号: 138 / 抜粋: "def _ensure_tracking_table(conn: sqlite3.Connection) -> None:")
 
 
 * **戻り値/レスポンス**: `None`
@@ -60,7 +60,7 @@
 
 
 * **エラーハンドリング**: なし(例外捕捉は行われていない)
-* 根拠: `[関数本体]` (行番号: 42〜49 / 抜粋: "def _ensure_tracking_table(conn: sqlite3.Connection) -> None:")
+* 根拠: `[関数本体]` (行番号: 138〜145 / 抜粋: "def _ensure_tracking_table(conn: sqlite3.Connection) -> None:")
 
 
 ### `_applied_versions`
@@ -70,19 +70,19 @@
 
 
 * **引数/リクエスト**: `conn` (`sqlite3.Connection`。問い合わせ対象のDB接続)
-* 根拠: `[関数シグネチャ]` (行番号: 52 / 抜粋: "def _applied_versions(conn: sqlite3.Connection) -> Set[str]:")
+* 根拠: `[関数シグネチャ]` (行番号: 148 / 抜粋: "def _applied_versions(conn: sqlite3.Connection) -> Set[str]:")
 
 
 * **戻り値/レスポンス**: `Set[str]`(適用済みマイグレーションファイル名の集合)
-* 根拠: `[戻り値]` (行番号: 54 / 抜粋: "return {row[0] for row in rows}")
+* 根拠: `[戻り値]` (行番号: 150 / 抜粋: "return {row[0] for row in rows}")
 
 
 * **副作用**: なし(読み取り専用のクエリ実行)
-* 根拠: `[関数本体]` (行番号: 52〜54 / 抜粋: "def _applied_versions(conn: sqlite3.Connection) -> Set[str]:")
+* 根拠: `[関数本体]` (行番号: 148〜150 / 抜粋: "def _applied_versions(conn: sqlite3.Connection) -> Set[str]:")
 
 
 * **エラーハンドリング**: なし
-* 根拠: `[関数本体]` (行番号: 52〜54 / 抜粋: "def _applied_versions(conn: sqlite3.Connection) -> Set[str]:")
+* 根拠: `[関数本体]` (行番号: 148〜150 / 抜粋: "def _applied_versions(conn: sqlite3.Connection) -> Set[str]:")
 
 
 ### `_discover_migration_files`
@@ -92,30 +92,30 @@
 
 
 * **引数/リクエスト**: なし
-* 根拠: `[関数シグネチャ]` (行番号: 57 / 抜粋: "def _discover_migration_files() -> List[str]:")
+* 根拠: `[関数シグネチャ]` (行番号: 153 / 抜粋: "def _discover_migration_files() -> List[str]:")
 
 
 * **戻り値/レスポンス**: `List[str]`(ファイル名昇順の`.sql`ファイル名リスト、ディレクトリ不在時は`[]`)
-* 根拠: `[戻り値]` (行番号: 58〜60 / 抜粋: "if not os.path.isdir(MIGRATIONS_DIR):\n        return []\n    return sorted(f for f in os.listdir(MIGRATIONS_DIR) if f.endswith(\".sql\"))")
+* 根拠: `[戻り値]` (行番号: 154〜156 / 抜粋: "if not os.path.isdir(MIGRATIONS_DIR):\n        return []\n    return sorted(f for f in os.listdir(MIGRATIONS_DIR) if f.endswith(\".sql\"))")
 
 
 * **副作用**: なし(ファイルシステムの読み取りのみ)
-* 根拠: `[関数本体]` (行番号: 57〜60 / 抜粋: "def _discover_migration_files() -> List[str]:")
+* 根拠: `[関数本体]` (行番号: 153〜156 / 抜粋: "def _discover_migration_files() -> List[str]:")
 
 
 * **エラーハンドリング**: `MIGRATIONS_DIR`が存在しない場合は例外を発生させず空リストを返す。それ以外の例外(パーミッションエラー等)は捕捉されない。
-* 根拠: `[os.path.isdir分岐]` (行番号: 58〜59 / 抜粋: "if not os.path.isdir(MIGRATIONS_DIR):\n        return []")
+* 根拠: `[os.path.isdir分岐]` (行番号: 154〜155 / 抜粋: "if not os.path.isdir(MIGRATIONS_DIR):\n        return []")
 
 
 ### `_strip_line_comment`
 
 * **役割**: 1行から`--`以降の行コメントを除去する（**#411 品質で追加**）。シングルクォート文字列中に現れる`-`はコメント開始と誤認しないよう、単純な状態機械でクォート内かどうかを追跡する。
-* 根拠: `def _strip_line_comment(line: str) -> str:` (行番号: 63〜75)
+* 根拠: `def _strip_line_comment(line: str) -> str:` (行番号: 159〜171)
 
 ### `_split_statements`
 
 * **役割**: マイグレーションSQL文字列を`;`区切りでステートメント単位のリストに分割する（Issue #99で新設）。空白のみの要素は除外する。このリポジトリのマイグレーション規約(`migrations/README.md`)が「`ALTER TABLE ... ADD COLUMN`を先頭に、後続はシンプルな`UPDATE`」という単純な構成のみを前提としているため、文字列/BLOBリテラル内にセミコロンを含むような複雑な文は考慮しない。**（#411 品質で修正）** ただしこのリポジトリの規約(コメント・docstringは日本語で書く)ではALTER文の前に長い日本語の説明コメントを書くことが多く、そのプローズ文中に句点代わりのセミコロンが登場するとコメントを読み切る前に誤って分割されてしまう恐れがあった。`;`で分割する前に各行を`_strip_line_comment`で処理し、行コメント内のセミコロンが分割点にならないようにした。
-* 根拠: `def _split_statements(sql: str) -> List[str]:` (行番号: 78〜94 / 抜粋: "cleaned = \"\\n\".join(_strip_line_comment(line) for line in sql.splitlines())")
+* 根拠: `def _split_statements(sql: str) -> List[str]:` (行番号: 174〜190 / 抜粋: "cleaned = \"\\n\".join(_strip_line_comment(line) for line in sql.splitlines())")
 * **引数/リクエスト**: `sql: str`(マイグレーションファイルの全文)
 * 根拠: (行番号: 68)
 * **戻り値/レスポンス**: `List[str]`(前後の空白を除去したステートメント文字列のリスト。空要素は含まない)
@@ -125,14 +125,26 @@
 * **エラーハンドリング**: なし
 * 根拠: (行番号: 68〜84)
 
+### `backup_before_migrations`（Issue #1311 で追加）
+
+* **役割**: 未適用のマイグレーションを流す直前に、DBの控えを1つ取って検証する。別名（`.db.tmp`）へ `conn.backup()` で書き、`PRAGMA integrity_check` が `ok` のときだけ `os.replace` で正式な名前にする
+* 根拠: `def backup_before_migrations(conn: sqlite3.Connection) -> Optional[str]:` (行番号: 75)
+* **置き場所**: DBファイルと同じ場所の `pre_migration_backups/<DB名>_<日時>.db`（フォルダは 0700、ファイルは 0600 で作る）
+* **戻り値**: 作った控えのパス。`:memory:` のDBや、追跡用の表しか無い空のDBでは `None`（控えを取らない）
+* **空き容量**: DB本体と `-wal` の合計に `PRE_MIGRATION_BACKUP_MARGIN_BYTES`（200MB）を足した分が無ければ失敗とする
+* **エラーハンドリング**: `OSError`・`sqlite3.Error`・検証の失敗を `MigrationBackupError` にして送出する。書きかけのファイルは消す
+* **副作用**: ファイルの作成、前回の書きかけ（`.db.tmp`）の削除、`_prune_pre_migration_backups` による古い控えの削除（同じDB名のものだけを対象に、新しい `PRE_MIGRATION_BACKUP_KEEP` = 2 件を残す。消せないときは警告だけ）
+
 ### `apply_pending_migrations`
 
+* **適用前の控え（Issue #1311）**: 未適用のファイルが1つでもあれば、最初の1つを流す前に `backup_before_migrations` を呼ぶ。控えを取れなければ1つも適用せずに `MigrationBackupError` が呼び出し元へ伝わる（`unified_server.py` の `lifespan` は、適用の失敗と同じく CRITICAL を出し、監視の子プロセスを起動しない）。未適用のものが無ければ何もせずに戻る
+
 * **役割**: 追跡テーブルの確保、適用済みバージョンの取得を行った上で、未適用の`.sql`ファイルをファイル名昇順で1件ずつ読み込み、`_split_statements`でステートメント単位に分割して1文ずつ`conn.execute`で実行し、成功時は`schema_migrations`に記録する（Issue #99: 以前は`conn.executescript(sql)`でスクリプト全体を一度に実行していたため、先頭の`ALTER TABLE`が「duplicate column」で失敗するとその時点でスクリプト全体の実行が中断され、後続のデータ移行文(`UPDATE`等)が1文も実行されないままマイグレーション全体が適用済み記録されてしまっていた)。ステートメントごとの`sqlite3.OperationalError`発生時は、モジュールレベルの`_ALREADY_APPLIED_ERROR_PATTERNS`(`"duplicate column"`, `"already exists"`)に該当する既知のエラー文言の場合のみ警告ログを出してそのステートメントをスキップし、後続の文の実行を継続する。ファイル全体としてそれ以外の`OperationalError`が発生した場合は`conn.rollback()`したうえでエラーログを出力し、バージョンを記録せずそのまま再送出して起動処理自体を失敗させる（M-2で導入された選別ロジック自体は維持したまま、Issue #99でステートメント単位の粒度に変更）。
-* 根拠: `[apply_pending_migrations]` (行番号: 97〜146 / 抜粋: "def apply_pending_migrations(conn: sqlite3.Connection) -> None:")
+* 根拠: `[apply_pending_migrations]` (行番号: 193〜247 / 抜粋: "def apply_pending_migrations(conn: sqlite3.Connection) -> None:")
 
 
 * **引数/リクエスト**: `conn` (`sqlite3.Connection`。マイグレーションを適用する対象のDB接続)
-* 根拠: `[関数シグネチャ]` (行番号: 97 / 抜粋: "def apply_pending_migrations(conn: sqlite3.Connection) -> None:")
+* 根拠: `[関数シグネチャ]` (行番号: 193 / 抜粋: "def apply_pending_migrations(conn: sqlite3.Connection) -> None:")
 
 
 * **戻り値/レスポンス**: `None`
@@ -144,7 +156,7 @@
 
 
 * **エラーハンドリング**: 各ステートメントの実行を内側の`try`ブロックで囲み、`sqlite3.OperationalError`を捕捉したうえでエラーメッセージを小文字化し(`message = str(e).lower()`)、`_ALREADY_APPLIED_ERROR_PATTERNS`のいずれの正規表現にも`search()`でマッチしない場合はそのまま`raise`で外側の`try`へ伝播させる（**Issue #440で修正**: 以前は`pattern in message`という単純な部分文字列一致だったが、既知のSQLiteエラー文言にアンカーした正規表現への`pattern.search(message)`に変更された）。一致する場合は`logger.warning`でログを出し、そのステートメントの実行だけをスキップして`for`ループを継続する（`INSERT OR IGNORE`は使わなくなり、ファイル全体の処理が最後まで到達すれば通常の`INSERT INTO`でバージョンを記録する）。外側の`try`は、内側から伝播した「既知パターン以外」の`OperationalError`を捕捉し、`conn.rollback()`のうえ`logger.error`でログを出し、バージョンを記録せずに`raise`で再送出する。`OperationalError`以外の例外については本関数では捕捉されず、そのまま呼び出し元に伝播する。
-* 根拠: `[内側except: 既知パターン以外はraise]` (行番号: 131〜134 / 抜粋: "message = str(e).lower()\n                    if not any(pattern.search(message) for pattern in _ALREADY_APPLIED_ERROR_PATTERNS):\n                        raise"), `[外側except: rollbackして再送出]` (行番号: 143〜146 / 抜粋: "conn.rollback()\n            logger.error(f\"❌ Migration '{filename}' failed and was not recorded as applied: {e}\")\n            raise")
+* 根拠: `[内側except: 既知パターン以外はraise]` (行番号: 232〜235 / 抜粋: "message = str(e).lower()\n                    if not any(pattern.search(message) for pattern in _ALREADY_APPLIED_ERROR_PATTERNS):\n                        raise"), `[外側except: rollbackして再送出]` (行番号: 244〜247 / 抜粋: "conn.rollback()\n            logger.error(f\"❌ Migration '{filename}' failed and was not recorded as applied: {e}\")\n            raise")
 
 
 ## 5. 処理フロー図
@@ -158,6 +170,7 @@ flowchart TD
     A5 -- No --> A9["終了"]
     A5 -- Yes --> A6{"ファイル名がappliedに含まれるか"}
     A6 -- Yes --> A5
+    %% 控えは、未適用のものがあるときに最初の1つの前で1回だけ取る(Issue #1311)
     A6 -- No --> A7["SQLファイルを読み込み"]
     A7 --> A7b["_split_statements(sql)でステートメント単位に分割"]
     A7b --> A7c{"未処理のステートメントが<br/>残っているか"}
@@ -221,10 +234,10 @@ graph TD
 ## 8. 保守上の注意点
 
 * **`OperationalError`の選別許容、ステートメント単位に変更（M-2で導入、Issue #99でステートメント粒度に修正）**: `apply_pending_migrations`は`_ALREADY_APPLIED_ERROR_PATTERNS`に該当する既知のエラー文言のみを「既に別経路で適用済み」とみなして警告ログで許容し、それ以外の`OperationalError`はロールバックのうえ再送出して起動を失敗させる設計になっている。#99以前は`conn.executescript(sql)`でファイル全体を一括実行していたため、先頭のALTERがduplicate columnで失敗すると後続のUPDATE文が1文も実行されずに「適用済み」記録されてしまっていたが、`_split_statements`でステートメント単位に分割し1文ずつ`conn.execute`する方式に変更したことで、既知パターンのエラーはそのステートメントのみスキップして後続の文の実行が継続されるようになった。
-* **[修正済み] 文言判定の部分一致による誤検知の恐れ（Issue #440）**: 以前は`_ALREADY_APPLIED_ERROR_PATTERNS = ("duplicate column", "already exists")`という文字列タプルへの`str(e).lower()`の部分一致(`in`演算子)で判定していたため、無関係なエラーメッセージにたまたま`"already exists"`等の文字列が含まれる場合に誤って「適用済み」とみなされる恐れがあった。現在は`re.compile(r"^duplicate column name: \S")`、`re.compile(r"^table \S+ already exists$")`、`re.compile(r"^index \S+ already exists$")`という、SQLiteが実際に返す既知のエラー文言の形に先頭(`^`)・末尾(`$`)までアンカーした正規表現のタプルに置き換えられ、`pattern.search(message)`で判定するようになったため、この誤検知の余地は解消された。 根拠: `[_ALREADY_APPLIED_ERROR_PATTERNS定義]` (行番号: 35〜39)、`[内側except: ステートメント単位の判定]` (行番号: 131〜134 / 抜粋: "if not any(pattern.search(message) for pattern in _ALREADY_APPLIED_ERROR_PATTERNS):\n                        raise")
+* **[修正済み] 文言判定の部分一致による誤検知の恐れ（Issue #440）**: 以前は`_ALREADY_APPLIED_ERROR_PATTERNS = ("duplicate column", "already exists")`という文字列タプルへの`str(e).lower()`の部分一致(`in`演算子)で判定していたため、無関係なエラーメッセージにたまたま`"already exists"`等の文字列が含まれる場合に誤って「適用済み」とみなされる恐れがあった。現在は`re.compile(r"^duplicate column name: \S")`、`re.compile(r"^table \S+ already exists$")`、`re.compile(r"^index \S+ already exists$")`という、SQLiteが実際に返す既知のエラー文言の形に先頭(`^`)・末尾(`$`)までアンカーした正規表現のタプルに置き換えられ、`pattern.search(message)`で判定するようになったため、この誤検知の余地は解消された。 根拠: `[_ALREADY_APPLIED_ERROR_PATTERNS定義]` (行番号: 35〜39)、`[内側except: ステートメント単位の判定]` (行番号: 232〜235 / 抜粋: "if not any(pattern.search(message) for pattern in _ALREADY_APPLIED_ERROR_PATTERNS):\n                        raise")
 * **`OperationalError`以外の例外は未捕捉**: マイグレーションSQL実行時に`sqlite3.IntegrityError`など`OperationalError`以外の例外が発生した場合は、内側・外側いずれの`try`でも捕捉されず、そのまま呼び出し元(`unified_server.py`等の起動処理)に伝播し、起動処理自体を止める可能性がある。 根拠: `[except節がOperationalErrorのみ(内側/外側とも)]` (行番号: 100, 112 / 抜粋: "except sqlite3.OperationalError as e:")
 * **旧来のスキーマ変更経路は完全退役済み（#411 品質でdocstringの記述を訂正）**: `quest_service.py`側にあった「SELECTを試して失敗したらALTER TABLE」式の実行時チェックは、以前このモジュールのdocstringで「後方互換のためあえて残している」と説明されていたが、実際にはIssue #330で既に完全に退役済み(`quest_service.sync_master_data`のコメント参照)であり、モジュールdocstringが実態と乖離した記述のまま残っていた。migrations/(0000ベースライン+0001以降)がスキーマの唯一の定義元であることをdocstringに明記するよう訂正した。 根拠: `[モジュールdocstring]` (行番号: 10〜15)、`MY_HOME_SYSTEM/services/quest_service.py`の`sync_master_data`内コメント(「Issue #330: 以前ここにあった...レガシー実行時マイグレーション...は完全退役した」)
-* **ファイル名の辞書式ソートに依存**: マイグレーションの適用順序は`sorted()`によるファイル名の辞書式ソートに完全依存しており(行番号60)、ファイル名の命名規則(`0001_`, `0002_`等の連番プレフィックス)が崩れると適用順序が意図と異なる可能性がある。 根拠: `[sorted]` (行番号: 60 / 抜粋: "return sorted(f for f in os.listdir(MIGRATIONS_DIR) if f.endswith(\".sql\"))")
+* **ファイル名の辞書式ソートに依存**: マイグレーションの適用順序は`sorted()`によるファイル名の辞書式ソートに完全依存しており(行番号60)、ファイル名の命名規則(`0001_`, `0002_`等の連番プレフィックス)が崩れると適用順序が意図と異なる可能性がある。 根拠: `[sorted]` (行番号: 156 / 抜粋: "return sorted(f for f in os.listdir(MIGRATIONS_DIR) if f.endswith(\".sql\"))")
 * **`_split_statements`は文字列/BLOBリテラル内のセミコロンを考慮しない単純な`;`分割**: `migrations/README.md`が定める「ALTER TABLE ADD COLUMNを先頭に、後続はシンプルなUPDATE」という規約の範囲では問題ないが、将来的に文字列リテラル中に`;`を含むデータ移行文(例: `UPDATE ... SET description = '...; ...'`)を書くと、意図しない位置で文が分割され構文エラーになる可能性がある。SQLパーサを使わない素朴な実装であることに留意が必要。**(#411 品質でロバスト化、Issue #657 で追記)** 分割前に `_strip_line_comment` で各行の `--` 以降を取り除くため、日本語コメント中の句点代わりのセミコロンで文が割れることは無くなっている(このリポジトリはコメント・docstringを日本語で書く規約のため、ALTER 文の前に長い説明コメントが付きやすい)。 根拠: `[_split_statements]` (行番号: 78〜95)、`[_strip_line_comment]` (行番号: 63)
 
 ## 9. 不明事項一覧

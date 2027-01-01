@@ -157,6 +157,8 @@ def _real_create_subscription(cam: dict[str, Any]) -> SubscriptionHandle:
     events.zeep_client.transport.session.auth = HTTPDigestAuth(cam["user"], cam["pass"])
     events.zeep_client.transport.operation_timeout = OPERATION_TIMEOUT_SEC
     raw = events.CreatePullPointSubscription()
+    if raw is None:
+        raise RuntimeError("カメラが購読の応答を返しませんでした")
     try:
         address = raw.SubscriptionReference.Address._value_1
     except AttributeError:
