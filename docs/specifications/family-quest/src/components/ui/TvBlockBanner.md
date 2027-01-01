@@ -11,14 +11,13 @@
 
 * [../../hooks/useTvBlock.md](../../hooks/useTvBlock.md) - おやすみ状態と残り秒数を供給する側
 * [../layout/TvBlockHeaderBanner.md](../layout/TvBlockHeaderBanner.md) - 画面上部での利用
-* [../../features/shop/components/InventoryList.md](../../features/shop/components/InventoryList.md) - ごほうび画面での利用
 
 ## 2. ファイルの概要
 
 * 休日のテレビおやすみの予告・表示バナー（`TvBlockBanner`）。おやすみ中は「いまテレビおやすみ中（HH:MM まで／あしたまで）」、それ以外は今日のおやすみ時間の一覧、禁止開始の30分前から「あと◯分」を出し、10分前以内は橙・30分前以内は琥珀・それ以前は藍の配色にする。
-* 根拠: `const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive, large = false }) => {` (行番号: 17 / 抜粋: "const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive, large = false }) => {")
-* ごほうび画面（InventoryList）と画面上部（TvBlockHeaderBanner）の両方が使い、判定・文言を1か所に保つ。
-* 根拠: `// ごほうび画面(InventoryList)と画面上部(TvBlockHeaderBanner)の両方がこれを使い、` (行番号: 15 / 抜粋: "// ごほうび画面(InventoryList)と画面上部(TvBlockHeaderBanner)の両方がこれを使い、")
+* 根拠: `const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive }) => {` (行番号: 14 / 抜粋: "const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive }) => {")
+* 画面上部（TvBlockHeaderBanner）だけが使う。以前はもちもの画面（InventoryList）にも出していたが、同じおしらせが2つ並ぶためやめた（2027-01-02）。
+* 根拠: `// 画面上部(TvBlockHeaderBanner)だけで使う。もちもの画面には重ねて出さない。` (行番号: 13 / 抜粋: "// 画面上部(TvBlockHeaderBanner)だけで使う。もちもの画面には重ねて出さない。")
 
 ## 3. 外部依存関係
 
@@ -39,9 +38,9 @@
 
 ### TvBlockBanner
 
-* **役割**: おやすみ状態から3種類（おやすみ中／通常予告／30分前以内）の帯を描画する表示専用コンポーネント。`large` で画面上部用の大きめ表示にする。
-* 根拠: `const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive, large = false }) => {` (行番号: 17 / 抜粋: "const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive, large = false }) => {")
-* **引数/リクエスト**: `tvBlock`, `tvSecondsLeft`（禁止開始までの残り秒数・null可）, `tvBlockActive`, `large`（既定 false）
+* **役割**: おやすみ状態から3種類（おやすみ中／通常予告／30分前以内）の帯を描画する表示専用コンポーネント。
+* 根拠: `const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive }) => {` (行番号: 14 / 抜粋: "const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive }) => {")
+* **引数/リクエスト**: `tvBlock`, `tvSecondsLeft`（禁止開始までの残り秒数・null可）, `tvBlockActive`
 * **戻り値/レスポンス**: JSX（`role="status"` の帯）
 * **副作用**: なし（表示のみ）
 * **エラーハンドリング**: なし
@@ -62,7 +61,6 @@ flowchart TD
 ```mermaid
 graph TD
     TvBlockBanner --> TvBlockState["types.TvBlockState"]
-    InventoryList --> TvBlockBanner
     TvBlockHeaderBanner --> TvBlockBanner
 ```
 
@@ -74,7 +72,7 @@ graph TD
 
 ## 8. 保守上の注意点
 
-* 配色の閾値（30分・10分）は、ごほうび画面の券ロック判定ではなく表示のみのもの。券の使用可否は InventoryList 側で判定する。
+* 配色の閾値（30分・10分）は、もちもの画面の券ロック判定ではなく表示のみのもの。券の使用可否は InventoryList 側で判定する。
 
 ## 9. 不明事項一覧
 

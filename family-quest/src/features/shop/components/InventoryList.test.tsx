@@ -312,20 +312,17 @@ describe('InventoryList 休日のテレビおやすみ', () => {
         vi.resetAllMocks();
     });
 
-    it('禁止開始まで余裕があるときは、きょうの予定を常時表示する', async () => {
+    it.each([
+        ['券があるとき', [youtubeTicket()]],
+        ['空のとき', []],
+    ])('予告の帯は画面上部だけに出し、ここでは重ねて出さない(%s)', async (_label, items) => {
         vi.mocked(apiClient.fetchInventory).mockResolvedValue(
-            inventoryResponse({ tv_block: upcoming(3 * 3600) }),
+            inventoryResponse({ tv_block: upcoming(3 * 3600), items }),
         );
         renderWithClient(<InventoryList userId="son" />);
-        await waitFor(() => expect(screen.getByText('12:00〜14:00 と 20:00から')).toBeInTheDocument());
-    });
-
-    it('30分前以内はカウントダウン表示になる', async () => {
-        vi.mocked(apiClient.fetchInventory).mockResolvedValue(
-            inventoryResponse({ tv_block: upcoming(10 * 60), items: [youtubeTicket({ youtube_duration_minutes: 10 })] }),
-        );
-        renderWithClient(<InventoryList userId="son" />);
-        await waitFor(() => expect(screen.getByText('あと10分')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('あと60分')).toBeInTheDocument());
+        expect(screen.queryByText(/テレビおやすみ/)).not.toBeInTheDocument();
+        expect(screen.queryByText('12:00〜14:00 と 20:00から')).not.toBeInTheDocument();
     });
 
     it('禁止開始までに収まらない券はロックされ、理由を表示する', async () => {
@@ -343,7 +340,7 @@ describe('InventoryList 休日のテレビおやすみ', () => {
             inventoryResponse({ tv_block: upcoming(30 * 60) }),
         );
         renderWithClient(<InventoryList userId="son" />);
-        await waitFor(() => expect(screen.getByText('あと30分')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('Youtube (30:00)')).toBeInTheDocument());
         expect(screen.queryByText(/この30分の券はいまはつかえません/)).not.toBeInTheDocument();
     });
 
@@ -360,8 +357,8 @@ describe('InventoryList 休日のテレビおやすみ', () => {
             }),
         );
         renderWithClient(<InventoryList userId="son" />);
-        await waitFor(() => expect(screen.getByText('いまテレビおやすみ中')).toBeInTheDocument());
-        expect(screen.getByText('いまはテレビおやすみ。14:00からつかえるよ')).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByText('いまはテレビおやすみ。14:00からつかえるよ')).toBeInTheDocument());
+        expect(screen.queryByText('いまテレビおやすみ中')).not.toBeInTheDocument();
     });
 
     it('平日(tv_block=null)では何も表示しない', async () => {

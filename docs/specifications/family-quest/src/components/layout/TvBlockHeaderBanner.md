@@ -15,7 +15,7 @@
 
 ## 2. ファイルの概要
 
-* ヘッダーの「記録」ボタン横の空きスペース（`Header` の `notices`）に置く、全タブ・全ユーザー共通のテレビおやすみ帯（`TvBlockHeaderBanner`）。`useTvBlock()` の結果を `TvBlockBanner`（large）で表示し、平日・取得失敗時（tvBlockがnull）は何も描画しない。
+* ヘッダーの「記録」ボタン横の空きスペース（`Header` の `notices`）に置く、全タブ・全ユーザー共通のテレビおやすみ帯（`TvBlockHeaderBanner`）。`useTvBlock()` の結果を `TvBlockBanner`で表示し、平日・取得失敗時（tvBlockがnull）は何も描画しない。
 * 根拠: `const TvBlockHeaderBanner: React.FC = () => {` (行番号: 7 / 抜粋: "const TvBlockHeaderBanner: React.FC = () => {")
 
 ## 3. 外部依存関係
@@ -51,7 +51,7 @@ flowchart TD
     A(["描画"]) --> B["useTvBlock()"]
     B --> C{"tvBlockあり?"}
     C -- いいえ --> D["null"]
-    C -- はい --> E["TvBlockBanner large"]
+    C -- はい --> E["TvBlockBanner"]
 ```
 
 ## 6. 依存関係図
@@ -70,7 +70,7 @@ graph TD
 
 ## 8. 保守上の注意点
 
-* ごほうび画面側のバナーと内容が揃うよう、描画は TvBlockBanner に委ねている。
+* テレビおやすみの帯を出すのはここだけ。もちもの画面（InventoryList）には重ねて出さない（2027-01-02）。描画は TvBlockBanner に委ねている。
 
 ## 9. 不明事項一覧
 

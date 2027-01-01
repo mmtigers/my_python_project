@@ -27,7 +27,7 @@
 | [AvatarUploader.md](./src/components/ui/AvatarUploader.md) | アバター画像の選択・プレビュー・サーバーへのアップロードを行うモーダルUIコンポーネント。エラー・成功メッセージはモーダル内のインラインUIで表示する。 |
 | [Button.md](./src/components/ui/Button.md) | Framer Motionによるアニメーション付きボタン。バリエーション・サイズ・ローディング状態を制御し、クリック時に外部フックで音声再生も行う。 |
 | [Card.md](./src/components/ui/Card.md) | 汎用的なカード型UIコンポーネント。`variant`や`onClick`の有無に応じて適用スタイルを動的に切り替える。 |
-| [TvBlockBanner.md](./src/components/ui/TvBlockBanner.md) | 休日のテレビおやすみの予告・表示バナー。ごほうび画面と画面上部の帯が共有する。 |
+| [TvBlockBanner.md](./src/components/ui/TvBlockBanner.md) | 休日のテレビおやすみの予告・表示バナー。画面上部の帯（TvBlockHeaderBanner）が使う。 |
 | [ChangelogModal.md](./src/components/ui/ChangelogModal.md) | アプリの更新履歴（バージョン・日付・変更点）を新しい順に表示するモーダル。ヘッダー右上のボタンから開く。 |
 | [ChunkErrorBoundary.md](./src/components/ui/ChunkErrorBoundary.md) | `lazy()`チャンクの読み込み失敗(SW更新後の旧チャンク404)を捕捉し自動再読み込みするエラーバウンダリ。それ以外の描画エラーには「再読み込み」ボタン付きフォールバックを表示する。 |
 | [ConfirmModal.md](./src/components/ui/ConfirmModal.md) | クエスト完了・報酬購入・クエスト却下の確認モーダル。Issue #552で`App.tsx`から抽出された。 |
