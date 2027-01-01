@@ -575,7 +575,12 @@
 ### 追加・変更（2026-12-30: とくべつガチャ）
 
 * `POST /api/quest/gear/{user_id}/draw` のレスポンス `GearDrawResponse`（`kind`）を追加。
-* 根拠: `class GearDrawResponse(BaseModel):` (行番号: 316 / 抜粋: "class GearDrawResponse(BaseModel):")
+* 根拠: `class GearDrawResponse(BaseModel):` (行番号: 318 / 抜粋: "class GearDrawResponse(BaseModel):")
+
+### 追加・変更（2027-01-02: ちいさなメダルでガチャ）
+
+* `GearStateResponse` に `medal_draws_left_today` を追加。今日あと何枚メダルをガチャに使えるかで、全部そろっていれば `None`。
+* 根拠: `medal_draws_left_today: int | None` (行番号: 315 / 抜粋: "medal_draws_left_today: int | None")
 
 ## 5. 処理フロー図
 

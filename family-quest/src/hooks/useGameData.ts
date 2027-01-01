@@ -341,6 +341,7 @@ export const useGameData = (currentUserIdx: number, onLevelUp?: (info: LevelUpIn
                 success: true,
                 earnedMedals: res.earnedMedals,
                 leveledUp: res.leveledUp,
+                partnerUserId: res.partnerUserId,
                 partnerEarnedMedals: res.partnerEarnedMedals ?? 0,
             };
         } catch (e) {

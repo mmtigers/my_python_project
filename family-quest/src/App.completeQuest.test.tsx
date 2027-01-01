@@ -132,7 +132,7 @@ describe('クエスト完了: メダル演出', () => {
     confirmYes();
 
     // M-6-1 以前は earnedMedals を一切参照しておらず無反応だった
-    expect(await screen.findByText('ちいさなメダルを 2 枚手に入れた！')).toBeInTheDocument();
+    expect(await screen.findByText('パパが 2枚 手に入れた！')).toBeInTheDocument();
   });
 
   it('メダル0枚ならメダルのトーストを出さない', async () => {
@@ -144,7 +144,7 @@ describe('クエスト完了: メダル演出', () => {
     confirmYes();
 
     await waitFor(() => expect(mocks.completeQuest).toHaveBeenCalled());
-    expect(screen.queryByText(/ちいさなメダル/)).toBeNull();
+    expect(screen.queryByText(/ちいさなメダル獲得/)).toBeNull();
   });
 });
 

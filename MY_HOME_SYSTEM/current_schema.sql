@@ -503,3 +503,12 @@ CREATE TABLE gear_third_draws (
     UNIQUE (user_id, earned_date),
     UNIQUE (user_id, kind)
 );
+CREATE TABLE gear_medal_draws (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    exchanged_date TEXT NOT NULL,
+    exchanged_at TEXT NOT NULL,
+    kind TEXT,
+    drawn_at TEXT,
+    UNIQUE (user_id, kind)
+);

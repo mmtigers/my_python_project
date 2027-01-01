@@ -326,12 +326,20 @@ class ApprovalService:
                 detail="獲得したゴールドを既に使用しているため、このクエストは取り消せません",
             )
 
+        # Q-L3(#409): メダルも戻す(履歴に記録が無い古い行は 0 扱い)
+        # ガチャに使った後は、ゴールドと同じ理由で取り消せない(取り消して完了し直すと、また
+        # メダルの抽選を受けられるため)。
+        medals_earned = (hist['medals_earned'] if 'medals_earned' in hist.keys() else 0) or 0
+        if (user['medal_count'] or 0) < medals_earned:
+            raise HTTPException(
+                status_code=400,
+                detail="獲得したちいさなメダルを既に使用しているため、このクエストは取り消せません",
+            )
+
         new_level, new_exp = game_logic.GameLogic.calc_level_down(
             user['level'], user['exp'], hist['exp_earned'] or 0
         )
         new_gold = current_gold - gold_earned
-        # Q-L3(#409): メダルも戻す(履歴に記録が無い古い行は 0 扱い)
-        medals_earned = (hist['medals_earned'] if 'medals_earned' in hist.keys() else 0) or 0
 
         # 残高ロールバックと削除は、取消が拒否されうる上記のチェックを全て通過した
         # 後に行う。監査行もここまで来てから書く(同一トランザクションなので、
@@ -340,6 +348,6 @@ class ApprovalService:
         self._record_cancellation_audit(
             cur, hist, actor, cascaded=cascaded, rewards_reverted=True
         )
-        cur.execute("UPDATE quest_users SET level=?, exp=?, gold=?, medal_count = MAX(0, medal_count - ?), updated_at=? WHERE user_id=?",
+        cur.execute("UPDATE quest_users SET level=?, exp=?, gold=?, medal_count = medal_count - ?, updated_at=? WHERE user_id=?",
                     (new_level, new_exp, new_gold, medals_earned, get_now_iso(), user['user_id']))
         cur.execute("DELETE FROM quest_history WHERE id = ?", (hist['id'],))

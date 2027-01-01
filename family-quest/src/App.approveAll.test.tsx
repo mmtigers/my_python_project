@@ -24,6 +24,7 @@ type ApproveResult = {
   success: boolean;
   earnedMedals?: number;
   leveledUp?: boolean;
+  partnerUserId?: string;
   partnerEarnedMedals?: number;
   reason?: string;
   detail?: string;
@@ -224,19 +225,20 @@ describe('一括承認: 兄妹連携クエストのカスケード', () => {
     expect(sentIds).toEqual([1, 2]);
   });
 
-  it('相方側のメダルも合算してトーストに出す', async () => {
+  it('本人と相方のメダルを、名前を付けて別々に知らせる', async () => {
     mocks.pendingQuests = [
       history(1, { linked_history_id: 2 }),
       history(2, { linked_history_id: 1 }),
     ];
-    mocks.approveQuest.mockResolvedValue(ok({ earnedMedals: 1, partnerEarnedMedals: 2 }));
+    mocks.approveQuest.mockResolvedValue(ok({ earnedMedals: 1, partnerUserId: 'dad', partnerEarnedMedals: 2 }));
 
     renderApp();
     openApprovals();
     fireEvent.click(approveAllButton());
 
-    // #238: 相方のメダルを取りこぼさない(1 + 2 = 3枚)
-    expect(await screen.findByText('ちいさなメダルを 3 枚手に入れた！')).toBeInTheDocument();
+    // #238: 相方のメダルを取りこぼさない
+    expect(await screen.findByText('たろうが 1枚 手に入れた！')).toBeInTheDocument();
+    expect(screen.getByText('パパが 2枚 手に入れた！')).toBeInTheDocument();
   });
 });
 
