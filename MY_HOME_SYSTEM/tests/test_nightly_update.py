@@ -230,6 +230,21 @@ class TestNotUpdated:
         world.run_deploy = False
         assert nu.main() == 1
         assert world.restarts == []
+        text = world.texts("error")[0]
+        assert "結果を確認できませんでした" in text and "今の版のまま" not in text
+
+    def test_waits_longer_than_the_server_can_take(self, world, monkeypatch):
+        """サーバー側の結果が必ず先に決まること(Issue #1358)。
+
+        先に見切ると、その後に再起動が走っても、動作確認も元に戻す処理も行われない。
+        """
+        _commit(world.origin, "docs/a.md", "x")  # git の呼び出しが最も多い経路(差分の確認まで進む)
+        limits = []
+        real = maintenance._git
+        monkeypatch.setattr(maintenance, "_git", lambda *a, timeout: limits.append(timeout) or real(*a, timeout=timeout))
+        maintenance._run_deploy(1, nightly=True)
+        assert limits.count(maintenance.GIT_PULL_TIMEOUT_SEC) == 2
+        assert nu.INGEST_TIMEOUT_SEC > sum(limits) + nu.POLL_INTERVAL_SEC
 
     def test_unexpected_exception_is_reported(self, world, monkeypatch):
         def boom():
