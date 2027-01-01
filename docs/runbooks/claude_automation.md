@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 共通(複数リポジトリで再利用) | `~/.claude/skills/{repo-survey,issue-fix,verify-handoff}/`(**配布先**。直接編集しない) | リポジトリ調査 / Issue対応 / 検証+引き継ぎ。リポジトリ固有の知識は持たない |
 | 共通の**正本** | `deploy/claude-skills/`(git管理) | `./deploy/claude-skills/install.sh` で `~/.claude/skills` へ配布する(既存は上書きしない。`FORCE=1` で更新)。クラウド等で `~/.claude` が消える環境の復旧にも使う |
-| 本リポジトリ固有 | `.claude/verify.json`(検証コマンド定義)、`.claude/skills/spec-drift-sync/`、`.claude/hooks/`、`CLAUDE.md` | CIのブロッキング項目の写し、仕様書ドリフト規約 |
+| 本リポジトリ固有 | `.claude/verify.json`(検証コマンド定義)、`.claude/skills/spec-drift-sync/`、`.claude/hooks/`、`AGENTS.md`(`CLAUDE.md` はこれを読み込む) | CIのブロッキング項目の写し、仕様書ドリフト規約 |
 | 作業メモ(git管理外) | `.claude/handoff/` | `last_verify.json`(直近の検証結果)、`<branch>.md`(引き継ぎ) |
 
 共通Skillsの正本は `deploy/claude-skills/`。変更はリポジトリで行い、`FORCE=1 ./deploy/claude-skills/install.sh` で `~/.claude/skills` へ反映する(詳細は「共通Skillsの正本管理」)。
