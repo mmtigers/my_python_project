@@ -7,6 +7,7 @@ import { useGameData, LevelUpInfo } from './hooks/useGameData';
 import { useRoutineData } from './hooks/useRoutineData';
 import RoutineFlow, { RoutineFreeTimeBanner } from './features/routine/components/RoutineFlow';
 import PictureRoutine from './features/routine/components/PictureRoutine';
+import GachaBar from './features/gear/components/GachaBar';
 import PlayLauncher from './features/gear/components/PlayLauncher';
 import GearOverlay from './features/gear/components/GearOverlay';
 import { selectRoutineFlow } from './lib/routineDataSchema';
@@ -504,7 +505,7 @@ function App() {
   if (!isOnline) topBannerPadding = gameDataError ? 'pt-16' : 'pt-7';
   else if (gameDataError) topBannerPadding = 'pt-9';
 
-  // やることが残っている間は、遊び・ガチャの入口をクエストの下に置く(一番目立つのを「いまやること」にするため)。
+  // やることが残っている間は、遊びの入口をクエストの下に置く(一番目立つのを「いまやること」にするため)。
   const isPlayBelowQuests = !activeRoutineKey && hasRemainingQuest(quests, currentUser, completedQuests, pendingQuests);
 
   if (isLoading) return (
@@ -623,6 +624,8 @@ function App() {
                 onAvatarClick={() => setAvatarUser(currentUser)}
               />
             </motion.div>
+
+            <GachaBar user={currentUser} onOpen={openGear} />
 
             {isParentUser(currentUser) && (
               <ApprovalList

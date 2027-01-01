@@ -43,17 +43,10 @@ describe('GearLauncher', () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    it('ガチャも遊びもできないときは出さない', () => {
-        mocks.gear = { ...OPEN, can_play: false };
+    it('遊べないときは、ガチャが引けても出さない', () => {
+        mocks.gear = { ...OPEN, can_play: false, special_draws_left: 1 };
         const { container } = render(<GearLauncher user={SON} onOpen={vi.fn()} />);
         expect(container).toBeEmptyDOMElement();
-    });
-
-    it('とくべつガチャが引けるときは、遊べない時間でも開ける', () => {
-        mocks.gear = { ...OPEN, can_play: false, special_draws_left: 1 };
-        render(<GearLauncher user={SON} onOpen={vi.fn()} />);
-        expect(screen.getByText('とくべつガチャが ひけるよ')).toBeInTheDocument();
-        expect(screen.getByRole('button')).toBeEnabled();
     });
 
     it('使いきった後も、おうちの人が延ばせるように開ける', () => {

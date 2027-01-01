@@ -238,20 +238,21 @@ const NightTile: React.FC<{
             aria-pressed={isDone}
             disabled={disabled}
             onClick={(event) => onTap(event, step)}
-            className={`relative flex w-full flex-col items-center justify-center gap-1.5 rounded-3xl border-[3px] p-1.5 text-white transition-transform active:scale-95 ${compact ? 'min-h-16' : 'min-h-24'} ${isDone
+            className={`relative flex w-full flex-col items-center gap-1.5 rounded-2xl border-[3px] p-1 text-white transition-transform active:scale-95 ${art ? '' : 'justify-center'} ${compact ? 'min-h-16' : 'min-h-24'} ${isDone
                 ? 'border-purple-500 bg-purple-800'
                 : 'border-gray-600 bg-gray-800'}`}
         >
             {art
-                ? <img src={art} alt="" draggable={false} className="block aspect-square w-full rounded-2xl object-cover" />
+                ? <img src={art} alt="" draggable={false} className="block aspect-square w-full rounded-xl object-cover" />
                 : <StepIcon iconKey={step.icon_key} className={`${compact ? 'h-6 w-6' : 'h-10 w-10'} ${isDone ? 'text-white' : 'text-yellow-400'}`} />}
-            <span className={`flex flex-wrap items-center justify-center gap-x-1.5 font-bold leading-tight ${compact ? 'text-xs' : 'text-base'}`}>
-                {step.label}
+            <span className={`flex flex-wrap items-center justify-center gap-x-1.5 font-bold leading-tight ${compact ? 'text-[10px]' : 'text-sm'}`}>
+                {/* 幅が足りないときは「キッチン / リセット」で折り返す(「リセ / ット」にしない) */}
+                <span>{step.label.split(/(?=リセット$)/).map((part) => <span key={part} className="inline-block">{part}</span>)}</span>
                 <RoutineStepRewardChip flowKey="pm" step={step} />
             </span>
             {isDone && (
-                <span className={`absolute -right-1.5 -top-2 flex items-center justify-center rounded-full bg-green-500 ${compact ? 'h-5 w-5' : 'h-8 w-8'}`}>
-                    <Check aria-hidden="true" size={compact ? 14 : 22} />
+                <span className={`absolute -right-1.5 -top-2 flex items-center justify-center rounded-full bg-green-500 ${compact ? 'h-5 w-5' : 'h-6 w-6'}`}>
+                    <Check aria-hidden="true" size={compact ? 14 : 16} />
                 </span>
             )}
         </button>
@@ -283,9 +284,9 @@ const RoutineNight: React.FC<{
     const isAllDone = flow.is_complete && !hasLeftoverStep(flow);
     const tap = useChecklistTap(isCompleting, onCompleteStep, onUndoStep, isAllDone);
     return (
-        <div className={`grid grid-cols-2 rounded-2xl border border-purple-700 bg-purple-950/50 ${compact ? 'gap-2 p-2' : 'gap-3 p-3'}`}>
+        <div className={`grid grid-cols-3 rounded-2xl border border-purple-700 bg-purple-950/50 ${compact ? 'gap-1.5 p-1.5' : 'gap-2.5 p-2.5'}`}>
             {isAllDone && (
-                <p role="status" className={`col-span-2 text-center font-bold text-white ${compact ? 'text-sm' : 'text-lg'}`}>🎉 ぜんぶ できた！</p>
+                <p role="status" className={`col-span-3 text-center font-bold text-white ${compact ? 'text-sm' : 'text-lg'}`}>🎉 ぜんぶ できた！</p>
             )}
             {tiles.map((step) => (
                 <NightTile key={step.key} step={step} artOwner={artOwner} disabled={isCompleting} compact={compact} onTap={tap} />

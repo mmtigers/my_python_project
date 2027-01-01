@@ -85,8 +85,8 @@
 | --- | --- |
 | [GearLauncher.md](./src/features/gear/components/GearLauncher.md) | 「はぐるまで あそぶ」の入口のカード |
 | [GearOverlay.md](./src/features/gear/components/GearOverlay.md) | 遊びのアプリを全画面の iframe で開く |
-| [PlayLauncher.md](./src/features/gear/components/PlayLauncher.md) | 遊び・ガチャの入口の人ごとの出し分け |
-| [SouvenirLauncher.md](./src/features/gear/components/SouvenirLauncher.md) | 大人の「おみやげガチャ」の入口のカード |
+| [PlayLauncher.md](./src/features/gear/components/PlayLauncher.md) | 遊びの入口の人ごとの出し分け |
+| [GachaBar.md](./src/features/gear/components/GachaBar.md) | ガチャが引けるかをいつも出す帯（全員） |
 | [PlushLauncher.md](./src/features/gear/components/PlushLauncher.md) | 「ぬいぐるみの おへや」の入口のカード（涼花） |
 
 ## src/features/routine/components（絵の画面）

@@ -17,27 +17,22 @@ const formatLeft = (seconds: number) =>
     seconds < 60 ? `${Math.ceil(seconds)}びょう` : `${Math.ceil(seconds / 60)}ふん`;
 
 /** 「はぐるまで あそぶ」の入口。子どもの画面にだけ出す(涼花は PlushLauncher)。
- * ガチャも遊びもできないときは出さない(要件確認済み、2026-12-30)。 */
+ * 遊べないときは出さない(要件確認済み、2026-12-30)。ガチャが引けるかは GachaBar が出す。 */
 const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, compact }) => {
     const isParent = isParentUser(user);
     const gear = useGearState(isParent ? undefined : user.user_id);
-    if (isParent || !gear) return null;
-
-    // とくべつガチャは遊べる時間とは別枠。遊べない時間に開いたら、ガチャだけ引いて閉じる。
-    const hasSpecialDraw = gear.special_draws_left > 0;
-    if (!hasSpecialDraw && !gear.can_play) return null;
+    if (isParent || !gear?.can_play) return null;
 
     // 持ち時間が残っていても、21時までの時間より長くは出さない。
     const secondsLeft = Math.min(
         readGearSecondsLeft(getPlayApp(user).saveKeyPrefix, user.user_id, gear.date, gear.daily_limit_seconds),
         gear.seconds_until_play_end ?? Infinity,
     );
-    const isBright = hasSpecialDraw || secondsLeft > 0;
+    const isBright = secondsLeft > 0;
 
-    let message: string;
-    if (hasSpecialDraw) message = 'とくべつガチャが ひけるよ';
-    else if (secondsLeft <= 0) message = 'きょうは おしまい。つづきは また あした';
-    else message = `きょうは あと ${formatLeft(secondsLeft)} あそべるよ`;
+    const message = isBright
+        ? `きょうは あと ${formatLeft(secondsLeft)} あそべるよ`
+        : 'きょうは おしまい。つづきは また あした';
 
     return (
         <button

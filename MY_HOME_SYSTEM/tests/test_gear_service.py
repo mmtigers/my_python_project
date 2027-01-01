@@ -39,12 +39,12 @@ def son():
     ("day", "expected"),
     [
         (datetime.datetime(2026, 11, 10, 17, 0, tzinfo=JST), 5 * 60),  # 火曜
-        (datetime.datetime(2026, 11, 14, 17, 0, tzinfo=JST), 15 * 60),  # 土曜
-        (datetime.datetime(2026, 11, 15, 17, 0, tzinfo=JST), 15 * 60),  # 日曜
-        (datetime.datetime(2026, 11, 3, 17, 0, tzinfo=JST), 15 * 60),  # 火曜・文化の日
+        (datetime.datetime(2026, 11, 14, 17, 0, tzinfo=JST), 10 * 60),  # 土曜
+        (datetime.datetime(2026, 11, 15, 17, 0, tzinfo=JST), 10 * 60),  # 日曜
+        (datetime.datetime(2026, 11, 3, 17, 0, tzinfo=JST), 10 * 60),  # 火曜・文化の日
     ],
 )
-def test_daily_limit_is_5_minutes_on_weekdays_and_15_on_offdays(day, expected, son):
+def test_daily_limit_is_5_minutes_on_weekdays_and_10_on_offdays(day, expected, son):
     state = get_gear_state("son", day)
     assert state["daily_limit_seconds"] == expected
     assert state["date"] == day.strftime("%Y-%m-%d")

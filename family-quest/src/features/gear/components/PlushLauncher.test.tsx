@@ -20,18 +20,14 @@ const show = (gear: GearState | null) => {
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 
 describe('PlushLauncher', () => {
-    it('遊べるときと、ガチャが引けるときに開く', () => {
+    it('遊べるときに開く', () => {
         const first = show(OPEN);
         fireEvent.click(screen.getByRole('button', { name: 'ぬいぐるみと あそぶ' }));
         expect(first.onOpen).toHaveBeenCalledWith(DAUGHTER);
-        cleanup();
-        const second = show({ ...OPEN, can_play: false, special_draws_left: 1 });
-        fireEvent.click(screen.getByRole('button', { name: 'ガチャが ひけるよ' }));
-        expect(second.onOpen).toHaveBeenCalledTimes(1);
     });
 
-    it('まだ遊べず、ガチャも引けないときは何も出さない', () => {
-        expect(show({ ...OPEN, can_play: false }).container).toBeEmptyDOMElement();
+    it('まだ遊べないときは、ガチャが引けても何も出さない', () => {
+        expect(show({ ...OPEN, can_play: false, special_draws_left: 1 }).container).toBeEmptyDOMElement();
     });
 
     it('使いきった後は「また あした」にする。歯車で遊んだ記録とは混ざらない', () => {
