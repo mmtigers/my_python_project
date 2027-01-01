@@ -31,7 +31,7 @@
 
 | 名称 | 理由 | 根拠 |
 | --- | --- | --- |
-| `apiClient.fetchGearState` | 本ファイル外のため | 根拠: `queryFn: () => apiClient.fetchGearState(userId!),` (行番号: 11 / 抜粋: "queryFn: () => apiClient.fetchGearState(userId!),") |
+| `apiClient.fetchGearState` | 本ファイル外のため | 根拠: `const state = await apiClient.fetchGearState(userId!);` (行番号: 12 / 抜粋: "const state = await apiClient.fetchGearState(userId!);") |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
@@ -41,10 +41,11 @@
 * 根拠: `export function useGearState(userId: string | undefined) {` (行番号: 7 / 抜粋: "export function useGearState(userId: string | undefined) {")
 * **引数/リクエスト**: `userId`。`undefined` のときは問い合わせない
 * 根拠: `enabled: !!userId,` (行番号: 10 / 抜粋: "enabled: !!userId,")
-* **戻り値/レスポンス**: 取得した状態。無ければ `null`
-* 根拠: `return data ?? null;` (行番号: 14 / 抜粋: "return data ?? null;")
+* **戻り値/レスポンス**: 取得した状態に、遊べる終わりの時刻 `playEndsAt`（ミリ秒。大人・旧サーバーは `null`）を足したもの。無ければ `null`
+* 根拠: `return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };` (行番号: 15 / 抜粋: "return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };")
+* 根拠: `return data ?? null;` (行番号: 19 / 抜粋: "return data ?? null;")
 * **副作用**: 定期的なAPI呼び出し
-* 根拠: `refetchInterval: GEAR_POLL_INTERVAL_MS,` (行番号: 12 / 抜粋: "refetchInterval: GEAR_POLL_INTERVAL_MS,")
+* 根拠: `refetchInterval: GEAR_POLL_INTERVAL_MS,` (行番号: 17 / 抜粋: "refetchInterval: GEAR_POLL_INTERVAL_MS,")
 * **エラーハンドリング**: 例外を投げず `null` のまま
 * 根拠: `// 取得できないとき(オフライン・旧サーバー)は null のままで、入口のカードを出さない。` (行番号: 6 / 抜粋: "// 取得できないとき(オフライン・旧サーバー)は null のままで、入口のカードを出さない。")
 
@@ -75,7 +76,9 @@ graph TD
 ## 8. 保守上の注意点
 
 * 判定はサーバーが行う。画面側で時刻から判定し直さないこと。
-* 根拠: `// 歯車で今遊べるか(YouTube券と同じ時間帯の判定)と、今日の持ち時間。判定はサーバーが行う。` (行番号: 5 / 抜粋: "// 歯車で今遊べるか(YouTube券と同じ時間帯の判定)と、今日の持ち時間。判定はサーバーが行う。")
+* 根拠: `// 歯車・ぬいぐるみで今遊べるか(宿題と夜のすごろくが全部終わったか)・今日の持ち時間・とくべつガチャの状態。判定はサーバーが行う。` (行番号: 5 / 抜粋: "// 歯車・ぬいぐるみで今遊べるか(宿題と夜のすごろくが全部終わったか)・今日の持ち時間・とくべつガチャの状態。判定はサーバーが行う。")
+* `playEndsAt` は受け取った時点で決める。使う側で `seconds_until_play_end` を今の時刻に足すと、取得からの経過分だけ21時より後ろにずれる。
+* 根拠: `return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };` (行番号: 15 / 抜粋: "return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };")
 
 ## 9. 不明事項一覧
 

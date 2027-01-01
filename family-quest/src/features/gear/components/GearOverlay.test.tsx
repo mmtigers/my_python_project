@@ -12,7 +12,7 @@ import { requestReload } from '@/lib/updateReload';
 import GearOverlay from './GearOverlay';
 
 const SON = { user_id: 'son', name: 'son', role: 'role_child', level: 1, exp: 0, gold: 0 } as User;
-const OPEN: GearState = { date: '2026-11-10', can_play: true, daily_limit_seconds: 300, special_draws_left: 0, special_kinds: [] };
+const OPEN: GearState & { playEndsAt: number | null } = { date: '2026-11-10', can_play: true, daily_limit_seconds: 300, special_draws_left: 0, special_kinds: [], playEndsAt: null };
 const frame = () => screen.getByTitle('はぐるまで あそぶ') as HTMLIFrameElement;
 const post = (init: MessageEventInit) => act(() => { window.dispatchEvent(new MessageEvent('message', init)); });
 
@@ -36,9 +36,9 @@ describe('GearOverlay', () => {
         expect(JSON.parse(frame().name).day).toBe('2026-11-10');
     });
 
-    it('遊べる終わりの時刻を、時計の時刻にして渡す', () => {
-        vi.useFakeTimers({ now: 1_000_000 });
-        mocks.gear = { ...OPEN, seconds_until_play_end: 120 };
+    it('遊べる終わりの時刻を、開いた時刻に関係なくそのまま渡す', () => {
+        vi.useFakeTimers({ now: 1_015_000 });
+        mocks.gear = { ...OPEN, seconds_until_play_end: 120, playEndsAt: 1_120_000 };
         render(<GearOverlay user={SON} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
         expect(JSON.parse(frame().name).end).toBe(1_120_000);
     });

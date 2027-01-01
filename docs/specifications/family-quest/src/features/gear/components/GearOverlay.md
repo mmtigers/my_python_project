@@ -73,11 +73,11 @@
 * **引数/リクエスト**: `GearOverlayProps`
 * 根拠: `const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) => {` (行番号: 27 / 抜粋: "const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onTimeUp }) => {")
 * **戻り値/レスポンス**: 全画面の `dialog`。状態が取れるまでは iframe を出さない
-* 根拠: `{frame !== null && (` (行番号: 135 / 抜粋: "{frame !== null && (")
+* 根拠: `{frame !== null && (` (行番号: 134 / 抜粋: "{frame !== null && (")
 * **副作用**: `message` の購読、とくべつガチャのAPI呼び出し、遊べなくなったときに保存を頼む `postMessage`
-* 根拠: `window.addEventListener('message', handleMessage);` (行番号: 75 / 抜粋: "window.addEventListener('message', handleMessage);")
+* 根拠: `window.addEventListener('message', handleMessage);` (行番号: 74 / 抜粋: "window.addEventListener('message', handleMessage);")
 * **エラーハンドリング**: 同一オリジンかつこの iframe からの合図以外は無視する。保存の返事が来なければ1秒で閉じる。引けなかったときは種類の代わりに `null` を返す
-* 根拠: `if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;` (行番号: 71 / 抜粋: "if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;")
+* 根拠: `if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;` (行番号: 70 / 抜粋: "if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;")
 
 ## 5. 処理フロー図
 
@@ -113,16 +113,16 @@ graph TD
 
 * 設定をURLのクエリで渡さないこと。Service Worker のプリキャッシュに一致せず、本体の画面が返る。
 * 根拠: ` * 設定は iframe の name で渡す。URLのクエリにすると Service Worker のプリキャッシュに` (行番号: 33 / 抜粋: " * 設定は iframe の name で渡す。URLのクエリにすると Service Worker のプリキャッシュに")
-* 遊べる終わりの時刻は、ミリ秒の時刻 `end` にして渡す。遊びの中の残り時間（バー・声かけ・おしまいの画面）もここまでになる。
-* 根拠: `end: gear.seconds_until_play_end == null ? null : openedAt + gear.seconds_until_play_end * 1000,` (行番号: 51 / 抜粋: "end: gear.seconds_until_play_end == null ? null : openedAt + gear.seconds_until_play_end * 1000,")
+* 遊べる終わりの時刻は、`useGearState` の `playEndsAt`（ミリ秒）を `end` として渡す。遊びの中の残り時間（バー・声かけ・おしまいの画面）もここまでになる。
+* 根拠: `end: gear.playEndsAt,` (行番号: 50 / 抜粋: "end: gear.playEndsAt,")
 * 設定は開いた時点で固定する。途中で変えると iframe が作り直され、遊びが途切れる。
-* 根拠: `// 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。` (行番号: 44 / 抜粋: "// 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。")
+* 根拠: `// 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。` (行番号: 43 / 抜粋: "// 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。")
 * 開いているあいだは、新しい版が入っても再読み込みを待たせる。待たせないと、遊びやガチャの途中で勝手に閉じる。
-* 根拠: `useEffect(() => holdReload(), []);` (行番号: 105 / 抜粋: "useEffect(() => holdReload(), []);")
+* 根拠: `useEffect(() => holdReload(), []);` (行番号: 104 / 抜粋: "useEffect(() => holdReload(), []);")
 * 遊べない時間に開いたとき（ガチャだけ引きに来たとき）は、遊べないことを理由に閉じない。
 * iframe の読み込みが終わった時点で、中身に「もどる」ボタン(`id="bk"`)が無ければ、一度だけ Service Worker のスコープ外の `/quest_static/` から開き直す。更新前の Service Worker が残っていると、入れ替わるまで何度開いてもファミクエ本体が返るため。15秒たっても読み込みが終わらないときも同じ扱いにする。それでも開けなければ `onLoadError` を呼んで閉じる（通信エラーの画面には戻る手段が無いため）。遊びのアプリを増やすときは、もどるボタンの id を `bk` にする。
-* 根拠: `if (frameRef.current?.contentDocument?.getElementById('bk')) setIsLoaded(true);` (行番号: 94 / 抜粋: "if (frameRef.current?.contentDocument?.getElementById('bk')) setIsLoaded(true);")、`const id = window.setTimeout(handleOpenFailed, LOAD_TIMEOUT_MS);` (行番号: 100 / 抜粋: "const id = window.setTimeout(handleOpenFailed, LOAD_TIMEOUT_MS);")、`const DIRECT_BASE_URL = '/quest_static/';` (行番号: 25 / 抜粋: "const DIRECT_BASE_URL = '/quest_static/';")
-* 根拠: `const isTimeUp = frame?.canPlay === true && gear?.can_play === false;` (行番号: 59 / 抜粋: "const isTimeUp = frame?.canPlay === true && gear?.can_play === false;")
+* 根拠: `if (frameRef.current?.contentDocument?.getElementById('bk')) setIsLoaded(true);` (行番号: 93 / 抜粋: "if (frameRef.current?.contentDocument?.getElementById('bk')) setIsLoaded(true);")、`const id = window.setTimeout(handleOpenFailed, LOAD_TIMEOUT_MS);` (行番号: 99 / 抜粋: "const id = window.setTimeout(handleOpenFailed, LOAD_TIMEOUT_MS);")、`const DIRECT_BASE_URL = '/quest_static/';` (行番号: 25 / 抜粋: "const DIRECT_BASE_URL = '/quest_static/';")
+* 根拠: `const isTimeUp = frame?.canPlay === true && gear?.can_play === false;` (行番号: 58 / 抜粋: "const isTimeUp = frame?.canPlay === true && gear?.can_play === false;")
 
 ## 9. 不明事項一覧
 
