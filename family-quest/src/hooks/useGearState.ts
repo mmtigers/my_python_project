@@ -8,7 +8,12 @@ export function useGearState(userId: string | undefined) {
     const { data } = useQuery({
         queryKey: ['gearState', userId],
         enabled: !!userId,
-        queryFn: () => apiClient.fetchGearState(userId!),
+        queryFn: async () => {
+            const state = await apiClient.fetchGearState(userId!);
+            // 残り秒数は受け取った時点のものなので、ここで終わりの時刻(ミリ秒)に直す。使う側で今の時刻に足すと、そのぶん後ろにずれる。
+            const secondsLeft = state.seconds_until_play_end;
+            return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };
+        },
         refetchInterval: GEAR_POLL_INTERVAL_MS,
     });
     return data ?? null;
