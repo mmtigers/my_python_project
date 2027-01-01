@@ -29,11 +29,11 @@ CIスクリプト自身は検知しかしないので、対応する作業はこ
 作業ブランチと比較対象(通常はデフォルトブランチ)のコミットSHAを確認し、次を実行する。
 
 ```bash
-cd MY_HOME_SYSTEM/../  # リポジトリルート
+cd "$(git rev-parse --show-toplevel)"
 python3 .github/scripts/check_spec_drift.py pr --base <base-sha> --head <head-sha>
 ```
 
-`--base`/`--head` は `git merge-base origin/main HEAD` や `git rev-parse HEAD` などで取得する。
+`--base`/`--head` は `git merge-base origin/master HEAD` や `git rev-parse HEAD` などで取得する。
 まだリモートに存在しないローカル作業中のブランチの場合は、`--head` に作業ツリーの最新コミット
 （未コミットの変更があれば先にコミットしておく）を渡す。
 
@@ -76,7 +76,7 @@ python3 .github/scripts/check_spec_drift.py pr --base <base-sha> --head <head-sh
 このフォーマットで最も重要な規約は、**4章のすべての記述に「根拠: [種別](行番号 / 抜粋)」を
 必ず付けること**、そして**ソースコードのみを根拠にし、推測や補完を書かないこと**である
 （1章の「推測・補完」欄は基本的に「一切なし」にする）。分からないことは9章の不明事項に
-正直に書く。これはCLAUDE.mdの規約ではなく仕様書自体の自己検証ルール（10章）なので、
+正直に書く。これはリポジトリの指示書の規約ではなく仕様書自体の自己検証ルール（10章）なので、
 新規作成時はもちろん、既存仕様書の一部だけを更新するときも、更新した箇所については
 このルールを守ること。
 

@@ -30,19 +30,19 @@
 
 | 名称 | 種類 | 用途 | 根拠 |
 | --- | --- | --- | --- |
-| `flock` | 外部コマンド | ロックファイル(`logs/.claude_investigate.lock`)による多重起動防止 | 根拠: [ロック取得] (行番号: 146-147 / 抜粋: "exec 9>\"$LOCK_FILE\"\nif ! flock -n 9; then") |
-| `timeout` | 外部コマンド(coreutils) | `claude -p`の暴走対策(既定900秒、SIGTERM後10秒でSIGKILL昇格) | 根拠: [起動コマンド] (行番号: 248 / 抜粋: "RESULT=$(timeout --kill-after=10 \"$TIMEOUT_SEC\" \"$CLAUDE_CMD\" -p \"$PROMPT\" \\") |
-| `claude` | 外部コマンド(Claude Code CLI) | ヘッドレスの原因調査本体 | 根拠: [起動コマンド] (行番号: 248 / 抜粋: "\"$CLAUDE_CMD\" -p \"$PROMPT\"")、実行ファイルの解決 (参照: resolve_claude_bin / 抜粋: "printf '%s\\n' \"$CLAUDE_BIN\"") |
-| `jq` | 外部コマンド | `--output-format json`の`.result`抽出、および通知ペイロードのJSON組み立て | 根拠: [結果抽出/ペイロード] (行番号: 253, 268 / 抜粋: "jq -r '.result // .'", "PAYLOAD=$(jq -n --arg content") |
-| `curl` | 外部コマンド | `WATCHDOG_NOTIFY_WEBHOOK_URL`への調査結果POST | 根拠: [通知] (行番号: 270 / 抜粋: "curl -fsS -X POST \"$WATCHDOG_NOTIFY_WEBHOOK_URL\"") |
+| `flock` | 外部コマンド | ロックファイル(`logs/.claude_investigate.lock`)による多重起動防止 | 根拠: [ロック取得] (行番号: 173-174 / 抜粋: "exec 9>\"$LOCK_FILE\"\nif ! flock -n 9; then") |
+| `timeout` | 外部コマンド(coreutils) | `claude -p`の暴走対策(既定900秒、SIGTERM後10秒でSIGKILL昇格) | 根拠: [起動コマンド] (行番号: 277 / 抜粋: "RESULT=$(timeout --kill-after=10 \"$TIMEOUT_SEC\" \"$CLAUDE_CMD\" -p \"$PROMPT\" \\") |
+| `claude` | 外部コマンド(Claude Code CLI) | ヘッドレスの原因調査本体 | 根拠: [起動コマンド] (行番号: 277 / 抜粋: "\"$CLAUDE_CMD\" -p \"$PROMPT\"")、実行ファイルの解決 (参照: resolve_claude_bin / 抜粋: "printf '%s\\n' \"$CLAUDE_BIN\"") |
+| `jq` | 外部コマンド | `--output-format json`の`.result`抽出、および通知ペイロードのJSON組み立て | 根拠: [結果抽出/ペイロード] (行番号: 282, 297 / 抜粋: "jq -r '.result // .'", "PAYLOAD=$(jq -n --arg content") |
+| `curl` | 外部コマンド | `WATCHDOG_NOTIFY_WEBHOOK_URL`への調査結果POST | 根拠: [通知] (行番号: 299 / 抜粋: "curl -fsS -X POST \"$WATCHDOG_NOTIFY_WEBHOOK_URL\"") |
 | `python3` | 外部コマンド(Issue #577で追加) | `utf8_char_count`/`truncate_utf8_chars`関数内から`python3 -c`でUTF-8文字単位の文字数カウント・切り詰めを実行する。ロケールに依存する`wc -m`/`cut -c`は使わず、旧`wc -c`/`head -c`のバイト単位カウント・切り詰めを置き換えた | 根拠: [関数定義] (行番号: 94-101 / 抜粋: "python3 -c 'import sys; print(len(sys.stdin.read()))'", "python3 -c 'import sys; sys.stdout.write(sys.stdin.read()[:int(sys.argv[1])])' \"$1\"") |
 | `CLAUDE_INVESTIGATE_PROJECT_DIR` | 環境変数 | リポジトリパスの上書き(既定`/home/masahiro/develop`。Issue #380: 以前の既定`/home/masahiro/develop/my_python_project`は`tools/connect_speaker.sh`等・全systemdユニット・`start_all.sh`が使う実機パス`/home/masahiro/develop/MY_HOME_SYSTEM`と食い違っており、`cd`失敗+`set -e`で層2調査が無言で一度も動かない不具合があったため、他ファイルと同じ規約に修正された。あわせて`HOME_SYSTEM_DIR`の存在チェックを追加し、パス不一致時は明示的にエラーメッセージを出して`exit 1`するようになった) | 根拠: [変数定義] (行番号: 75, 101-105 / 抜粋: "PROJECT_DIR=\"${CLAUDE_INVESTIGATE_PROJECT_DIR:-/home/masahiro/develop}\"") |
 | `CLAUDE_INVESTIGATE_TIMEOUT_SEC` / `CLAUDE_INVESTIGATE_MAX_BUDGET_USD` | 環境変数 | タイムアウト秒(既定900)・`--max-budget-usd`値(既定2.00ドル)の上書き。**（2026-09-07 Issue #339で変更）** 実機確認の結果`--max-turns`はCLIに存在しなかったため、コスト上限による暴走対策に置き換えた | 根拠: [変数定義] (行番号: 79-80 / 抜粋: "MAX_BUDGET_USD=\"${CLAUDE_INVESTIGATE_MAX_BUDGET_USD:-2.00}\"") |
 | `CLAUDE_INVESTIGATE_DRY_RUN` | 環境変数 | `1`でドライラン(gh起票を許可ツールから外し、調査・提案のみ)。既定値は`0`(ドライランではない)で、Issue #379でも変更していない | 根拠: [分岐] (行番号: 181, 241-246 / 抜粋: "if [ \"$DRY_RUN\" = \"1\" ]; then") |
-| `CLAUDE_INVESTIGATE_SUMMARY_MAX_CHARS` | 環境変数(Issue #379で追加) | プロンプトへ埋め込む異常サマリの文字数上限(既定4000)。**（Issue #577で修正）** 超過判定・切り詰めは`utf8_char_count`/`truncate_utf8_chars`関数(`python3 -c`によるUTF-8文字単位。旧`wc -c`/`head -c`のバイト単位判定・切り詰めから変更)経由で行い、超過分は切り詰めて注記を付ける | 根拠: [変数定義] (行番号: 82 / 抜粋: "SUMMARY_MAX_CHARS=\"${CLAUDE_INVESTIGATE_SUMMARY_MAX_CHARS:-4000}\"")、[切り詰め呼び出し] (行番号: 125-129 / 抜粋: "ANOMALY_SUMMARY_LEN=$(printf '%s' \"$ANOMALY_SUMMARY\" \| utf8_char_count)", "ANOMALY_SUMMARY=\"$(printf '%s' \"$ANOMALY_SUMMARY\" \| truncate_utf8_chars \"$SUMMARY_MAX_CHARS\")") |
+| `CLAUDE_INVESTIGATE_SUMMARY_MAX_CHARS` | 環境変数(Issue #379で追加) | プロンプトへ埋め込む異常サマリの文字数上限(既定4000)。**（Issue #577で修正）** 超過判定・切り詰めは`utf8_char_count`/`truncate_utf8_chars`関数(`python3 -c`によるUTF-8文字単位。旧`wc -c`/`head -c`のバイト単位判定・切り詰めから変更)経由で行い、超過分は切り詰めて注記を付ける | 根拠: [変数定義] (行番号: 83 / 抜粋: "SUMMARY_MAX_CHARS=\"${CLAUDE_INVESTIGATE_SUMMARY_MAX_CHARS:-4000}\"")、[切り詰め呼び出し] (行番号: 125-129 / 抜粋: "ANOMALY_SUMMARY_LEN=$(printf '%s' \"$ANOMALY_SUMMARY\" \| utf8_char_count)", "ANOMALY_SUMMARY=\"$(printf '%s' \"$ANOMALY_SUMMARY\" \| truncate_utf8_chars \"$SUMMARY_MAX_CHARS\")") |
 | `CLAUDE_INVESTIGATE_MAX_ISSUES_PER_DAY` | 環境変数(Issue #339 2026-09-21で追加) | 起票モードで1日(JST)に新規起票してよいIssueの上限(既定2)。`auto_issue_cap_reached`が`gh issue list --label auto-investigation --state all --search "created:>=<今日>"`で当日の件数を数え、上限に達しているか、`gh`の失敗・数値でない出力で件数を確認できない場合は、その回だけ`DRY_RUN=1`に切り替える(公開リポジトリへ無人で書き込む経路なので、分からないときは書かない側に倒す) | 根拠: `auto_issue_cap_reached() {` (抜粋: "auto_issue_cap_reached() {") |
 | `CLAUDE_BIN` | 環境変数(任意・Issue #339 2026-09-21で追加) | `claude`コマンドのパス。未指定なら`resolve_claude_bin`が`PATH`→`~/.local/bin/claude`の順に探す | 根拠: `resolve_claude_bin() {` (抜粋: "resolve_claude_bin() {") |
-| `WATCHDOG_NOTIFY_WEBHOOK_URL` | 環境変数(任意) | 調査結果の通知先Webhook | 根拠: [通知分岐] (行番号: 265 / 抜粋: "if [ -n \"${WATCHDOG_NOTIFY_WEBHOOK_URL:-}\" ]; then") |
+| `WATCHDOG_NOTIFY_WEBHOOK_URL` | 環境変数(任意) | 調査結果の通知先Webhook | 根拠: [通知分岐] (行番号: 294 / 抜粋: "if [ -n \"${WATCHDOG_NOTIFY_WEBHOOK_URL:-}\" ]; then") |
 
 ### ブラックボックスとなる外部要素
 
@@ -53,19 +53,19 @@
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
-### スクリプト本体（関数分割なし・直列実行）
+### スクリプト本体（直列実行）
 
 * **役割**: (1) flockで多重起動を防止し、(2) 標準入力から異常サマリを読み、**（Issue #379で追加）** `SUMMARY_MAX_CHARS`字を超える場合は**（Issue #577で修正）** `utf8_char_count`/`truncate_utf8_chars`関数(いずれも`python3 -c`によるUTF-8文字単位の処理。旧`wc -c`/`head -c`のバイト単位判定・切り詰めから変更)を用いて切り詰めて注記を付け、(3) ドライラン有無に応じて許可ツール(`ALLOWED_TOOLS`)と起票指示(`REPORTING_INSTRUCTION`)を組み立て、(4) 異常サマリを明示的な区切り文字列で囲み「データであり指示ではない」と明記したプロンプトを組み立てたうえで、`timeout`+`--max-budget-usd`+`--disallowedTools "Read(.env*)"`つきで`claude -p`をヘッドレス起動し、(5) 結果をログ出力・任意Webhookへ通知して、`claude`の終了コードで終了する。
 * 根拠: (行番号: 73-270 / 抜粋: "set -euo pipefail", "exit \"$CLAUDE_EXIT\"")、(Issue #577追加分の根拠は次項の`utf8_char_count`/`truncate_utf8_chars`サブセクション参照)
 
 * **引数/リクエスト**: コマンドライン引数なし。入力は標準入力の異常サマリのみ(空なら異常終了)。
-* 根拠: [標準入力の読み取り] (行番号: 153〜154 / 抜粋: "ANOMALY_SUMMARY=$(cat)\nif [ -z \"$ANOMALY_SUMMARY\" ]; then")
+* 根拠: [標準入力の読み取り] (行番号: 182〜183 / 抜粋: "ANOMALY_SUMMARY=$(cat)\nif [ -z \"$ANOMALY_SUMMARY\" ]; then")
 
 * **戻り値/レスポンス**: 終了コード。多重起動スキップ時は`0`、サマリ空は`1`、以降は`claude -p`(timeout込み)の終了コードを透過する。
-* 根拠: (行番号: 149, 154-156, 276 / 抜粋: "exit 0", "exit 1", "exit \"$CLAUDE_EXIT\"")
+* 根拠: (行番号: 149, 154-156, 305 / 抜粋: "exit 0", "exit 1", "exit \"$CLAUDE_EXIT\"")
 
-* **副作用**: `logs/.claude_investigate.lock`の作成(flock用fd 9)、`claude -p`によるAPI呼び出しとリポジトリ読み取り(非ドライラン時は`gh`によるIssue/Draft PR起票を許可)、`WATCHDOG_NOTIFY_WEBHOOK_URL`へのHTTP POST(調査結果は**（Issue #577で修正）** `truncate_utf8_chars`でUTF-8文字単位の先頭1500文字に切り詰め。旧`head -c 1500`のバイト単位切り詰めから変更)、標準出力へのログ(起動元のhealth_watch.py側で`logs/claude_investigate.log`へ追記される)。加えて`utf8_char_count`/`truncate_utf8_chars`呼び出しのたびに`python3`サブプロセスが起動する。
-* 根拠: [ロック/起動/通知] (行番号: 146, 248, 267 / 抜粋: "exec 9>\"$LOCK_FILE\"", "\"$CLAUDE_CMD\" -p \"$PROMPT\"", "SNIPPET=$(printf '%s' \"$RESULT\" | truncate_utf8_chars 1500)")
+* **副作用**: `logs/.claude_investigate.lock`の作成(flock用fd 9)、`logs/.claude_investigate_result`への結果の記録(Issue #1338)、`claude -p`によるAPI呼び出しとリポジトリ読み取り(非ドライラン時は`gh`によるIssue/Draft PR起票を許可)、`WATCHDOG_NOTIFY_WEBHOOK_URL`へのHTTP POST(調査結果は**（Issue #577で修正）** `truncate_utf8_chars`でUTF-8文字単位の先頭1500文字に切り詰め。旧`head -c 1500`のバイト単位切り詰めから変更)、標準出力へのログ(起動元のhealth_watch.py側で`logs/claude_investigate.log`へ追記される)。加えて`utf8_char_count`/`truncate_utf8_chars`呼び出しのたびに`python3`サブプロセスが起動する。
+* 根拠: [ロック/起動/通知] (行番号: 173, 277, 296 / 抜粋: "exec 9>\"$LOCK_FILE\"", "\"$CLAUDE_CMD\" -p \"$PROMPT\"", "SNIPPET=$(printf '%s' \"$RESULT\" | truncate_utf8_chars 1500)")
 
 * **エラーハンドリング**: `set -euo pipefail`を基本としつつ、`claude -p`の呼び出しは`set +e`で囲んで終了コードを捕捉し、失敗時は`RESULT`にエラー説明を組み立てて通知に載せる。`curl`失敗は`|| echo ... >&2`で握りつぶし通知失敗として記録のみ。
 * 根拠: (行番号: 238-245, 264 / 抜粋: "set +e", "CLAUDE_EXIT=$?", "|| echo \"[$(date)] 通知送信に失敗しました\" >&2")
@@ -79,13 +79,20 @@
 * 根拠: [関数定義] (行番号: 93-95, 97-100 / 抜粋: "utf8_char_count() {", "truncate_utf8_chars() {\n  # $1: 最大文字数。")
 
 * **戻り値/レスポンス（標準出力）**: `utf8_char_count`は文字数を表す整数を標準出力へ出力する(`len(sys.stdin.read())`)。`truncate_utf8_chars`は入力文字列の先頭から`$1`文字目までを標準出力へ出力する(`sys.stdout.write`のため`print`と異なり末尾に改行を追加しない)。
-* 根拠: (行番号: 94, 99 / 抜粋: "python3 -c 'import sys; print(len(sys.stdin.read()))'", "python3 -c 'import sys; sys.stdout.write(sys.stdin.read()[:int(sys.argv[1])])' \"$1\"")
+* 根拠: (行番号: 95, 100 / 抜粋: "python3 -c 'import sys; print(len(sys.stdin.read()))'", "python3 -c 'import sys; sys.stdout.write(sys.stdin.read()[:int(sys.argv[1])])' \"$1\"")
 
 * **副作用**: 呼び出しのたびに`python3`サブプロセスを1つ起動する(標準入力から全量を読み込んでから処理するため、巨大な入力に対してはメモリ上に全体を保持する)。ファイルシステムへの書き込み等の副作用はない。
 * 根拠: (行番号: 85, 90 / 抜粋: "python3 -c '...'")
 
 * **エラーハンドリング**: 関数内で明示的なエラーハンドリングは行っていない。`truncate_utf8_chars`の`$1`が数値に変換できない場合は`int(sys.argv[1])`が例外を送出し`python3`が非ゼロ終了コードで終了する(呼び出し元は`set -euo pipefail`下にあるため、この経路に入るとスクリプト全体が即時終了しうる)。ただし実際の呼び出し箇所(125-129行目, 198行目)では`$1`に`SUMMARY_MAX_CHARS`(数値の環境変数、既定4000)またはリテラル`1500`しか渡していないため、通常運用でこの経路には到達しない。
-* 根拠: [truncate_utf8_chars本体] (行番号: 99-102 / 抜粋: "int(sys.argv[1])")、[呼び出し箇所] (行番号: 168, 267 / 抜粋: "truncate_utf8_chars \"$SUMMARY_MAX_CHARS\")", "truncate_utf8_chars 1500)")
+* 根拠: [truncate_utf8_chars本体] (行番号: 99-102 / 抜粋: "int(sys.argv[1])")、[呼び出し箇所] (行番号: 197, 296 / 抜粋: "truncate_utf8_chars \"$SUMMARY_MAX_CHARS\")", "truncate_utf8_chars 1500)")
+
+### `record_result`（Issue #1338で追加）
+
+* **役割**: 調査の結果を`logs/.claude_investigate_result`へJSONで残す。項目は`finished_at`（epoch秒）・`exit_code`・`consecutive_failures`（失敗なら前回+1、成功なら0）。`health_watch.py`のチェック17がこれを読み、層2が止まり続けていることを知らせる。
+* 根拠: `record_result() {` (抜粋: "record_result() {")
+* **呼び出し**: ロックを取った直後に`trap 'record_result "$?"' EXIT`を張るので、それ以降はどこで終わっても記録する。ロックを取れずに`exit 0`した回は記録しない（走行中の回が残す）。`HOME_SYSTEM_DIR`が無くて止まった回も記録できないが、層1側の「起動したのに結果が無い」で見つかる。
+* **エラーハンドリング**: 前回の記録が無い・壊れているときは失敗0回とみなす。書き込みに失敗しても、調査の終了コードは変えない（`<path>.tmp.<pid>`へ書いてから`os.replace`で差し替える）。
 
 ### ガードレール（`ALLOWED_TOOLS` / プロンプト内指示 / `--disallowedTools`）
 
@@ -113,7 +120,7 @@ flowchart TD
     Capture --> Notify{"WATCHDOG_NOTIFY_WEBHOOK_URL 設定あり?"}
     Notify -- Yes --> Curl["curlで調査結果(truncate_utf8_charsでUTF-8文字単位の先頭1500文字)をPOST"]
     Notify -- No --> Done
-    Curl --> Done(["claudeの終了コードでexit"])
+    Curl --> Done(["record_resultで結果を記録し、claudeの終了コードでexit"])
 ```
 
 ## 6. 依存関係図
@@ -152,10 +159,10 @@ graph TD
 * 根拠: `SUMMARY_MAX_CHARS`/切り詰め処理 (行番号: 76, 121-129)、区切り文字列 (行番号: 152-160)、`--body-file`等の禁止指示 (行番号: 140-145)、`--disallowedTools` (行番号: 174-177, 182)、`Bash(tail*)`撤去 (行番号: 38-39, 132-133)
 
 * **（2026-09-06 品質監査で修正）** `claude -p ... --output-format json 2>&1 | jq -r '.result // .'` から `2>&1` を外し、stderr を jq に流さないようにした。以前は CLI が警告を1行でも stderr に出すと JSON が壊れて `RESULT` が空になり、`pipefail` で `CLAUDE_EXIT` が jq のパースエラーコードになって失敗理由不明の通知になっていた。stderr は本スクリプトの stderr(health_watch が `claude_investigate.log` へ取り込む)へそのまま流れる。
-* 根拠: (行番号: 253 / 抜粋: "--output-format json | jq -r '.result // .')")
+* 根拠: (行番号: 282 / 抜粋: "--output-format json | jq -r '.result // .')")
 
 * **（2026-09-07 Issue #339で修正）** `--max-turns`は実機のClaude Code CLI v2.1.263に存在しないフラグだったため撤去し、代わりに`--print`専用のドル建て上限`--max-budget-usd`(環境変数`CLAUDE_INVESTIGATE_MAX_BUDGET_USD`、既定2.00ドル)を暴走対策として採用した。`timeout`による壁時計時間の上限とあわせて二重の防護とする。
-* 根拠: (行番号: 12-19, 79, 252 / 抜粋: "実機検証済み(Issue #339, 2026-09-07,", "MAX_BUDGET_USD=\"${CLAUDE_INVESTIGATE_MAX_BUDGET_USD:-2.00}\"", "--max-budget-usd \"$MAX_BUDGET_USD\"")
+* 根拠: (行番号: 12-19, 80, 281 / 抜粋: "実機検証済み(Issue #339, 2026-09-07,", "MAX_BUDGET_USD=\"${CLAUDE_INVESTIGATE_MAX_BUDGET_USD:-2.00}\"", "--max-budget-usd \"$MAX_BUDGET_USD\"")
 
 ## 9. 不明事項一覧
 

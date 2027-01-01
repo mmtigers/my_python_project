@@ -10,7 +10,7 @@ echo "## top-level"; ls -1 | head -40
 echo "## manifests (depth<=2)"
 find . -maxdepth 2 \( -name package.json -o -name pyproject.toml -o -name 'requirements*.in' -o -name requirements.txt -o -name go.mod -o -name Cargo.toml -o -name Makefile -o -name Dockerfile -o -name pytest.ini -o -name tsconfig.json -o -name '*.toml' \) -not -path '*/node_modules/*' -not -path './.git/*' | sort | head -40
 echo "## CI"; ls .github/workflows 2>/dev/null
-echo "## claude assets"; for d in CLAUDE.md .claude/settings.json .claude/skills .claude/hooks .claude/agents .claude/verify.json; do [ -e "$d" ] && echo "present: $d"; done
+echo "## AI assets"; for d in AGENTS.md CLAUDE.md .agents/skills .claude/settings.json .claude/skills .claude/hooks .claude/agents .claude/verify.json; do [ -e "$d" ] && echo "present: $d"; done
 echo "## size (tracked files by ext)"; git -c core.quotepath=false ls-files | sed -n 's/.*\.\([A-Za-z0-9]*\)$/\1/p' | sort | uniq -c | sort -rn | head -8
 echo "## entrypoints (heuristic)"; git -c core.quotepath=false ls-files | grep -E '(^|/)(main|app|server|unified_server|index|cli)\.(py|ts|tsx|js)$' | head -10
 echo "## tests"; git -c core.quotepath=false ls-files | grep -Ec '(^|/)(tests?|__tests__)/|\.(test|spec)\.(ts|tsx|js)$|(^|/)test_.*\.py$'

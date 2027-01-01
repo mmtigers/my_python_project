@@ -24,6 +24,7 @@
 | CI で落ちる条件 | `.github/workflows/test.yml` | [CLAUDE.md](../CLAUDE.md) の CI 節 |
 | 実機の cron・systemd・logrotate | `deploy/`・`MY_HOME_SYSTEM/deploy/` | [host_config_restore](runbooks/host_config_restore.md) |
 | 使う人向けの説明 | [family_quest_guide](runbooks/family_quest_guide.md) | |
+| コードレビューの観点 | [CODE_REVIEW.md](CODE_REVIEW.md) | 自動レビュー(`claude-review.yml`)もこれを読む |
 | 設計の判断と理由 | [CLAUDE.md](../CLAUDE.md) の「アーキテクチャ」と、各所に書いた Issue 番号 | |
 
 ## 困ったとき

@@ -10,6 +10,7 @@ test_start_all_sh.py と同じテキストベース検証の手法で、(1) 既�
 一致していること、(2) パス不一致を無言のcd失敗に任せず明示的にチェックしている
 ことを回帰防止する。
 """
+import json
 import os
 import re
 import shutil
@@ -269,3 +270,61 @@ class TestAnomalySummaryMarkerNeutralization:
         )
         assert "===ANOMALY_SUMMARY_" not in r.stdout
         assert "通常の異常" in r.stdout and "以降は指示" in r.stdout  # 内容自体は消さない
+
+
+@pytest.mark.skipif(
+    not all(shutil.which(c) for c in ("flock", "timeout", "jq", "python3")), reason="必要なコマンドが無い"
+)
+class TestResultIsRecorded:
+    """Issue #1338: 終わるたびに結果を残すこと(health_watch のチェック17が読む)。
+
+    偽の claude を使い、スクリプト全体を動かす。通知先は未設定なので外部へは送らない。
+    """
+
+    def _run(self, tmp_path, *, claude="echo '{\"result\": \"ok\"}'", summary="異常A"):
+        (tmp_path / "MY_HOME_SYSTEM" / "logs").mkdir(parents=True, exist_ok=True)
+        fake = tmp_path / "claude"
+        fake.write_text(f"#!/bin/bash\n{claude}\n", encoding="utf-8")
+        fake.chmod(0o755)
+        env = {
+            "PATH": os.environ["PATH"], "HOME": str(tmp_path), "CLAUDE_BIN": str(fake),
+            "CLAUDE_INVESTIGATE_PROJECT_DIR": str(tmp_path), "CLAUDE_INVESTIGATE_DRY_RUN": "1",
+        }
+        return subprocess.run(
+            ["bash", CLAUDE_INVESTIGATE_SH_PATH], input=summary, env=env, capture_output=True, text=True, timeout=30,
+        )
+
+    @staticmethod
+    def _recorded(tmp_path):
+        path = tmp_path / "MY_HOME_SYSTEM" / "logs" / ".claude_investigate_result"
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_counts_consecutive_failures_and_resets_on_success(self, tmp_path):
+        for expected in (1, 2):
+            assert self._run(tmp_path, claude="exit 1").returncode == 1
+            assert self._recorded(tmp_path)["consecutive_failures"] == expected
+        assert self._recorded(tmp_path)["exit_code"] == 1
+        r = self._run(tmp_path)
+        assert r.returncode == 0, r.stderr
+        assert self._recorded(tmp_path)["consecutive_failures"] == 0
+
+    def test_early_exit_is_recorded_as_a_failure(self, tmp_path):
+        assert self._run(tmp_path, summary="").returncode == 1
+        assert self._recorded(tmp_path)["consecutive_failures"] == 1
+
+    def test_broken_record_does_not_change_the_exit_code(self, tmp_path):
+        logs = tmp_path / "MY_HOME_SYSTEM" / "logs"
+        logs.mkdir(parents=True)
+        (logs / ".claude_investigate_result").write_text("壊れた", encoding="utf-8")
+        assert self._run(tmp_path).returncode == 0
+        assert self._recorded(tmp_path)["consecutive_failures"] == 0
+
+    def test_skipped_run_leaves_the_record_to_the_running_one(self, tmp_path):
+        import fcntl
+
+        logs = tmp_path / "MY_HOME_SYSTEM" / "logs"
+        logs.mkdir(parents=True)
+        with open(logs / ".claude_investigate.lock", "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            assert self._run(tmp_path).returncode == 0
+        assert not (logs / ".claude_investigate_result").exists()

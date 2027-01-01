@@ -75,6 +75,7 @@ set -euo pipefail
 PROJECT_DIR="${CLAUDE_INVESTIGATE_PROJECT_DIR:-/home/masahiro/develop}"
 HOME_SYSTEM_DIR="$PROJECT_DIR/MY_HOME_SYSTEM"
 LOCK_FILE="$HOME_SYSTEM_DIR/logs/.claude_investigate.lock"
+RESULT_FILE="$HOME_SYSTEM_DIR/logs/.claude_investigate_result"
 TIMEOUT_SEC="${CLAUDE_INVESTIGATE_TIMEOUT_SEC:-900}"
 MAX_BUDGET_USD="${CLAUDE_INVESTIGATE_MAX_BUDGET_USD:-2.00}"
 DRY_RUN="${CLAUDE_INVESTIGATE_DRY_RUN:-0}"
@@ -131,6 +132,32 @@ auto_issue_cap_reached() {
   [ "$count" -ge "$MAX_ISSUES_PER_DAY" ]
 }
 
+# Issue #1338: 調査の結果(終了コードと、続けて失敗した回数)を状態ファイルへ残す。
+# health_watch のチェック17がこれを読み、層2が止まり続けていることを知らせる。
+# 記録に失敗しても、調査の終了コードは変えない。trap から呼ぶ。
+# shellcheck disable=SC2317,SC2329
+record_result() {
+  # $1: 終了コード
+  python3 - "$RESULT_FILE" "$1" <<'PY' || echo "[$(date)] 調査結果の記録に失敗しました" >&2
+import json, os, sys, time
+path, code = sys.argv[1], int(sys.argv[2])
+try:
+    with open(path, encoding="utf-8") as f:
+        previous = int(json.load(f)["consecutive_failures"])
+except (OSError, ValueError, KeyError, TypeError):
+    previous = 0
+data = {
+    "finished_at": int(time.time()),
+    "exit_code": code,
+    "consecutive_failures": previous + 1 if code else 0,
+}
+tmp = f"{path}.tmp.{os.getpid()}"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(data, f)
+os.replace(tmp, path)
+PY
+}
+
 # Issue #380: パス不一致でcdが無言で失敗する(set -eで即終了し、層2調査が
 # 一度も動いていないこと自体に気づけない)事態を避けるため、明示的にチェックする。
 if [ ! -d "$HOME_SYSTEM_DIR" ]; then
@@ -148,6 +175,8 @@ if ! flock -n 9; then
   echo "[$(date)] 前回の調査が実行中のためスキップします。"
   exit 0
 fi
+# ここから先は、どこで終わっても結果を残す(ロックを取れずに抜けた回は、走行中の回が残す)。
+trap 'record_result "$?"' EXIT
 
 # --- 層1から標準入力で渡される異常サマリ ---
 ANOMALY_SUMMARY=$(cat)
