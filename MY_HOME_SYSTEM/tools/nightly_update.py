@@ -50,8 +50,10 @@ API_TIMEOUT_SEC: int = 15
 SYSTEMCTL_TIMEOUT_SEC: int = 30
 # サーバーに接続できないとき、更新の依頼をやり直す回数(間隔は POLL_INTERVAL_SEC)
 TRIGGER_ATTEMPTS: int = 6
-# 取り込み(git fetch + merge。画面の再ビルドを含む)を待つ上限。サーバー側の上限2回分に余裕を足す
-INGEST_TIMEOUT_SEC: float = maintenance.GIT_PULL_TIMEOUT_SEC * 2 + 120
+# 取り込み(git fetch + merge。画面の再ビルドを含む)を待つ上限。サーバー側の上限2回分に、短い git の
+# 分の余裕を足す。サーバー側の最長より短いと、見切った後に再起動が走り、動作確認も元に戻す処理も
+# 行われない(Issue #1358)
+INGEST_TIMEOUT_SEC: float = maintenance.GIT_PULL_TIMEOUT_SEC * 2 + 300
 # 再起動から動作を確かめ終えるまでの上限。home_system.service の TimeoutStartSec(900秒)に余裕を足す
 VERIFY_TIMEOUT_SEC: float = 1020.0
 # サーバーが応答し始めてから、問題(子プロセスの停止・カメラの未接続等)が直るのを待つ時間
@@ -186,7 +188,7 @@ def wait_for_ingest(run_id: int) -> dict[str, Any]:
             return state
         if time.monotonic() >= deadline:
             return {**state, "phase": maintenance.PHASE_DONE, "success": False,
-                    "message": "取り込みが時間内に終わりませんでした。"}
+                    "message": "取り込みが時間内に終わりませんでした。", "timed_out": True}
         time.sleep(POLL_INTERVAL_SEC)
 
 
@@ -371,6 +373,11 @@ def run() -> int:
 
     if state["phase"] == maintenance.PHASE_DONE and not state["success"]:
         if _head() == before:
+            if state.get("timed_out"):  # サーバー側がまだ動いているかもしれず、版は言い切れない
+                return _fail(
+                    "⚠️ 夜間の自動更新の結果を確認できませんでした。取り込みが時間内に終わっていません。\n"
+                    "ダッシュボードの「システム」で、今の版と更新の結果を確認してください。"
+                )
             return _fail(f"⚠️ 夜間の自動更新で取り込めませんでした(今の版のまま動いています)\n{state['message']}")
         return roll_back(run_id, before, db_before, str(state["message"]))
 

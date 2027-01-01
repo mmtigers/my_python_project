@@ -39,7 +39,7 @@
 ### 定数
 
 * `STATE_FILE`（`nightly_update_state.json`。`.gitignore` 対象）: 元に戻した版を `bad_commit` に覚える。
-* `INGEST_TIMEOUT_SEC`: 取り込みを待つ上限。`VERIFY_TIMEOUT_SEC`（1020秒）: 再起動から動作を確かめ終えるまでの上限。`SETTLE_SEC`（180秒）: 応答し始めた後に問題が直るのを待つ時間。`CRASH_RESTARTS`（2回）: systemd の起動し直しがこの回数増えたら失敗とみなす。`START_LIMIT_WAIT_SEC`（310秒）: 起動回数の制限が解けるのを待つ時間。
+* `INGEST_TIMEOUT_SEC`（2,100秒）: 取り込みを待つ上限。サーバー側の git の上限の合計より長くし、サーバー側の結果が必ず先に決まるようにする（Issue #1358）。`VERIFY_TIMEOUT_SEC`（1020秒）: 再起動から動作を確かめ終えるまでの上限。`SETTLE_SEC`（180秒）: 応答し始めた後に問題が直るのを待つ時間。`CRASH_RESTARTS`（2回）: systemd の起動し直しがこの回数増えたら失敗とみなす。`START_LIMIT_WAIT_SEC`（310秒）: 起動回数の制限が解けるのを待つ時間。
 
 ### `db_fingerprint`
 
@@ -53,7 +53,7 @@
 
 ### `_trigger` / `wait_for_ingest`
 
-* **役割**: `_trigger` は更新を依頼し、`(started/running/空文字, run_id)` を返す。接続できないときは `TRIGGER_ATTEMPTS` 回まで試す。`wait_for_ingest` は状態ファイルを見て、取り込みが終わるまで待つ。
+* **役割**: `_trigger` は更新を依頼し、`(started/running/空文字, run_id)` を返す。接続できないときは `TRIGGER_ATTEMPTS` 回まで試す。`wait_for_ingest` は状態ファイルを見て、取り込みが終わるまで待つ。上限を過ぎたら失敗の状態に `timed_out: True` を付けて返し、`run` はコードが変わっていなければ「結果を確認できませんでした」と通知する。
 * 根拠: [関数定義] (抜粋: "def wait_for_ingest(run_id: int) -> dict[str, Any]:")
 
 ### `_probe` / `verify_server`
