@@ -185,6 +185,8 @@ export const gearStateSchema = z.object({
     // とくべつガチャをあと何回引けるかと、これまでに引いたギア。
     special_draws_left: z.number(),
     special_kinds: z.array(z.string()),
+    // 今日あと何枚、ちいさなメダルをガチャに使えるか。全部そろっていれば null。上と同じ理由で、無くても通す。
+    medal_draws_left_today: z.number().nullish(),
 });
 
 // POST /api/quest/gear/{user_id}/draw(models/quest.py の GearDrawResponse)。

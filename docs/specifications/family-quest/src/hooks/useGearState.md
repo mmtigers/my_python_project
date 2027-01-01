@@ -15,7 +15,7 @@
 ## 2. ファイルの概要
 
 * 歯車・ぬいぐるみで今遊べるか・今日の持ち時間・とくべつガチャの状態を定期取得するフック。
-* 根拠: `export function useGearState(userId: string | undefined) {` (行番号: 7 / 抜粋: "export function useGearState(userId: string | undefined) {")
+* 根拠: `export function useGearState(userId: string | undefined) {` (行番号: 14 / 抜粋: "export function useGearState(userId: string | undefined) {")
 
 ## 3. 外部依存関係
 
@@ -25,7 +25,7 @@
 | --- | --- | --- | --- |
 | `useQuery` | 関数 | 定期取得 | 根拠: `import { useQuery } from '@tanstack/react-query';` (行番号: 1 / 抜粋: "import { useQuery } from '@tanstack/react-query';") |
 | `apiClient` | オブジェクト | API呼び出し | 根拠: `import { apiClient } from '../lib/apiClient';` (行番号: 2 / 抜粋: "import { apiClient } from '../lib/apiClient';") |
-| `GEAR_POLL_INTERVAL_MS` | 定数 | ポーリング間隔 | 根拠: `import { GEAR_POLL_INTERVAL_MS } from '../lib/uiConstants';` (行番号: 3 / 抜粋: "import { GEAR_POLL_INTERVAL_MS } from '../lib/uiConstants';") |
+| `GEAR_POLL_INTERVAL_MS` | 定数 | ポーリング間隔 | 根拠: `import { GEAR_POLL_INTERVAL_MS } from '../lib/uiConstants';` (行番号: 4 / 抜粋: "import { GEAR_POLL_INTERVAL_MS } from '../lib/uiConstants';") |
 
 ### ブラックボックスとなる外部要素
 
@@ -38,16 +38,23 @@
 ### `useGearState`
 
 * **役割**: 状態を取得して返す。
-* 根拠: `export function useGearState(userId: string | undefined) {` (行番号: 7 / 抜粋: "export function useGearState(userId: string | undefined) {")
+* 根拠: `export function useGearState(userId: string | undefined) {` (行番号: 14 / 抜粋: "export function useGearState(userId: string | undefined) {")
 * **引数/リクエスト**: `userId`。`undefined` のときは問い合わせない
-* 根拠: `enabled: !!userId,` (行番号: 10 / 抜粋: "enabled: !!userId,")
+* 根拠: `enabled: !!userId,` (行番号: 17 / 抜粋: "enabled: !!userId,")
 * **戻り値/レスポンス**: 取得した状態に、遊べる終わりの時刻 `playEndsAt`（ミリ秒。大人・旧サーバーは `null`）を足したもの。無ければ `null`
-* 根拠: `return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };` (行番号: 15 / 抜粋: "return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };")
-* 根拠: `return data ?? null;` (行番号: 19 / 抜粋: "return data ?? null;")
+* 根拠: `return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };` (行番号: 9 / 抜粋: "return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };")
+* 根拠: `return data ?? null;` (行番号: 21 / 抜粋: "return data ?? null;")
 * **副作用**: 定期的なAPI呼び出し
-* 根拠: `refetchInterval: GEAR_POLL_INTERVAL_MS,` (行番号: 17 / 抜粋: "refetchInterval: GEAR_POLL_INTERVAL_MS,")
+* 根拠: `refetchInterval: GEAR_POLL_INTERVAL_MS,` (行番号: 19 / 抜粋: "refetchInterval: GEAR_POLL_INTERVAL_MS,")
 * **エラーハンドリング**: 例外を投げず `null` のまま
-* 根拠: `// 取得できないとき(オフライン・旧サーバー)は null のままで、入口のカードを出さない。` (行番号: 6 / 抜粋: "// 取得できないとき(オフライン・旧サーバー)は null のままで、入口のカードを出さない。")
+* 根拠: `// 取得できないとき(オフライン・旧サーバー)は null のままで、入口のカードを出さない。` (行番号: 13 / 抜粋: "// 取得できないとき(オフライン・旧サーバー)は null のままで、入口のカードを出さない。")
+
+### 追加・変更（2027-01-02: ちいさなメダルでガチャ）
+
+* `useMedalForGear`: メダルを1枚使う mutation。成功したら返ってきた状態を `gearState` のキャッシュに入れ、失敗したら取り直す。どちらでも `gameData`（メダルの枚数）を取り直す。
+* 根拠: `export function useMedalForGear(userId: string) {` (行番号: 25 / 抜粋: "export function useMedalForGear(userId: string) {")
+* `withPlayEnd`: 残り秒数を終わりの時刻に直す処理を、取得とメダルの両方で使うため関数にした。
+* 根拠: `const withPlayEnd = (state: GearState) => {` (行番号: 7 / 抜粋: "const withPlayEnd = (state: GearState) => {")
 
 ## 5. 処理フロー図
 
@@ -76,9 +83,9 @@ graph TD
 ## 8. 保守上の注意点
 
 * 判定はサーバーが行う。画面側で時刻から判定し直さないこと。
-* 根拠: `// 歯車・ぬいぐるみで今遊べるか(宿題と夜のすごろくが全部終わったか)・今日の持ち時間・とくべつガチャの状態。判定はサーバーが行う。` (行番号: 5 / 抜粋: "// 歯車・ぬいぐるみで今遊べるか(宿題と夜のすごろくが全部終わったか)・今日の持ち時間・とくべつガチャの状態。判定はサーバーが行う。")
+* 根拠: `// 歯車・ぬいぐるみで今遊べるか(宿題と夜のすごろくが全部終わったか)・今日の持ち時間・とくべつガチャの状態。判定はサーバーが行う。` (行番号: 12 / 抜粋: "// 歯車・ぬいぐるみで今遊べるか(宿題と夜のすごろくが全部終わったか)・今日の持ち時間・とくべつガチャの状態。判定はサーバーが行う。")
 * `playEndsAt` は受け取った時点で決める。使う側で `seconds_until_play_end` を今の時刻に足すと、取得からの経過分だけ21時より後ろにずれる。
-* 根拠: `return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };` (行番号: 15 / 抜粋: "return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };")
+* 根拠: `return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };` (行番号: 9 / 抜粋: "return { ...state, playEndsAt: secondsLeft == null ? null : Date.now() + secondsLeft * 1000 };")
 
 ## 9. 不明事項一覧
 

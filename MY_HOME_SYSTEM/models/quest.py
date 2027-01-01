@@ -311,6 +311,8 @@ class GearStateResponse(BaseModel):
     # ガチャをあと何回引けるかと、これまでに引いたもの。
     special_draws_left: int
     special_kinds: list[str]
+    # 今日あと何枚、ちいさなメダルをガチャに使えるか(持っている枚数は見ない)。全部そろっていれば None。
+    medal_draws_left_today: int | None
 
 
 class GearDrawResponse(BaseModel):

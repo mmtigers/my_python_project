@@ -105,6 +105,24 @@ def test_cancel_reverts_medals(isolated_db, monkeypatch):
         assert cur.execute("SELECT medal_count FROM quest_users WHERE user_id='dad'").fetchone()[0] == 0
 
 
+def test_cancel_is_refused_after_the_medal_was_used(isolated_db, monkeypatch):
+    """メダルをガチャに使った後に取り消せると、完了し直して何度でも抽選を受けられてしまう。"""
+    _quiet(monkeypatch)
+    _seed(gold=0)
+    monkeypatch.setattr(qs_module.game_logic.GameLogic, "calculate_drop_rewards",
+                        staticmethod(lambda g, e: {"gold": g, "exp": e, "medals": 1, "is_lucky": True}))
+    qs_module.QuestService().process_complete_quest("dad", 901)
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("UPDATE quest_users SET medal_count = 0 WHERE user_id = 'dad'")
+        history_id = cur.execute("SELECT id FROM quest_history").fetchone()[0]
+    with pytest.raises(HTTPException) as e:
+        qs_module.ApprovalService().process_cancel_quest("dad", history_id)
+    assert e.value.status_code == 400
+    with get_db_cursor() as cur:
+        assert cur.execute("SELECT gold FROM quest_users WHERE user_id = 'dad'").fetchone()[0] == 100
+        assert cur.execute("SELECT COUNT(*) FROM quest_history").fetchone()[0] == 1
+
+
 def test_request_model_rejects_out_of_range_ids():
     with pytest.raises(ValidationError):
         QuestAction(user_id="dad", quest_id=2**64)

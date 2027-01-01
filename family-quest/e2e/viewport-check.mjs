@@ -53,12 +53,13 @@ const NIGHT = [['dinner', '晩ごはん'], ['bath', 'お風呂'], ['nightclothes
     .map(([key, label], i) => step(key, i % 2 ? 'current' : 'done', { label, is_checklist: true, gold: 0 }));
 const DONE_BY_DAY = [['kitchen_reset', 'キッチンリセット'], ['living_reset', 'リビングリセット']].map(([key, label]) => step(key, 'done', { label, gold: 50 }));
 const NIGHT_ROUTINE = { ...ROUTINE, flows: { ...ROUTINE.flows, pm: { ...ROUTINE.flows.pm, current_step_index: 3, steps: [...DONE_BY_DAY, step('free', 'done', { is_checkpoint: true, can_undo: false }), ...NIGHT] } } };
-const gear = draws => ({ date: '2026-12-30', can_play: true, daily_limit_seconds: 600, seconds_until_play_end: 7200, special_draws_left: draws, special_kinds: [] });
+const gear = draws => ({ date: '2026-12-30', can_play: true, daily_limit_seconds: 600, seconds_until_play_end: 7200, special_draws_left: draws, special_kinds: [], medal_draws_left_today: 3 });
 const CHRONICLE = { chronicle: USERS.map(u => ({ type: 'quest', timestamp: '2026-12-30T18:20:00+09:00', dateStr: '2026/12/30', userId: u.user_id, text: `「${LONG}」をクリアした！`, gold: 1200 })) };
 
 const respond = (pathname, scene) => {
     if (pathname === '/api/quest/data') return scene.fail ? null : GAME;
     if (pathname.startsWith('/api/quest/gear/')) return gear(scene.draws ?? 0);
+    if (pathname === '/api/quest/approve') return { status: 'success', leveledUp: false, newLevel: 12, earnedGold: 50, earnedExp: 0, earnedMedals: 1 };
     if (pathname === '/api/routine/today' && scene.night) return NIGHT_ROUTINE;
     if (pathname === '/api/routine/today') return scene.routine ? ROUTINE : { date: 'x', flows: { am: { started: false, title: 'x' }, pm: { started: false, title: 'x' } } };
     if (pathname.includes('/inventory/')) return INVENTORY;
@@ -84,6 +85,8 @@ const SCENES = {
     'アップデート': { dialog: true, act: async page => { await page.getByRole('button', { name: /^アップデートのれきし/ }).click(); } },
     '完了の確認': { dialog: true, act: tap('かたづけ') },
     '承認一覧': { act: tap('承認待ちのアクション') },
+    'メダルの確認': { dialog: true, user: 'daughter', act: async page => { await page.getByRole('button', { name: /^メダル ?1まいで/ }).last().click(); } },
+    'メダルのお知らせ': { act: async page => { await tap('承認待ちのアクション')(page); await page.getByRole('button', { name: '承認', exact: true }).first().click(); } },
     '却下の確認': { dialog: true, act: async page => { await tap('承認待ちのアクション')(page); await page.getByRole('button', { name: /を却下$/ }).first().click(); } },
     'カメラ録画': { url: '/camera', act: tap('録画再生') },
     '歯車': { url: '/quest/gear/index.html' },

@@ -48,7 +48,7 @@
 | --- | --- | --- |
 | `apiClient` の内部実装 | ベースURL、ヘッダ付与、認証トークン処理、エラー詳細などの具体的な通信仕様が本ファイルからは読み取れないため。 | 根拠: (参照: useGameData / 抜粋: "queryFn: async () => {\n            const viewerUserId = viewerUserIdRef.current;") |
 | 各APIエンドポイントの仕様 | リクエスト後のDBの挙動、トランザクション、外部影響が不明であるため。 | 根拠: (行番号: 153 / 抜粋: "return apiClient.post<QuestResult>('/api/quest/complete', { // 型指定") |
-| マスターデータの実体 | `INITIAL_USERS`, `MASTER_QUESTS`, `MASTER_REWARDS` 等の具体的なオブジェクト構造・値が不明であるため。 | 根拠: (行番号: 391 / 抜粋: "users: gameData?.users \|\| INITIAL_USERS,") |
+| マスターデータの実体 | `INITIAL_USERS`, `MASTER_QUESTS`, `MASTER_REWARDS` 等の具体的なオブジェクト構造・値が不明であるため。 | 根拠: (行番号: 392 / 抜粋: "users: gameData?.users \|\| INITIAL_USERS,") |
 | `gameDataResponseSchema` の詳細なフィールド定義 | `../lib/gameDataSchema.ts`に実装があり、各フィールドの厳密なZod型（`optional`/`nullable`の組み合わせ等）は本ファイルからは呼び出し結果（`.parse()`の成否）のみで、定義の全容は不明。 | 根拠: (行番号: 5, 97 / 抜粋: "import { chronicleResponseSchema, gameDataResponseSchema, purchaseResponseSchema } from '../lib/gameDataSchema';", "return gameDataResponseSchema.parse(raw) as GameDataResponse;") |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
@@ -113,7 +113,7 @@
 * **戻り値/レスポンス**: `gameData: GameDataResponse | undefined`, `chronicleData: ChronicleResponse | undefined`、`isGameDataLoading: boolean`、および**（Issue #390で追加）** `gameDataError`（`useQuery`の`error`）と`refetchGameData`（`useQuery`の`refetch`）
 * **副作用**: HTTP GETリクエストのポーリング実行
 * **エラーハンドリング**: React Query側のデフォルト挙動に依存（本ファイル内で明示的な`onError`は定義されていない）。**（#291で追加）** `gameData`クエリの`queryFn`は`gameDataResponseSchema.parse(raw)`が失敗した場合に`ZodError`を送出し、これは`useQuery`のエラー状態として扱われる。**（Issue #390で修正）** 以前はこの`error`を捨てており、取得失敗（ネットワーク・Zod検証失敗）はブラウザの`console`でしか分からず、画面は`INITIAL_USERS`（「接続エラー」）のフォールバックか最後に成功した古いデータのまま無言だった。現在は`describeGameDataError`で表示用文字列に変換した`gameDataError`（正常時`null`）と`refetchGameData`を戻り値として公開し、`App.tsx`がバナー（再試行ボタン付き）を表示する。
-* 根拠: (行番号: 78〜80, 401〜402 / 抜粋: "// #390: 以前は isError / error を捨てており、取得失敗(ネットワーク・Zod検証失敗)は\n    // ブラウザの console でしか分からず、画面は INITIAL_USERS(「接続エラー」)か\n    // 最後に成功したデータのまま無言だった。error を呼び出し元(App)へ返してバナー表示する。", "gameDataError: gameDataError ? describeGameDataError(gameDataError, 'データの取得に失敗しました') : null,\n        refetchGameData: () => { void refetchGameData(); },")
+* 根拠: (行番号: 78〜80, 402〜403 / 抜粋: "// #390: 以前は isError / error を捨てており、取得失敗(ネットワーク・Zod検証失敗)は\n    // ブラウザの console でしか分からず、画面は INITIAL_USERS(「接続エラー」)か\n    // 最後に成功したデータのまま無言だった。error を呼び出し元(App)へ返してバナー表示する。", "gameDataError: gameDataError ? describeGameDataError(gameDataError, 'データの取得に失敗しました') : null,\n        refetchGameData: () => { void refetchGameData(); },")
 
 ### `completeQuest` (ラッパー) & `completeQuestMutation`
 
@@ -188,7 +188,7 @@
 * 根拠: (行番号: 209〜223, 320〜333 / 抜粋: "if (user.role !== 'role_adult') return { success: false, reason: 'permission' };")
 
 * **引数/リクエスト**: `user: User`, `historyItem: QuestHistory`, `rejectReason?: string`
-* 根拠: (行番号: 351 / 抜粋: "const rejectQuest = async (user: User, historyItem: QuestHistory, rejectReason?: string) => {")
+* 根拠: (行番号: 352 / 抜粋: "const rejectQuest = async (user: User, historyItem: QuestHistory, rejectReason?: string) => {")
 
 * **戻り値/レスポンス**: Promise `{ success: boolean, reason?: string, detail?: string }`
 * 根拠: (参照: useGameData / 抜粋: "return { success: true };")
@@ -203,19 +203,19 @@
 
 * **役割**: 所持ゴールドが足りているか検証し、続けて`reward.reward_id`が`null`/`undefined`でないか検証した上で、報酬の購入処理を行う。成功時は`gameData`と、購入したユーザー個別の`inventory`クエリキャッシュ、および`chronicle`（購入は`reward_history`に記録され冒険の記録に載るため）の3つを破棄する。**（#412で変更）** `buyRewardMutation`の`mutationFn`引数は以前`{ user, reward }`（`reward: Reward`全体）だったが、`{ user, reward, rewardId }`（`onSuccess`側での表示用に`reward`も引き続き保持しつつ、リクエストに使う`reward_id`は`rewardId: ID`必須として分離）に変更した。**（Issue #444で変更）** `mutationFn`の戻り値型は`Promise<PurchaseResponse>`に明示され、`apiClient.post`が返す生レスポンス(`raw`)を`purchaseResponseSchema.parse(raw)`（`gameDataSchema.ts`、Zod）でランタイム検証してから返すようになった。以前はこの検証層を経由せず、`buyReward`ラッパー側の呼び出し箇所で`mutateAsync`の戻り値を`as unknown as PurchaseResponse`と無検証キャストしていたが、`mutationFn`の返り値の型がそのまま`mutateAsync`の戻り値型として伝播するようになったため、このキャストは不要になり削除された。
 * 根拠: (行番号: 225〜242, 336〜352 / 抜粋: "if ((user.gold || 0) < cost) return { success: false, reason: 'gold' };")
-* 根拠: **（Issue #444）** ランタイム検証の追加 (行番号: 254〜263 / 抜粋: "const buyRewardMutation = useMutation({\n        mutationFn: async ({ user, rewardId }: { user: User; reward: Reward; rewardId: ID }): Promise<PurchaseResponse> => {\n            const raw = await apiClient.post('/api/quest/reward/purchase', {\n                user_id: user.user_id,\n                reward_id: rewardId,\n            });\n            // #444: gameDataと同様、購入APIのレスポンスもここでランタイム検証する。\n            // 以前はこの検証層を経由せず、呼び出し側で無検証キャストしていた。\n            return purchaseResponseSchema.parse(raw);\n        },")、キャスト削除後の呼び出し (行番号: 378 / 抜粋: "const res = await buyRewardMutation.mutateAsync({ user, reward, rewardId: rId });")
+* 根拠: **（Issue #444）** ランタイム検証の追加 (行番号: 254〜263 / 抜粋: "const buyRewardMutation = useMutation({\n        mutationFn: async ({ user, rewardId }: { user: User; reward: Reward; rewardId: ID }): Promise<PurchaseResponse> => {\n            const raw = await apiClient.post('/api/quest/reward/purchase', {\n                user_id: user.user_id,\n                reward_id: rewardId,\n            });\n            // #444: gameDataと同様、購入APIのレスポンスもここでランタイム検証する。\n            // 以前はこの検証層を経由せず、呼び出し側で無検証キャストしていた。\n            return purchaseResponseSchema.parse(raw);\n        },")、キャスト削除後の呼び出し (行番号: 379 / 抜粋: "const res = await buyRewardMutation.mutateAsync({ user, reward, rewardId: rId });")
 
 * **引数/リクエスト**: `user: User`, `reward: Reward`
-* 根拠: (行番号: 367 / 抜粋: "const buyReward = async (user: User, reward: Reward) => {")
+* 根拠: (行番号: 368 / 抜粋: "const buyReward = async (user: User, reward: Reward) => {")
 
 * **戻り値/レスポンス**: Promise `{ success: boolean, reason?: string, newGold?: number, reward?: Reward, detail?: string }`
-* 根拠: (行番号: 379 / 抜粋: "return { success: true, newGold: res.newGold, reward };")
+* 根拠: (行番号: 380 / 抜粋: "return { success: true, newGold: res.newGold, reward };")
 
 * **副作用**: `/api/quest/reward/purchase` へのPOST。キャッシュ破棄（`['gameData']`, `['inventory', variables.user.user_id]`, `['chronicle']`）。
 * 根拠: (参照: useGameData / 抜粋: "queryClient.invalidateQueries({ queryKey: ['gameData'] });\n            queryClient.invalidateQueries({ queryKey: ['inventory', variables.user.user_id] });\n            // 購入は reward_history に記録され冒険の記録に載る\n            queryClient.invalidateQueries({ queryKey: ['chronicle'] });")
 
 * **エラーハンドリング**: ゴールド不足時は `{ success: false, reason: 'gold' }`。**（#412で追加）** `reward.reward_id`が`null`/`undefined`の場合は通信せず`{ success: false, reason: 'error', detail: '報酬情報が正しく取得できていません(再読み込みしてください)' }`を返す。通信エラー時は `{ success: false, reason: 'error', detail: extractErrorDetail(e) }`。**（Issue #444で変更）** `mutationFn`が`purchaseResponseSchema.parse(raw)`を返すようになったことで`mutateAsync`の戻り値の型が`PurchaseResponse`として正しく推論されるため、以前ここにあった`as unknown as PurchaseResponse`という無検証キャストは不要になり削除された。`purchaseResponseSchema.parse`自体が失敗した場合（Zodの`ZodError`）は、この`try`ブロック内の例外として`catch`節に落ち、他の通信エラーと同様に`extractErrorDetail(e)`で処理される。
-* 根拠: (行番号: 369, 371〜373, 378 / 抜粋: "if ((user.gold || 0) < cost) return { success: false, reason: 'gold' };", "if (rId == null) {\n            return { success: false, reason: 'error', detail: '報酬情報が正しく取得できていません(再読み込みしてください)' };\n        }", "const res = await buyRewardMutation.mutateAsync({ user, reward, rewardId: rId });")
+* 根拠: (行番号: 370, 372〜374, 379 / 抜粋: "if ((user.gold || 0) < cost) return { success: false, reason: 'gold' };", "if (rId == null) {\n            return { success: false, reason: 'error', detail: '報酬情報が正しく取得できていません(再読み込みしてください)' };\n        }", "const res = await buyRewardMutation.mutateAsync({ user, reward, rewardId: rId });")
 
 ### 戻り値オブジェクト
 
@@ -225,7 +225,7 @@
 ### `refreshData`
 
 * **役割**: 手動で `gameData` と `inventory`（キー前方一致で全ユーザー分）のキャッシュを破棄し、再取得をトリガーする。`App.tsx`ではアバターアップロード完了時などに呼ばれる。
-* 根拠: (行番号: 385 / 抜粋: "const refreshData = () => {")
+* 根拠: (行番号: 386 / 抜粋: "const refreshData = () => {")
 
 * **引数/リクエスト**: なし
 * **戻り値/レスポンス**: `void`
@@ -238,6 +238,11 @@
 
 * `ChronicleItem` に任意フィールド `detail?: string` を追加。`type='routine'`(すごろくの区間まとめ行)のときだけ付く、できた項目の一覧。
 * 根拠: `detail?: string;` (行番号: 31 / 抜粋: "detail?: string;")
+
+### 追加・変更（2027-01-02: ちいさなメダルでガチャ）
+
+* `approveQuest` の戻り値に `partnerUserId` を追加。メダルのお知らせに、相方の名前を出すため。
+* 根拠: `partnerUserId: res.partnerUserId,` (行番号: 344 / 抜粋: "partnerUserId: res.partnerUserId,")
 
 ## 5. 処理フロー図
 
@@ -321,7 +326,7 @@ graph TD
 * **`chronicle`キャッシュの無効化漏れ修正**: `completeQuest`/`cancelQuest`/`approveQuest`/`buyReward`の成功時には`gameData`に加えて`chronicle`クエリも無効化されるようになった（以前は`completeQuest`成功時に`chronicle`を無効化しておらず、`staleTime`（5分）が切れるまで冒険の記録に反映されなかったバグの修正）。ただし`rejectQuest`は`gameData`のみを無効化し、`chronicle`は無効化されない（却下は記録に載らないため）。新しい状態変更アクションを追加する際は、そのアクションが年代記に影響するかどうかを踏まえて`chronicle`の無効化要否を判断する必要がある。
 * 根拠: (行番号: 132〜135, 159〜161, 176〜179, 236〜239行目 / 抜粋: "// ★バグ修正: クエスト完了(承認不要な大人の即時完了、または子どもの承認後)は\n            // 冒険の記録(年代記)に載るはずだが、chronicleクエリを無効化していなかったため\n            // staleTime(5分)が切れるまで反映されなかった。")
 * **[修正済み] `buyRewardMutation` の戻り値キャスト・無検証問題（Issue #444）**: 以前は`buyReward`内で`mutateAsync`の戻り値を`as unknown as PurchaseResponse`として無検証に型キャストしており、`apiClient.post`自体の戻り値の型（ジェネリック`<T>`）と実際のレスポンス形状との整合はランタイムでは検証されていなかった。現在は`buyRewardMutation`の`mutationFn`内で`purchaseResponseSchema.parse(raw)`（Zod、`gameDataSchema.ts`）によるランタイム検証を経由してから返すため、`mutateAsync`の戻り値の型が正しく`PurchaseResponse`として推論され、呼び出し側の無検証キャストは不要になり削除された。これにより`gameData`クエリ（#291）に続き、購入APIのレスポンスもフロント・バックエンド間の型契約のズレを取得境界で検知できるようになった。
-* 根拠: (行番号: 262〜264, 378 / 抜粋: "// #444: gameDataと同様、購入APIのレスポンスもここでランタイム検証する。\n            // 以前はこの検証層を経由せず、呼び出し側で無検証キャストしていた。\n            return purchaseResponseSchema.parse(raw);", "const res = await buyRewardMutation.mutateAsync({ user, reward, rewardId: rId });")
+* 根拠: (行番号: 262〜264, 379 / 抜粋: "// #444: gameDataと同様、購入APIのレスポンスもここでランタイム検証する。\n            // 以前はこの検証層を経由せず、呼び出し側で無検証キャストしていた。\n            return purchaseResponseSchema.parse(raw);", "const res = await buyRewardMutation.mutateAsync({ user, reward, rewardId: rId });")
 * **役割ベースの権限チェックへの統一**: `approveQuest` と `rejectQuest` 内の権限チェックは `user.role !== 'role_adult'` という役割ベースの判定に統一されている。あくまでクライアント側の事前チェックであり、バックエンド側の認可を代替するものではない。
 * 根拠: (行番号: 295, 321 / 抜粋: "if (user.role !== 'role_adult') return { success: false, reason: 'permission' };")
 * **`refreshData` のキャッシュ無効化範囲**: `queryClient.invalidateQueries({ queryKey: ['inventory'] })` はキー全体（`['inventory', userId]`形式のクエリすべて）を前方一致で無効化する設計であり、コメントで「全インベントリも強制再取得」と明示されている。

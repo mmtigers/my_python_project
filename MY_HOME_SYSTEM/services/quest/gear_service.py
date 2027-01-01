@@ -7,8 +7,8 @@
 
 遊んだ時間・コイン・コインのガチャで出たギアは端末の localStorage に人ごとに保存され、
 サーバーは「いま遊べるか」と「1日に何秒遊べるか」だけを決める。DBに保存するのは
-1日2回まで(すごろくの決まったステップと、夜の全部)引けるガチャの中身だけで、
-ゴールド・券・経験値には一切触らない。
+引いたガチャの中身と、ガチャに使ったメダルの記録だけ。減らすのは「ちいさなメダル」
+(quest_users.medal_count)だけで、ゴールド・券・経験値には一切触らない。
 """
 import datetime
 import json
@@ -20,10 +20,13 @@ from typing import Any
 import config
 from core.database import get_db_cursor
 from core.jp_holidays import is_offday
+from core.logger import setup_logging
 from fastapi import HTTPException
 from routine_data import get_flow_set
 from services.quest.locks import JST, _get_user_balance_lock
 from services.routine_service import routine_service, to_routine_now
+
+logger = setup_logging("quest_service")
 
 # とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること
 # (tests/test_gear_service.py が一致を検証する)。
@@ -74,6 +77,8 @@ PLAY_REQUIRED_STEP_KEYS = (SPECIAL_GEAR_STEP_KEY, "piano")
 SPECIAL_GEAR_KEEP_DAYS = 7
 # 引いた記録。同じ日(もとになった日)の1回目・2回目・3回目の順。
 DRAW_TABLES = ("gear_special_draws", "gear_second_draws", "gear_third_draws")
+# ちいさなメダル1枚でガチャ1回。1人が1日に使える枚数(要件確認済み、2027-01-02)。
+MEDAL_DRAWS_PER_DAY = 3
 _ALL_DRAWS_SQL = " UNION ALL ".join(
     f"SELECT earned_date, kind, drawn_at FROM {table} WHERE user_id = :user_id" for table in DRAW_TABLES  # nosec B608
 )
@@ -155,8 +160,29 @@ def _choose_kind(remaining: list[str]) -> str:
 
 
 def _owned_special_kinds(cur, user_id: str) -> list[str]:
-    rows = cur.execute(f"{_ALL_DRAWS_SQL} ORDER BY drawn_at", {"user_id": user_id}).fetchall()  # nosec B608
+    rows = cur.execute(
+        f"{_ALL_DRAWS_SQL} UNION ALL SELECT exchanged_date, kind, drawn_at FROM gear_medal_draws "  # nosec B608
+        "WHERE user_id = :user_id AND kind IS NOT NULL ORDER BY drawn_at",
+        {"user_id": user_id},
+    ).fetchall()
     return [row["kind"] for row in rows]
+
+
+def _undrawn_medal_ids(cur, user_id: str) -> list[int]:
+    """メダルを使って、まだ引いていない分の記録(古い順)。"""
+    rows = cur.execute(
+        "SELECT id FROM gear_medal_draws WHERE user_id = ? AND kind IS NULL ORDER BY id", (user_id,)
+    ).fetchall()
+    return [row["id"] for row in rows]
+
+
+def _medal_draws_left_today(cur, user_id: str, now: datetime.datetime) -> int:
+    """今日あと何枚、ガチャにメダルを使えるか(持っている枚数は見ない)。"""
+    used = cur.execute(
+        "SELECT COUNT(*) AS c FROM gear_medal_draws WHERE user_id = ? AND exchanged_date = ?",
+        (user_id, now.date().isoformat()),
+    ).fetchone()["c"]
+    return max(0, MEDAL_DRAWS_PER_DAY - used)
 
 
 def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:
@@ -180,7 +206,10 @@ def _seconds_until_play_end(now: datetime.datetime) -> int:
 
 
 def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
-    """ガチャを1回引く。はずれは無く、全部そろうまで同じものは出ない。"""
+    """ガチャを1回引く。はずれは無く、全部そろうまで同じものは出ない。
+
+    期限のあるすごろくの分から先に使い、無くなったらメダルを使った分を引く。
+    """
     drawn_at = now or datetime.datetime.now(JST)
     now = to_routine_now(drawn_at)
     with _get_user_balance_lock(user_id):
@@ -188,15 +217,58 @@ def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dic
             owned = _owned_special_kinds(cur, user_id)
             remaining = [kind for kind in _special_kinds_for(user_id) if kind not in owned]
             dates = _undrawn_dates(cur, user_id, now)
-            if not remaining or not dates:
+            medal_ids = _undrawn_medal_ids(cur, user_id)
+            if not remaining or not (dates or medal_ids):
                 raise HTTPException(status_code=409, detail="いまは ガチャを ひけません")
             kind = _choose_kind(remaining)
-            table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]
-            cur.execute(
-                f"INSERT INTO {table} (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",  # nosec B608
-                (user_id, dates[0], kind, drawn_at.isoformat()),
-            )
+            if dates:
+                table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]
+                cur.execute(
+                    f"INSERT INTO {table} (user_id, earned_date, kind, drawn_at) VALUES (?, ?, ?, ?)",  # nosec B608
+                    (user_id, dates[0], kind, drawn_at.isoformat()),
+                )
+            else:
+                cur.execute(
+                    "UPDATE gear_medal_draws SET kind = ?, drawn_at = ? WHERE id = ?",
+                    (kind, drawn_at.isoformat(), medal_ids[0]),
+                )
     return {"kind": kind}
+
+
+def exchange_medal_for_draw(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
+    """ちいさなメダルを1枚使い、ガチャを1回引けるようにする。使った後の状態を返す。
+
+    引ける分が残っているあいだは使えない。先にそれを引いてもらうためと、二度押しや
+    通信の再送で2枚減らさないため。
+    """
+    exchanged_at = now or datetime.datetime.now(JST)
+    now = to_routine_now(exchanged_at)
+    with _get_user_balance_lock(user_id):
+        with get_db_cursor(commit=True) as cur:
+            user = cur.execute("SELECT medal_count FROM quest_users WHERE user_id = ?", (user_id,)).fetchone()
+            if not user:
+                raise HTTPException(status_code=404, detail="User not found")
+            owned = _owned_special_kinds(cur, user_id)
+            if all(kind in owned for kind in _special_kinds_for(user_id)):
+                raise HTTPException(status_code=409, detail="ガチャは ぜんぶ あつまっています")
+            if _undrawn_dates(cur, user_id, now) or _undrawn_medal_ids(cur, user_id):
+                raise HTTPException(status_code=409, detail="さきに のこっている ガチャを ひいてね")
+            if _medal_draws_left_today(cur, user_id, now) <= 0:
+                raise HTTPException(
+                    status_code=409, detail=f"メダルで ひけるのは 1日{MEDAL_DRAWS_PER_DAY}かいまでです"
+                )
+            if (user["medal_count"] or 0) < 1:
+                raise HTTPException(status_code=409, detail="ちいさなメダルが たりません")
+            cur.execute(
+                "UPDATE quest_users SET medal_count = medal_count - 1, updated_at = ? WHERE user_id = ?",
+                (exchanged_at.isoformat(), user_id),
+            )
+            cur.execute(
+                "INSERT INTO gear_medal_draws (user_id, exchanged_date, exchanged_at) VALUES (?, ?, ?)",
+                (user_id, now.date().isoformat(), exchanged_at.isoformat()),
+            )
+    logger.info(f"Medal Exchanged For Draw: User={user_id}")
+    return get_gear_state(user_id, exchanged_at)
 
 
 def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
@@ -213,7 +285,10 @@ def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[s
     with get_db_cursor() as cur:
         owned = _owned_special_kinds(cur, user_id)
         remaining = sum(kind not in owned for kind in _special_kinds_for(user_id))
-        special_draws_left = min(remaining, len(_undrawn_dates(cur, user_id, now)))
+        special_draws_left = min(
+            remaining, len(_undrawn_dates(cur, user_id, now)) + len(_undrawn_medal_ids(cur, user_id))
+        )
+        medal_draws_left_today = _medal_draws_left_today(cur, user_id, now) if remaining else None
     return {
         "date": now.strftime("%Y-%m-%d"),
         "can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (
@@ -228,4 +303,5 @@ def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[s
         "seconds_until_play_end": None if user_id in SOUVENIR_STEP_KEYS_BY_USER else _seconds_until_play_end(now),
         "special_draws_left": special_draws_left,
         "special_kinds": owned,
+        "medal_draws_left_today": medal_draws_left_today,
     }

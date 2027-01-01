@@ -9,6 +9,7 @@ import RoutineFlow, { RoutineFreeTimeBanner } from './features/routine/component
 import PictureRoutine from './features/routine/components/PictureRoutine';
 import GachaBar from './features/gear/components/GachaBar';
 import PlayLauncher from './features/gear/components/PlayLauncher';
+import MedalDrawDialog from './features/gear/components/MedalDrawDialog';
 import GearOverlay from './features/gear/components/GearOverlay';
 import { selectRoutineFlow } from './lib/routineDataSchema';
 import { isPictureUser, isRoadUser } from './lib/pictureUi';
@@ -125,6 +126,11 @@ function App() {
     showToast({ title: 'ひらけませんでした', text: 'すこし まってから、もういちど おしてね', icon: '🔄' });
   }, [showToast]);
   const openGear = (user: User) => { setGearUser(user); play('tap'); };
+  // ちいさなメダルでガチャを引くかを確認している人。
+  const [medalUser, setMedalUser] = useState<User | null>(null);
+  const closeMedalDialog = useCallback(() => setMedalUser(null), []);
+  const confirmMedalDraw = (user: User) => { setMedalUser(user); play('tap'); };
+  const openGearWithMedal = (user: User) => { setMedalUser(null); setGearUser(user); };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   // 見ていないアップデートがあるときだけ、履歴ボタンのバッジと画面上部の帯を出す。
@@ -214,6 +220,20 @@ function App() {
     }
   };
 
+  // ちいさなメダルをもらった人ごとに知らせる。承認した親の端末に出るので、だれの分かを書く
+  // (要件確認済み、2027-01-02)。
+  const celebrateMedals = (earned: [string | undefined, number | undefined][]) => {
+    const countByUser = new Map<string | undefined, number>();
+    for (const [userId, count] of earned) {
+      if (count) countByUser.set(userId, (countByUser.get(userId) ?? 0) + count);
+    }
+    if (countByUser.size > 0) play('medal');
+    for (const [userId, count] of countByUser) {
+      const name = users.find(u => u.user_id === userId)?.name;
+      showToast({ title: "ちいさなメダル獲得！", text: `${name ? `${name}が ` : ''}${count}枚 手に入れた！`, icon: "🏅" });
+    }
+  };
+
   const runQuestActionInner = async (user: User, mode: 'complete' | 'cancel', target: Quest | QuestHistory) => {
     const res: ActionResult = mode === 'complete'
       ? await completeQuest(user, target as Quest)
@@ -237,11 +257,10 @@ function App() {
         }
         if (res.status === 'pending') {
           showToast({ title: "つたえたよ！", text: res.message || "おうちの ひとが みるまで まってね", icon: '📨' });
-        } else if ((res.earnedMedals ?? 0) > 0) {
+        } else {
           // ★バグ修正(要件8): サーバーは正しくメダルを付与していたが、以前はフロントが
           // res.earnedMedals を一切参照しておらず無反応だった。leveledUpと同様に扱う。
-          play('medal');
-          showToast({ title: "ちいさなメダル獲得！", text: `ちいさなメダルを ${res.earnedMedals} 枚手に入れた！`, icon: "🏅" });
+          celebrateMedals([[user.user_id, res.earnedMedals]]);
         }
       }
       return;
@@ -381,12 +400,8 @@ function App() {
         // 同様にメダル獲得演出を出す(以前は承認経由だと一切反映されなかった)。
         // ★バグ修正(Issue #238): 兄妹連携クエストのカスケード承認では相方
         // (自分でタップしなかった方の子ども)側もメダルを獲得しうるため、
-        // partnerEarnedMedalsも合算して演出に反映する。
-        const totalEarnedMedals = (res.earnedMedals ?? 0) + (res.partnerEarnedMedals ?? 0);
-        if (totalEarnedMedals > 0) {
-          play('medal');
-          showToast({ title: "ちいさなメダル獲得！", text: `ちいさなメダルを ${totalEarnedMedals} 枚手に入れた！`, icon: "🏅" });
-        }
+        // partnerEarnedMedalsも演出に反映する。
+        celebrateMedals([[history.user_id, res.earnedMedals], [res.partnerUserId, res.partnerEarnedMedals]]);
       } else {
         setMessageData({
           title: "エラー",
@@ -430,7 +445,7 @@ function App() {
       syncApprovingHistoryIds();
 
       let successCount = 0;
-      let totalEarnedMedals = 0;
+      const earnedMedals: [string | undefined, number | undefined][] = [];
       // 兄妹連携クエストは片方を承認するとサーバー側で相方の行も自動承認される。
       // 相方のidをここに記録し、後続ループで個別に承認APIを叩いて400にならないようにする。
       const cascadedIds = new Set<ID>();
@@ -443,7 +458,7 @@ function App() {
         if (res.success) {
           successCount++;
           // #238: 兄妹連携クエストのカスケード承認では相方側もメダルを獲得しうる
-          totalEarnedMedals += (res.earnedMedals ?? 0) + (res.partnerEarnedMedals ?? 0);
+          earnedMedals.push([history.user_id, res.earnedMedals], [res.partnerUserId, res.partnerEarnedMedals]);
           if (history.linked_history_id != null) {
             cascadedIds.add(history.linked_history_id);
           }
@@ -451,10 +466,7 @@ function App() {
       }
 
       if (successCount > 0) play('approve');
-      if (totalEarnedMedals > 0) {
-        play('medal');
-        showToast({ title: "ちいさなメダル獲得！", text: `ちいさなメダルを ${totalEarnedMedals} 枚手に入れた！`, icon: "🏅" });
-      }
+      celebrateMedals(earnedMedals);
 
       if (successCount === targets.length) {
         showToast({ title: "一括承認", text: `${successCount}件のクエストを承認しました`, icon: '✅' });
@@ -605,6 +617,7 @@ function App() {
             isApprovingAll={isApprovingAll}
             onAvatarClick={(user) => setAvatarUser(user)}
             onOpenGear={openGear}
+            onUseMedal={confirmMedalDraw}
           />
         )}
 
@@ -625,7 +638,7 @@ function App() {
               />
             </motion.div>
 
-            <GachaBar user={currentUser} onOpen={openGear} />
+            <GachaBar user={currentUser} onOpen={openGear} onUseMedal={confirmMedalDraw} />
 
             {isParentUser(currentUser) && (
               <ApprovalList
@@ -766,6 +779,7 @@ function App() {
         />
       )}
 
+      {medalUser && <MedalDrawDialog user={medalUser} onClose={closeMedalDialog} onExchanged={openGearWithMedal} />}
       {gearUser && <GearOverlay user={gearUser} onClose={closeGear} onLoadError={handleGearLoadError} onTimeUp={handleGearTimeUp} />}
 
       {/* #362: SW更新で旧チャンクがprecacheから消えた後に lazy() の import() が404すると、

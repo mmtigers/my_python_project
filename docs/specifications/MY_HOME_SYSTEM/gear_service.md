@@ -19,8 +19,8 @@
 
 * 子どもの遊び（智矢は歯車、涼花はぬいぐるみ）の可否の判定と、とくべつガチャの抽選・記録を行う。大人は「おみやげガチャ」だけを引ける。
 * 根拠: `子どもの遊び(歯車・ぬいぐるみ)の可否の判定と、とくべつガチャ・大人のおみやげガチャ。` (行番号: 2 / 抜粋: "子どもの遊び(歯車・ぬいぐるみ)の可否の判定と、とくべつガチャ・大人のおみやげガチャ。")
-* DBに保存するのは、ガチャで引いた種類だけである。
-* 根拠: `ゴールド・券・経験値には一切触らない。` (行番号: 11 / 抜粋: "ゴールド・券・経験値には一切触らない。")
+* DBに保存するのは、ガチャで引いた種類と、ガチャに使ったメダルの記録だけである。
+* 根拠: `(quest_users.medal_count)だけで、ゴールド・券・経験値には一切触らない。` (行番号: 11 / 抜粋: "(quest_users.medal_count)だけで、ゴールド・券・経験値には一切触らない。")
 
 ## 3. 外部依存関係
 
@@ -36,187 +36,206 @@
 | `config` | モジュール | 1日の上限秒数と、遊べる終わりの時刻 | 根拠: `import config` (行番号: 20 / 抜粋: "import config") |
 | `get_db_cursor` | 関数 | DB接続 | 根拠: `from core.database import get_db_cursor` (行番号: 21 / 抜粋: "from core.database import get_db_cursor") |
 | `is_offday` | 関数 | 休日判定 | 根拠: `from core.jp_holidays import is_offday` (行番号: 22 / 抜粋: "from core.jp_holidays import is_offday") |
-| `HTTPException` | 例外 | 引けないときの409 | 根拠: `from fastapi import HTTPException` (行番号: 23 / 抜粋: "from fastapi import HTTPException") |
-| `get_flow_set` | 関数 | 夜のチェックリストの項目 | 根拠: `from routine_data import get_flow_set` (行番号: 24 / 抜粋: "from routine_data import get_flow_set") |
-| `JST` | 定数 | タイムゾーン | 根拠: `from services.quest.locks import JST, _get_user_balance_lock` (行番号: 25 / 抜粋: "from services.quest.locks import JST, _get_user_balance_lock") |
-| `_get_user_balance_lock` | 関数 | 同時に引くのを防ぐロック | 根拠: `from services.quest.locks import JST, _get_user_balance_lock` (行番号: 25 / 抜粋: "from services.quest.locks import JST, _get_user_balance_lock") |
-| `routine_service` | オブジェクト | すごろくの状態 | 根拠: `from services.routine_service import routine_service` (行番号: 26 / 抜粋: "from services.routine_service import routine_service") |
+| `HTTPException` | 例外 | 引けないときの409 | 根拠: `from fastapi import HTTPException` (行番号: 24 / 抜粋: "from fastapi import HTTPException") |
+| `get_flow_set` | 関数 | 夜のチェックリストの項目 | 根拠: `from routine_data import get_flow_set` (行番号: 25 / 抜粋: "from routine_data import get_flow_set") |
+| `JST` | 定数 | タイムゾーン | 根拠: `from services.quest.locks import JST, _get_user_balance_lock` (行番号: 26 / 抜粋: "from services.quest.locks import JST, _get_user_balance_lock") |
+| `_get_user_balance_lock` | 関数 | 同時に引くのを防ぐロック | 根拠: `from services.quest.locks import JST, _get_user_balance_lock` (行番号: 26 / 抜粋: "from services.quest.locks import JST, _get_user_balance_lock") |
+| `routine_service` | オブジェクト | すごろくの状態 | 根拠: `from services.routine_service import routine_service` (行番号: 27 / 抜粋: "from services.routine_service import routine_service") |
 
 ### ブラックボックスとなる外部要素
 
 | 名称 | 理由 | 根拠 |
 | --- | --- | --- |
-| `routine_service.get_today_state` | 本ファイル外で実装されているため | 根拠: `flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})` (行番号: 167 / 抜粋: "flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})") |
+| `routine_service.get_today_state` | 本ファイル外で実装されているため | 根拠: `flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})` (行番号: 193 / 抜粋: "flow = routine_service.get_today_state(user_id, now)["flows"].get(PM_FLOW_KEY, {})") |
 
 ## 4. 主要要素の定義（関数 / エンドポイント / コンポーネント）
 
 ### 定数
 
 * `SPECIAL_GEAR_KINDS`: とくべつガチャの60種類。画面側の `STYLES` の id と揃える。
-* 根拠: `SPECIAL_GEAR_KINDS = (` (行番号: 30 / 抜粋: "SPECIAL_GEAR_KINDS = (")
+* 根拠: `SPECIAL_GEAR_KINDS = (` (行番号: 33 / 抜粋: "SPECIAL_GEAR_KINDS = (")
 * `PM_FLOW_KEY`・`SPECIAL_GEAR_STEP_KEY`: 引けるようになるすごろくのステップ（夕方の宿題）。
-* 根拠: `SPECIAL_GEAR_STEP_KEY = "homework"` (行番号: 68 / 抜粋: "SPECIAL_GEAR_STEP_KEY = "homework"")
+* 根拠: `SPECIAL_GEAR_STEP_KEY = "homework"` (行番号: 71 / 抜粋: "SPECIAL_GEAR_STEP_KEY = "homework"")
 * `SPECIAL_GEAR_KEEP_DAYS`: 引き忘れた分を残す日数（宿題をした日を含めて7日）。
-* 根拠: `SPECIAL_GEAR_KEEP_DAYS = 7` (行番号: 74 / 抜粋: "SPECIAL_GEAR_KEEP_DAYS = 7")
+* 根拠: `SPECIAL_GEAR_KEEP_DAYS = 7` (行番号: 77 / 抜粋: "SPECIAL_GEAR_KEEP_DAYS = 7")
 
 * `PLUSH_KINDS`: 涼花のガチャの61種類。`public/nui/index.html` の `GACHA` と揃える。
-* 根拠: `PLUSH_KINDS = (` (行番号: 43 / 抜粋: "PLUSH_KINDS = (")
+* 根拠: `PLUSH_KINDS = (` (行番号: 46 / 抜粋: "PLUSH_KINDS = (")
 * `SPECIAL_KINDS_BY_USER`: 人ごとの中身。涼花はぬいぐるみ、大人はおみやげ、無い人は `SPECIAL_GEAR_KINDS`。
-* 根拠: `SPECIAL_KINDS_BY_USER = {"daughter": PLUSH_KINDS, "dad": SOUVENIR_KINDS, "mom": SOUVENIR_KINDS}` (行番号: 63 / 抜粋: "SPECIAL_KINDS_BY_USER = {"daughter": PLUSH_KINDS, "dad": SOUVENIR_KINDS, "mom": SOUVENIR_KINDS}")
+* 根拠: `SPECIAL_KINDS_BY_USER = {"daughter": PLUSH_KINDS, "dad": SOUVENIR_KINDS, "mom": SOUVENIR_KINDS}` (行番号: 66 / 抜粋: "SPECIAL_KINDS_BY_USER = {"daughter": PLUSH_KINDS, "dad": SOUVENIR_KINDS, "mom": SOUVENIR_KINDS}")
 * `PLAY_REQUIRED_STEP_KEYS`: 夜のチェックリストのほかに、遊ぶ前に終わらせるステップ（宿題・ピアノ）。
-* 根拠: `PLAY_REQUIRED_STEP_KEYS = (SPECIAL_GEAR_STEP_KEY, "piano")` (行番号: 72 / 抜粋: "PLAY_REQUIRED_STEP_KEYS = (SPECIAL_GEAR_STEP_KEY, "piano")")
+* 根拠: `PLAY_REQUIRED_STEP_KEYS = (SPECIAL_GEAR_STEP_KEY, "piano")` (行番号: 75 / 抜粋: "PLAY_REQUIRED_STEP_KEYS = (SPECIAL_GEAR_STEP_KEY, "piano")")
 
 ### `_special_kinds_for`
 
 * **役割**: その人のガチャから出る種類を返す。
-* 根拠: `def _special_kinds_for(user_id: str) -> tuple[str, ...]:` (行番号: 143 / 抜粋: "def _special_kinds_for(user_id: str) -> tuple[str, ...]:")
+* 根拠: `def _special_kinds_for(user_id: str) -> tuple[str, ...]:` (行番号: 148 / 抜粋: "def _special_kinds_for(user_id: str) -> tuple[str, ...]:")
 * **引数/リクエスト**: `user_id`
-* 根拠: `def _special_kinds_for(user_id: str) -> tuple[str, ...]:` (行番号: 143 / 抜粋: "def _special_kinds_for(user_id: str) -> tuple[str, ...]:")
+* 根拠: `def _special_kinds_for(user_id: str) -> tuple[str, ...]:` (行番号: 148 / 抜粋: "def _special_kinds_for(user_id: str) -> tuple[str, ...]:")
 * **戻り値/レスポンス**: 種類の組
-* 根拠: `return SPECIAL_KINDS_BY_USER.get(user_id, SPECIAL_GEAR_KINDS)` (行番号: 144 / 抜粋: "return SPECIAL_KINDS_BY_USER.get(user_id, SPECIAL_GEAR_KINDS)")
+* 根拠: `return SPECIAL_KINDS_BY_USER.get(user_id, SPECIAL_GEAR_KINDS)` (行番号: 149 / 抜粋: "return SPECIAL_KINDS_BY_USER.get(user_id, SPECIAL_GEAR_KINDS)")
 * **副作用**: なし
-* 根拠: `def _special_kinds_for(user_id: str) -> tuple[str, ...]:` (行番号: 143 / 抜粋: "def _special_kinds_for(user_id: str) -> tuple[str, ...]:")
+* 根拠: `def _special_kinds_for(user_id: str) -> tuple[str, ...]:` (行番号: 148 / 抜粋: "def _special_kinds_for(user_id: str) -> tuple[str, ...]:")
 * **エラーハンドリング**: なし
-* 根拠: `def _special_kinds_for(user_id: str) -> tuple[str, ...]:` (行番号: 143 / 抜粋: "def _special_kinds_for(user_id: str) -> tuple[str, ...]:")
+* 根拠: `def _special_kinds_for(user_id: str) -> tuple[str, ...]:` (行番号: 148 / 抜粋: "def _special_kinds_for(user_id: str) -> tuple[str, ...]:")
 
 * `SOUVENIR_KINDS`: 大人のおみやげ141種類の id。都道府県番号2けた＋レア度で、名前や絵は持たない。
-* 根拠: `SOUVENIR_KINDS = tuple(` (行番号: 59 / 抜粋: "SOUVENIR_KINDS = tuple(")
+* 根拠: `SOUVENIR_KINDS = tuple(` (行番号: 62 / 抜粋: "SOUVENIR_KINDS = tuple(")
 * `SOUVENIR_RARITY_WEIGHTS`: レア度ごとの出やすさ（ノーマル70・レア25・スーパーレア5）。
-* 根拠: `SOUVENIR_RARITY_WEIGHTS = {"n": 70, "r": 25, "s": 5}` (行番号: 58 / 抜粋: "SOUVENIR_RARITY_WEIGHTS = {"n": 70, "r": 25, "s": 5}")
+* 根拠: `SOUVENIR_RARITY_WEIGHTS = {"n": 70, "r": 25, "s": 5}` (行番号: 61 / 抜粋: "SOUVENIR_RARITY_WEIGHTS = {"n": 70, "r": 25, "s": 5}")
 * `SOUVENIR_STEP_KEYS_BY_USER`: 大人が引けるようになるステップ。その日に出ないものは飛ばす。
-* 根拠: `SOUVENIR_STEP_KEYS_BY_USER = {` (行番号: 70 / 抜粋: "SOUVENIR_STEP_KEYS_BY_USER = {")
+* 根拠: `SOUVENIR_STEP_KEYS_BY_USER = {` (行番号: 73 / 抜粋: "SOUVENIR_STEP_KEYS_BY_USER = {")
 * `DRAW_TABLES`: 引いた記録のテーブル。同じ日の1回目・2回目・3回目の順。
 * 根拠: `DRAW_TABLES = ("gear_special_draws", "gear_second_draws", "gear_third_draws")` (行番号: 65 / 抜粋: "DRAW_TABLES = ("gear_special_draws", "gear_second_draws", "gear_third_draws")")
 
 ### `_is_checklist_done`
 
 * **役割**: 朝または夜の、順番の無い項目が全部終わったかを返す
-* 根拠: `def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:` (行番号: 82 / 抜粋: "def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:")
+* 根拠: `def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:` (行番号: 87 / 抜粋: "def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:")
 * **引数/リクエスト**: `user_id`・`flow_key`・`statuses`
-* 根拠: `def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:` (行番号: 82 / 抜粋: "def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:")
+* 根拠: `def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:` (行番号: 87 / 抜粋: "def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:")
 * **戻り値/レスポンス**: `bool`
-* 根拠: `return all(statuses.get(step["key"]) == "done" for step in steps if step["checklist"])` (行番号: 85 / 抜粋: "return all(statuses.get(step["key"]) == "done" for step in steps if step["checklist"])")
+* 根拠: `return all(statuses.get(step["key"]) == "done" for step in steps if step["checklist"])` (行番号: 90 / 抜粋: "return all(statuses.get(step["key"]) == "done" for step in steps if step["checklist"])")
 * **副作用**: なし
-* 根拠: `def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:` (行番号: 82 / 抜粋: "def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:")
+* 根拠: `def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:` (行番号: 87 / 抜粋: "def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:")
 * **エラーハンドリング**: なし
-* 根拠: `def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:` (行番号: 82 / 抜粋: "def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:")
+* 根拠: `def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:` (行番号: 87 / 抜粋: "def _is_checklist_done(user_id: str, flow_key: str, statuses: dict[str, str]) -> bool:")
 
 ### `_count_earned_draws`
 
 * **役割**: その日の昼と夜に、ガチャを何回引けるところまで終えたかを返す（朝の分は `_undrawn_dates` が足す）。昼の1回は決まったステップ（子どもは宿題）で、その日に出ないなら無い。夜の1回は夜のチェックリスト全部で、昼のやり残しは見ない。夜の1回を始める前の日（`has_night_draw` が偽）は昼の1回だけで、宿題が出ない日は遊べる条件を全部終えたら1回
-* 根拠: `def _count_earned_draws(` (行番号: 88 / 抜粋: "def _count_earned_draws(")
+* 根拠: `def _count_earned_draws(` (行番号: 93 / 抜粋: "def _count_earned_draws(")
 * **引数/リクエスト**: `user_id`・`statuses`・`skipped_keys`・`has_night_draw`
-* 根拠: `def _count_earned_draws(` (行番号: 88 / 抜粋: "def _count_earned_draws(")
+* 根拠: `def _count_earned_draws(` (行番号: 93 / 抜粋: "def _count_earned_draws(")
 * **戻り値/レスポンス**: `int`（0〜2）
-* 根拠: `return int(day_draw) + int(night_draw)` (行番号: 108 / 抜粋: "return int(day_draw) + int(night_draw)")
+* 根拠: `return int(day_draw) + int(night_draw)` (行番号: 113 / 抜粋: "return int(day_draw) + int(night_draw)")
 * **副作用**: なし
-* 根拠: `def _count_earned_draws(` (行番号: 88 / 抜粋: "def _count_earned_draws(")
+* 根拠: `def _count_earned_draws(` (行番号: 93 / 抜粋: "def _count_earned_draws(")
 * **エラーハンドリング**: なし
-* 根拠: `def _count_earned_draws(` (行番号: 88 / 抜粋: "def _count_earned_draws(")
+* 根拠: `def _count_earned_draws(` (行番号: 93 / 抜粋: "def _count_earned_draws(")
 
 ### `_choose_kind`
 
 * **役割**: 残っている中から1つ選ぶ。おみやげは先にレア度を重みで選び、出切ったレア度は候補から外す。
-* 根拠: `def _choose_kind(remaining: list[str]) -> str:` (行番号: 147 / 抜粋: "def _choose_kind(remaining: list[str]) -> str:")
+* 根拠: `def _choose_kind(remaining: list[str]) -> str:` (行番号: 152 / 抜粋: "def _choose_kind(remaining: list[str]) -> str:")
 * **引数/リクエスト**: `remaining`
-* 根拠: `def _choose_kind(remaining: list[str]) -> str:` (行番号: 147 / 抜粋: "def _choose_kind(remaining: list[str]) -> str:")
+* 根拠: `def _choose_kind(remaining: list[str]) -> str:` (行番号: 152 / 抜粋: "def _choose_kind(remaining: list[str]) -> str:")
 * **戻り値/レスポンス**: 選んだ種類
-* 根拠: `def _choose_kind(remaining: list[str]) -> str:` (行番号: 147 / 抜粋: "def _choose_kind(remaining: list[str]) -> str:")
+* 根拠: `def _choose_kind(remaining: list[str]) -> str:` (行番号: 152 / 抜粋: "def _choose_kind(remaining: list[str]) -> str:")
 * **副作用**: なし
-* 根拠: `def _choose_kind(remaining: list[str]) -> str:` (行番号: 147 / 抜粋: "def _choose_kind(remaining: list[str]) -> str:")
+* 根拠: `def _choose_kind(remaining: list[str]) -> str:` (行番号: 152 / 抜粋: "def _choose_kind(remaining: list[str]) -> str:")
 * **エラーハンドリング**: なし
-* 根拠: `def _choose_kind(remaining: list[str]) -> str:` (行番号: 147 / 抜粋: "def _choose_kind(remaining: list[str]) -> str:")
+* 根拠: `def _choose_kind(remaining: list[str]) -> str:` (行番号: 152 / 抜粋: "def _choose_kind(remaining: list[str]) -> str:")
 
 ### `_drawn_dates`
 
 * **役割**: これまでに引いた分の、もとになった日を返す。同じ日に何回も引いたら、その数だけ並ぶ
-* 根拠: `def _drawn_dates(cur, user_id: str) -> list[str]:` (行番号: 111 / 抜粋: "def _drawn_dates(cur, user_id: str) -> list[str]:")
+* 根拠: `def _drawn_dates(cur, user_id: str) -> list[str]:` (行番号: 116 / 抜粋: "def _drawn_dates(cur, user_id: str) -> list[str]:")
 * **引数/リクエスト**: `cur`・`user_id`
-* 根拠: `def _drawn_dates(cur, user_id: str) -> list[str]:` (行番号: 111 / 抜粋: "def _drawn_dates(cur, user_id: str) -> list[str]:")
+* 根拠: `def _drawn_dates(cur, user_id: str) -> list[str]:` (行番号: 116 / 抜粋: "def _drawn_dates(cur, user_id: str) -> list[str]:")
 * **戻り値/レスポンス**: 日付文字列のリスト
-* 根拠: `def _drawn_dates(cur, user_id: str) -> list[str]:` (行番号: 111 / 抜粋: "def _drawn_dates(cur, user_id: str) -> list[str]:")
+* 根拠: `def _drawn_dates(cur, user_id: str) -> list[str]:` (行番号: 116 / 抜粋: "def _drawn_dates(cur, user_id: str) -> list[str]:")
 * **副作用**: なし（読み取りのみ）
-* 根拠: `def _drawn_dates(cur, user_id: str) -> list[str]:` (行番号: 111 / 抜粋: "def _drawn_dates(cur, user_id: str) -> list[str]:")
+* 根拠: `def _drawn_dates(cur, user_id: str) -> list[str]:` (行番号: 116 / 抜粋: "def _drawn_dates(cur, user_id: str) -> list[str]:")
 * **エラーハンドリング**: なし
-* 根拠: `def _drawn_dates(cur, user_id: str) -> list[str]:` (行番号: 111 / 抜粋: "def _drawn_dates(cur, user_id: str) -> list[str]:")
+* 根拠: `def _drawn_dates(cur, user_id: str) -> list[str]:` (行番号: 116 / 抜粋: "def _drawn_dates(cur, user_id: str) -> list[str]:")
 
 ### `_undrawn_dates`
 
 * **役割**: まだ引いていない分の日を古い順に返す。朝の1回は、朝のチェックリストを締切までに全部終えた日だけ数える（反映前の日は `has_morning_draw` が偽で数えない）。引けるところまで終えた回数から引いた回数を引いて数えるので、引いた後にチェックを外して付け直しても増えない
-* 根拠: `def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 116 / 抜粋: "def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
+* 根拠: `def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 121 / 抜粋: "def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
 * **引数/リクエスト**: `cur`・`user_id`・`now`
-* 根拠: `def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 116 / 抜粋: "def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
+* 根拠: `def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 121 / 抜粋: "def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
 * **戻り値/レスポンス**: 日付文字列のリスト。同じ日に何回分も残っていれば、その数だけ並ぶ
-* 根拠: `return [date for date, count in earned.items() for _ in range(count - drawn[date])]` (行番号: 140 / 抜粋: "return [date for date, count in earned.items() for _ in range(count - drawn[date])]")
+* 根拠: `return [date for date, count in earned.items() for _ in range(count - drawn[date])]` (行番号: 145 / 抜粋: "return [date for date, count in earned.items() for _ in range(count - drawn[date])]")
 * **副作用**: なし（読み取りのみ）
-* 根拠: `def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 116 / 抜粋: "def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
+* 根拠: `def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 121 / 抜粋: "def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
 * **エラーハンドリング**: なし
-* 根拠: `def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 116 / 抜粋: "def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
+* 根拠: `def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:` (行番号: 121 / 抜粋: "def _undrawn_dates(cur, user_id: str, now: datetime.datetime) -> list[str]:")
 
 ### `_owned_special_kinds`
 
 * **役割**: これまでに引いたものを、`DRAW_TABLES` の3つのテーブルを合わせて引いた順に返す。
-* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 157 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
+* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 162 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
 * **引数/リクエスト**: `cur`・`user_id`
-* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 157 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
+* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 162 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
 * **戻り値/レスポンス**: 種類のリスト
-* 根拠: `return [row["kind"] for row in rows]` (行番号: 159 / 抜粋: "return [row["kind"] for row in rows]")
+* 根拠: `return [row["kind"] for row in rows]` (行番号: 168 / 抜粋: "return [row["kind"] for row in rows]")
 * **副作用**: なし（読み取りのみ）
-* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 157 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
+* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 162 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
 * **エラーハンドリング**: なし
-* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 157 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
+* 根拠: `def _owned_special_kinds(cur, user_id: str) -> list[str]:` (行番号: 162 / 抜粋: "def _owned_special_kinds(cur, user_id: str) -> list[str]:")
 
 ### `_is_night_routine_cleared`
 
 * **役割**: 宿題（智矢はピアノの練習も）と夜のチェックリストが全部終わっているかを返す。繰り越しで済みの宿題も終わった扱い。
-* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 162 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
+* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 188 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
 * **引数/リクエスト**: `user_id`・`now`
-* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 162 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
+* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 188 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
 * **戻り値/レスポンス**: `bool`。対象のステップが無い、または開始前なら `False`
-* 根拠: `return bool(required) and all(step["status"] == "done" for step in required)` (行番号: 173 / 抜粋: "return bool(required) and all(step["status"] == "done" for step in required)")
+* 根拠: `return bool(required) and all(step["status"] == "done" for step in required)` (行番号: 199 / 抜粋: "return bool(required) and all(step["status"] == "done" for step in required)")
 * **副作用**: なし
-* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 162 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
+* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 188 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
 * **エラーハンドリング**: なし（呼び出し先の例外をそのまま伝える）
-* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 162 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
+* 根拠: `def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:` (行番号: 188 / 抜粋: "def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:")
 
 ### `_seconds_until_play_end`
 
 * **役割**: 今日の `config.GEAR_PLAY_END`（21時）まであと何秒かを返す
-* 根拠: `def _seconds_until_play_end(now: datetime.datetime) -> int:` (行番号: 176 / 抜粋: "def _seconds_until_play_end(now: datetime.datetime) -> int:")
+* 根拠: `def _seconds_until_play_end(now: datetime.datetime) -> int:` (行番号: 202 / 抜粋: "def _seconds_until_play_end(now: datetime.datetime) -> int:")
 * **引数/リクエスト**: `now`（`to_routine_now` を通した時刻）
-* 根拠: `def _seconds_until_play_end(now: datetime.datetime) -> int:` (行番号: 176 / 抜粋: "def _seconds_until_play_end(now: datetime.datetime) -> int:")
+* 根拠: `def _seconds_until_play_end(now: datetime.datetime) -> int:` (行番号: 202 / 抜粋: "def _seconds_until_play_end(now: datetime.datetime) -> int:")
 * **戻り値/レスポンス**: 秒数（切り上げ）。過ぎていれば0
-* 根拠: `return max(0, math.ceil((end - now).total_seconds()))` (行番号: 179 / 抜粋: "return max(0, math.ceil((end - now).total_seconds()))")
+* 根拠: `return max(0, math.ceil((end - now).total_seconds()))` (行番号: 205 / 抜粋: "return max(0, math.ceil((end - now).total_seconds()))")
 * **副作用**: なし
-* 根拠: `def _seconds_until_play_end(now: datetime.datetime) -> int:` (行番号: 176 / 抜粋: "def _seconds_until_play_end(now: datetime.datetime) -> int:")
+* 根拠: `def _seconds_until_play_end(now: datetime.datetime) -> int:` (行番号: 202 / 抜粋: "def _seconds_until_play_end(now: datetime.datetime) -> int:")
 * **エラーハンドリング**: なし
-* 根拠: `def _seconds_until_play_end(now: datetime.datetime) -> int:` (行番号: 176 / 抜粋: "def _seconds_until_play_end(now: datetime.datetime) -> int:")
+* 根拠: `def _seconds_until_play_end(now: datetime.datetime) -> int:` (行番号: 202 / 抜粋: "def _seconds_until_play_end(now: datetime.datetime) -> int:")
 
 ### `draw_special_gear`
 
 * **役割**: とくべつガチャを1回引く。まだ持っていない種類から選ぶ。
-* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 182 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 208 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
-* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 182 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 208 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **戻り値/レスポンス**: `{"kind": 種類}`
-* 根拠: `return {"kind": kind}` (行番号: 199 / 抜粋: "return {"kind": kind}")
+* 根拠: `return {"kind": kind}` (行番号: 235 / 抜粋: "return {"kind": kind}")
 * **副作用**: `DRAW_TABLES` のうち、その日の何回目かに当たるテーブルへ1行追加する
-* 根拠: `table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]` (行番号: 194 / 抜粋: "table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]")
+* 根拠: `table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]` (行番号: 225 / 抜粋: "table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]")
 * **エラーハンドリング**: 引ける分が無い、または全種類そろっているときは409
 * 根拠: `raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")` (行番号: 106 / 抜粋: "raise HTTPException(status_code=409, detail="いまは とくべつガチャを ひけません")")
 
 ### `get_gear_state`
 
 * **役割**: 歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。0時〜5時は`to_routine_now`で前の日の続きとして扱い、夜更かしした日に次の日の持ち時間まで遊べないようにする。子どもの `can_play` は `config.GEAR_PLAY_END`（21時）から `False` になる。ガチャの回数は時刻で変わらない。
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 202 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 274 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 202 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 274 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **戻り値/レスポンス**: `date`・`can_play`・`daily_limit_seconds`・`seconds_until_play_end`（大人は `None`）・`special_draws_left`・`special_kinds`
-* 根拠: `"special_draws_left": special_draws_left,` (行番号: 229 / 抜粋: ""special_draws_left": special_draws_left,")
+* 根拠: `"special_draws_left": special_draws_left,` (行番号: 304 / 抜粋: ""special_draws_left": special_draws_left,")
 * **副作用**: なし（DBへの書き込みをしない）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 202 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 274 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **エラーハンドリング**: なし（呼び出し先の例外をそのまま伝える）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 202 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 274 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+
+### 追加・変更（2027-01-02: ちいさなメダルでガチャ）
+
+ちいさなメダル1枚で、ガチャを1回引けるようにした。全員が対象で、1人1日3枚まで（1日の区切りはすごろくと同じ朝5時）。
+
+* `MEDAL_DRAWS_PER_DAY`: 1日に使える枚数。
+* 根拠: `MEDAL_DRAWS_PER_DAY = 3` (行番号: 81 / 抜粋: "MEDAL_DRAWS_PER_DAY = 3")
+* `exchange_medal_for_draw`: `quest_users.medal_count` を1減らし、`gear_medal_draws` に `kind` が NULL の行を足して、使った後の状態を返す。本人がいなければ404、全部そろっている・引ける分が残っている・今日の上限・メダル不足は409で、メダルは減らさない。引ける分が残っていると断るので、二度押ししても1枚しか減らない。
+* 根拠: `def exchange_medal_for_draw(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 238 / 抜粋: "def exchange_medal_for_draw(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* `_undrawn_medal_ids`: メダルを使って、まだ引いていない分の記録を古い順に返す。期限は無い。
+* 根拠: `def _undrawn_medal_ids(cur, user_id: str) -> list[int]:` (行番号: 171 / 抜粋: "def _undrawn_medal_ids(cur, user_id: str) -> list[int]:")
+* `_medal_draws_left_today`: 今日あと何枚使えるかを返す（持っている枚数は見ない）。
+* 根拠: `def _medal_draws_left_today(cur, user_id: str, now: datetime.datetime) -> int:` (行番号: 179 / 抜粋: "def _medal_draws_left_today(cur, user_id: str, now: datetime.datetime) -> int:")
+* `draw_special_gear` は、期限のあるすごろくの分を先に使い、無ければメダルの分の行に `kind` と `drawn_at` を書く。
+* 根拠: `"UPDATE gear_medal_draws SET kind = ?, drawn_at = ? WHERE id = ?",` (行番号: 232 / 抜粋: ""UPDATE gear_medal_draws SET kind = ?, drawn_at = ? WHERE id = ?",")
+* `get_gear_state` の `special_draws_left` はメダルの分も数える。`medal_draws_left_today` は、全部そろっていれば `None`。
+* 根拠: `medal_draws_left_today = _medal_draws_left_today(cur, user_id, now) if remaining else None` (行番号: 291 / 抜粋: "medal_draws_left_today = _medal_draws_left_today(cur, user_id, now) if remaining else None")
+* `logger` を使う（`core.logger.setup_logging`）。
+* 根拠: `from core.logger import setup_logging` (行番号: 23 / 抜粋: "from core.logger import setup_logging")
 
 ## 5. 処理フロー図
 
@@ -255,12 +274,12 @@ graph TD
 ## 8. 保守上の注意点
 
 * 種類を増減するときは、画面側の `STYLES`（`r:4`）と同時に変える。`tests/test_gear_service.py` が一致を検証する。
-* 根拠: `# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること` (行番号: 28 / 抜粋: "# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること")
+* 根拠: `# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること` (行番号: 31 / 抜粋: "# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること")
 
 * 大人は `can_play` が常に `True`。集めたおみやげをいつでも見られるようにするため。
-* 根拠: `"can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (` (行番号: 219 / 抜粋: ""can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (")
+* 根拠: `"can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (` (行番号: 294 / 抜粋: ""can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (")
 * おみやげの名前・絵・説明は `family-quest/public/omiyage/index.html` の `ITEMS` だけを直せばよい。id の形を変えるときは両方を揃える。
-* 根拠: `# 名前・絵・説明は public/omiyage/index.html だけが持つ。` (行番号: 56 / 抜粋: "# 名前・絵・説明は public/omiyage/index.html だけが持つ。")
+* 根拠: `# 名前・絵・説明は public/omiyage/index.html だけが持つ。` (行番号: 59 / 抜粋: "# 名前・絵・説明は public/omiyage/index.html だけが持つ。")
 
 ## 9. 不明事項一覧
 

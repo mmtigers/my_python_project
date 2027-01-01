@@ -1,6 +1,6 @@
 # family-quest 仕様書一覧
 
-タスク(クエスト)をRPG風に管理するReact/TypeScript製SPA「Family Quest」の仕様書索引です。`src/`のディレクトリ構造をミラーする形で格納された90件の仕様書を、実際のディレクトリ構造に沿って整理しています。全体像・他サブシステムとの連携は[全体設計書.md](../全体設計書.md)の「3. サブシステムB: Family Quest」を参照してください。
+タスク(クエスト)をRPG風に管理するReact/TypeScript製SPA「Family Quest」の仕様書索引です。`src/`のディレクトリ構造をミラーする形で格納された91件の仕様書を、実際のディレクトリ構造に沿って整理しています。全体像・他サブシステムとの連携は[全体設計書.md](../全体設計書.md)の「3. サブシステムB: Family Quest」を参照してください。
 
 対応するソースファイル自体が削除済みの仕様書は、末尾の「廃止済み仕様書一覧」に記録のみ残しています(Issue #402 で仕様書ファイル自体は削除済み。新規の実装・参照の対象ではありません)。
 
@@ -87,6 +87,7 @@
 | [GearOverlay.md](./src/features/gear/components/GearOverlay.md) | 遊びのアプリを全画面の iframe で開く |
 | [PlayLauncher.md](./src/features/gear/components/PlayLauncher.md) | 遊びの入口の人ごとの出し分け |
 | [GachaBar.md](./src/features/gear/components/GachaBar.md) | ガチャが引けるかをいつも出す帯（全員） |
+| [MedalDrawDialog.md](./src/features/gear/components/MedalDrawDialog.md) | ちいさなメダルでガチャを引くかの確認 |
 | [PlushLauncher.md](./src/features/gear/components/PlushLauncher.md) | 「ぬいぐるみの おへや」の入口のカード（涼花） |
 
 ## src/features/routine/components（絵の画面）

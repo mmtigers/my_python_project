@@ -16,7 +16,7 @@ from models.quest import (
     SyncMasterAction, GameDataResponse, GearDrawResponse, GearStateResponse
 )
 from services import switchbot_service
-from services.quest.gear_service import draw_special_gear, get_gear_state
+from services.quest.gear_service import draw_special_gear, exchange_medal_for_draw, get_gear_state
 from services.quest_service import (
     game_system, quest_service, approval_service, shop_service, user_service, inventory_service,
     ImageTooLargeError, InvalidImageError,
@@ -147,6 +147,11 @@ def get_gear(user_id: str):
 def draw_gear(user_id: str):
     """ガチャを1回引く。引ける分が無ければ409。"""
     return draw_special_gear(user_id)
+
+@router.post("/gear/{user_id}/medal", response_model=GearStateResponse)
+def use_medal_for_gear(user_id: str):
+    """ちいさなメダルを1枚使い、ガチャを1回引けるようにする。使えなければ409。"""
+    return exchange_medal_for_draw(user_id)
 
 @router.post("/inventory/use", response_model=UseItemResponse)
 def use_item(action: UseItemAction):

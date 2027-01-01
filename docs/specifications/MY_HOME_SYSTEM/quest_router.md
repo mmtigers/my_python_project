@@ -418,19 +418,19 @@
 
 
 * **引数/リクエスト**: `UseItemAction` (フィールドとして `user_id`, `inventory_id` を持つ)
-* 根拠: 引数定義 (行番号: 152 / 抜粋: "action: UseItemAction")
+* 根拠: 引数定義 (行番号: 157 / 抜粋: "action: UseItemAction")
 
 
 * **戻り値/レスポンス**: `UseItemResponse`
-* 根拠: レスポンス型指定 (行番号: 151 / 抜粋: "response_model=UseItemResponse")
+* 根拠: レスポンス型指定 (行番号: 156 / 抜粋: "response_model=UseItemResponse")
 
 
 * **副作用**: 不明（外部関数 `inventory_service.use_item()` に依存）
-* 根拠: メソッド呼び出し (行番号: 153 / 抜粋: "return inventory_service.use_item")
+* 根拠: メソッド呼び出し (行番号: 158 / 抜粋: "return inventory_service.use_item")
 
 
 * **エラーハンドリング**: なし
-* 根拠: 該当関数 (行番号: 152-153 / 抜粋: "def use_item")
+* 根拠: 該当関数 (行番号: 157-158 / 抜粋: "def use_item")
 
 
 
@@ -450,7 +450,7 @@
 * 根拠: `@router.get("/gear/{user_id}", response_model=GearStateResponse)` (行番号: 141 / 抜粋: "@router.get("/gear/{user_id}", response_model=GearStateResponse)")
 
 * 実体は `get_gear` 関数で、`services/quest/gear_service.py` の `get_gear_state` に委譲する。
-* 根拠: `from services.quest.gear_service import draw_special_gear, get_gear_state` (行番号: 19 / 抜粋: "from services.quest.gear_service import draw_special_gear, get_gear_state")
+* 根拠: `from services.quest.gear_service import draw_special_gear, exchange_medal_for_draw, get_gear_state` (行番号: 19 / 抜粋: "from services.quest.gear_service import draw_special_gear, exchange_medal_for_draw, get_gear_state")
 
 ### 追加・変更（2026-12-30: とくべつガチャ）
 
@@ -458,6 +458,11 @@
 * 根拠: `@router.post("/gear/{user_id}/draw", response_model=GearDrawResponse)` (行番号: 146 / 抜粋: "@router.post("/gear/{user_id}/draw", response_model=GearDrawResponse)")
 * 実体は `draw_gear` 関数で、`draw_special_gear` に委譲する。
 * 根拠: `    return draw_special_gear(user_id)` (行番号: 149 / 抜粋: "    return draw_special_gear(user_id)")
+
+### 追加・変更（2027-01-02: ちいさなメダルでガチャ）
+
+* `POST /api/quest/gear/{user_id}/medal` を追加。ちいさなメダルを1枚使い、ガチャを1回引けるようにする。実体は `gear_service.exchange_medal_for_draw`。
+* 根拠: `@router.post("/gear/{user_id}/medal", response_model=GearStateResponse)` (行番号: 151 / 抜粋: "@router.post("/gear/{user_id}/medal", response_model=GearStateResponse)")
 
 ## 5. 処理フロー図
 

@@ -181,3 +181,8 @@
 * **`quest_cancellation_audit` は追記専用の監査ログであり、`quest_history` の意味論は変えていない。** 取消済みを家族の年代記に表示するか・`status='cancelled'` の論理削除へ切り替えるかは仕様判断として **Issue #762 で未決**である（決めるには「取り消した記録を年代記に出すか」「`status != 'rejected'` を条件にしているスパムチェック・周期リセット・連続達成ボーナスで `cancelled` をどう扱うか」の判断が必要）。本テーブルはその判断を後から実データに基づいて下せるようにするためのものなので、**保持期間削除（`services/db_retention_service.py`）の対象に足さないこと**（`tests/test_quest_cancellation_audit.py` が固定している）。
 * なお `user_service.reset_user_data` の `DELETE FROM quest_history WHERE user_id = ?` は「取消」ではなくリセット（#547）であり、本監査証跡の対象外である。
 * ロックの取得順序は `services/quest/locks.py` の規約に従う。残高ロックは `routine_service` とも共有しているため、ここでの取得順序を変えるとデッドロックを招きうる。
+
+### 追加・変更（2027-01-02: ちいさなメダルでガチャ）
+
+* `_revert_and_delete_history` は、そのクエストで付与したメダルより今のメダルが少ないとき（ガチャに使った後）、ゴールドと同じく400で取り消しを断る。以前は0で止めて取り消していた。
+* 根拠: `if (user['medal_count'] or 0) < medals_earned:` (行番号: 333 / 抜粋: "if (user['medal_count'] or 0) < medals_earned:")

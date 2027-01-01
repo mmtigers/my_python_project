@@ -141,14 +141,19 @@
 * 根拠: `seconds_until_play_end: z.number().nullish(),` (行番号: 184 / 抜粋: "seconds_until_play_end: z.number().nullish(),")
 
 * 対応する型 `GearState` を export する。
-* 根拠: `export type GearState = z.infer<typeof gearStateSchema>;` (行番号: 193 / 抜粋: "export type GearState = z.infer<typeof gearStateSchema>;")
+* 根拠: `export type GearState = z.infer<typeof gearStateSchema>;` (行番号: 195 / 抜粋: "export type GearState = z.infer<typeof gearStateSchema>;")
 
 ### 追加・変更（2026-12-30: とくべつガチャ）
 
 * `gearStateSchema` からお昼寝の項目を外し、`special_draws_left`・`special_kinds` を追加。
 * 根拠: `special_draws_left: z.number(),` (行番号: 186 / 抜粋: "special_draws_left: z.number(),")
 * 引いた結果用の `gearDrawSchema` を追加。
-* 根拠: `export const gearDrawSchema = z.object({ kind: z.string() });` (行番号: 191 / 抜粋: "export const gearDrawSchema = z.object({ kind: z.string() });")
+* 根拠: `export const gearDrawSchema = z.object({ kind: z.string() });` (行番号: 193 / 抜粋: "export const gearDrawSchema = z.object({ kind: z.string() });")
+
+### 追加・変更（2027-01-02: ちいさなメダルでガチャ）
+
+* `gearStateSchema` に `medal_draws_left_today` を追加（古いサーバーでは無いので `nullish`）。
+* 根拠: `medal_draws_left_today: z.number().nullish(),` (行番号: 189 / 抜粋: "medal_draws_left_today: z.number().nullish(),")
 
 ## 5. 処理フロー図
 

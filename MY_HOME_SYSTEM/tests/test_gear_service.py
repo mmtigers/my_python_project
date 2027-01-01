@@ -13,7 +13,8 @@ from freezegun import freeze_time
 from core.database import get_db_cursor
 from core.jp_holidays import is_offday
 from services.quest.gear_service import (
-    PLUSH_KINDS, SOUVENIR_KINDS, SPECIAL_GEAR_KINDS, _choose_kind, draw_special_gear, get_gear_state,
+    PLUSH_KINDS, SOUVENIR_KINDS, SPECIAL_GEAR_KINDS, _choose_kind, draw_special_gear,
+    exchange_medal_for_draw, get_gear_state,
 )
 from services.quest.locks import JST
 from services.routine_service import routine_service
@@ -70,6 +71,7 @@ def test_endpoint_uses_jst_date_and_writes_nothing(son, api_client):
         "seconds_until_play_end": 15 * 3600 + 30 * 60,
         "special_draws_left": 0,
         "special_kinds": [],
+        "medal_draws_left_today": 3,
     }
 
 
@@ -475,3 +477,105 @@ def test_souvenir_pictures_match_the_count_in_the_page():
     page = Path(__file__).parents[2] / "family-quest" / "public" / "omiyage"
     count = int(re.search(r"const ART=(\d+),", (page / "index.html").read_text(encoding="utf-8")).group(1))
     assert {path.stem for path in (page / "art").iterdir()} == set(SOUVENIR_KINDS[:count])
+
+
+# --- ちいさなメダル1枚でガチャ1回。1人1日3枚まで(要件確認済み、2027-01-02) ---
+def _set_medals(count, user_id="son"):
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("UPDATE quest_users SET medal_count = ? WHERE user_id = ?", (count, user_id))
+
+
+def _medals(user_id="son"):
+    with get_db_cursor() as cur:
+        return cur.execute("SELECT medal_count FROM quest_users WHERE user_id = ?", (user_id,)).fetchone()[0]
+
+
+def _refused(now, user_id="son"):
+    with pytest.raises(HTTPException) as e:
+        exchange_medal_for_draw(user_id, now)
+    assert e.value.status_code == 409
+    return e.value.detail
+
+
+def test_medal_gives_one_draw_and_double_tap_uses_only_one(son):
+    _set_medals(2)
+    state = exchange_medal_for_draw("son", AFTERNOON)
+    assert (state["special_draws_left"], state["medal_draws_left_today"]) == (1, 2)
+    _refused(AFTERNOON)  # まだ引いていないので、もう1枚は使えない
+    assert _medals() == 1
+
+    kind = draw_special_gear("son", AFTERNOON)["kind"]
+    state = get_gear_state("son", AFTERNOON)
+    assert (state["special_draws_left"], state["special_kinds"]) == (0, [kind])
+    with pytest.raises(HTTPException):
+        draw_special_gear("son", AFTERNOON)
+
+
+def test_medal_draws_are_limited_to_three_a_day_until_5am(son):
+    _set_medals(5)
+    for _ in range(3):
+        exchange_medal_for_draw("son", AFTERNOON)
+        draw_special_gear("son", AFTERNOON)
+    assert get_gear_state("son", AFTERNOON)["medal_draws_left_today"] == 0
+    assert "1日3かい" in _refused(AFTERNOON)
+    _refused(AFTERNOON + datetime.timedelta(hours=12))  # 朝4時は、まだ前の日の続き
+    assert _medals() == 2
+    exchange_medal_for_draw("son", AFTERNOON + datetime.timedelta(hours=13))
+    assert _medals() == 1
+
+
+def test_no_medal_no_draw(son):
+    _set_medals(0)
+    assert "たりません" in _refused(AFTERNOON)
+    assert _medals() == 0
+
+
+def test_routine_draw_goes_first_and_medal_draw_does_not_eat_it(son):
+    _set_medals(1)
+    exchange_medal_for_draw("son", AFTERNOON)
+    _do_homework(AFTERNOON)
+    assert _left(AFTERNOON) == 2
+    draw_special_gear("son", AFTERNOON)
+    # 期限のある宿題の分から減り、メダルの分は何日たっても残る。
+    assert _left(AFTERNOON + datetime.timedelta(days=30)) == 1
+    draw_special_gear("son", AFTERNOON + datetime.timedelta(days=30))
+
+
+def test_medal_is_refused_while_a_routine_draw_is_left(son):
+    _set_medals(1)
+    _do_homework(AFTERNOON)
+    assert "さきに" in _refused(AFTERNOON)
+    assert _medals() == 1
+
+
+def test_medal_is_not_used_after_the_collection_is_complete(son):
+    _set_medals(1)
+    with get_db_cursor(commit=True) as cur:
+        cur.executemany(
+            "INSERT INTO gear_medal_draws (user_id, exchanged_date, exchanged_at, kind, drawn_at) "
+            "VALUES ('son', '2026-01-01', 'x', ?, 'x')", [(kind,) for kind in SPECIAL_GEAR_KINDS],
+        )
+    assert get_gear_state("son", AFTERNOON)["medal_draws_left_today"] is None
+    assert "ぜんぶ" in _refused(AFTERNOON)
+    assert _medals() == 1
+
+
+def test_adults_and_daughter_can_use_medals_too(adults):
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO quest_users (user_id, name, role) VALUES ('daughter', 'd', 'role_child')")
+    for user_id, kinds in (("mom", SOUVENIR_KINDS), ("dad", SOUVENIR_KINDS), ("daughter", PLUSH_KINDS)):
+        _set_medals(1, user_id)
+        exchange_medal_for_draw(user_id, AFTERNOON)
+        assert draw_special_gear(user_id, AFTERNOON)["kind"] in kinds
+
+
+def test_medal_endpoint(son, api_client):
+    _set_medals(1)
+    res = api_client.post("/api/quest/gear/son/medal")
+    assert res.status_code == 200
+    assert res.json()["special_draws_left"] == 1
+    assert api_client.post("/api/quest/gear/son/medal").status_code == 409
+    assert api_client.post("/api/quest/gear/nobody/medal").status_code == 404
+    with get_db_cursor() as cur:
+        row = cur.execute("SELECT gold, medal_count FROM quest_users WHERE user_id = 'son'").fetchone()
+    assert (row["gold"], row["medal_count"]) == (100, 0)

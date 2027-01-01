@@ -158,6 +158,12 @@ export class ApiClient {
         return gearDrawSchema.parse(raw).kind;
     }
 
+    // ちいさなメダルを1枚使い、ガチャを1回引けるようにする。使った後の状態が返る。
+    async useMedalForGear(userId: string): Promise<GearState> {
+        const raw = await this.post<unknown>(`/api/quest/gear/${encodeURIComponent(userId)}/medal`, {});
+        return gearStateSchema.parse(raw);
+    }
+
     async useItem(userId: string, inventoryId: number): Promise<ApiResponse> {
         return this.post<ApiResponse>('/api/quest/inventory/use', { user_id: userId, inventory_id: inventoryId });
     }
