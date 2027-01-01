@@ -921,8 +921,8 @@ def check_repo_behind_upstream() -> str | None:
 
     **検知のみで自動 pull はしない。** 実機の `git pull` は post-merge フックから
     フロントの再ビルドとマスタ同期を走らせ、反映には `home_system.service` の
-    再起動も要るため、無人で実行してよい操作ではない(ランブックの
-    「自動 systemctl restart は行わない」と同じ思想)。
+    再起動も要るため、監視のついでに行う操作ではない。取り込みは、動作確認と
+    失敗時に元へ戻す処理を持つ夜間の自動更新(`tools/nightly_update.py`)が担う。
 
     実機が DEPLOY_BRANCH(master)以外を向いているときは、遅れの判定ではなくその旨を返す。
     比較先は追跡先(`@{u}`)ではなく `origin/<DEPLOY_BRANCH>` で、更新ボタンと同じ。

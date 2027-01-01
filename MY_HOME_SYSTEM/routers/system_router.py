@@ -102,6 +102,27 @@ def manual_deploy(request: Request) -> dict[str, Any]:
             "message": "更新を開始しました。取り込みに失敗した場合は再起動しません。"}
 
 
+@router.post("/deploy/nightly")
+def nightly_deploy(request: Request) -> dict[str, Any]:
+    """毎晩0時の自動更新(`tools/nightly_update.py`)から呼ばれる。
+
+    `manual_deploy` と同じ処理を起動する。違いは、実機の動きに影響しない変更だけなら
+    再起動しないこと。こちらも引数は受け取らない。結果の確認・通知・失敗時に元へ戻す処理は、
+    サーバーが起動しなくなっても動けるよう、サーバーの外にある呼び出し側が行う。
+    """
+    client = request.client.host if request.client else "unknown"
+    started = system_maintenance_service.trigger_deploy_async(nightly=True)
+    run_id = system_maintenance_service.get_deploy_state()["run_id"]
+    logger.info(f"POST /api/system/deploy/nightly from {client}: {'started' if started else 'already running'}")
+    return {"status": "started" if started else "running", "run_id": run_id}
+
+
+@router.get("/post-start-check")
+def post_start_status() -> dict[str, Any]:
+    """起動後チェックの結果と、このプロセスの起動時刻を返す(夜間の自動更新が見る)。"""
+    return system_maintenance_service.get_post_start_status()
+
+
 @router.get("/git/status")
 def git_status() -> dict[str, Any]:
     """システムページの「Gitの状態」が、ページ表示後にJSで取得する(`git fetch` を含み遅いため

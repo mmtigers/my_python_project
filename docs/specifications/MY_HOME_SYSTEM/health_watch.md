@@ -583,6 +583,7 @@
 * **副作用**: `git fetch` によるネットワークアクセスと、リモート追跡ブランチの更新。ワーキングツリー・HEAD は変更しない。
 * 根拠: [fetchの実行] (行番号: 678 / 抜粋: 'fetched = _git("fetch", "--quiet", "--prune", "origin", timeout=GIT_FETCH_TIMEOUT_SEC)')
 
+* **取り込みはしない**: 検知だけを行う。取り込みは、動作確認と失敗時に元へ戻す処理を持つ夜間の自動更新([nightly_update.md](./nightly_update.md))が担う。
 * **CI・ドキュメントのみの遅れは異常にしない**: 遅れたコミットの変更ファイル(`git diff --name-only HEAD...origin/master`)が全て `REPO_BEHIND_IGNORABLE_PREFIXES`(`.github/`・`docs/`)配下なら、INFO ログのみで `None` を返す。Dependabot の auto-merge(workflows 更新)のたびに Discord 通知と層2調査が走るのを避けるため(2026-11-01)。差分を取得できないときは安全側(通知する)。
 * **エラーハンドリング**: 現在のブランチを取得できない場合、`git fetch` の失敗（ネットワーク不通）、`fetch` のタイムアウト（`subprocess.TimeoutExpired`）、`rev-list` の失敗、コミット数が整数として解釈できない場合は、いずれも「異常」ではなく警告ログのみ残して `None` を返す。毎時cronで走るため、外へ出られない環境で恒久的に鳴り続けるのを避ける（`check_quest_master_drift` と同じ方針）。
 * 根拠: `def check_repo_behind_upstream() -> str | None:` (行番号: 919)

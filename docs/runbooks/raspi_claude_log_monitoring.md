@@ -8,6 +8,7 @@
 
 - ラズパイ側の障害（`home_system.service` のクラッシュ、ディスク/メモリ逼迫、NASマウント断など）を、人間が能動的にダッシュボードを見に行かなくても検知したい。
 - ただし、自動適用（コード修正の自動デプロイ・`systemctl restart` の自動実行）は行わない。ラズパイは家庭用の本番システムであり、誤診断による停止のリスクを避けるため、自動化は「検知・通知（将来は調査・提案まで）」に留め、適用は人間判断とする。
+  - **例外(2027-01-02 決定)**: `master` へマージ済みのものは、毎晩0時に自動で取り込んで再起動し、起動に失敗したら元の版へ戻す([nightly_update](nightly_update.md))。監視・調査が作った修正案を、マージの前に自動で適用しない方針は変わらない。
 
 ## 全体構成（採用: 3層）
 
@@ -159,7 +160,7 @@ IP・ホスト名・URL・認証情報)を書かない、`auto-investigation` �
 
 ガードレール:
 
-- コード修正の自動適用・自動デプロイは行わない（GitHub IssueまたはDraft PRとして提案するのみ）。`claude -p` の `--allowedTools` を読み取り系 + `gh issue create`/`gh pr create --draft` のみに機械的に制限する。
+- コード修正の自動適用・自動デプロイは行わない（GitHub IssueまたはDraft PRとして提案するのみ。マージ済みの `master` を夜間に反映する [nightly_update](nightly_update.md) は別の仕組みで、調査とはつながっていない）。`claude -p` の `--allowedTools` を読み取り系 + `gh issue create`/`gh pr create --draft` のみに機械的に制限する。
 - `systemctl restart` 等の破壊的操作は自動実行しない（`log_tab.py` の再起動ボタンが確認チェックボックス必須になっているのと同じ思想）。許可リストにこれらを含めないことで担保する。
 - `--dangerously-skip-permissions`（全許可モード）は絶対に使わない。
 - `--permission-mode` / `--allowedTools` 等のフラグ名・値はCLIのバージョンによって変わりうる。2026-09-07に実機のv2.1.263で確認済みだが、CLIが更新されたら `claude -p --help` で再確認すること（ここを飛ばすと「ガードレールが効いていない」状態になりうる）。

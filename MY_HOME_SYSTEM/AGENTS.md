@@ -64,6 +64,8 @@ Family Quest APIの認可設計にも既知の妥協点が1つある: リクエ�
 
 `/quest/{full_path}` と `/camera/{full_path}` のルートは、`family-quest` のSPAビルドを静的ファイルとして配信する。パストラバーサル対策（realpath化したdistディレクトリに対する `os.path.commonpath` チェック）を行い、クライアント側ルーティングのために `index.html` へフォールバックする。
 
+毎晩0時の自動更新は、サーバーの外(cron)の `tools/nightly_update.py` が `POST /api/system/deploy/nightly` を呼び、動作を確かめ、失敗したら元のコミットへ戻す([docs/runbooks/nightly_update.md](../docs/runbooks/nightly_update.md))。判定に `/health`・`/api/quest/data`・`/api/system/post-start-check` を使うため、これらのパスや応答を変えるときは一緒に直す(合わないと、正常な更新まで取り消される)。
+
 ## 依存性注入(DI)について
 
 `MY_HOME_SYSTEM/` は意図的にDIコンテナ・FastAPIの `Depends()` を導入していない（Issue #554で採否を検討し、現状維持を採用）。サービス（`services/*.py`）はモジュールレベルのシングルトンとしてインスタンス化され、ルーターはこれを直接importして使う（例: `routers/quest_router.py` の `from services.quest_service import game_system, quest_service, shop_service, user_service, inventory_service`）。設定も `config` モジュールのグローバル定数を各所が直接参照する（`config.UPLOAD_DIR`、`config.CAMERAS` 等）。個人用IoTシステム・単一プロセス・SQLiteという前提では、DIコンテナを導入する利益より複雑化のコストの方が大きいと判断したための意図的な設計であり、欠陥ではない。テストの分離は `tests/conftest.py` の `isolated_db` フィクスチャや、個々のテストによる `config.SQLITE_DB_PATH` 等の直接monkeypatchで行っており、この方式で十分に成立している。新規のルーター・サービスを追加する際も `Depends()` によるDIは導入せず、既存のモジュールレベルシングルトン+直接importのパターンに従うこと。
