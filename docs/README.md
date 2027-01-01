@@ -1,6 +1,6 @@
 # ドキュメントの入口
 
-最終更新: 2026-12-31(対象ブランチ `master`)。文書を足す・移す・やめるときに、この表も直す。
+最終更新: 2027-01-02(対象ブランチ `master`)。文書を足す・移す・やめるときに、この表も直す。
 
 ## 久しぶりに触るときの順番
 
@@ -36,6 +36,7 @@
 | `.venv` を作り直す | [runbooks/venv_rebuild_python311.md](runbooks/venv_rebuild_python311.md) |
 | 外から届かない・Webhook が来ない | [runbooks/cloudflare_access_connectivity_check.md](runbooks/cloudflare_access_connectivity_check.md) |
 | 実機のログを調べる | [runbooks/raspi_claude_log_monitoring.md](runbooks/raspi_claude_log_monitoring.md) |
+| 夜間の自動更新が失敗した・止めたい | [runbooks/nightly_update.md](runbooks/nightly_update.md) |
 | 実機へ反映する前の確認 | [runbooks/ラズパイデプロイ前動作検証手順.md](runbooks/ラズパイデプロイ前動作検証手順.md) |
 | カバレッジで CI が落ちた | [runbooks/ci_coverage_ratchet.md](runbooks/ci_coverage_ratchet.md) |
 | 自動化(Claude Code・Routine)を変える | [runbooks/claude_automation.md](runbooks/claude_automation.md)・[runbooks/claude_routines.md](runbooks/claude_routines.md) |

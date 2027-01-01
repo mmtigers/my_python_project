@@ -22,6 +22,9 @@ POSTエンドポイントから呼べるサービス関数として独立させ�
   コマンド・引数を呼び出し側から受け取らない。認可チェックは無い(`/api/system/*`
   共通の既知の妥協点。CLAUDE.md「アーキテクチャ」参照)ため、実行の都度
   Discordへ記録を残す。
+- 毎晩0時の自動更新(`tools/nightly_update.py`)も同じ処理を `nightly=True` で使う。違いは、
+  実機の動きに影響しない変更(`NO_RESTART_PREFIXES`)だけなら再起動しないことと、結果の通知を
+  呼び出し側に任せること。失敗したときに元へ戻す判断も呼び出し側が行う。
 """
 import os
 import subprocess
@@ -53,6 +56,8 @@ GIT_QUICK_TIMEOUT_SEC: int = 30
 DEPLOY_BRANCH: str = "master"
 # 失敗時に画面へ載せる git の出力(末尾)の最大文字数
 GIT_OUTPUT_TAIL_CHARS: int = 300
+# 夜間の自動更新で、これらのフォルダだけの変更なら再起動しない(実機の動きに影響しないため)
+NO_RESTART_PREFIXES: tuple[str, ...] = (".github/", "docs/")
 # 実行状態の保存先(再起動をまたいで結果を引き継ぐため)
 DEPLOY_STATE_FILE: str = os.path.join(config.BASE_DIR, "dashboard_deploy_state.json")
 
@@ -84,13 +89,16 @@ def register_child_status_provider(provider: Any) -> None:
 def post_start_check(now: float | None = None) -> dict[str, Any]:
     """起動後チェックの結果 `{"state": "pending"|"ok"|"ng", "text": str}` を返す(Issue #1158)。
 
-    自動ロールバックはしない(影響が大きいため対象外。結果を画面に出すだけ)。
+    ここでは判定だけを行う。自動で元に戻すのは夜間の自動更新だけで、`tools/nightly_update.py` が
+    担う(手動の更新は結果を画面に出すだけ)。止まっている子プロセスがあるときだけ、その名前を
+    `stopped_children` に入れる(カメラの未接続とは扱いが違うため、文言とは別に渡す)。
     """
     now = time.time() if now is None else now
     if now - _PROCESS_STARTED_AT < POST_START_CHECK_DELAY_SEC:
         return {"state": "pending", "text": "起動後チェック: 確認中です(起動から1分後に確認します)"}
 
     problems: list[str] = []
+    stopped: list[str] = []
     try:
         children = _child_status_provider() if _child_status_provider else {}
     except Exception as e:  # noqa: BLE001
@@ -99,6 +107,7 @@ def post_start_check(now: float | None = None) -> dict[str, Any]:
     labels = {"camera_monitor": "カメラ監視", "scheduler": "Scheduler"}
     for name, alive in sorted(children.items()):
         if not alive:
+            stopped.append(name)
             problems.append(f"{labels.get(name, name)}が停止")
 
     if children.get("camera_monitor", True):
@@ -114,8 +123,22 @@ def post_start_check(now: float | None = None) -> dict[str, Any]:
                 problems.append(f"{cam['name']}が未接続")
 
     if problems:
-        return {"state": "ng", "text": "起動後チェック: 一部NG(" + "・".join(problems) + ")"}
+        result: dict[str, Any] = {"state": "ng", "text": "起動後チェック: 一部NG(" + "・".join(problems) + ")"}
+        if stopped:
+            result["stopped_children"] = stopped
+        return result
     return {"state": "ok", "text": "起動後チェック: OK"}
+
+
+def get_post_start_status() -> dict[str, Any]:
+    """起動後チェックの結果に、このプロセスの起動時刻(`started_at`)を付けて返す。
+
+    夜間の自動更新が、再起動を要求した後に起動したプロセスの結果かどうかを見分けるために使う
+    (停止しかけの古いプロセスが応答することがある)。
+    """
+    return {**post_start_check(), "started_at": _PROCESS_STARTED_AT}
+
+
 _deploy_lock = threading.Lock()
 _deploy_running: bool = False
 
@@ -156,7 +179,7 @@ def get_restart_block_reason(force: bool = False) -> str | None:
     return None
 
 
-def restart_home_system(wait: bool = True) -> tuple[bool, str]:
+def restart_home_system(wait: bool = True, kind: str = "") -> tuple[bool, str]:
     """`home_system` サービスを再起動する。戻り値は (成功したか, メッセージ)。
 
     `wait=False` は `systemctl restart --no-block`(再起動ジョブを登録した時点で戻る)。
@@ -167,10 +190,16 @@ def restart_home_system(wait: bool = True) -> tuple[bool, str]:
     カメラの購読解除(#1161)も子プロセスの停止もされない(2026-11-30 実機)。
     「最新に更新して再起動」はリクエストではなく別スレッドから呼び、戻ってきたら異常と
     判定する作りのため、既定の待つ版のまま使う。
+
+    `kind` は起動履歴の「きっかけ」を見分けるための印(夜間の自動更新が元に戻すときの
+    `"rollback"`。`system_info_service._determine_boot_reason` が読む)。
     """
     # 再起動でこのプロセスは入れ替わる。起動履歴に「ダッシュボードからの再起動」と残せるよう、
     # 要求した時刻を先に書いておく(書けなくても再起動自体は続行する)。
-    state_file.write_json_atomic(RESTART_MARKER_FILE, {"requested_at": time.time()})
+    marker: dict[str, Any] = {"requested_at": time.time()}
+    if kind:
+        marker["kind"] = kind
+    state_file.write_json_atomic(RESTART_MARKER_FILE, marker)
     no_block = [] if wait else ["--no-block"]
     try:
         subprocess.run(
@@ -198,6 +227,8 @@ def _read_deploy_state() -> dict[str, Any]:
         "from": "", "to": "", "restart_requested_at": 0.0, "finished_at": None,
         # Issue #1158: 再起動を伴う更新を、どのプロセス(_PROCESS_STARTED_AT)が成功と確定させたか
         "confirmed_by": 0.0,
+        # 夜間の自動更新(tools/nightly_update.py)による実行か
+        "nightly": False,
     }
     if isinstance(saved, dict):
         state.update({k: saved[k] for k in state if k in saved})
@@ -259,8 +290,23 @@ def _fetch_and_fast_forward() -> str:
     return ""
 
 
-def _run_deploy(run_id: int) -> None:
-    """`git fetch --prune` + `git merge --ff-only origin/master` → (新しいコミットがあれば)再起動。失敗時は再起動しない。"""
+def _needs_restart(before: str, after: str) -> bool:
+    """`before` から `after` までの変更が、再起動しないと反映されないものを含むか。
+
+    変更の一覧を取れないときは再起動する側に倒す。`--no-renames` は、`docs/` へ移したファイルの
+    移動元(消えた側)を見落とさないため。`-z` は、日本語のファイル名が引用符つきの表記に
+    変わって先頭の一致が外れるのを防ぐため。
+    """
+    diff = _git("diff", "-z", "--name-only", "--no-renames", before, after, timeout=GIT_QUICK_TIMEOUT_SEC)
+    paths = [p for p in diff.stdout.split("\0") if p] if diff.returncode == 0 else []
+    return not paths or not all(p.startswith(NO_RESTART_PREFIXES) for p in paths)
+
+
+def _run_deploy(run_id: int, nightly: bool = False) -> None:
+    """`git fetch --prune` + `git merge --ff-only origin/master` → (新しいコミットがあれば)再起動。失敗時は再起動しない。
+
+    `nightly=True`(毎晩0時の自動更新)は、実機の動きに影響しない変更だけなら再起動しない。
+    """
     global _deploy_running
     before = after = ""
     try:
@@ -290,19 +336,26 @@ def _run_deploy(run_id: int) -> None:
         count = _git("rev-list", "--count", f"{before}..{after}", timeout=GIT_QUICK_TIMEOUT_SEC)
         n = count.stdout.strip() if count.returncode == 0 else "?"
         summary = f"{n}件のコミットを取り込みました({before} → {after})"
-        logger.info(f"ダッシュボードから更新: {summary}。再起動します")
-        try:
-            send_push(
-                [{"type": "text", "text": f"🔄 ダッシュボードから更新して再起動します\n{summary}"}],
-                target="discord", channel="report",
-            )
-        except Exception as e:  # noqa: BLE001 (記録の送信失敗で更新自体を止めない)
-            logger.warning(f"更新の記録通知に失敗しました: {e}")
+        if nightly and not _needs_restart(before, after):
+            logger.info(f"夜間の自動更新: {summary}。再起動が不要な変更だけです")
+            _finish(run_id, True, f"{summary}。実機の動きに影響しない変更だけなので、再起動はしていません。", before, after)
+            return
+
+        logger.info(f"{'夜間の自動更新' if nightly else 'ダッシュボードから更新'}: {summary}。再起動します")
+        if not nightly:  # 夜間は、起動を確かめた後に tools/nightly_update.py が結果を1通で知らせる
+            try:
+                send_push(
+                    [{"type": "text", "text": f"🔄 ダッシュボードから更新して再起動します\n{summary}"}],
+                    target="discord", channel="report",
+                )
+            except Exception as e:  # noqa: BLE001 (記録の送信失敗で更新自体を止めない)
+                logger.warning(f"更新の記録通知に失敗しました: {e}")
 
         with _deploy_lock:
             _write_deploy_state({
                 "run_id": run_id, "phase": PHASE_RESTARTING, "success": None, "message": summary,
                 "from": before, "to": after, "restart_requested_at": time.time(), "finished_at": None,
+                "nightly": nightly,
             })
         # `systemctl restart` はこのプロセス自身を停止させてから戻るため、正常なら
         # この呼び出しは戻らない(プロセスごと入れ替わり、結果は get_deploy_state が
@@ -314,16 +367,17 @@ def _run_deploy(run_id: int) -> None:
         else:
             _finish(run_id, False, f"{summary}が、再起動に失敗しました。{msg}", before, after)
     except Exception as e:  # noqa: BLE001 (スレッド内の例外を握りつぶさず、画面に失敗として返す)
-        logger.error(f"ダッシュボードからの更新で予期しない例外: {e}")
+        logger.error(f"更新の処理で予期しない例外: {e}")
         _finish(run_id, False, f"予期しないエラー: {e}", before, after)
     finally:
         with _deploy_lock:
             _deploy_running = False
 
 
-def trigger_deploy_async() -> bool:
+def trigger_deploy_async(nightly: bool = False) -> bool:
     """「最新に更新して再起動」をバックグラウンドスレッドで起動する。
 
+    `nightly` は毎晩0時の自動更新から呼ぶときだけ True にする(`_run_deploy` 参照)。
     実行中にもう一度呼ばれた場合は二重に起動せず `False` を返す(起動したら `True`)。
     """
     global _deploy_running
@@ -336,7 +390,8 @@ def trigger_deploy_async() -> bool:
             "run_id": run_id, "phase": PHASE_RUNNING, "success": None, "message": "",
             "from": "", "to": "", "restart_requested_at": 0.0, "finished_at": None,
         })
-    threading.Thread(target=_run_deploy, args=(run_id,), daemon=True).start()
+    kwargs = {"nightly": True} if nightly else {}
+    threading.Thread(target=_run_deploy, args=(run_id,), kwargs=kwargs, daemon=True).start()
     return True
 
 

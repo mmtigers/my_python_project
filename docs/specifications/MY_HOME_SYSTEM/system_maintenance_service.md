@@ -20,7 +20,7 @@
 * **(「最新に更新して再起動」の追加で更新)** 同モジュールは、システムページの「最新に更新して再起動」ボタンの処理も担う。実機で`git fetch --prune origin`の後`git merge --ff-only origin/master`(`_fetch_and_fast_forward`)を実行し、現在のブランチの追跡先(upstream)には依存せず、**新しいコミットが入ったときだけ**`restart_home_system`で再起動する。実機が`master`以外(作業用ブランチ・detached HEAD)を向いている場合は、ブランチ名と「追跡先のリモートブランチが削除されている」旨を日本語で先頭に示して失敗させる(自動checkoutはしない)。取り込みに失敗した場合(手元の変更・fast-forwardできない履歴・ネットワーク断・認証失敗・タイムアウト)は**再起動せず**、失敗理由を結果として返す。新しいコミットが無いときも再起動しない(再起動だけしたいときは既存の再起動ボタン)。
 * `git merge`(fast-forward)はpost-merge フック(family-questの再ビルド・クエストマスタ同期)を含み数分かかりうるため、`trigger_deploy_async`がバックグラウンドスレッドで実行して即座に返し、画面は`get_deploy_state`をポーリングする(バックアップと同じ構成)。再起動でこのプロセス自身が入れ替わるため、結果は状態ファイル`DEPLOY_STATE_FILE`(`dashboard_deploy_state.json`)へ保存し、再起動後の新プロセスが「再起動を要求した時刻より後に起動した」ことを根拠に成功へ確定させる。
 * 実行できるのは固定の`git fetch --prune`+`git merge --ff-only origin/master`だけで、ブランチ・コマンド・引数を呼び出し側から受け取らない。認可チェックは`/api/system/*`共通で無いため(CLAUDE.md参照)、実行の都度Discordの`report`チャンネルへ記録を残す。
-* 根拠: [関数定義] (行番号: 262 / 抜粋: "def _run_deploy("), [関数定義] (行番号: 324 / 抜粋: "def trigger_deploy_async("), [関数定義] (行番号: 343 / 抜粋: "def get_deploy_state(")
+* 根拠: [関数定義] (行番号: 305 / 抜粋: "def _run_deploy("), [関数定義] (行番号: 377 / 抜粋: "def trigger_deploy_async("), [関数定義] (行番号: 398 / 抜粋: "def get_deploy_state(")
 
 * **(新機能)** `restart_home_system`は、再起動でこのプロセスが入れ替わる前に、要求した時刻を`RESTART_MARKER_FILE`(`dashboard_restart_marker.json`)へ書く(書けなくても再起動は続ける)。起動履歴のきっかけを「ダッシュボードからの再起動」と残すため、`system_info_service._determine_boot_reason`が起動時に読む。「最新に更新して再起動」の経路は従来の状態ファイル(`DEPLOY_STATE_FILE`)のほうで判定され、そちらが優先される。どちらの状態ファイルも実行時に生成されるため`.gitignore`に入れてある。
 * 根拠: `RESTART_MARKER_FILE: str = os.path.join(config.BASE_DIR, "dashboard_restart_marker.json")` (行番号: 58)
@@ -31,8 +31,8 @@
 
 | 名称 | 種類 | 用途 | 根拠 |
 | --- | --- | --- | --- |
-| `subprocess` | 標準 | `sudo systemctl restart`の実行 | 根拠: [インポート宣言] (行番号: 27 / 抜粋: "import subprocess") |
-| `core.logger.setup_logging` | 外部 | ロガーのセットアップ | 根拠: [インポート宣言] (行番号: 34 / 抜粋: "from core.logger import setup_logging") |
+| `subprocess` | 標準 | `sudo systemctl restart`の実行 | 根拠: [インポート宣言] (行番号: 30 / 抜粋: "import subprocess") |
+| `core.logger.setup_logging` | 外部 | ロガーのセットアップ | 根拠: [インポート宣言] (行番号: 37 / 抜粋: "from core.logger import setup_logging") |
 
 ### ブラックボックスとなる外部要素
 
@@ -46,7 +46,7 @@
 ### `RESTART_TIMEOUT_SEC`
 
 * **役割**: `subprocess.run`に渡すタイムアウト秒数(120秒。Issue #886: 停止+起動のフルサイクルが実測40秒超のため30秒から延長)を定義する定数。systemctl等の外部コマンドが応答しない場合にサーバーを固めないための上限。
-* 根拠: [定数宣言] (行番号: 44 / 抜粋: "RESTART_TIMEOUT_SEC: int = 120")
+* 根拠: [定数宣言] (行番号: 47 / 抜粋: "RESTART_TIMEOUT_SEC: int = 120")
 
 
 * **引数/リクエスト**: 該当なし
@@ -69,7 +69,7 @@
 ### `get_restart_block_reason`
 
 * **役割**: **(Issue #1143で追加)** 手動の再起動(`POST /api/system/restart`)を今は受け付けない理由を返す(受け付けるなら`None`)。拒否するのは、(1)「最新に更新して再起動」の実行中(`_deploy_running`。取り込み・post-mergeフックのビルド途中で止めないため、`force`でも回避不可)と、(2)このプロセスの起動(`_PROCESS_STARTED_AT`)から`RESTART_MIN_UPTIME_SEC`(120秒)以内(`force=True`で回避可)。更新自身が内部で呼ぶ`restart_home_system`には適用しない(ガードはHTTP経由の手動操作だけ)。
-* 根拠: `def get_restart_block_reason(force: bool = False) -> str | None:` (行番号: 132)、`RESTART_MIN_UPTIME_SEC: int = 120` (行番号: 71)
+* 根拠: `def get_restart_block_reason(force: bool = False) -> str | None:` (行番号: 155)、`RESTART_MIN_UPTIME_SEC: int = 120` (行番号: 71)
 
 
 * **引数/リクエスト**: `force`(bool) — 起動直後の拒否を回避するか。
@@ -80,11 +80,11 @@
 ### `restart_home_system`
 
 * **役割**: `home_system`(systemdサービス)を`sudo systemctl restart home_system`で再起動する。**(2026-11-30 実機の不具合で更新)** `wait=False` のときは `sudo systemctl --no-block restart home_system`(再起動ジョブを登録した時点で戻る)にする。HTTP リクエストの処理中に呼ぶ `POST /api/system/restart` はこちらを使う。待つ版をリクエストの中で呼ぶと、systemd の SIGTERM を受けた uvicorn が処理中のリクエスト(停止の完了を待つ systemctl)の終了を待ち続けてデッドロックし、`TimeoutStopSec`(30秒)後に SIGKILL されていた(lifespan の終了処理・カメラの購読解除(#1161)・子プロセスの停止が走らない)。「最新に更新して再起動」は別スレッドから既定(待つ版)で呼ぶ。
-* 根拠: [関数定義] (行番号: 159〜193 / 抜粋: "def restart_home_system(wait: bool = True) -> tuple[bool, str]:")、[外部コマンド実行] (行番号: 22〜26 / 抜粋: 'subprocess.run(\n            ["sudo", "systemctl", *no_block, "restart", "home_system"],\n            check=True,\n            timeout=RESTART_TIMEOUT_SEC,\n        )')
+* 根拠: [関数定義] (行番号: 182〜219 / 抜粋: "def restart_home_system(wait: bool = True) -> tuple[bool, str]:")、[外部コマンド実行] (行番号: 22〜26 / 抜粋: 'subprocess.run(\n            ["sudo", "systemctl", *no_block, "restart", "home_system"],\n            check=True,\n            timeout=RESTART_TIMEOUT_SEC,\n        )')
 
 
 * **引数/リクエスト**: `wait: bool = True`(`False` で `--no-block` を付ける)
-* 根拠: [関数定義] (行番号: 159 / 抜粋: "def restart_home_system(wait: bool = True) -> tuple[bool, str]:")
+* 根拠: [関数定義] (行番号: 182 / 抜粋: "def restart_home_system(wait: bool = True) -> tuple[bool, str]:")
 
 
 * **戻り値/レスポンス**: `tuple[bool, str]`(成功したかどうかのフラグと、画面に出すメッセージ)。成功時は`(True, "再起動コマンドを送信しました")`。
@@ -149,8 +149,17 @@ graph TD
 * **役割**: 「最新に更新して再起動」の結果に、起動後チェックを付ける。以前は新しいプロセスが起動したことだけで成功と判定しており、カメラ監視の接続や Scheduler の起動は確かめていなかった(2026-11-24 22:51 の再起動後に玄関カメラの購読が約10分失敗したが、結果は成功のままだった)。
 * `get_deploy_state()` は、再起動を伴う更新をこのプロセスが成功と確定させた場合(状態の `confirmed_by` が `_PROCESS_STARTED_AT` と一致)だけ、`last_result["post_check"]` に `post_start_check()` の結果 `{"state": "pending"|"ok"|"ng", "text": …}` を付ける。呼ばれるたびに計算し直す(後から接続できれば ng → ok に変わる)。
 * `post_start_check()` は、起動から `POST_START_CHECK_DELAY_SEC`(60秒)未満なら「確認中」。それ以降は、登録された子プロセスの生存(`unified_server._child_alive_status`)と、`config.CAMERAS` の有効な全カメラがこのプロセスの起動後に購読まで成功したか(`camera_monitor` が書く `CAMERA_STATUS_FILE` = `.camera_monitor_status.json` の `connected_at`)を見て、「起動後チェック: OK」か「起動後チェック: 一部NG(玄関カメラが未接続・Schedulerが停止 など)」を返す。
-* 画面(`static/dashboard/maintenance.js`)は結果の後ろにこの文を付け、「確認中」の間は10秒ごとに再取得する。ng のときはトーストを失敗の色にする。自動ロールバックは影響が大きいため対象外。
+* 画面(`static/dashboard/maintenance.js`)は結果の後ろにこの文を付け、「確認中」の間は10秒ごとに再取得する。ng のときはトーストを失敗の色にする。手動の更新は自動では元に戻さない(元に戻すのは夜間の自動更新だけで、[nightly_update.md](./nightly_update.md) が担う)。
 * 根拠: `def post_start_check(now: float | None = None) -> dict[str, Any]:` (参照: post_start_check)
+
+### 夜間の自動更新のための追加（2027-01-02）
+
+* `trigger_deploy_async(nightly=True)` / `_run_deploy(run_id, nightly=True)`: 毎晩0時の自動更新([nightly_update.md](./nightly_update.md))が使う。取り込みの処理は手動と同じ。違いは、変更が `NO_RESTART_PREFIXES`(`.github/`・`docs/`)だけなら再起動せずに完了すること(`_needs_restart`)と、再起動前の Discord 通知を出さないこと(結果は呼び出し側が1通で知らせる)。再起動を要求した状態には `nightly: True` を残す。
+* `_needs_restart(before, after)`: `git diff -z --name-only --no-renames` で判定する。一覧を取れないときは再起動する側に倒す。`-z` は日本語のファイル名が引用符つきの表記になるのを避けるため、`--no-renames` は `docs/` へ移したファイルの移動元を見落とさないため。
+* `post_start_check()` は、止まっている子プロセスがあるときだけ、その名前を `stopped_children` に入れる。カメラの未接続と区別するため。
+* `get_post_start_status()`: `post_start_check()` の結果に、このプロセスの起動時刻 `started_at` を付けて返す。
+* `restart_home_system(kind="rollback")`: 再起動の記録に `kind` を残し、起動履歴で「自動更新の取り消し」と表示できるようにする。
+* 根拠: [関数定義] (抜粋: "def _needs_restart(before: str, after: str) -> bool:")、[関数定義] (抜粋: "def get_post_start_status() -> dict[str, Any]:")
 
 ## 8. 保守上の注意点
 

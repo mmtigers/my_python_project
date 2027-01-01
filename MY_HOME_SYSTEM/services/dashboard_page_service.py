@@ -2367,6 +2367,8 @@ def _format_boot_time(value: Any) -> str:
 _BOOT_REASON_BADGE_CLASS = {
     system_info_service.REASON_UPDATE: "badge badge-info",
     system_info_service.REASON_MANUAL: "badge badge-warn",
+    system_info_service.REASON_NIGHTLY: "badge badge-info",
+    system_info_service.REASON_ROLLBACK: "badge badge-warn",
 }
 
 

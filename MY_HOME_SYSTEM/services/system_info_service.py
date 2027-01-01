@@ -28,10 +28,14 @@ logger = setup_logging("system_info")
 
 REASON_UPDATE = "update"    # ダッシュボードの「最新に更新して再起動」
 REASON_MANUAL = "manual"    # ダッシュボードの「システム再起動」
+REASON_NIGHTLY = "nightly"  # 毎晩0時の自動更新(tools/nightly_update.py)
+REASON_ROLLBACK = "rollback"  # 自動更新に失敗し、元の版へ戻したとき
 REASON_UNKNOWN = "unknown"  # 上記以外(自動復旧・電源投入等)
 REASON_LABELS: dict[str, str] = {
     REASON_UPDATE: "ダッシュボードから更新",
     REASON_MANUAL: "ダッシュボードから再起動",
+    REASON_NIGHTLY: "夜間の自動更新",
+    REASON_ROLLBACK: "自動更新の取り消し",
     REASON_UNKNOWN: "不明(自動復旧・電源など)",
 }
 
@@ -86,12 +90,12 @@ def _determine_boot_reason(now_ts: float) -> str:
         deploy = maintenance._read_deploy_state()
         requested = float(deploy.get("restart_requested_at") or 0.0)
         if deploy.get("phase") == maintenance.PHASE_RESTARTING and 0 < now_ts - requested < BOOT_REASON_WINDOW_SEC:
-            return REASON_UPDATE
+            return REASON_NIGHTLY if deploy.get("nightly") else REASON_UPDATE
         marker = state_file.read_json(maintenance.RESTART_MARKER_FILE, default=None)
         if isinstance(marker, dict):
             requested = float(marker.get("requested_at") or 0.0)
             if 0 < now_ts - requested < BOOT_REASON_WINDOW_SEC:
-                return REASON_MANUAL
+                return REASON_ROLLBACK if marker.get("kind") == "rollback" else REASON_MANUAL
     except Exception as e:  # noqa: BLE001 (きっかけが分からなくても起動は記録する)
         logger.warning(f"起動のきっかけの判定に失敗しました: {e}")
     return REASON_UNKNOWN

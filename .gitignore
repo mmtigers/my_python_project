@@ -129,6 +129,8 @@ temp_backups/
 # MY_HOME_SYSTEM: ダッシュボードの再起動操作が実行時に書く状態ファイル(system_maintenance_service)
 MY_HOME_SYSTEM/dashboard_deploy_state.json
 MY_HOME_SYSTEM/dashboard_restart_marker.json
+# MY_HOME_SYSTEM: 夜間の自動更新(tools/nightly_update.py)が、失敗して元に戻した版を覚えるファイル
+MY_HOME_SYSTEM/nightly_update_state.json
 
 # MY_HOME_SYSTEM: camera_monitor が書くカメラごとの最後の接続成功時刻(デプロイ後の起動後チェック用。Issue #1158)
 MY_HOME_SYSTEM/.camera_monitor_status.json
