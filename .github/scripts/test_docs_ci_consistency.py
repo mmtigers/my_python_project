@@ -1,7 +1,7 @@
 # .github/scripts/test_docs_ci_consistency.py
 """ドキュメントに手書きされた CI の事実が test.yml の実態と一致するかの検証。
 
-カバレッジ閾値(`--cov-fail-under=NN`)は test.yml が正であり、CLAUDE.md / README /
+カバレッジ閾値(`--cov-fail-under=NN`)は test.yml が正であり、AGENTS.md / README /
 runbook はそれを転記している。転記は人手のため、閾値を引き上げるたびに
 ずれてきた(2026-09: runbook が 67 のまま CI は 70)。.env.example 整合テストや
 仕様書件数テスト(test_spec_readme_counts.py)と同じく、機械的に固定する。
@@ -35,7 +35,7 @@ WORKFLOW = REPO_ROOT / ".github" / "workflows" / "test.yml"
 
 # 閾値を転記しているドキュメント(glob)。新たに転記する文書を増やしたらここにも追加する。
 DOC_GLOBS = [
-    "CLAUDE.md",
+    "AGENTS.md",
     "README.md",
     "MY_HOME_SYSTEM/README.md",
     "docs/runbooks/*.md",
@@ -193,3 +193,11 @@ def test_verify_json_pyright_version_matches_workflow():
         f".claude/verify.json の pyright の版 {sorted(in_verify)} が test.yml の "
         f"{sorted(in_workflow)} と一致しません(CI と同じ版でないと結果が食い違います)。"
     )
+
+
+def test_claude_md_imports_agents_md():
+    """指示書の正本は AGENTS.md。CLAUDE.md が読み込みをやめると、Claude Code に
+    ルールが一切渡らなくなる(エラーは出ない)ため固定する(Issue #1331)。"""
+    lines = (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines()
+    assert "@AGENTS.md" in lines, "CLAUDE.md に `@AGENTS.md` の行がありません"
+    assert (REPO_ROOT / "AGENTS.md").is_file()

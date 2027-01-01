@@ -28,12 +28,12 @@
 
 ## CI
 
-`.github/workflows/`配下のワークフロー(詳細は[CLAUDE.md](./CLAUDE.md)の「CI」節を参照):
+`.github/workflows/`配下のワークフロー(詳細は[AGENTS.md](./AGENTS.md)の「CI」節を参照):
 
 | ワークフロー | 契機 | 内容 |
 | --- | --- | --- |
 | `test.yml` | push / PR | lint(ruff+merge-base比の新規指摘ゲート、pyright、shellcheck、`.github/scripts/`のpytest)・テスト+カバレッジ(`MY_HOME_SYSTEM`、続けて`DDD`も常時実行。固定閾値に加えmaster比のカバレッジラチェット)・セキュリティスキャン(bandit、pip-audit。merge-base比の新規指摘ゲート)・フロントエンドビルド(`family-quest`のlint/build/vitest)。 |
-| `claude-review.yml` | PR | Claude Code Actionによる自動コードレビュー(`docs/CODE_REVIEW.md`の観点と`CLAUDE.md`の規約を踏まえた指摘をPRコメントとして投稿)。 |
+| `claude-review.yml` | PR | Claude Code Actionによる自動コードレビュー(`docs/CODE_REVIEW.md`の観点と`AGENTS.md`の規約を踏まえた指摘をPRコメントとして投稿)。 |
 | `spec-drift-pr-check.yml` | PR | ソースと`docs/specifications/`の対応関係チェック(PR差分)。非ブロッキングでPRコメントに結果を投稿。 |
 | `spec-drift-weekly-audit.yml` | 週次 | 同チェックのリポジトリ全体監査。検知があればIssue(`spec-drift-audit`ラベル)を自動起票/更新。 |
 | `changelog-pr-check.yml` | PR(`family-quest/src`) | ファミクエの変更に「アップデートのれきし」(`changelog.json`)の追記があるかを確認し、無ければPRコメントで知らせる。非ブロッキング。 |

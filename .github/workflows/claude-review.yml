@@ -1,6 +1,6 @@
 name: Claude Code Review
 
-# PR作成/更新時にClaude Code Actionでこのリポジトリの規約(CLAUDE.md)を踏まえた
+# PR作成/更新時にClaude Code Actionでこのリポジトリの規約(AGENTS.md)を踏まえた
 # 自動コードレビューを行うワークフロー。
 # レビューの観点は docs/CODE_REVIEW.md が正で、ここには書かない(Issue #1337)。
 # 別のAIへ替えるときの手順も同じ文書にある。
@@ -65,7 +65,7 @@ jobs:
 
             このPRの差分をレビューしてください。先に次の2つを読み、それに従ってください。
             - docs/CODE_REVIEW.md(見る点と、指摘の書き方)
-            - リポジトリルートの CLAUDE.md(規約)
+            - リポジトリルートの AGENTS.md(規約)
 
             指摘は具体的な行にインラインコメントで付け、全体の所見はトップレベルの
             コメントにまとめてください。
