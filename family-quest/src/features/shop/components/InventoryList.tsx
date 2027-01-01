@@ -8,7 +8,6 @@ import { Modal } from '../../../components/ui/Modal';
 import { StatusView } from '../../../components/ui/StatusView';
 import { useSound } from '../../../hooks/useSound';
 import { useTvBlockCountdown } from '../../../hooks/useTvBlock';
-import TvBlockBanner from '../../../components/ui/TvBlockBanner';
 import { useToast } from '../../../context/useToast';
 import { PackageOpen, Lock } from 'lucide-react';
 import { InventoryItem, InventoryResponse } from '../../../types';
@@ -85,10 +84,10 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
     const napBlockEndsAt = data?.nap_block_ends_at ?? null;
 
     // 休日のテレビ禁止時間帯(12:00〜14:00 / 20:00以降)。平日・ロック無し環境はnull。
-    // 禁止開始までの秒数はサーバー値(ポーリングで再同期)を起点にローカルで減らす。
+    // 予告の帯は画面上部(TvBlockHeaderBanner)だけが出す。ここでは重ねて出さず、確認画面の案内に使う。
     const tvBlock = data?.tv_block ?? null;
-    const { tvSecondsLeft, tvBlockActive } = useTvBlockCountdown(tvBlock);
-    // 券のロックは、平日の20時以降も含むこちらで判定する(予告の帯は今までどおり休日だけ)。
+    // 券のロックは、平日の20時以降も含むこちらで判定する。
+    // 禁止開始までの秒数はサーバー値(ポーリングで再同期)を起点にローカルで減らす。
     const youtubeBlock = data?.youtube_block ?? tvBlock;
     const { tvSecondsLeft: youtubeSecondsLeft, tvBlockActive: youtubeBlockActive } = useTvBlockCountdown(youtubeBlock);
     // 夜(終わりの時刻が無い禁止)は、自由時間かどうかより先に「また明日」と案内する。
@@ -199,11 +198,6 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
         </div>
     );
 
-    // 休日のテレビおやすみの予告(画面上部の帯と同じ TvBlockBanner。判定は useTvBlockCountdown)。
-    const tvBlockBanner = tvBlock && (
-        <TvBlockBanner tvBlock={tvBlock} tvSecondsLeft={tvSecondsLeft} tvBlockActive={tvBlockActive} />
-    );
-
     // 「きょうはあと何分見られるか」の表示。施行前でも出して慣れてもらう。
     const dailyBudgetBanner = dailyRemainingMinutes !== null && dailyLimitMinutes !== null && (
         <div
@@ -238,7 +232,6 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
         return (
             <div className="flex flex-col gap-3">
                 {announcementBanner}
-                {tvBlockBanner}
                 {dailyBudgetBanner}
                 <StatusView
                     kind="empty"
@@ -276,9 +269,6 @@ export const InventoryList: React.FC<Props> = ({ userId, panelMode }) => {
         <div className={`grid ${gridClass} gap-2`}>
             {announcementBanner && (
                 <div className="col-span-full">{announcementBanner}</div>
-            )}
-            {tvBlockBanner && (
-                <div className="col-span-full">{tvBlockBanner}</div>
             )}
             {dailyBudgetBanner && (
                 <div className="col-span-full">{dailyBudgetBanner}</div>

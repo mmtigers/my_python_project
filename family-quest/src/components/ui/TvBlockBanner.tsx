@@ -7,25 +7,18 @@ interface Props {
     tvSecondsLeft: number | null;
     // いま禁止時間帯として扱うか(サーバーのis_blocked、または残り秒数が0になった直後)。
     tvBlockActive: boolean;
-    // 画面上部で全員に見せる用の大きめ表示。ごほうび画面の中では省略(通常サイズ)。
-    large?: boolean;
 }
 
 // 休日のテレビおやすみの予告・表示。朝から常時出し、禁止開始の30分前/10分前で色を変える。
-// ごほうび画面(InventoryList)と画面上部(TvBlockHeaderBanner)の両方がこれを使い、
-// 判定・文言を1か所に保つ(片方だけ食い違うのを防ぐ)。
-const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive, large = false }) => {
-    const textSize = large ? 'text-sm' : 'text-xs';
-    const iconSize = large ? 'text-xl' : 'text-base';
-    const padding = large ? 'p-3' : 'p-2';
-
+// 画面上部(TvBlockHeaderBanner)だけで使う。もちもの画面には重ねて出さない。
+const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive }) => {
     if (tvBlockActive) {
         return (
             <div
                 role="status"
-                className={`flex items-center gap-2 ${padding} rounded-xl border ${textSize} bg-slate-100 border-slate-300 text-slate-600`}
+                className="flex items-center gap-2 p-3 rounded-xl border text-sm bg-slate-100 border-slate-300 text-slate-600"
             >
-                <span className={`${iconSize} leading-none flex-shrink-0`}>🌙</span>
+                <span className="text-xl leading-none flex-shrink-0">🌙</span>
                 <p>
                     <span className="font-bold">いまテレビおやすみ中</span>
                     {tvBlock.blocked_until ? `(${tvBlock.blocked_until}まで)` : '(あしたまで)'}
@@ -46,8 +39,8 @@ const TvBlockBanner: React.FC<Props> = ({ tvBlock, tvSecondsLeft, tvBlockActive,
         ? 'bg-amber-50 border-amber-300 text-amber-800'
         : 'bg-indigo-50 border-indigo-200 text-indigo-800';
     return (
-        <div role="status" className={`flex items-center gap-2 ${padding} rounded-xl border ${textSize} ${tone}`}>
-            <span className={`${iconSize} leading-none flex-shrink-0`}>{soon ? '⏰' : '🌙'}</span>
+        <div role="status" className={`flex items-center gap-2 p-3 rounded-xl border text-sm ${tone}`}>
+            <span className="text-xl leading-none flex-shrink-0">{soon ? '⏰' : '🌙'}</span>
             <p>
                 {soon && tvMinutesLeft !== null ? (
                     <>

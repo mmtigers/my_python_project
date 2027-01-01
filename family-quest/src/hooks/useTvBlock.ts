@@ -5,7 +5,7 @@ import { TV_BLOCK_POLL_INTERVAL_MS } from '../lib/uiConstants';
 import { TvBlockState } from '../types';
 
 // 休日のテレビおやすみ(禁止時間帯)の「禁止開始までの秒数」を、サーバー値を起点に
-// ローカルで1秒ずつ減らすカウントダウン。ごほうび画面(InventoryList)と画面上部の
+// ローカルで1秒ずつ減らすカウントダウン。もちもの画面の券のロック(InventoryList)と画面上部の
 // 帯(TvBlockHeaderBanner)で判定を食い違わせないよう、ここに集約している。
 export function useTvBlockCountdown(tvBlock: TvBlockState | null) {
     const serverValue = tvBlock?.seconds_until_next_block ?? null;
