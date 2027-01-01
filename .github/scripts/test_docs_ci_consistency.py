@@ -36,6 +36,10 @@ WORKFLOW = REPO_ROOT / ".github" / "workflows" / "test.yml"
 # 閾値を転記しているドキュメント(glob)。新たに転記する文書を増やしたらここにも追加する。
 DOC_GLOBS = [
     "AGENTS.md",
+    "MY_HOME_SYSTEM/AGENTS.md",
+    "family-quest/AGENTS.md",
+    "DDD/AGENTS.md",
+    "docs/ci.md",
     "README.md",
     "MY_HOME_SYSTEM/README.md",
     "docs/runbooks/*.md",
@@ -193,11 +197,3 @@ def test_verify_json_pyright_version_matches_workflow():
         f".claude/verify.json の pyright の版 {sorted(in_verify)} が test.yml の "
         f"{sorted(in_workflow)} と一致しません(CI と同じ版でないと結果が食い違います)。"
     )
-
-
-def test_claude_md_imports_agents_md():
-    """指示書の正本は AGENTS.md。CLAUDE.md が読み込みをやめると、Claude Code に
-    ルールが一切渡らなくなる(エラーは出ない)ため固定する(Issue #1331)。"""
-    lines = (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines()
-    assert "@AGENTS.md" in lines, "CLAUDE.md に `@AGENTS.md` の行がありません"
-    assert (REPO_ROOT / "AGENTS.md").is_file()

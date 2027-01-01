@@ -14,7 +14,7 @@
 
 - [ ] 使っている側を検索する。`core/` を変えたら DDD のテストも、`models/quest.py` を変えたら `gameDataSchema.ts` も見る
 - [ ] 不具合は、先に失敗するテストを書く
-- [ ] 残高(`gold`・`exp`・`medal_count`)を触るなら、AGENTS.md の「並行制御は単一プロセス前提」を読む
+- [ ] 残高(`gold`・`exp`・`medal_count`)を触るなら、`MY_HOME_SYSTEM/AGENTS.md` の「並行制御は単一プロセス前提」を読む
 - [ ] 対応する仕様書を直し、`python3 .github/scripts/check_spec_line_refs.py --fix` で行番号を合わせる
 - [ ] ファミクエの画面は、先に [UI ルール](../.claude/rules/family-quest-ui.md)を読む
 

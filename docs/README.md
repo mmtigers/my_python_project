@@ -5,7 +5,7 @@
 ## 久しぶりに触るときの順番
 
 1. [全体設計書](specifications/全体設計書.md) — 3つのサブシステムと、データの流れ
-2. [AGENTS.md](../AGENTS.md) — コマンド、CI、守る前提(単一プロセス・認可の方針など)
+2. [AGENTS.md](../AGENTS.md) — 必ず守ること(単一プロセス・認可の方針など)と、触るフォルダごとの指示書への案内
 3. [保守チェックリスト](MAINTENANCE_CHECKLIST.md) — 変更の前後にすること
 4. 触るファイルの仕様書([索引](specifications/README.md))と、そのテスト
 5. 残っている課題を知りたいとき: [改善ロードマップ](IMPROVEMENT_ROADMAP.md) と GitHub の open Issue
@@ -21,11 +21,11 @@
 | ファミクエ API の形 | `MY_HOME_SYSTEM/models/quest.py` と `family-quest/src/lib/gameDataSchema.ts` | `tests/test_quest_api_type_contract.py` が両者を照合する |
 | ファミクエの画面のルール | [.claude/rules/family-quest-ui.md](../.claude/rules/family-quest-ui.md) | 写しを作らない |
 | 設定値・環境変数 | `MY_HOME_SYSTEM/config.py` | `.env.example` |
-| CI で落ちる条件 | `.github/workflows/test.yml` | [AGENTS.md](../AGENTS.md) の CI 節 |
+| CI で落ちる条件 | `.github/workflows/test.yml` | [ci.md](ci.md) |
 | 実機の cron・systemd・logrotate | `deploy/`・`MY_HOME_SYSTEM/deploy/` | [host_config_restore](runbooks/host_config_restore.md) |
 | 使う人向けの説明 | [family_quest_guide](runbooks/family_quest_guide.md) | |
 | コードレビューの観点 | [CODE_REVIEW.md](CODE_REVIEW.md) | 自動レビュー(`claude-review.yml`)もこれを読む |
-| 設計の判断と理由 | [AGENTS.md](../AGENTS.md) の「アーキテクチャ」と、各所に書いた Issue 番号 | |
+| 設計の判断と理由 | 各フォルダの `AGENTS.md`([MY_HOME_SYSTEM](../MY_HOME_SYSTEM/AGENTS.md)・[family-quest](../family-quest/AGENTS.md)・[DDD](../DDD/AGENTS.md))、[dashboard.md](dashboard.md) と、各所に書いた Issue 番号 | |
 
 ## 困ったとき
 

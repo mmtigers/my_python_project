@@ -28,7 +28,7 @@
 
 ## CI
 
-`.github/workflows/`配下のワークフロー(詳細は[AGENTS.md](./AGENTS.md)の「CI」節を参照):
+`.github/workflows/`配下のワークフロー(詳細は[docs/ci.md](./docs/ci.md)を参照):
 
 | ワークフロー | 契機 | 内容 |
 | --- | --- | --- |
