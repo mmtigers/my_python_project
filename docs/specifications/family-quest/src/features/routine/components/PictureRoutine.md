@@ -93,7 +93,7 @@
 
 ### `PictureRoutine`
 
-* **役割**: 昼は道のりと今やるもの1つ、朝と夜は順番のない絵を並べる。花丸の付いた絵を押すと`onUndoStep`で取り消す(朝と夜の絵では声を出さない)。
+* **役割**: 昼は道のりと今やるもの1つ、朝と夜は順番のない絵を3列に並べる。花丸の付いた絵を押すと`onUndoStep`で取り消す(朝と夜の絵では声を出さない)。
 * 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 94 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")
 * **引数/リクエスト**: `PictureRoutineProps`
 * 根拠: `const PictureRoutine: React.FC<PictureRoutineProps> =` (行番号: 94 / 抜粋: "const PictureRoutine: React.FC<PictureRoutineProps> =")

@@ -14,6 +14,7 @@ import { isQuestVisibleToUser } from '@/lib/questTargeting';
 import { useRoutineData } from '@/hooks/useRoutineData';
 import RoutineFlow, { RoutineFreeTimeBanner } from '../../routine/components/RoutineFlow';
 import PictureRoutine from '../../routine/components/PictureRoutine';
+import GachaBar from '../../gear/components/GachaBar';
 import PlayLauncher from '../../gear/components/PlayLauncher';
 import { hasLeftoverStep, selectRoutineFlow } from '@/lib/routineDataSchema';
 import { isPictureUser, isRoadUser } from '@/lib/pictureUi';
@@ -166,7 +167,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
     const { activeKey: activeRoutineKey, freeTimeKey: freeTimeRoutineKey, panelKey: panelRoutineKey } = selectRoutineFlow(routineFlows);
     // すごろくの途中と、夜のやり残しがある間は、クエストが無くてもやることがある。
     const isDimmed = isIdle && !activeRoutineKey && !(panelRoutineKey && hasLeftoverStep(routineFlows?.[panelRoutineKey]));
-    // やることが残っている間は、遊び・ガチャの入口をクエストの下に置く。
+    // やることが残っている間は、遊びの入口をクエストの下に置く。
     const isPlayBelowQuests = !activeRoutineKey && hasRemainingQuest(quests, user, completedQuests, pendingQuests);
 
     // ★バグ修正: 以前はテーマカラーを isActive(直前に操作したパネル)の時だけ適用していたため、
@@ -189,8 +190,9 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
             data-tap-screen={tab}
             className={`flex flex-col bg-black/30 border-2 rounded-xl overflow-hidden min-w-0 transition-all duration-300 ${borderClass} ${ringClass} ${isDimmed ? 'opacity-70' : ''}`}
         >
-            <div className="p-2 border-b border-gray-700">
+            <div className="p-2 space-y-2 border-b border-gray-700">
                 <UserStatusCard user={user} onAvatarClick={onAvatarClick} />
+                <GachaBar user={user} onOpen={onOpenGear} compact />
             </div>
 
             {/* タブ切替: Echo Show 15でのタッチ操作を想定し、タップ領域を大きめに確保。

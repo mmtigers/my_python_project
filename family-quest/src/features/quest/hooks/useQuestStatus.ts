@@ -90,7 +90,7 @@ export function getQuestLockState(
 }
 
 /** その人に、まだ終えていないクエストがあるか。申請中のものと、何度でもできるもの(終わりが無い)は数えない。
- * 遊び・ガチャの入口を、やることの下に置くかどうかに使う。 */
+ * 遊びの入口を、やることの下に置くかどうかに使う。 */
 export const hasRemainingQuest = (
     quests: Quest[],
     user: User,

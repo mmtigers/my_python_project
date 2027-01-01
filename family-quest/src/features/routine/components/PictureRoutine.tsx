@@ -41,9 +41,9 @@ const PictureTile: React.FC<{
                 : 'bg-amber-50 border-white'}`}
         >
             <span className="block aspect-square overflow-hidden rounded-2xl"><StepArt name={art} /></span>
-            <span className="block py-0.5 text-xs font-bold text-gray-600">{word}</span>
+            <span className={`block py-0.5 font-bold text-gray-600 ${size === 'compact' ? 'text-[10px]' : 'text-xs'}`}>{word}</span>
             {isDone && (
-                <span aria-hidden="true" className={`absolute right-0 top-0 leading-none ${size === 'compact' ? 'text-4xl' : 'text-6xl'}`}>💮</span>
+                <span aria-hidden="true" className={`absolute right-0 top-0 leading-none ${{ hero: 'text-6xl', normal: 'text-4xl', compact: 'text-3xl' }[size]}`}>💮</span>
             )}
         </button>
     );
@@ -145,7 +145,7 @@ const PictureRoutine: React.FC<PictureRoutineProps> = ({ flow, onCompleteStep, o
         && (step.status === 'remind' || (step.can_undo && caughtUpKeys.includes(step.key))));
     return (
         <div className="flex flex-col gap-3 rounded-2xl border border-yellow-700 bg-yellow-950/40 p-3">
-            <div className={`grid grid-cols-2 ${compact ? 'gap-2' : 'gap-3'}`}>
+            <div className={`grid grid-cols-3 ${compact ? 'gap-1.5' : 'gap-2.5'}`}>
                 {[...checklist, ...leftovers].map((step) => (
                     <PictureTile
                         key={step.key}

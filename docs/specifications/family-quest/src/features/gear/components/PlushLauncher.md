@@ -54,26 +54,24 @@
 
 ### `PlushLauncher`
 
-* **役割**: ガチャが引けるとき・遊べるときは出すボタン。まだのときは何も出さない。
+* **役割**: 遊べるときに出すボタン。まだのときは何も出さない（ガチャの案内は `GachaBar`）。
 * 根拠: `const PlushLauncher: React.FC<PlushLauncherProps> =` (行番号: 16 / 抜粋: "const PlushLauncher: React.FC<PlushLauncherProps> =")
 * **引数/リクエスト**: `PlushLauncherProps`
 * 根拠: `const PlushLauncher: React.FC<PlushLauncherProps> =` (行番号: 16 / 抜粋: "const PlushLauncher: React.FC<PlushLauncherProps> =")
 * **戻り値/レスポンス**: ボタン。状態が取れないとき・まだ遊べないときは `null`
-* 根拠: `if (!gear || !(hasDraw || gear.can_play)) return null;` (行番号: 19 / 抜粋: "if (!gear || !(hasDraw || gear.can_play)) return null;")
+* 根拠: `if (!gear?.can_play) return null;` (行番号: 18 / 抜粋: "if (!gear?.can_play) return null;")
 * **副作用**: 押すと `onOpen`
-* 根拠: `onClick={() => onOpen(user)}` (行番号: 32 / 抜粋: "onClick={() => onOpen(user)}")
+* 根拠: `onClick={() => onOpen(user)}` (行番号: 27 / 抜粋: "onClick={() => onOpen(user)}")
 * **エラーハンドリング**: 状態が取れないときは何も出さない
-* 根拠: `if (!gear || !(hasDraw || gear.can_play)) return null;` (行番号: 19 / 抜粋: "if (!gear || !(hasDraw || gear.can_play)) return null;")
+* 根拠: `if (!gear?.can_play) return null;` (行番号: 18 / 抜粋: "if (!gear?.can_play) return null;")
 
 ## 5. 処理フロー図
 
 ```mermaid
 flowchart TD
-    A(["PlushLauncher"]) --> B{"ガチャが引ける?"}
-    B -- "はい" --> C(["プレゼントの絵。押すと開く"])
-    B -- "いいえ" --> D{"遊べる?"}
-    D -- "はい" --> E(["くまの絵。押すと開く"])
-    D -- "いいえ" --> F(["何も出さない"])
+    A(["PlushLauncher"]) --> B{"遊べる?"}
+    B -- "はい" --> C(["くまの絵。押すと開く"])
+    B -- "いいえ" --> D(["何も出さない"])
 ```
 
 ## 6. 依存関係図
@@ -89,12 +87,12 @@ graph TD
 
 | 優先度 | ファイル名(推測可) | 理由 |
 | --- | --- | --- |
-| 高 | `MY_HOME_SYSTEM/services/quest/gear_service.py` | 遊べるか・引けるかの判定 |
+| 高 | `MY_HOME_SYSTEM/services/quest/gear_service.py` | 遊べるかの判定 |
 
 ## 8. 保守上の注意点
 
 * 持ち時間を使いきった後も開ける（中で「また あした」の画面が出る）。
-* 根拠: `message = hasTime ? 'ぬいぐるみと あそぶ' : 'つづきは また あした';` (行番号: 26 / 抜粋: "message = hasTime ? 'ぬいぐるみと あそぶ' : 'つづきは また あした';")
+* 根拠: `message = hasTime ? 'ぬいぐるみと あそぶ' : 'つづきは また あした';` (行番号: 21 / 抜粋: "message = hasTime ? 'ぬいぐるみと あそぶ' : 'つづきは また あした';")
 
 ## 9. 不明事項一覧
 

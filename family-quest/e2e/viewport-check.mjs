@@ -48,10 +48,18 @@ const ROUTINE = {
         },
     },
 };
+// 絵のある本物のステップで、夜(順番の無い絵の並び)を見る。
+const NIGHT = [['dinner', '晩ごはん'], ['bath', 'お風呂'], ['nightclothes', '着替え'], ['nightteeth', '歯磨き']]
+    .map(([key, label], i) => step(key, i % 2 ? 'current' : 'done', { label, is_checklist: true, gold: 0 }));
+const DONE_BY_DAY = [['kitchen_reset', 'キッチンリセット'], ['living_reset', 'リビングリセット']].map(([key, label]) => step(key, 'done', { label, gold: 50 }));
+const NIGHT_ROUTINE = { ...ROUTINE, flows: { ...ROUTINE.flows, pm: { ...ROUTINE.flows.pm, current_step_index: 3, steps: [...DONE_BY_DAY, step('free', 'done', { is_checkpoint: true, can_undo: false }), ...NIGHT] } } };
+const gear = draws => ({ date: '2026-12-30', can_play: true, daily_limit_seconds: 600, seconds_until_play_end: 7200, special_draws_left: draws, special_kinds: [] });
 const CHRONICLE = { chronicle: USERS.map(u => ({ type: 'quest', timestamp: '2026-12-30T18:20:00+09:00', dateStr: '2026/12/30', userId: u.user_id, text: `「${LONG}」をクリアした！`, gold: 1200 })) };
 
 const respond = (pathname, scene) => {
     if (pathname === '/api/quest/data') return scene.fail ? null : GAME;
+    if (pathname.startsWith('/api/quest/gear/')) return gear(scene.draws ?? 0);
+    if (pathname === '/api/routine/today' && scene.night) return NIGHT_ROUTINE;
     if (pathname === '/api/routine/today') return scene.routine ? ROUTINE : { date: 'x', flows: { am: { started: false, title: 'x' }, pm: { started: false, title: 'x' } } };
     if (pathname.includes('/inventory/')) return INVENTORY;
     if (pathname.includes('chronicle')) return CHRONICLE;
@@ -65,6 +73,9 @@ const SCENES = {
     'クエスト': {},
     'すごろく': { routine: true },
     'すごろく子ども': { routine: true, user: 'son' },
+    '夜': { night: true, draws: 1 },
+    '夜子ども': { night: true, user: 'son' },
+    '夜の絵': { night: true, user: 'daughter' },
     'ごほうび': { user: 'son', act: press('ごほうび') },
     'もちもの': { user: 'son', act: press('もちもの') },
     '記録': { act: press('記録') },

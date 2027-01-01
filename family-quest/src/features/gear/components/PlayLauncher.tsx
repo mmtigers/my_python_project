@@ -4,7 +4,6 @@ import { isPictureUser } from '@/lib/pictureUi';
 import { isParentUser } from '@/lib/userRole';
 import GearLauncher from './GearLauncher';
 import PlushLauncher from './PlushLauncher';
-import SouvenirLauncher from './SouvenirLauncher';
 
 interface PlayLauncherProps {
     user: User;
@@ -12,9 +11,9 @@ interface PlayLauncherProps {
     compact?: boolean;
 }
 
-/** すごろくのあとの遊び・ガチャの入口を、人ごとに出し分ける(開くアプリは lib/playApp.ts)。 */
+/** すごろくのあとの遊びの入口を、人ごとに出し分ける(開くアプリは lib/playApp.ts)。大人には遊びが無い。ガチャは GachaBar。 */
 const PlayLauncher: React.FC<PlayLauncherProps> = ({ user, onOpen, compact }) => {
-    if (isParentUser(user)) return <SouvenirLauncher user={user} onOpen={onOpen} compact={compact} />;
+    if (isParentUser(user)) return null;
     if (isPictureUser(user)) return <PlushLauncher user={user} onOpen={onOpen} compact={compact} />;
     return <GearLauncher user={user} onOpen={onOpen} compact={compact} />;
 };

@@ -11,12 +11,12 @@
 
 * [./GearLauncher.md](./GearLauncher.md) - 智矢の入口
 * [./PlushLauncher.md](./PlushLauncher.md) - 涼花の入口
-* [./SouvenirLauncher.md](./SouvenirLauncher.md) - 大人の入口
+* [./GachaBar.md](./GachaBar.md) - ガチャの入口
 
 ## 2. ファイルの概要
 
-* すごろくのあとの遊び・ガチャの入口を、人ごとに出し分ける。
-* 根拠: `/** すごろくのあとの遊び・ガチャの入口を、人ごとに出し分ける(開くアプリは lib/playApp.ts)。 */` (行番号: 15 / 抜粋: "/** すごろくのあとの遊び・ガチャの入口を、人ごとに出し分ける(開くアプリは lib/playApp.ts)。 */")
+* すごろくのあとの遊びの入口を、人ごとに出し分ける。大人には出さない。
+* 根拠: `/** すごろくのあとの遊びの入口を、人ごとに出し分ける(開くアプリは lib/playApp.ts)。大人には遊びが無い。ガチャは GachaBar。 */` (行番号: 14 / 抜粋: "/** すごろくのあとの遊びの入口を、人ごとに出し分ける(開くアプリは lib/playApp.ts)。大人には遊びが無い。ガチャは GachaBar。 */")
 
 ## 3. 外部依存関係
 
@@ -30,7 +30,6 @@
 | `isParentUser` | 関数 | 大人の判定 | 根拠: `import { isParentUser } from '@/lib/userRole';` (行番号: 4 / 抜粋: "import { isParentUser } from '@/lib/userRole';") |
 | `GearLauncher` | コンポーネント | 入口 | 根拠: `import GearLauncher from './GearLauncher';` (行番号: 5 / 抜粋: "import GearLauncher from './GearLauncher';") |
 | `PlushLauncher` | コンポーネント | 入口 | 根拠: `import PlushLauncher from './PlushLauncher';` (行番号: 6 / 抜粋: "import PlushLauncher from './PlushLauncher';") |
-| `SouvenirLauncher` | コンポーネント | 入口 | 根拠: `import SouvenirLauncher from './SouvenirLauncher';` (行番号: 7 / 抜粋: "import SouvenirLauncher from './SouvenirLauncher';") |
 
 ### ブラックボックスとなる外部要素
 
@@ -43,35 +42,35 @@
 ### `PlayLauncherProps`
 
 * **役割**: Props の型定義。
-* 根拠: `interface PlayLauncherProps {` (行番号: 9 / 抜粋: "interface PlayLauncherProps {")
+* 根拠: `interface PlayLauncherProps {` (行番号: 8 / 抜粋: "interface PlayLauncherProps {")
 * **引数/リクエスト**: `user`・`onOpen`・`compact`（任意）
-* 根拠: `interface PlayLauncherProps {` (行番号: 9 / 抜粋: "interface PlayLauncherProps {")
+* 根拠: `interface PlayLauncherProps {` (行番号: 8 / 抜粋: "interface PlayLauncherProps {")
 * **戻り値/レスポンス**: 該当なし
-* 根拠: `interface PlayLauncherProps {` (行番号: 9 / 抜粋: "interface PlayLauncherProps {")
+* 根拠: `interface PlayLauncherProps {` (行番号: 8 / 抜粋: "interface PlayLauncherProps {")
 * **副作用**: なし
-* 根拠: `interface PlayLauncherProps {` (行番号: 9 / 抜粋: "interface PlayLauncherProps {")
+* 根拠: `interface PlayLauncherProps {` (行番号: 8 / 抜粋: "interface PlayLauncherProps {")
 * **エラーハンドリング**: なし
-* 根拠: `interface PlayLauncherProps {` (行番号: 9 / 抜粋: "interface PlayLauncherProps {")
+* 根拠: `interface PlayLauncherProps {` (行番号: 8 / 抜粋: "interface PlayLauncherProps {")
 
 ### `PlayLauncher`
 
 * **役割**: その人の入口を描く。
-* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 16 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
+* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 15 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
 * **引数/リクエスト**: `PlayLauncherProps`
-* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 16 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
-* **戻り値/レスポンス**: 3つの入口のどれか1つ
-* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 16 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
+* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 15 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
+* **戻り値/レスポンス**: `GearLauncher` か `PlushLauncher`。大人は `null`
+* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 15 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
 * **副作用**: なし
-* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 16 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
+* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 15 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
 * **エラーハンドリング**: なし
-* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 16 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
+* 根拠: `const PlayLauncher: React.FC<PlayLauncherProps> =` (行番号: 15 / 抜粋: "const PlayLauncher: React.FC<PlayLauncherProps> =")
 
 ## 5. 処理フロー図
 
 ```mermaid
 flowchart TD
     A(["PlayLauncher"]) --> B{"大人?"}
-    B -- "はい" --> C(["SouvenirLauncher"])
+    B -- "はい" --> C(["何も出さない"])
     B -- "いいえ" --> D{"涼花?"}
     D -- "はい" --> E(["PlushLauncher"])
     D -- "いいえ" --> F(["GearLauncher"])
@@ -83,7 +82,6 @@ flowchart TD
 graph TD
     App --> PlayLauncher
     FamilyDashboard --> PlayLauncher
-    PlayLauncher --> SouvenirLauncher
     PlayLauncher --> PlushLauncher
     PlayLauncher --> GearLauncher
 ```
@@ -97,7 +95,7 @@ graph TD
 ## 8. 保守上の注意点
 
 * 人ごとの分岐は `getPlayApp` と揃える。
-* 根拠: `(開くアプリは lib/playApp.ts)` (行番号: 15 / 抜粋: "(開くアプリは lib/playApp.ts)")
+* 根拠: `(開くアプリは lib/playApp.ts)` (行番号: 14 / 抜粋: "(開くアプリは lib/playApp.ts)")
 
 
 ## 9. 不明事項一覧

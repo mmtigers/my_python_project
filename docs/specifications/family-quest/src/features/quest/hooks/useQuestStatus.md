@@ -88,7 +88,7 @@
 
 ### `hasRemainingQuest` (export関数)
 
-* **役割**: その人に見えるクエストに、未開放・完了・申請中・無限のどれでもないものがあるか。遊び・ガチャの入口をクエストの下に置くかどうかに、`App.tsx` と `FamilyDashboard.tsx` が使う。
+* **役割**: その人に見えるクエストに、未開放・完了・申請中・無限のどれでもないものがあるか。遊びの入口をクエストの下に置くかどうかに、`App.tsx` と `FamilyDashboard.tsx` が使う。
 * 根拠: `hasRemainingQuest` (行番号: 94 / 抜粋: "export const hasRemainingQuest = (")
 * **引数/リクエスト**: `quests`・`user`・`completedQuests`・`pendingQuests`
 * 根拠: `hasRemainingQuest` (行番号: 94 / 抜粋: "export const hasRemainingQuest = (")
