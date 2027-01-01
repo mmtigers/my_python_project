@@ -446,7 +446,8 @@
 
 ### 追加・変更（2026-12-30: はぐるまで あそぶ）
 
-* `GET /api/quest/gear/{user_id}` を追加。歯車で今遊べるかと今日の持ち時間、とくべつガチャの状態を返す。DBへの書き込みは無い。
+* `GET /api/quest/gear/{user_id}` を追加。すごろくのあとの遊び（歯車・ぬいぐるみ）とガチャの状態を返す。DBへの書き込みは無い。
+* 根拠: `"""すごろくのあとの遊びとガチャの状態。読み取り専用。"""` (行番号: 143 / 抜粋: """"すごろくのあとの遊びとガチャの状態。読み取り専用。"""")
 * 根拠: `@router.get("/gear/{user_id}", response_model=GearStateResponse)` (行番号: 141 / 抜粋: "@router.get("/gear/{user_id}", response_model=GearStateResponse)")
 
 * 実体は `get_gear` 関数で、`services/quest/gear_service.py` の `get_gear_state` に委譲する。
@@ -454,7 +455,8 @@
 
 ### 追加・変更（2026-12-30: とくべつガチャ）
 
-* `POST /api/quest/gear/{user_id}/draw` を追加。とくべつガチャを1回引く。引ける分が無ければ409。
+* `POST /api/quest/gear/{user_id}/draw` を追加。ガチャを1回引く。引ける分が無ければ409。
+* 根拠: `"""ガチャを1回引く。引ける分が無ければ409。"""` (行番号: 148 / 抜粋: """"ガチャを1回引く。引ける分が無ければ409。"""")
 * 根拠: `@router.post("/gear/{user_id}/draw", response_model=GearDrawResponse)` (行番号: 146 / 抜粋: "@router.post("/gear/{user_id}/draw", response_model=GearDrawResponse)")
 * 実体は `draw_gear` 関数で、`draw_special_gear` に委譲する。
 * 根拠: `    return draw_special_gear(user_id)` (行番号: 149 / 抜粋: "    return draw_special_gear(user_id)")
