@@ -23,7 +23,7 @@
 
 ## しないと決めているもの
 
-DI コンテナ・OpenAPI からの型の自動生成・アプリ側での Cloudflare Access の JWT 検証。理由は [AGENTS.md](../AGENTS.md) にある。覆すときは、そこを先に読む。
+DI コンテナ・OpenAPI からの型の自動生成・アプリ側での Cloudflare Access の JWT 検証。理由は [MY_HOME_SYSTEM/AGENTS.md](../MY_HOME_SYSTEM/AGENTS.md) と [family-quest/AGENTS.md](../family-quest/AGENTS.md) にある。覆すときは、そこを先に読む。
 
 この表のほかに登録した Issue: #1327(上流待ちの残り)・#1328(方針の確認待ち)
 
