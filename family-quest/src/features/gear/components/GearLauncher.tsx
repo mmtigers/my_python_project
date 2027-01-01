@@ -23,7 +23,6 @@ const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, compact }) =>
     const gear = useGearState(isParent ? undefined : user.user_id);
     if (isParent || !gear?.can_play) return null;
 
-
     // 持ち時間が残っていても、21時までの時間より長くは出さない。
     const secondsLeft = Math.min(
         readGearSecondsLeft(getPlayApp(user).saveKeyPrefix, user.user_id, gear.date, gear.daily_limit_seconds),

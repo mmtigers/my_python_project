@@ -44,7 +44,7 @@ const GachaBar: React.FC<GachaBarProps> = ({ user, onOpen, compact }) => {
                 : <Gift aria-hidden="true" size={compact ? 20 : 24} className={`shrink-0 ${hasDraw ? 'text-yellow-300' : 'text-gray-500'}`} />}
             <span className="min-w-0">
                 <span className={`block font-bold ${compact || !hasDraw ? 'text-sm' : 'text-base'}`}>{title}</span>
-                {gear && !hasDraw && <span className="block text-xs">{DRAW_RULES[user.user_id]}</span>}
+                {gear && !hasDraw && DRAW_RULES[user.user_id] && <span className="block text-xs">{DRAW_RULES[user.user_id]}</span>}
             </span>
         </button>
     );

@@ -84,7 +84,7 @@ IoT機器の制御、環境データの収集・分析、各種API・Webhookの�
 | [quest_rewards.md](./quest_rewards.md) | クエスト報酬(gold/exp/medal)の付与。承認系と完了系が共有する唯一の実装。 |
 | [quest_shop_service.md](./quest_shop_service.md) | 報酬購入時のゴールド減算・在庫付与をアトミックに行う。 |
 | [quest_inventory_service.md](./quest_inventory_service.md) | 所持アイテムの一覧取得と、YouTubeごほうび券のクールダウンを考慮したアイテム使用処理。 |
-| [gear_service.md](./gear_service.md) | 「はぐるまで あそぶ」を今遊べるか・1日の持ち時間(平日5分・休日15分)の判定と、とくべつガチャの抽選・記録 |
+| [gear_service.md](./gear_service.md) | 「はぐるまで あそぶ」を今遊べるか・1日の持ち時間(平日5分・休日10分)の判定と、とくべつガチャの抽選・記録 |
 | [quest_game_system.md](./quest_game_system.md) | quest_data(マスターデータ)とDBの同期、およびFamily Questフロントエンド向け画面集約データの生成。 |
 | [quest_master_sync_sql.md](./quest_master_sync_sql.md) | quest_master/reward_masterへのUPSERT文とパラメータ組み立ての一元管理(Issue #664)。GameSystem.sync_master_dataが使う。 |
 | [quest_master_sync_marker.md](./quest_master_sync_marker.md) | quest_data.py/routine_data.pyの内容ダイジェストをマーカーに記録し、差分があるときだけマスタ同期を走らせる冪等判定(Issue #700)。sync_strict.py --if-staleが使う。 |
