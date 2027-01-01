@@ -67,6 +67,7 @@ def test_endpoint_uses_jst_date_and_writes_nothing(son, api_client):
         "date": "2026-11-10",
         "can_play": False,
         "daily_limit_seconds": 300,
+        "seconds_until_play_end": 15 * 3600 + 30 * 60,
         "special_draws_left": 0,
         "special_kinds": [],
     }
@@ -103,6 +104,24 @@ def test_gear_play_ends_at_21(son, day):
     assert state["special_draws_left"] > 0  # ガチャは21時を過ぎても引ける
     # 0時を過ぎても、朝5時までは前の日の続きなので遊べないまま。
     assert get_gear_state("son", nine + datetime.timedelta(hours=4))["can_play"] is False
+
+
+@pytest.mark.parametrize(
+    ("hour", "minute", "second", "expected"),
+    [(20, 58, 0, 120), (20, 59, 59, 1), (21, 0, 0, 0), (23, 0, 0, 0), (4, 59, 0, 0), (5, 0, 0, 16 * 3600)],
+)
+def test_seconds_until_play_end(son, hour, minute, second, expected):
+    now = AFTERNOON.replace(hour=hour, minute=minute, second=second)
+    assert get_gear_state("son", now)["seconds_until_play_end"] == expected
+
+
+def test_adults_have_no_play_end():
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO quest_users (user_id, name, job_class, level, exp, gold, role) "
+            "VALUES ('mom', 'mom', 'Novice', 1, 0, 100, 'role_adult')"
+        )
+    assert get_gear_state("mom", AFTERNOON)["seconds_until_play_end"] is None
 
 
 # --- とくべつガチャ(「宿題」と、夜のチェックリスト全部で1回ずつ) ---

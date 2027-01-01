@@ -26,6 +26,15 @@ describe('GearLauncher', () => {
         expect(onOpen).toHaveBeenCalledWith(SON);
     });
 
+    it('21時が近いときは、持ち時間が残っていても21時までの時間を出す', () => {
+        mocks.gear = { ...OPEN, seconds_until_play_end: 110 };
+        const { rerender } = render(<GearLauncher user={SON} onOpen={vi.fn()} />);
+        expect(screen.getByText('きょうは あと 2ふん あそべるよ')).toBeInTheDocument();
+        mocks.gear = { ...OPEN, seconds_until_play_end: 3600 };
+        rerender(<GearLauncher user={SON} onOpen={vi.fn()} />);
+        expect(screen.getByText('きょうは あと 5ふん あそべるよ')).toBeInTheDocument();
+    });
+
     it('大人の画面と、状態が取れないときは何も出さない', () => {
         const { container, rerender } = render(<GearLauncher user={MOM} onOpen={vi.fn()} />);
         expect(container).toBeEmptyDOMElement();

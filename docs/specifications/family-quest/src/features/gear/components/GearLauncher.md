@@ -69,14 +69,14 @@
 
 ### `GearLauncher`
 
-* **役割**: とくべつガチャが引けるときはその案内、遊べるときは残り時間を出すボタン。どちらもできないときは出さない。
+* **役割**: とくべつガチャが引けるときはその案内、遊べるときは残り時間を出すボタン。どちらもできないときは出さない。残り時間は、持ち時間の残りと21時までの時間（`seconds_until_play_end`）の短いほう。
 * 根拠: `const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, compact }) => {` (行番号: 21 / 抜粋: "const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, compact }) => {")
 * **引数/リクエスト**: `GearLauncherProps`
 * 根拠: `const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, compact }) => {` (行番号: 21 / 抜粋: "const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, compact }) => {")
 * **戻り値/レスポンス**: ボタン。大人、状態が取れないとき、遊べずガチャも引けないときは `null`
 * 根拠: `if (isParent || !gear) return null;` (行番号: 24 / 抜粋: "if (isParent || !gear) return null;")
 * **副作用**: 押すと `onOpen(user)` を呼ぶ
-* 根拠: `onClick={() => onOpen(user)}` (行番号: 42 / 抜粋: "onClick={() => onOpen(user)}")
+* 根拠: `onClick={() => onOpen(user)}` (行番号: 46 / 抜粋: "onClick={() => onOpen(user)}")
 * **エラーハンドリング**: なし
 * 根拠: `if (!hasSpecialDraw && !gear.can_play) return null;` (行番号: 28 / 抜粋: "if (!hasSpecialDraw && !gear.can_play) return null;")
 
@@ -109,7 +109,7 @@ graph TD
 ## 8. 保守上の注意点
 
 * 使いきった後も押せるのは意図的。終わりの画面から保護者が延長できる。
-* 根拠: `// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。` (行番号: 41 / 抜粋: "// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。")
+* 根拠: `// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。` (行番号: 45 / 抜粋: "// 使いきった後も開ける(「きょうは ここまで」の画面に、おうちの人用の延長があるため)。")
 
 ## 9. 不明事項一覧
 

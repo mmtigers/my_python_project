@@ -281,7 +281,7 @@ $('ov').onclick=e=>{
   say('');stage().className='st shake';SE.shake();after(450,()=>{stage().className='st open';SE.open();after(450,reveal)})}// say(''): iOSは おした しゅんかんに 1ど 話さないと、あとから 声を 出せない
  else if(step==='r'&&e.target.closest('.big')){step='';clearTimeout(sayT);if(once&&left<=0)return leave();if(once)return openG();$('ov').classList.remove('on');for(const b of document.querySelectorAll('.row .on'))b.scrollIntoView({block:'nearest'});hop();if(leftSec()<=0)sleep()}};
 /* ---------- 1日に遊べる時間 ---------- */
-const leftSec=()=>Math.max(0,CFG.limit+S.ex-S.ps),bar=()=>{$('tb').firstElementChild.style.width=leftSec()/(CFG.limit+S.ex)*100+'%'};
+const leftSec=()=>Math.max(0,Math.min(CFG.limit+S.ex-S.ps,CFG.end?(CFG.end-Date.now())/1000:Infinity)),/* 21時（CFG.end）までの 時間より ながくしない */bar=()=>{$('tb').firstElementChild.style.width=leftSec()/(CFG.limit+S.ex)*100+'%'};
 let sleeping=false,warned=false,acc=0,last=performance.now();
 function sleep(){sleeping=true;save();$('sd').innerHTML=doll(S.cur,S.wear[S.cur]);$('sl').classList.add('on');say('きょうは ここまで。また あした あそぼうね')}
 setInterval(()=>{const now=performance.now(),dt=Math.min(2,(now-last)/1000);last=now;if(sleeping||document.hidden||once||step)return;

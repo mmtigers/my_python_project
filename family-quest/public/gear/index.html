@@ -1228,8 +1228,8 @@ $('#avdel').onclick=()=>{au();if(!avItem)return;const now=performance.now();if(n
 const scv=$('#scv');let warn3=false,slOn=false,slT=0,slLast=0,bedAcc=0;
 const Bed={
  total(){return CFG.limit+S.ex},
- left(){return Math.max(0,Bed.total()-S.ps)},
- bar(){$('#tb').style.width=Math.max(0,100-S.ps/Bed.total()*100)+'%'},
+ left(){return Math.max(0,Math.min(Bed.total()-S.ps,CFG.end?(CFG.end-Date.now())/1000:Infinity))},// 21時（CFG.end）までの 時間より ながくしない
+ bar(){$('#tb').style.width=Bed.left()/Bed.total()*100+'%'},
  check(){if(!sleeping&&Bed.left()<=0)Bed.sleep(true)},
  tick(dt){if(sleeping||document.hidden||ONLY||(view==='gacha'&&spOn()))return;S.ps+=dt;bedAcc+=dt;Bed.bar();if(bedAcc>=5){bedAcc=0;saveNow()}
   const l=Bed.left();if(l<=180&&l>60&&!warn3&&Bed.total()>=600){warn3=true;toast('あと 3ぷんで きょうは おしまいだよ')}// 5分の日は 1分まえだけ

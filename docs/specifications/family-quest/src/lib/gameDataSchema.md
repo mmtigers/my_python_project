@@ -137,15 +137,18 @@
 * `GET /api/quest/gear/{user_id}` 用の `gearStateSchema` を追加。
 * 根拠: `export const gearStateSchema = z.object({` (行番号: 177 / 抜粋: "export const gearStateSchema = z.object({")
 
+* `seconds_until_play_end`（21時まであと何秒か。大人は `null`）は、画面がサーバーの再起動より先に新しくなっても通るよう、無くてもよい。
+* 根拠: `seconds_until_play_end: z.number().nullish(),` (行番号: 184 / 抜粋: "seconds_until_play_end: z.number().nullish(),")
+
 * 対応する型 `GearState` を export する。
-* 根拠: `export type GearState = z.infer<typeof gearStateSchema>;` (行番号: 191 / 抜粋: "export type GearState = z.infer<typeof gearStateSchema>;")
+* 根拠: `export type GearState = z.infer<typeof gearStateSchema>;` (行番号: 193 / 抜粋: "export type GearState = z.infer<typeof gearStateSchema>;")
 
 ### 追加・変更（2026-12-30: とくべつガチャ）
 
 * `gearStateSchema` からお昼寝の項目を外し、`special_draws_left`・`special_kinds` を追加。
-* 根拠: `special_draws_left: z.number(),` (行番号: 184 / 抜粋: "special_draws_left: z.number(),")
+* 根拠: `special_draws_left: z.number(),` (行番号: 186 / 抜粋: "special_draws_left: z.number(),")
 * 引いた結果用の `gearDrawSchema` を追加。
-* 根拠: `export const gearDrawSchema = z.object({ kind: z.string() });` (行番号: 189 / 抜粋: "export const gearDrawSchema = z.object({ kind: z.string() });")
+* 根拠: `export const gearDrawSchema = z.object({ kind: z.string() });` (行番号: 191 / 抜粋: "export const gearDrawSchema = z.object({ kind: z.string() });")
 
 ## 5. 処理フロー図
 
