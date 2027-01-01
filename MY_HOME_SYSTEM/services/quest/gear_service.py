@@ -12,6 +12,7 @@
 """
 import datetime
 import json
+import math
 import random
 from collections import Counter
 from typing import Any
@@ -172,6 +173,12 @@ def _is_night_routine_cleared(user_id: str, now: datetime.datetime) -> bool:
     return bool(required) and all(step["status"] == "done" for step in required)
 
 
+def _seconds_until_play_end(now: datetime.datetime) -> int:
+    """今日の遊べる終わりの時刻(21時)まであと何秒か。過ぎていれば0。"""
+    end = datetime.datetime.combine(now.date(), config.GEAR_PLAY_END, tzinfo=now.tzinfo)
+    return max(0, math.ceil((end - now).total_seconds()))
+
+
 def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
     """ガチャを1回引く。はずれは無く、全部そろうまで同じものは出ない。"""
     drawn_at = now or datetime.datetime.now(JST)
@@ -217,6 +224,8 @@ def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[s
             if is_offday(now)
             else config.GEAR_DAILY_LIMIT_SECONDS_WEEKDAY
         ),
+        # 残り時間の表示を、21時までの時間より長くしないため。大人には終わりの時刻が無い。
+        "seconds_until_play_end": None if user_id in SOUVENIR_STEP_KEYS_BY_USER else _seconds_until_play_end(now),
         "special_draws_left": special_draws_left,
         "special_kinds": owned,
     }

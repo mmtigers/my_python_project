@@ -27,7 +27,11 @@ const GearLauncher: React.FC<GearLauncherProps> = ({ user, onOpen, compact }) =>
     const hasSpecialDraw = gear.special_draws_left > 0;
     if (!hasSpecialDraw && !gear.can_play) return null;
 
-    const secondsLeft = readGearSecondsLeft(getPlayApp(user).saveKeyPrefix, user.user_id, gear.date, gear.daily_limit_seconds);
+    // 持ち時間が残っていても、21時までの時間より長くは出さない。
+    const secondsLeft = Math.min(
+        readGearSecondsLeft(getPlayApp(user).saveKeyPrefix, user.user_id, gear.date, gear.daily_limit_seconds),
+        gear.seconds_until_play_end ?? Infinity,
+    );
     const isBright = hasSpecialDraw || secondsLeft > 0;
 
     let message: string;

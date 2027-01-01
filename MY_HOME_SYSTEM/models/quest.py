@@ -306,6 +306,8 @@ class GearStateResponse(BaseModel):
     # 宿題(智矢はピアノも)と夜のすごろくが全部終わっているか。子どもは21時まで。大人は常に True。
     can_play: bool
     daily_limit_seconds: int
+    # 遊べる終わりの時刻(21時)まであと何秒か。大人は None。
+    seconds_until_play_end: int | None
     # ガチャをあと何回引けるかと、これまでに引いたもの。
     special_draws_left: int
     special_kinds: list[str]

@@ -180,6 +180,8 @@ export const gearStateSchema = z.object({
     // 宿題と夜のすごろくが全部終わっているか(子どもは21時まで)。
     can_play: z.boolean(),
     daily_limit_seconds: z.number(),
+    // 遊べる終わりの時刻(21時)まであと何秒か。大人は null。画面はサーバーの再起動より先に新しくなるので、無くても通す。
+    seconds_until_play_end: z.number().nullish(),
     // とくべつガチャをあと何回引けるかと、これまでに引いたギア。
     special_draws_left: z.number(),
     special_kinds: z.array(z.string()),

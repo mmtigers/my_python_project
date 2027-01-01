@@ -24,7 +24,7 @@ describe('GearOverlay', () => {
         const props = { user: SON, onClose: vi.fn(), onLoadError: vi.fn(), onTimeUp: vi.fn() };
         const { rerender } = render(<GearOverlay {...props} />);
         expect(JSON.parse(frame().name)).toEqual({
-            u: 'son', day: '2026-11-10', limit: 300, play: true, sp: { left: 0, owned: [] },
+            u: 'son', day: '2026-11-10', limit: 300, play: true, end: null, sp: { left: 0, owned: [] },
         });
         // クエリ付きURLだと Service Worker が本体の index.html を返してしまう
         expect(frame().getAttribute('src')).not.toContain('?');
@@ -34,6 +34,13 @@ describe('GearOverlay', () => {
         rerender(<GearOverlay {...props} />);
         expect(frame()).toBe(before);
         expect(JSON.parse(frame().name).day).toBe('2026-11-10');
+    });
+
+    it('遊べる終わりの時刻を、時計の時刻にして渡す', () => {
+        vi.useFakeTimers({ now: 1_000_000 });
+        mocks.gear = { ...OPEN, seconds_until_play_end: 120 };
+        render(<GearOverlay user={SON} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
+        expect(JSON.parse(frame().name).end).toBe(1_120_000);
     });
 
     it('読み込み中は「もどる」で閉じられ、中身が開いたら消える (#1293)', () => {

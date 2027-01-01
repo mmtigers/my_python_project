@@ -40,12 +40,15 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, o
     // 普段のURLで開けなかったときに、代わりに開く直接のURL(nullなら普段のURL)。
     const [directSrc, setDirectSrc] = useState<string | null>(null);
 
+    const [openedAt] = useState(() => Date.now());
     // 開いた時点の設定で固定する。遊んでいる途中で日付が変わっても iframe を作り直さない。
     const [frame, setFrame] = useState<{ name: string; canPlay: boolean } | null>(null);
     if (frame === null && gear) {
         setFrame({
             name: JSON.stringify({
                 u: user.user_id, day: gear.date, limit: gear.daily_limit_seconds, play: gear.can_play,
+                // 遊べる終わりの時刻(ミリ秒)。遊びの中の残り時間も、ここまでにする。無ければ null。
+                end: gear.seconds_until_play_end == null ? null : openedAt + gear.seconds_until_play_end * 1000,
                 sp: { left: gear.special_draws_left, owned: gear.special_kinds },
             }),
             canPlay: gear.can_play,
