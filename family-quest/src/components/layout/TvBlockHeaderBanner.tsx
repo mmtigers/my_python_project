@@ -8,7 +8,7 @@ const TvBlockHeaderBanner: React.FC = () => {
     const { tvBlock, tvSecondsLeft, tvBlockActive } = useTvBlock();
     if (!tvBlock) return null;
     return (
-        <TvBlockBanner tvBlock={tvBlock} tvSecondsLeft={tvSecondsLeft} tvBlockActive={tvBlockActive} large />
+        <TvBlockBanner tvBlock={tvBlock} tvSecondsLeft={tvSecondsLeft} tvBlockActive={tvBlockActive} />
     );
 };
 

@@ -17,8 +17,8 @@
 
 * 休日のテレビおやすみの状態を扱うフック2つ。`useTvBlockCountdown` は禁止開始までの秒数をサーバー値起点でローカルに1秒ずつ減らし、`useTvBlock` は `GET /api/quest/tv_block` を30秒間隔で取得してそれを併用する。
 * 根拠: `export function useTvBlockCountdown(tvBlock: TvBlockState | null) {` (行番号: 10 / 抜粋: "export function useTvBlockCountdown(tvBlock: TvBlockState | null) {")
-* ごほうび画面と画面上部の帯で判定を食い違わせないため集約している。
-* 根拠: `// ローカルで1秒ずつ減らすカウントダウン。ごほうび画面(InventoryList)と画面上部の` (行番号: 8 / 抜粋: "// ローカルで1秒ずつ減らすカウントダウン。ごほうび画面(InventoryList)と画面上部の")
+* もちもの画面の券のロックと画面上部の帯で判定を食い違わせないため集約している。
+* 根拠: `// ローカルで1秒ずつ減らすカウントダウン。もちもの画面の券のロック(InventoryList)と画面上部の` (行番号: 8 / 抜粋: "// ローカルで1秒ずつ減らすカウントダウン。もちもの画面の券のロック(InventoryList)と画面上部の")
 
 ## 3. 外部依存関係
 
