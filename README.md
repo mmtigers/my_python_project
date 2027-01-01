@@ -44,4 +44,4 @@
 
 依存関係の更新は`.github/dependabot.yml`(GitHub Actions・pip・npm、週次)で自動起票され、minor/patchは`dependabot-auto-merge.yml`がCI成功後に自動マージする。
 
-Actionsの外側では、Claude CodeのRoutine(定期起動セッション)が毎週月曜に「前週差分の品質監査→Issue起票」と「仕様書ドリフトの解消→Draft PR」を行う。一覧・プロンプトは[docs/runbooks/claude_routines.md](./docs/runbooks/claude_routines.md)。
+Actionsの外側では、Claude CodeのRoutine(定期起動セッション)が「仕様書ドリフトの解消→Draft PR」(月曜)と「open Issueの巡回→Draft PR」(木曜)を行う。一覧・手順は[docs/runbooks/claude_routines.md](./docs/runbooks/claude_routines.md)。
