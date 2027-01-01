@@ -53,13 +53,17 @@ Routine の実体は claude.ai 側(Claude Code の Routines)にあり、リポ�
 
 | 項目 | 値 |
 | --- | --- |
-| スケジュール | 毎週月曜 11:00 JST (`0 2 * * 1` UTC)。`spec-drift-weekly-audit.yml`(09:00 JST)が Issue #20 を更新した後 |
+| スケジュール | 毎週月曜 11:00 JST (`0 2 * * 1` UTC)。監査ワークフロー(`spec-drift-weekly-audit.yml`)の完了は待たない |
 | セッション | 毎回新規セッション(fresh) |
 | 成果物 | Draft PR(ブランチ `claude/spec-drift-weekly-<日付>`)。検知事項が無ければ何もしない |
 
-背景: 週次監査は Issue #20 を更新するだけで、解消は人手だった(2026-09-06 に7件を手動で精査・解消)。
+背景: 週次監査は Issue に書くだけで、解消は人手だった(2026-09-06 に7件を手動で精査・解消)。
 リポジトリの `spec-drift-sync` スキルが「ソース変更に対応する仕様書の追従」を定義しているので、
-監査 Issue に検知が出た週は同スキルで仕様書を追従させ、Draft PR として提示する。
+検知が出た週は同スキルで仕様書を追従させ、Draft PR として提示する。
+
+検知の有無は、**自分で `check_spec_drift.py full` を実行して決める**(Issue #1329)。以前は監査 Issue の
+番号を固定して本文を読んでいたが、監査は開いている Issue が無ければ新しい番号で作るため、閉じた Issue を
+見続けて検知を拾えなかった。監査の開始が遅れて、この Routine より後になる週もある。
 
 プロンプト:
 
@@ -67,10 +71,13 @@ Routine の実体は claude.ai 側(Claude Code の Routines)にあり、リポ�
 リポジトリ mmtigers/my_python_project の仕様書ドリフトを解消してください。
 
 1. ルートの CLAUDE.md の「仕様書ドリフト規約」を読む。
-2. GitHub Issue #20(「📋 仕様書ドリフト定期監査」)の本文を読み、最新の検知結果を確認する。
-   「検知事項なし」なら何もせず、その旨だけ報告して終了する。
-3. 検知事項がある場合は、`python3 .github/scripts/check_spec_drift.py full --out drift-report.md`
-   をローカルでも実行して現在の状態を再確認する。
+2. 最新の master で、全履歴を取得してから検査する。履歴が浅いと日時の比較が正しくできない。
+   `git fetch origin master`(浅い clone なら `git fetch --unshallow origin master`)→
+   `git checkout --detach origin/master` →
+   `python3 .github/scripts/check_spec_drift.py full --out /tmp/drift-report.md`
+   「検知事項なし」なら何もせず、その旨だけ報告して終了する。判断はこの結果だけで行い、
+   GitHub Issue の本文からは決めない。
+3. 同じ仕様書を直している open PR が既にあれば、そのファイルは扱わない。
 4. ドリフトした各ファイルについて、spec-drift-sync スキルの手順に従い、ソースを読み直して
    docs/specifications/ 配下の対応する仕様書を追従させる(仕様書のフォーマット・
    「解析基準コミット」行・根拠の行番号の規約を守る)。孤立ドキュメント(ソースが削除済み)は
@@ -78,8 +85,9 @@ Routine の実体は claude.ai 側(Claude Code の Routines)にあり、リポ�
    ソースコード(MY_HOME_SYSTEM/、DDD/、family-quest/src/)は一切変更しない。
 5. 再度 check_spec_drift.py full を実行し、検知事項が減っていることを確認する。
 6. ブランチ `claude/spec-drift-weekly-<YYYYMMDD>` を master から作成し、コミット・push して
-   Draft PR を作成する。PR 本文には Issue #20 への参照、追従したファイルの一覧、
-   判断に迷った点を書く。master へは直接 push しない。
+   Draft PR を作成する。PR 本文には、追従したファイルの一覧と
+   判断に迷った点を書く。タイトルが「📋 仕様書ドリフト定期監査」の open Issue があれば参照する。
+   master へは直接 push しない。
 7. 最後に、PR の URL と、解消できなかった検知事項(あれば理由つき)を報告する。
 ```
 

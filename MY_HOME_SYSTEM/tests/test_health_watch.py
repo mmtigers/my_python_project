@@ -1615,6 +1615,93 @@ class TestCheckBackupStale:
         assert any("DBバックアップが作られていない" in m[0]["text"] for m in sent)
 
 
+class TestCheckInvestigateFailing:
+    """層2(自動調査)の停止検知(チェック17。Issue #1338)。"""
+
+    NOW = datetime.datetime(2026, 12, 31, 12, 0, 0)
+
+    @pytest.fixture(autouse=True)
+    def _setup(self, monkeypatch, tmp_path):
+        self.dir = tmp_path
+        monkeypatch.setattr(config, "LOG_DIR", str(tmp_path), raising=False)
+        monkeypatch.setattr(config, "HEALTH_WATCH_INVESTIGATE_HOOK", "/path/to/hook.sh", raising=False)
+
+    def _ts(self, hours_ago):
+        return int((self.NOW - datetime.timedelta(hours=hours_ago)).timestamp())
+
+    def _result(self, hours_ago, failures):
+        (self.dir / health_watch.INVESTIGATE_RESULT_FILENAME).write_text(json.dumps({
+            "finished_at": self._ts(hours_ago), "exit_code": 127 if failures else 0, "consecutive_failures": failures,
+        }), encoding="utf-8")
+
+    def _launch(self, hours_ago):
+        (self.dir / health_watch.INVESTIGATE_LAUNCH_FILENAME).write_text(
+            json.dumps({"launched_at": self._ts(hours_ago)}), encoding="utf-8")
+
+    def _check(self):
+        return health_watch.check_investigate_failing(self.NOW)
+
+    def test_silent_without_records_or_with_broken_ones(self):
+        assert self._check() is None
+        for name in (health_watch.INVESTIGATE_RESULT_FILENAME, health_watch.INVESTIGATE_LAUNCH_FILENAME):
+            (self.dir / name).write_text("[1]", encoding="utf-8")
+        assert self._check() is None
+
+    def test_silent_when_the_hook_is_not_used(self, monkeypatch):
+        self._result(1, failures=5)
+        monkeypatch.setattr(config, "HEALTH_WATCH_INVESTIGATE_HOOK", None, raising=False)
+        assert self._check() is None
+
+    @pytest.mark.parametrize("failures, reported", [(0, False), (1, False), (2, True), (14, True)])
+    def test_reports_only_repeated_failures(self, failures, reported):
+        self._launch(3.1)
+        self._result(3, failures)
+        result = self._check()
+        assert (result is not None) is reported
+        if result:
+            assert f"{failures} 回続けて失敗" in result and "exit=127" in result
+
+    def test_old_failures_are_not_reported_forever(self):
+        """次の異常が起きるまで層2は動かず成功で解消できないため、1日で区切ること。"""
+        self._result(25, failures=3)
+        assert self._check() is None
+
+    @pytest.mark.parametrize("hours_ago, reported", [(0.5, False), (3, True), (25, False)])
+    def test_reports_a_launch_without_a_result(self, hours_ago, reported):
+        self._result(48, failures=0)
+        self._launch(hours_ago)
+        assert ("終わった記録がありません" in (self._check() or "")) is reported
+
+    def test_more_failures_keep_the_same_fingerprint(self):
+        self._result(1, failures=2)
+        first = health_watch._anomaly_summary("investigate", self._check())
+        self._result(1, failures=3)
+        assert health_watch._anomaly_summary("investigate", self._check()) == first
+
+    def test_launching_the_hook_records_the_time(self, monkeypatch):
+        hook = self.dir / "hook.sh"
+        hook.write_text("#!/bin/sh\n", encoding="utf-8")
+        hook.chmod(0o755)
+        monkeypatch.setattr(config, "HEALTH_WATCH_INVESTIGATE_HOOK", str(hook), raising=False)
+        with patch.object(health_watch.subprocess, "Popen", return_value=MagicMock(pid=1)):
+            health_watch._fire_investigate_hook(["異常A"], self.NOW - datetime.timedelta(hours=3))
+        assert "終わった記録がありません" in (self._check() or "")
+
+    def test_does_not_launch_the_investigation_of_itself(self, monkeypatch):
+        """層2が壊れているときに層2へ調べさせない。通知は出す。"""
+        assert "investigate" in health_watch.INVESTIGATE_NOTIFY_ONLY_KEYS
+        _stub_every_check(monkeypatch)
+        monkeypatch.setattr(health_watch, "check_investigate_failing", lambda now: "自動調査が失敗")
+        monkeypatch.setattr(health_watch, "NOTIFY_STATE_FILE", str(self.dir / "notify"))
+        monkeypatch.setattr(health_watch, "MARKER_FILE", str(self.dir / "marker"))
+        send, fire = MagicMock(return_value=True), MagicMock()
+        monkeypatch.setattr(health_watch, "send_push", send)
+        monkeypatch.setattr(health_watch, "_fire_investigate_hook", fire)
+        health_watch.run_checks()
+        assert "自動調査が失敗" in send.call_args.args[0][0]["text"]
+        fire.assert_not_called()
+
+
 class TestEveryCheckHasADashboardLabel:
     """run_checks が実行する全チェックが、ダッシュボードに出す日本語名を持っていること。
 

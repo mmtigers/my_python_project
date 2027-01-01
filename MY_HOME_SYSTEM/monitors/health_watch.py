@@ -32,6 +32,8 @@ scheduler_boot.py 配下の監視群(server_watchdog等)は home_system.service 
       (点灯したまま100Vを断つと、休日13:59のプラグONで通電が戻った瞬間に
       テレビがオンへ復帰する=「休日の14時にテレビが勝手につく」の検知)
   16. DBバックアップが毎日作られているか(最新のバックアップが古すぎないか)
+  17. 層2(自動調査)が続けて失敗していないか、起動したのに終わっていない調査が無いか
+      (フックを設定しているときだけ。Issue #1338)
 
 異常があれば notification_service 経由でDiscordのerrorチャンネルへ要約を通知する。
 自動復旧(systemctl restart等)は行わない(ランブックのガードレール参照)。
@@ -45,7 +47,7 @@ scheduler_boot.py 配下の監視群(server_watchdog等)は home_system.service 
 本スクリプトの実行完了ごとに外部デッドマンスイッチ(healthchecks.io等)へ
 ハートビートを送る(_ping_deadman_switch)。電源断・SDカード故障・ネットワーク断・
 systemdごと巻き込むハングでcron自体が動かなくなると、通知を出す主体そのものが
-止まるため上記チェック1〜16のDiscord通知では検知できない。外部サービス側で
+止まるため上記チェック1〜17のDiscord通知では検知できない。外部サービス側で
 ハートビートの途絶を検知させることでこの穴を塞ぐ(通知経路はDiscordに依存しない)。
 未設定なら従来どおり送信しない。
 """
@@ -109,11 +111,24 @@ INVESTIGATE_COOLDOWN_SEC: int = 24 * 3600
 #   - python_version : 実機の Python が .python-version とずれる → 環境の作り直しで解消する
 #   - tv_lock        : テレビのリモコン設定・プラグの電力取得の問題 → 記録された理由で解消する
 #   - backup         : バックアップが止まっている → cron と logs/backup.log を見て解消する
+#   - investigate    : 層2そのものの停止 → 層2に調べさせても同じ理由で失敗する(Issue #1338)
 # それ以外(service・api・journal・app_logs・disk・memory・nas・recording・quest_master・
 # orphaned_rows)は原因が自明でないため、従来どおり層2の対象にする。
 INVESTIGATE_NOTIFY_ONLY_KEYS: frozenset = frozenset(
-    {"repo_behind", "stale_code", "deploy_config", "python_version", "tv_lock", "backup"}
+    {"repo_behind", "stale_code", "deploy_config", "python_version", "tv_lock", "backup", "investigate"}
 )
+# 層2の停止検知(チェック17。Issue #1338)。過去にトークンの失効(401)と PATH の問題(127)で、
+# 層2が失敗し続けているのに気づかない期間があった。起動時刻は本スクリプトが、結果は
+# scripts/claude_investigate.sh が書く(時刻はどちらも epoch 秒)。
+INVESTIGATE_LAUNCH_FILENAME: str = ".claude_investigate_launch"
+INVESTIGATE_RESULT_FILENAME: str = ".claude_investigate_result"
+# この回数続けて失敗したら異常とみなす(1回だけの失敗は、層2自身の通知に任せる)
+INVESTIGATE_FAILURE_THRESHOLD: int = 2
+# 起動からこの時間を過ぎても結果が無ければ、途中で止まったとみなす(層2の上限は既定15分)
+INVESTIGATE_RESULT_GRACE_SEC: int = 2 * 3600
+# 異常として出し続ける期間。次の異常が起きるまで層2は動かず、成功で解消できないため、
+# いつまでも再通知しないよう区切る
+INVESTIGATE_REPORT_WINDOW_SEC: int = 24 * 3600
 # マーカーが無い初回実行時に遡る時間
 DEFAULT_LOOKBACK_SEC: int = 3600
 # 通知に載せるログ抜粋の最大文字数
@@ -1203,6 +1218,44 @@ def _ping_deadman_switch(ok: bool) -> None:
         logger.warning(f"⚠️ デッドマンスイッチへのハートビート送信に失敗しました: {e}")
 
 
+def check_investigate_failing(now: datetime.datetime | None = None) -> str | None:
+    """チェック17: 層2(自動調査)が止まっていないか(Issue #1338)。
+
+    - 続けて失敗している: 結果ファイルの連続失敗回数で見る(認証切れ・CLIが見つからない等)。
+    - 起動したのに結果が無い: 結果を書く前に落ちた(フックのパスの誤り・強制終了等)。
+    フックを設定していなければ見ない。どちらも最後の出来事から INVESTIGATE_REPORT_WINDOW_SEC
+    を過ぎたら出さない。
+    """
+    if not getattr(config, "HEALTH_WATCH_INVESTIGATE_HOOK", None):
+        return None
+    now_ts = (now or datetime.datetime.now()).timestamp()
+
+    def _read(filename: str, key: str) -> tuple[dict, int]:
+        """状態ファイルの中身と、key の時刻(epoch 秒)。無い・壊れているときは ({}, 0)。"""
+        data = state_file.read_json(os.path.join(config.LOG_DIR, filename))
+        try:
+            return data, int(data[key])
+        except (KeyError, TypeError, ValueError):
+            return {}, 0
+
+    hint = "logs/claude_investigate.log を確認してください(対処は docs/runbooks/raspi_claude_log_monitoring.md)"
+    result, finished_at = _read(INVESTIGATE_RESULT_FILENAME, "finished_at")
+    _, launched_at = _read(INVESTIGATE_LAUNCH_FILENAME, "launched_at")
+
+    waited = now_ts - launched_at
+    if launched_at > finished_at and INVESTIGATE_RESULT_GRACE_SEC < waited < INVESTIGATE_REPORT_WINDOW_SEC:
+        return f"自動調査(層2)を起動しましたが、終わった記録がありません。{hint}"
+
+    failures = result.get("consecutive_failures")
+    if (
+        isinstance(failures, int)
+        and failures >= INVESTIGATE_FAILURE_THRESHOLD
+        and now_ts - finished_at < INVESTIGATE_REPORT_WINDOW_SEC
+    ):
+        return f"自動調査(層2)が {failures} 回続けて失敗しています(exit={result.get('exit_code')})。{hint}"
+    return None
+
+
 def _investigate_signature(anomalies: List[str]) -> str:
     """異常サマリの正規化ハッシュ(Issue #1030)。
 
@@ -1302,6 +1355,10 @@ def _fire_investigate_hook(anomalies: List[str], now: datetime.datetime) -> None
     except Exception as e:
         logger.error(f"調査フックの起動に失敗しました: {e}")
         return
+    # チェック17が「起動したのに終わっていない」を見つけるための記録(失敗しても例外は出ない)
+    state_file.write_json_atomic(
+        os.path.join(config.LOG_DIR, INVESTIGATE_LAUNCH_FILENAME), {"launched_at": int(now.timestamp())}
+    )
     try:
         _record_investigated(signature, now, state_path)
     except Exception as e:
@@ -1332,6 +1389,7 @@ def run_checks() -> int:
         ("python_version", check_python_version_drift),
         ("tv_lock", check_tv_ungraceful_cut),
         ("backup", check_backup_stale),
+        ("investigate", lambda: check_investigate_failing(now)),
     ]
 
     anomalies: List[str] = []

@@ -2,7 +2,7 @@
 
 ラズパイ（`home_system.service` 稼働機）のログを定期監視し、異常検知時に通知（将来的には調査・改修案提示まで）を行うための構成メモ。
 
-**現状**: 層1（検知・通知）は実装済み（`MY_HOME_SYSTEM/monitors/health_watch.py`）。層2（Claudeによる自動調査）は**リポジトリ側の実装済み・実機セットアップ待ち**（Issue #339。`MY_HOME_SYSTEM/scripts/claude_investigate.sh` + `health_watch.py` のフック拡張。`.env` の `HEALTH_WATCH_INVESTIGATE_HOOK` が未設定のうちは何も起きない）。旧雛形 `scripts/claude_log_watchdog.sh` は廃止（一次チェック部分はhealth_watch.pyに置き換え済みで、`claude -p` 起動部分はclaude_investigate.shへ移設）。
+**現状**: 層1（検知・通知）は実装済み（`MY_HOME_SYSTEM/monitors/health_watch.py`）。層2（Claudeによる自動調査）は**実機で動いた記録がある**（2026-09〜11。Issue #339・#1074）。今も動いているかは「層2が止まっていないか」で確かめる（`MY_HOME_SYSTEM/scripts/claude_investigate.sh` + `health_watch.py` のフック拡張。`.env` の `HEALTH_WATCH_INVESTIGATE_HOOK` が未設定のうちは何も起きない）。旧雛形 `scripts/claude_log_watchdog.sh` は廃止（一次チェック部分はhealth_watch.pyに置き換え済みで、`claude -p` 起動部分はclaude_investigate.shへ移設）。
 
 ## 目的
 
@@ -20,7 +20,7 @@
     - 異常あり → Discord errorチャンネルへ要約通知（同一異常の再通知は6時間抑制）
     - 異常なし → 通知せず終了
 
-層2: 調査（異常時のみ、リポジトリ側実装済み・実機セットアップ待ち）
+層2: 調査（異常時のみ）
   health_watch.py が異常検知時(通知抑制の内側)に、
   config.HEALTH_WATCH_INVESTIGATE_HOOK のスクリプトを異常サマリつきで
   fire-and-forget起動する。実体は scripts/claude_investigate.sh:
@@ -113,6 +113,7 @@ health_watch.py自体が動かなくなった場合に、外部サービス側�
 ## マーカーファイル規約
 
 - `MY_HOME_SYSTEM/logs/.claude_watch_marker`: 前回チェック完了時刻のISO8601文字列のみ。ログ走査の重複検知を防ぐ。
+- `MY_HOME_SYSTEM/logs/.claude_investigate_launch`・`.claude_investigate_result`: 層2を最後に起動した時刻と、最後の結果（終了コード・続けて失敗した回数）。下の「層2が止まっていないか」で使う。
 - `MY_HOME_SYSTEM/logs/.claude_watch_notify_state`: 直近に通知した異常セットのフィンガープリントと通知時刻（JSON）。同一異常の継続中は6時間再通知を抑制する。
 - いずれも `home_system.service` 本体のコードからは読み書きしない（監視の追加が本体アプリの挙動に影響しないようにするため）。
 
@@ -137,7 +138,7 @@ health_watch.py自体が動かなくなった場合に、外部サービス側�
 - `monitors/health_watch.py` の `_fire_investigate_hook()`: 異常検知かつ通知抑制(`_should_notify`)を通過したときのみ、`config.HEALTH_WATCH_INVESTIGATE_HOOK` のスクリプトを異常サマリ(標準入力)つきでfire-and-forget起動する。未設定なら完全no-op。フックの出力は `logs/claude_investigate.log` に追記される（`check_app_logs` はこのファイル名を明示的に除外する。2026-09-06 品質監査: 以前は除外が未実装だった）。
 - `scripts/claude_investigate.sh`: 調査専用スクリプト。flockによる多重起動防止、`timeout`(既定900秒)+`--max-budget-usd`(既定2.00ドル)、`--allowedTools` の機械的制限、`CLAUDE_INVESTIGATE_DRY_RUN=1` でのドライラン(gh起票なし)に対応。環境変数は `.env.example` の「ラズパイ監視 層2」セクション参照。
 
-- **層2の対象外の異常（Issue #1074）**: `INVESTIGATE_NOTIFY_ONLY_KEYS`（`repo_behind`・`stale_code`・`deploy_config`・`python_version`・`tv_lock`・`backup`）は、原因が自明で `git pull`・再起動・設定の反映・環境の作り直しで解消する「遅れ・ドリフト」の類なので、**通知だけ**で層2を起動しない（コストの無駄と、結論の出ない調査を避けるため）。ほかの異常と同時に出た場合は、調査側へ渡すのは対象の異常だけ。通知本文は全部の異常を載せる。対象を変えるときは `health_watch.py` のこの定数だけを直す。
+- **層2の対象外の異常（Issue #1074）**: `INVESTIGATE_NOTIFY_ONLY_KEYS`（`repo_behind`・`stale_code`・`deploy_config`・`python_version`・`tv_lock`・`backup`・`investigate`）は、原因が自明で `git pull`・再起動・設定の反映・環境の作り直しで解消する「遅れ・ドリフト」の類なので、**通知だけ**で層2を起動しない（コストの無駄と、結論の出ない調査を避けるため）。ほかの異常と同時に出た場合は、調査側へ渡すのは対象の異常だけ。通知本文は全部の異常を載せる。対象を変えるときは `health_watch.py` のこの定数だけを直す。
 
 有効化手順（ラズパイ側。下の「準備」完了後）:
 
@@ -172,6 +173,21 @@ IP・ホスト名・URL・認証情報)を書かない、`auto-investigation` �
 2. ヘッドレス実行用の認証: ブラウザのある別マシンで `claude setup-token` を実行して長期トークンを発行し、ラズパイ側の環境変数 `CLAUDE_CODE_OAUTH_TOKEN` に設定（`.env` 等gitignore対象の場所。**リポジトリには絶対にコミットしない**）。
 3. `gh` CLIをIssue/PR作成の最小権限トークンで認証。
 4. コスト面: `claude -p` はステートレスで異常検知時のみ呼ばれるため平常時コストはゼロ。呼び出しコストは `--output-format json` のレスポンスから取得してログに記録することを検討する。
+
+### 層2が止まっていないか（Issue #1338）
+
+層2は異常があるときしか動かないので、起票が無いだけでは、調べるものが無かったのか止まっているのか分からない。
+
+- **自動で気づく仕組み**: 層1のチェック17が、層2が2回続けて失敗したとき、または起動してから2時間たっても結果が無いときに、Discord の error チャンネルとダッシュボードのシステムページ（「異常の自動調査」）で知らせる。
+- **手で確かめる**（ラズパイで。読むだけ）:
+
+  ```bash
+  cd /home/masahiro/develop/MY_HOME_SYSTEM
+  cat logs/.claude_investigate_result                     # exit_code が 0 なら、最後の調査は成功
+  zgrep -h "調査完了" logs/claude_investigate.log*         # これまでの結果の一覧
+  ```
+
+- **AI を替えるとき**: 呼び出すスクリプトは `.env` の `HEALTH_WATCH_INVESTIGATE_HOOK` で差し替えられる。新しいスクリプトは、異常サマリを標準入力で受け取り、終わったら `logs/.claude_investigate_result` に同じ形（`finished_at`・`exit_code`・`consecutive_failures`）で書く。許可するツールを絞る指定は AI ごとに違うので、下書きを流用せず、ガードレールを1つずつ確かめる。調査を止めても、層1の検知と通知は続く。
 
 ### トラブルシューティング: 層2が `401 OAuth access token has been revoked` で失敗する
 
