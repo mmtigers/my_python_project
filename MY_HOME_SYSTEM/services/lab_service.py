@@ -403,19 +403,20 @@ def analyze_sun_vs_cloud(days: list[dict[str, Any]]) -> dict[str, Any]:
         text = "昼の電気と天気がそろった日がありませんでした。"
     else:
         parts = [
-            f"{SKY_GROUP_LABELS[k]}の日({v['days']}日)は平均{_format_watts(v['midday_grid_w'])}"
+            f"{SKY_GROUP_LABELS[k]}の日({v['days']}日)が{_format_watts(v['midday_grid_w'])}"
             for k, v in sorted(by_sky.items(), key=lambda item: list(SKY_GROUPS).index(item[0]))
         ]
-        text = "昼(10時〜14時)の電気は、" + "、".join(parts) + "でした。"
+        text = "昼(10時〜14時)の電気の平均は、" + "、".join(parts) + "でした。"
         if not enough:
             text += "ほかの天気の日がまだ無いので、比べるのは来週以降です。"
     return {"key": "sun_vs_cloud", "enough_data": enough, "by_sky": by_sky, "text": text}
 
 
 def _format_watts(watts: float) -> str:
+    """メーターの値(マイナスは売電)を「900Wの売り」「250Wの買い」にする。"""
     if watts < 0:
-        return f"{abs(watts):,.0f}Wを売っていた"
-    return f"{watts:,.0f}Wを買っていた"
+        return f"{abs(watts):,.0f}Wの売り"
+    return f"{watts:,.0f}Wの買い"
 
 
 def analyze_in_vs_out(days: list[dict[str, Any]]) -> dict[str, Any]:
@@ -431,7 +432,10 @@ def analyze_in_vs_out(days: list[dict[str, Any]]) -> dict[str, Any]:
         mo, mi = mean(outs), mean(i for _, i in pairs)
         var = sum((o - mo) ** 2 for o in outs)
         slope = sum((o - mo) * (i - mi) for o, i in pairs) / var
-        text += f"外が1℃上がると、家の中はおよそ{slope:.1f}℃上がっていました。"
+        if abs(slope) < 0.1:
+            text += "外の気温が変わっても、家の中の最高気温はほとんど変わりませんでした。"
+        else:
+            text += f"外が1℃上がると、家の中はおよそ{abs(slope):.1f}℃{'上が' if slope > 0 else '下が'}っていました。"
     return {"key": "in_vs_out", "enough_data": slope is not None, "pairs": len(pairs),
             "mean_gap_c": round(gap, 1), "slope": None if slope is None else round(slope, 2), "text": text}
 

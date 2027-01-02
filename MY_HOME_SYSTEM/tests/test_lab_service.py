@@ -154,14 +154,24 @@ def test_analyses(home_data):
     assert sun["by_sky"] == {"sunny": {"days": 3, "midday_grid_w": -700},
                              "cloudy": {"days": 3, "midday_grid_w": 300},
                              "rainy": {"days": 1, "midday_grid_w": 300}}
-    assert "晴れの日(3日)は平均700Wを売っていた" in sun["text"]
+    assert "晴れの日(3日)が700Wの売り、くもりの日(3日)が300Wの買い" in sun["text"]
 
     inout = analyses["in_vs_out"]
     assert inout["pairs"] == 7 and inout["enough_data"] is True
     assert inout["slope"] == pytest.approx(0.5)
+    assert "およそ0.5℃上がっていました" in inout["text"]
 
     dry = analyses["dryness"]
     assert dry["dry_days"] == ["2027-01-04"] and "1/4" in dry["text"]
+
+
+@pytest.mark.parametrize(
+    "ins,expected",
+    [([20.0, 20.0, 20.0], "ほとんど変わりませんでした"), ([22.0, 21.0, 20.0], "およそ0.5℃下がっていました")],
+)
+def test_in_vs_out_wording(ins, expected):
+    days = [{"out_max_c": o, "in_max_c": i} for o, i in zip([8.0, 10.0, 12.0], ins)]
+    assert expected in svc.analyze_in_vs_out(days)["text"]
 
 
 def test_analyses_without_data():
