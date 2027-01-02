@@ -50,6 +50,8 @@ STATIC_ASSET_FILES: dict[str, str] = {
     "maintenance.js": "text/javascript; charset=utf-8",
     # くらしのヒートマップで、タップしたマスの日時と値を出す(#1231)。
     "heatmap.js": "text/javascript; charset=utf-8",
+    # わが家の研究所(`/lab`)の入力(問い・実験・結果・速報づくり)を `/api/lab/...` へ送る。
+    "lab.js": "text/javascript; charset=utf-8",
 }
 
 
@@ -1937,8 +1939,11 @@ def render_life_page(
     dashboard_path: str,
     climate_html: str = "",
     car_usage: Any = None,
+    lab_question: str | None = None,
 ) -> str:
     """💡 くらし: 今月の電気代のカード(タップで「⚡ 電気」ページ)・室温のカード・過去30日の推移(ヒートマップ)。
+
+    いちばん下に「🔬 わが家の研究所」(`/lab`)への入口を置く。`lab_question` は今週の問い(無ければ None)。
 
     スマホで開いてすぐ全体が分かるよう、カードを先頭にまとめて小さめにし、日別の電気代(30日)は
     「⚡ 電気」ページの「今月のまとめ」へ移した(以前はここで約1画面を占め、室温・ヒートマップを
@@ -1960,9 +1965,29 @@ def render_life_page(
         '<p class="meta">電気代はスマートメーターの記録からの概算です。カードをタップすると内訳を見られます。</p>'
         f"{climate_block}"
         f"{render_car_usage_trends(car_usage)}"
+        f"{render_lab_entry(dashboard_path, lab_question)}"
     )
     return _page_shell(
         "くらし - おうちの様子", body, extra_head=_script_tag("heatmap.js"), dashboard_path=dashboard_path, current="life",
+    )
+
+
+def render_lab_entry(dashboard_path: str, lab_question: str | None) -> str:
+    """くらしページの「🔬 わが家の研究所」への入口。今週の問いがあれば添える。"""
+    href = html.escape(f"{dashboard_path.rstrip('/')}/lab")
+    sub = f"今週の問い: {lab_question}" if lab_question else "家族で問いを出して、家のデータで確かめよう"
+    return (
+        "<h2>🔬 わが家の研究所</h2>"
+        f'<a class="nav-card" href="{href}">わが家の研究所'
+        f'<span class="nav-card-sub">{html.escape(sub)}</span></a>'
+    )
+
+
+def render_lab_page(body_html: str, *, dashboard_path: str) -> str:
+    """わが家の研究所(`/lab`)。中身は `services/lab_page_service.render_lab_body`。下部ナビは「くらし」。"""
+    body = f"{_back_link(dashboard_path, 'life', 'くらし')}{body_html}"
+    return _page_shell(
+        "わが家の研究所", body, extra_head=_script_tag("lab.js"), dashboard_path=dashboard_path, current="life",
     )
 
 

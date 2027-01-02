@@ -37,6 +37,7 @@ from routers import quest_router, webhook_router, system_router, camera_router, 
 # include しないため、import だけしてルートは生やさない。
 from routers import dashboard_router
 from routers import escape_game_router
+from routers import lab_router
 
 # Handlers
 
@@ -610,6 +611,9 @@ app.include_router(ui_log_router.router, prefix="/api/ui-log", tags=["ui-log"])
 # 家族の脱出ゲーム(`routers/escape_game_router.py`)。`config.ESCAPE_GAME_ENABLED` が false の間は
 # 状態確認(/api/escape/status)以外を404にする。DB・通知には触れない。
 app.include_router(escape_game_router.router)
+# わが家の研究所(`routers/lab_router.py`。画面は `{DASHBOARD_BASE_PATH}/lab`)。研究所の表(lab_*)にだけ書き、
+# 家の既存の記録(室温・電気・天気)は読むだけ。
+app.include_router(lab_router.router)
 
 # かんたん表示ダッシュボード(`routers/dashboard_router.py`。Streamlit不使用、この
 # サーバーが直接HTMLを返す。#829でStreamlit版は廃止した)。

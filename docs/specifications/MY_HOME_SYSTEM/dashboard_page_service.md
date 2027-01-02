@@ -1006,3 +1006,10 @@ graph TD
 * `render_app_page`: ホーム画面への追加と、この端末の通知のオン/オフのページ。端末の状態は`static/dashboard/push.js`が切り替える。自動再読み込みはしない。
 * 根拠: [関数定義] (参照: render_app_page / 抜粋: "def render_app_page(")
 * システム一覧の下に「📲 アプリと通知」への入口(`_render_app_link`)を足した。`STATIC_ASSET_FILES`に`push.js`を追加した。
+
+## 追記(わが家の研究所)
+
+* `STATIC_ASSET_FILES` に `lab.js`(研究所の入力を `/api/lab/...` へ送る)を加えた。
+* `render_life_page` に引数 `lab_question`(今週の問い。既定 None)を加え、ページのいちばん下に `render_lab_entry` の「🔬 わが家の研究所」の入口(`a.nav-card`。`{dashboard_path}/lab` へ。問いがあれば「今週の問い: …」を添える)を出す。
+* `render_lab_page(body_html, *, dashboard_path)`: 研究所のページの外枠。上部に「← くらしへ戻る」、下部ナビの現在地は「くらし」、`lab.js` を読む。中身は[lab_page_service.md](./lab_page_service.md)。
+* 研究所の見た目(`.lab-*`)は `static/dashboard/dashboard.css` の末尾にある。

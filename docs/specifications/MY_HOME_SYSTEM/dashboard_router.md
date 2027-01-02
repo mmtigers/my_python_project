@@ -504,3 +504,9 @@ graph TD
 * `subscribe`は`web_push_service.is_allowed_endpoint`が偽の送り先を400にする。`test`は指定した1台へ送れなければ502。
 * 根拠: [関数定義] (参照: dashboard_push_subscribe / 抜粋: "if not web_push_service.is_allowed_endpoint(body.endpoint):")
 * `_home_status_parts`のタイルとサマリーの収集は`home_status_service.collect_home_alerts`へ移した(通知の監視と共通にするため)。
+
+## 追記(わが家の研究所)
+
+* `dashboard_life` は `render_life_page` に `lab_question=_lab_question_text()` を渡す。`_lab_question_text` は `lab_service.current_question()` の問いの文を返し、読めないとき(表が無い等)は警告ログを出して None にする(くらしページ全体を落とさない)。
+* 研究所のページ(`/dashboard/lab`)そのものは `routers/lab_router.py` にある([lab_router.md](./lab_router.md))。
+* ロガー `setup_logging("dashboard")` を持つ(上の警告ログ用)。

@@ -314,3 +314,7 @@ graph TD
 ## 追補: アプリ化と通知(Web Push)
 
 * `TASKS`に`monitors/dashboard_push_monitor.py`(300秒)を追加した。上の本数の記述はこの追加の前のもの。
+
+## 追記(わが家の研究所)
+
+* `TASKS` の `monitors/weather_monitor.py` の次に `monitors/lab_weekly_report_job.py`(3600秒=1時間間隔、`args: []`)を加えた。先週の研究速報の下書きが無ければ作る(月曜0時を過ぎた最初の実行で1回だけ作られる)。詳細は[lab_weekly_report_job.md](./lab_weekly_report_job.md)。
