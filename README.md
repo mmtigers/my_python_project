@@ -45,3 +45,7 @@
 依存関係の更新は`.github/dependabot.yml`(GitHub Actions・pip・npm、週次)で自動起票され、minor/patchは`dependabot-auto-merge.yml`がCI成功後に自動マージする。
 
 Actionsの外側では、Claude CodeのRoutine(定期起動セッション)が「仕様書ドリフトの解消→Draft PR」(月曜)と「open Issueの巡回→Draft PR」(木曜)を行う。一覧・手順は[docs/runbooks/claude_routines.md](./docs/runbooks/claude_routines.md)。
+
+## 開発の管理(dev-hub)
+
+このリポジトリが動く場所、起動・反映・再開の手順の要点、使うWebサービス、鍵の名前と置き場所は、非公開の管理用リポジトリ [dev-hub の my_python_project の頁](https://github.com/mmtigers/dev-hub/blob/main/docs/repos/my_python_project.md) にまとめている。リポジトリをまたぐことは dev-hub が正。このリポジトリの中の細かい手順は、これまでどおりここの文書が正。
