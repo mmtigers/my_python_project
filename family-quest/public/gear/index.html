@@ -11,6 +11,7 @@
             play:いま遊べるか(宿題と夜のすごろくが全部終わったか), sp:{left:とくべつガチャを引ける回数, owned:これまでに引いた種類}}
   やりとり: 親→子 {gear:1,t:'save'}(ほぞんして とじて) / 子→親 {gear:1,t:'close'}(とじてよい)
             とくべつガチャ: 子→親 {gear:1,t:'draw'} / 親→子 {gear:1,t:'drawn',k:種類}(だめなら k:null)。何が出るかはサーバーが決める
+            メダル: 親→子 {gear:1,t:'medal',on:引き終わった後、メダルでもう1回ひけるか} / 子→親 {gear:1,t:'medal'}(もう1かい を おした。確認は親が出す)
   記録: localStorage の 'famiq-gear-v1-<人のID>'。とくべつガチャのギアだけは DB にもあり、開くたびに sp.owned から足す。残り時間は src/lib/gearStorage.ts も同じ記録から計算する。
 -->
 <link rel="stylesheet" href="../gacha/gacha.css">
@@ -220,7 +221,11 @@ header h1{font-size:clamp(17px,5vw,28px)}@media(max-width:430px){header h1{font-
 @media(max-width:389px){header h1{display:none}header .coins{margin-left:auto}}
 .sp #v-gacha{background:#33206e;color:#fff}.sp #machine [fill="#e8302a"]{fill:#8a4bea}.sp #machine [fill="#a51e17"]{fill:#55259f}.sp #machine [fill="#ff6a5e"]{fill:#b98bff}
 .only nav,.only .coins,.only #parent,.only #tbo{display:none}.only{grid-template-rows:auto minmax(0,1fr)}
-#rv[data-r="4"]{background:#6a35d0}.chip[data-r="4"]{border-color:#8a4bea}
+#rv[data-r="4"]{background:#6a35d0}.btns #rmedal{background:#fff;color:#1d1a16;border:3px solid #c98a00;font-size:17px}body:not(.medal) #rmedal{display:none}
+@media(max-width:359px){.btns #rmedal{font-size:15px;padding:0 4px}}
+@media(max-height:600px){#rcv{width:150px;height:150px}}
+@media(max-height:480px){.card{width:min(640px,100%);display:grid;grid-template-columns:1fr 1fr;column-gap:20px;justify-items:center}.card>*{grid-column:1}.card>.btns{grid-area:1/2/span 6/3;align-self:center;width:100%}}
+.chip[data-r="4"]{border-color:#8a4bea}
 #tbo{position:absolute;left:0;right:0;top:0;height:8px;background:#12348f;z-index:3}#tb{display:block;height:100%;background:#ffd23f}#v-wall,#v-gacha,#v-zukan,#v-nakami{top:8px}
 #slb{position:relative;margin-top:18px;min-height:56px;padding:0 28px;border:0;border-radius:999px;background:#ffd23f;color:#1d1a16;font-weight:800;font-size:19px}
 </style>
@@ -309,7 +314,7 @@ header h1{font-size:clamp(17px,5vw,28px)}@media(max-width:430px){header h1{font-
   <span class="new" id="rnew">あたらしい！</span>
   <h2 id="rname"></h2>
   <p id="rsub"></p>
-  <div class="btns"><button id="rwall">かべに つける</button><button id="ragain">もういっかい</button><button id="rclose" class="alt">とじる</button></div>
+  <div class="btns"><button id="rwall">かべに つける</button><button id="ragain">もういっかい</button><button id="rmedal" aria-label="メダル 1まいで もう1かい ひけるよ"><span aria-hidden="true">🏅</span>1まいで もう1かい ひけるよ</button><button id="rclose" class="alt">とじる</button></div>
  </div>
 </div>
 <div id="toast" role="status"></div>
@@ -1013,13 +1018,14 @@ const rv=$('#rv'),rcv=$('#rcv'),rctx=rcv.getContext('2d');let revK=null,revItem=
 function showReveal(k,o){const K=KINDS[k];revK=K;rv.dataset.r=K.st.r;$('#rstars').textContent='★'.repeat(K.st.r);$('#rrare').textContent=RN[K.st.r];
  $('#rname').textContent=K.st.name+'の ギア';$('#rsub').textContent=K.sz.name+' ギア・はが '+K.n+'こ'+(K.st.fx==='music'?'。まわすと おとが なるよ♪':'');$('#rnew').hidden=!o.isNew;
  revItem=o.item&&freeItems().some(i=>i.id===o.item)?o.item:(freeItems(k)[0]||{}).id||null;
- $('#rwall').hidden=!revItem||ONLY;$('#ragain').hidden=!o.gacha||(SPL<=0&&(o.sp||ONLY||S.gp>=GMAX));$('#rclose').textContent=ONLY&&!spOn()?'ファミクエに もどる':o.gacha?'とじる':'もどる';
+ $('#rwall').hidden=!revItem||ONLY;$('#ragain').hidden=!o.gacha||(SPL<=0&&(o.sp||ONLY||S.gp>=GMAX));$('#rmedal').hidden=!o.sp;$('#rclose').textContent=ONLY&&!spOn()?'ファミクエに もどる':o.gacha?'とじる':'もどる';
  Voice.say(K.st.name+'の ギア！'+(o.isNew?' あたらしいね！':''),2,true);rv.hidden=false;const d=Math.min(2,devicePixelRatio||1);rcv.width=rcv.height=200*d;revOn=true;revLast=performance.now();requestAnimationFrame(revLoop)}
 function revLoop(now){if(!revOn)return;const dt=Math.min(.05,(now-revLast)/1000);revLast=now;revA+=dt*1.2;const d=rcv.width/200,f=92/(M*revK.n/2+M*2.2);
  rctx.setTransform(1,0,0,1,0,0);rctx.clearRect(0,0,rcv.width,rcv.height);rctx.setTransform(d*f,0,0,d*f,rcv.width/2,rcv.height/2);rctx.rotate(revA);drawGear(rctx,revK.n,revK.st,d*f,false);
  rctx.setTransform(d,0,0,d,rcv.width/2,rcv.height/2);rctx.beginPath();rctx.arc(0,0,5,0,TAU);rctx.fillStyle='#6b7079';rctx.fill();requestAnimationFrame(revLoop)}
 function hideReveal(){rv.hidden=true;revOn=false}
 $('#rclose').onclick=()=>{SFX.click();hideReveal();if(ONLY&&!spOn())leave()};
+$('#rmedal').onclick=()=>{saveNow();Voice.stop();try{parent.postMessage({gear:1,t:'medal'},location.origin)}catch(e){}};
 $('#ragain').onclick=()=>{hideReveal();show('gacha');doSpin()};
 $('#rwall').onclick=()=>{const id=revItem;hideReveal();show('wall');requestAnimationFrame(()=>autoPlace(null,id))};
 
@@ -1268,7 +1274,7 @@ $('#slock').onclick=openGate;
 /* ---------- ファミクエに もどる ---------- */
 const leave=()=>{saveNow();Voice.stop();tellClose()};
 $('#bk').onclick=$('#slb').onclick=leave;
-addEventListener('message',e=>{if(e.source===parent&&e.origin===location.origin&&e.data&&e.data.gear===1){if(e.data.t==='save')leave();if(e.data.t==='drawn')spDrawn(e.data.k)}});
+addEventListener('message',e=>{if(e.source===parent&&e.origin===location.origin&&e.data&&e.data.gear===1){if(e.data.t==='save')leave();if(e.data.t==='drawn')spDrawn(e.data.k);if(e.data.t==='medal')document.body.classList.toggle('medal',!!e.data.on)}});
 
 /* ---------- 保護者の設定 ---------- */
 function setUI(){const tg=(el,on)=>{el.textContent=on?'オン':'オフ';el.classList.toggle('on',on);el.setAttribute('aria-pressed',String(on))};tg($('#pvoice'),!!S.voice);tg($('#pvib'),!!S.vib);

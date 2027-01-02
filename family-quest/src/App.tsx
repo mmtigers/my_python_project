@@ -129,7 +129,7 @@ function App() {
   // ちいさなメダルでガチャを引くかを確認している人。
   const [medalUser, setMedalUser] = useState<User | null>(null);
   const closeMedalDialog = useCallback(() => setMedalUser(null), []);
-  const confirmMedalDraw = (user: User) => { setMedalUser(user); play('tap'); };
+  const confirmMedalDraw = (user: User) => { setGearUser(null); setMedalUser(user); play('tap'); };
   const openGearWithMedal = (user: User) => { setMedalUser(null); setGearUser(user); };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -617,7 +617,6 @@ function App() {
             isApprovingAll={isApprovingAll}
             onAvatarClick={(user) => setAvatarUser(user)}
             onOpenGear={openGear}
-            onUseMedal={confirmMedalDraw}
           />
         )}
 
@@ -638,7 +637,7 @@ function App() {
               />
             </motion.div>
 
-            <GachaBar user={currentUser} onOpen={openGear} onUseMedal={confirmMedalDraw} />
+            <GachaBar user={currentUser} onOpen={openGear} />
 
             {isParentUser(currentUser) && (
               <ApprovalList
@@ -780,7 +779,16 @@ function App() {
       )}
 
       {medalUser && <MedalDrawDialog user={medalUser} onClose={closeMedalDialog} onExchanged={openGearWithMedal} />}
-      {gearUser && <GearOverlay user={gearUser} onClose={closeGear} onLoadError={handleGearLoadError} onTimeUp={handleGearTimeUp} />}
+      {gearUser && (
+        <GearOverlay
+          user={gearUser}
+          medalCount={(users as User[]).find(u => u.user_id === gearUser.user_id)?.medal_count ?? 0}
+          onClose={closeGear}
+          onUseMedal={confirmMedalDraw}
+          onLoadError={handleGearLoadError}
+          onTimeUp={handleGearTimeUp}
+        />
+      )}
 
       {/* #362: SW更新で旧チャンクがprecacheから消えた後に lazy() の import() が404すると、
           ErrorBoundaryが無い場合はルートごとアンマウントされ白画面になる。

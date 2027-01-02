@@ -6,6 +6,7 @@
             sp:{left:ガチャを引ける回数, owned:これまでに引いた種類}}
   やりとり: 親→子 {gear:1,t:'save'}(ほぞんして とじて) / 子→親 {gear:1,t:'close'}(とじてよい)
             ガチャ: 子→親 {gear:1,t:'draw'} / 親→子 {gear:1,t:'drawn',k:種類}(だめなら k:null)。何が出るかはサーバーが決める
+            メダル: 親→子 {gear:1,t:'medal',on:引き終わった後、メダルでもう1回ひけるか} / 子→親 {gear:1,t:'medal'}(もう1かい を おした。確認は親が出す)
   記録: localStorage の 'famiq-nui-v1-<人のID>' に、着せた服と遊んだ時間(d=日付 ps=遊んだ秒 ex=延ばした秒)。
         持っているものは DB が正なので保存しない。残り時間は src/lib/gearStorage.ts も同じ記録から計算する。
 -->
@@ -27,6 +28,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #ov{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle,#ffffff38 7px,transparent 8px) 0 0/56px 56px,radial-gradient(circle,#ffffff38 7px,transparent 8px) 28px 28px/56px 56px,radial-gradient(circle at 50% 40%,#ffd9cf,#f7a9a0 62%,#ee938f);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:5}#ov.on{display:flex}
 .st{position:relative;width:min(88%,46vh);height:46vh}.st svg{position:absolute;inset:0;width:100%;height:100%}#ov p{position:relative;font-weight:800;font-size:24px;color:#fff;text-shadow:0 2px 0 #c9665f,0 0 5px #c9665f,0 0 10px #c9665f}
 .big{position:relative;width:128px;height:88px;border-radius:44px;background:#fff;font-size:46px;box-shadow:0 6px 0 #d9857d}.big:active{transform:translateY(4px);box-shadow:0 2px 0 #d9857d}
+.md{position:relative;min-height:52px;padding:8px 20px;border-radius:26px;background:#fff;font-weight:800;font-size:18px;box-shadow:0 4px 0 #d9857d}body:not(.medal) .md{display:none}@media(max-height:480px){.medal .st{height:38vh}}
 .pop svg{animation:pop .6s}@keyframes pop{0%{transform:scale(.1)}60%{transform:scale(1.14)}80%{transform:scale(.96)}}
 .ray{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax;border-radius:50%;background:repeating-conic-gradient(#fff6c4 0 12deg,transparent 12deg 24deg);-webkit-mask:radial-gradient(#000,transparent 62%);mask:radial-gradient(#000,transparent 62%);opacity:.75;animation:ray 24s linear infinite}@keyframes ray{to{transform:rotate(360deg)}}
 .cf{position:absolute;top:-24px;width:11px;height:16px;pointer-events:none;animation:cf 2s ease-in both}@keyframes cf{to{transform:translate(var(--x),106vh) rotate(var(--r))}}
@@ -271,11 +273,12 @@ function drawn(k){const ok=GACHA.includes(k);if(step!=='w'&&!(ok&&step==='m')){i
   after(750,()=>{step='c';show(ball(col),'なにが でるかな？',big('👆','あける'),'in');SE.land()})})}
 function reveal(){step='r';const n=P[got]?P[got][0]:C[got][0];
  let f='';if(!RM)for(let i=0;i<36;i++)f+=`<i class="cf" style="left:${(Math.random()*100).toFixed(1)}%;background:${CAPS[i%6]};border-radius:${i%3?3:9}px;--x:${(Math.random()*160-80).toFixed()}px;--r:${(Math.random()*900-450).toFixed()}deg;animation-delay:${(Math.random()*.7).toFixed(2)}s;animation-duration:${(1.8+Math.random()*1.4).toFixed(2)}s"></i>`;
- show('<i class="ray"></i>'+(P[got]?doll(got):cloth(got)),`${n}が きたよ！`,big('🏠',once?'ファミクエに もどる':'おへやへ')+f,'pop');SE.fan();sayT=after(1250,()=>say(n+'が きたよ！'))}
+ show('<i class="ray"></i>'+(P[got]?doll(got):cloth(got)),`${n}が きたよ！`,big('🏠',once?'ファミクエに もどる':'おへやへ')+'<button class="md" aria-label="メダル 1まいで もう1かい ひけるよ"><span aria-hidden="true">🏅</span>1まいで もう1かい ひけるよ</button>'+f,'pop');SE.fan();sayT=after(1250,()=>say(n+'が きたよ！'))}
 $('ov').onclick=e=>{
  if(step==='m'){step='w';spinT=performance.now();stage().classList.add('spin');SE.crank();say('');waitT=setTimeout(()=>drawn(null),12000);send('draw')}
  else if(step==='c'){step='x';left--;own.add(got);if(P[got])S.cur=got;else S.wear[S.cur][C[got][1]]=got;save();draw();
   say('');stage().className='st gm shake';SE.shake();after(450,()=>{stage().className='st gm open';SE.open();after(450,reveal)})}// say(''): iOSは おした しゅんかんに 1ど 話さないと、あとから 声を 出せない
+ else if(step==='r'&&e.target.closest('.md'))quit('medal');
  else if(step==='r'&&e.target.closest('.big')){step='';clearTimeout(sayT);if(once&&left<=0)return leave();if(once)return openG();$('ov').classList.remove('on');for(const b of document.querySelectorAll('.row .on'))b.scrollIntoView({block:'nearest'});hop();if(leftSec()<=0)sleep()}};
 /* ---------- 1日に遊べる時間 ---------- */
 const leftSec=()=>Math.max(0,Math.min(CFG.limit+S.ex-S.ps,CFG.end?(CFG.end-Date.now())/1000:Infinity)),/* 21時（CFG.end）までの 時間より ながくしない */bar=()=>{$('tb').firstElementChild.style.width=leftSec()/(CFG.limit+S.ex)*100+'%'};
@@ -285,9 +288,10 @@ setInterval(()=>{const now=performance.now(),dt=Math.min(2,(now-last)/1000);last
  S.ps+=dt;acc+=dt;bar();if(acc>=5){acc=0;save()}const l=leftSec();if(l<=60&&!warned){warned=true;say('もうすぐ おしまいだよ')}if(l<=0)sleep()},500);
 let pt=0;const pb=$('pl2'),stop=()=>clearTimeout(pt);pb.onpointerdown=()=>{stop();pt=setTimeout(()=>{S.ex+=300;warned=sleeping=false;$('sl').classList.remove('on');bar();save()},3000)};pb.onpointerup=pb.onpointerleave=pb.onpointercancel=stop;pb.oncontextmenu=e=>e.preventDefault();
 /* ---------- ファミクエに もどる ---------- */
-function leave(){clearTimeout(sayT);save();try{speechSynthesis.cancel()}catch(e){}send('close')}
+function quit(t){clearTimeout(sayT);save();try{speechSynthesis.cancel()}catch(e){}send(t)}
+const leave=()=>quit('close');
 $('bk').onclick=$('sbk').onclick=leave;
-addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin||!e.data||e.data.gear!==1)return;if(e.data.t==='save')leave();if(e.data.t==='drawn')drawn(e.data.k)});
+addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin||!e.data||e.data.gear!==1)return;if(e.data.t==='save')leave();if(e.data.t==='drawn')drawn(e.data.k);if(e.data.t==='medal')document.body.classList.toggle('medal',!!e.data.on)});
 // 絵が読めなかったら、いま出ている機械かカプセルも前の絵にする
 if(window.Gacha){Gacha.onfail=()=>{draw();if(step==='m'||step==='w')stage().innerHTML=mach();else if(step==='c')stage().innerHTML=ball(col)};Gacha.load('pink')}
 save();draw();bar();if(left>0)openG();else if(leftSec()<=0)sleep();

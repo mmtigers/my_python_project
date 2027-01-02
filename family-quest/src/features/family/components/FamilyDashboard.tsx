@@ -40,7 +40,6 @@ interface FamilyDashboardProps {
     isApprovingAll?: boolean;
     onAvatarClick: (user: User) => void;
     onOpenGear: (user: User) => void;
-    onUseMedal: (user: User) => void;
 }
 
 // 横画面(Echo Show 15等の常設デバイス)用メインレイアウト。
@@ -50,7 +49,7 @@ interface FamilyDashboardProps {
 const FamilyDashboard: React.FC<FamilyDashboardProps> = ({
     users, quests, completedQuests, pendingQuests, rewards,
     onQuestClick, onBuyReward, onApprove, onReject, onApproveAll,
-    isApprovingAll, onAvatarClick, onOpenGear, onUseMedal,
+    isApprovingAll, onAvatarClick, onOpenGear,
 }) => {
     const { iconFirstUserIds, userThemeColors } = useSettings();
     const { busyHistoryIds } = useQuestActivity();
@@ -111,7 +110,6 @@ const FamilyDashboard: React.FC<FamilyDashboardProps> = ({
                         onBuyReward={(r) => onBuyReward(user, r)}
                         onAvatarClick={() => onAvatarClick(user)}
                         onOpenGear={onOpenGear}
-                        onUseMedal={onUseMedal}
                     />
                 ))}
             </div>
@@ -134,12 +132,11 @@ interface FamilyPanelProps {
     onBuyReward: (reward: Reward) => void;
     onAvatarClick: () => void;
     onOpenGear: (user: User) => void;
-    onUseMedal: (user: User) => void;
 }
 
 const FamilyPanel: React.FC<FamilyPanelProps> = ({
     user, quests, completedQuests, pendingQuests, rewards, iconFirst, isActive, themeColorKey, isIdle,
-    onInteract, onQuestClick, onBuyReward, onAvatarClick, onOpenGear, onUseMedal,
+    onInteract, onQuestClick, onBuyReward, onAvatarClick, onOpenGear,
 }) => {
     const [tab, setTab] = useState<'quest' | 'shop' | 'inventory'>('quest');
     // #659: 表示に使うだけの横断的な状態は Context から直接読む(素通しの props を廃止)。
@@ -195,7 +192,7 @@ const FamilyPanel: React.FC<FamilyPanelProps> = ({
         >
             <div className="p-2 space-y-2 border-b border-gray-700">
                 <UserStatusCard user={user} onAvatarClick={onAvatarClick} />
-                <GachaBar user={user} onOpen={onOpenGear} onUseMedal={onUseMedal} compact />
+                <GachaBar user={user} onOpen={onOpenGear} compact />
             </div>
 
             {/* タブ切替: Echo Show 15でのタッチ操作を想定し、タップ領域を大きめに確保。
