@@ -23,6 +23,7 @@
     18. えむふじんブログ監視・LINE通知設定
     20. ログのダウンロード設定
     21. GitHub Actions ワークフローの時刻起動設定
+    22. 家族の脱出ゲーム設定
 """
 import os
 import time
@@ -1165,3 +1166,13 @@ GITHUB_DISPATCH_REPO: str = os.getenv("GITHUB_DISPATCH_REPO", "").strip()
 GITHUB_DISPATCH_WORKFLOW: str = os.getenv("GITHUB_DISPATCH_WORKFLOW", "").strip()
 GITHUB_DISPATCH_REF: str = os.getenv("GITHUB_DISPATCH_REF", "main").strip() or "main"
 GITHUB_DISPATCH_TIMEOUT_SEC: int = _get_int_env("GITHUB_DISPATCH_TIMEOUT_SEC", 20)
+
+# ==========================================
+# 22. 家族の脱出ゲーム設定
+# ==========================================
+# 家族で遊ぶ脱出ゲーム「ギアロボの研究所から脱出せよ」(routers/escape_game_router.py)を
+# 開けるか。遊ぶ日だけ true にして再起動し、遊び終わったら false に戻す。false の間は
+# 管理たんまつ(`/dashboard/escape`)も答え合わせAPIも404になり、ファミクエの
+# 「ギアロボの いろさがし」(/quest/nazo/index.html)は「おやすみ」を出す。
+# 答え合わせはDB・通知に触れないので、true のままでも家族の記録は変わらない。
+ESCAPE_GAME_ENABLED: bool = os.getenv("ESCAPE_GAME_ENABLED", "false").strip().lower() == "true"
