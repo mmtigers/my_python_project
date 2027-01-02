@@ -199,7 +199,7 @@
 * **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
 * 根拠: `def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 208 / 抜粋: "def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **戻り値/レスポンス**: `{"kind": 種類}`
-* 根拠: `return {"kind": kind}` (行番号: 235 / 抜粋: "return {"kind": kind}")
+* 根拠: `return {"kind": kind}` (行番号: 238 / 抜粋: "return {"kind": kind}")
 * **副作用**: `DRAW_TABLES` のうち、その日の何回目かに当たるテーブルへ1行追加する
 * 根拠: `table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]` (行番号: 225 / 抜粋: "table = DRAW_TABLES[_drawn_dates(cur, user_id).count(dates[0])]")
 * **エラーハンドリング**: 引ける分が無い、または全種類そろっているときは409
@@ -208,15 +208,15 @@
 ### `get_gear_state`
 
 * **役割**: 歯車で遊べるかと、今日の持ち時間、とくべつガチャの状態を返す。0時〜5時は`to_routine_now`で前の日の続きとして扱い、夜更かしした日に次の日の持ち時間まで遊べないようにする。子どもの `can_play` は `config.GEAR_PLAY_END`（21時）から `False` になる。ガチャの回数は時刻で変わらない。
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 274 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 295 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **引数/リクエスト**: `user_id`、`now`（省略時は現在のJST）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 274 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 295 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **戻り値/レスポンス**: `date`・`can_play`・`daily_limit_seconds`・`seconds_until_play_end`（大人は `None`）・`special_draws_left`・`special_kinds`
-* 根拠: `"special_draws_left": special_draws_left,` (行番号: 304 / 抜粋: ""special_draws_left": special_draws_left,")
+* 根拠: `"special_draws_left": special_draws_left,` (行番号: 325 / 抜粋: ""special_draws_left": special_draws_left,")
 * **副作用**: なし（DBへの書き込みをしない）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 274 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 295 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * **エラーハンドリング**: なし（呼び出し先の例外をそのまま伝える）
-* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 274 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 295 / 抜粋: "def get_gear_state(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 
 ### 追加・変更（2027-01-02: ちいさなメダルでガチャ）
 
@@ -225,15 +225,17 @@
 * `MEDAL_DRAWS_PER_DAY`: 1日に使える枚数。
 * 根拠: `MEDAL_DRAWS_PER_DAY = 3` (行番号: 81 / 抜粋: "MEDAL_DRAWS_PER_DAY = 3")
 * `exchange_medal_for_draw`: `quest_users.medal_count` を1減らし、`gear_medal_draws` に `kind` が NULL の行を足して、使った後の状態を返す。本人がいなければ404、全部そろっている・引ける分が残っている・今日の上限・メダル不足は409で、メダルは減らさない。引ける分が残っていると断るので、二度押ししても1枚しか減らない。
-* 根拠: `def exchange_medal_for_draw(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 238 / 抜粋: "def exchange_medal_for_draw(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
+* 根拠: `def exchange_medal_for_draw(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:` (行番号: 259 / 抜粋: "def exchange_medal_for_draw(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:")
 * `_undrawn_medal_ids`: メダルを使って、まだ引いていない分の記録を古い順に返す。期限は無い。
 * 根拠: `def _undrawn_medal_ids(cur, user_id: str) -> list[int]:` (行番号: 171 / 抜粋: "def _undrawn_medal_ids(cur, user_id: str) -> list[int]:")
 * `_medal_draws_left_today`: 今日あと何枚使えるかを返す（持っている枚数は見ない）。
 * 根拠: `def _medal_draws_left_today(cur, user_id: str, now: datetime.datetime) -> int:` (行番号: 179 / 抜粋: "def _medal_draws_left_today(cur, user_id: str, now: datetime.datetime) -> int:")
 * `draw_special_gear` は、期限のあるすごろくの分を先に使い、無ければメダルの分の行に `kind` と `drawn_at` を書く。
 * 根拠: `"UPDATE gear_medal_draws SET kind = ?, drawn_at = ? WHERE id = ?",` (行番号: 232 / 抜粋: ""UPDATE gear_medal_draws SET kind = ?, drawn_at = ? WHERE id = ?",")
+* `_refund_unused_medal_draws`: `draw_special_gear` で最後の1つが出たとき、メダルを使ってまだ引いていない分が残っていれば、その行を消してメダルを同じ数だけ返す。メダルを使ったあと、引く前に宿題などの分が増えると、そちらが先に使われて最後の1つを取り、メダルの分が二度と引けなくなるため（2027-01-02 総点検）。
+* 根拠: `def _refund_unused_medal_draws(cur, user_id: str, medal_ids: list[int], now: datetime.datetime) -> None:` (行番号: 241 / 抜粋: "def _refund_unused_medal_draws(cur, user_id: str, medal_ids: list[int], now: datetime.datetime) -> None:")
 * `get_gear_state` の `special_draws_left` はメダルの分も数える。`medal_draws_left_today` は、全部そろっていれば `None`。
-* 根拠: `medal_draws_left_today = _medal_draws_left_today(cur, user_id, now) if remaining else None` (行番号: 291 / 抜粋: "medal_draws_left_today = _medal_draws_left_today(cur, user_id, now) if remaining else None")
+* 根拠: `medal_draws_left_today = _medal_draws_left_today(cur, user_id, now) if remaining else None` (行番号: 312 / 抜粋: "medal_draws_left_today = _medal_draws_left_today(cur, user_id, now) if remaining else None")
 * `logger` を使う（`core.logger.setup_logging`）。
 * 根拠: `from core.logger import setup_logging` (行番号: 23 / 抜粋: "from core.logger import setup_logging")
 
@@ -277,7 +279,7 @@ graph TD
 * 根拠: `# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること` (行番号: 31 / 抜粋: "# とくべつガチャの中身。public/gear/index.html の STYLES(r:4)の id と揃えること")
 
 * 大人は `can_play` が常に `True`。集めたおみやげをいつでも見られるようにするため。
-* 根拠: `"can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (` (行番号: 294 / 抜粋: ""can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (")
+* 根拠: `"can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (` (行番号: 315 / 抜粋: ""can_play": user_id in SOUVENIR_STEP_KEYS_BY_USER or (")
 * おみやげの名前・絵・説明は `family-quest/public/omiyage/index.html` の `ITEMS` だけを直せばよい。id の形を変えるときは両方を揃える。
 * 根拠: `# 名前・絵・説明は public/omiyage/index.html だけが持つ。` (行番号: 59 / 抜粋: "# 名前・絵・説明は public/omiyage/index.html だけが持つ。")
 

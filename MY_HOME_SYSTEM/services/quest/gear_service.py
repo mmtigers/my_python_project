@@ -232,7 +232,28 @@ def draw_special_gear(user_id: str, now: datetime.datetime | None = None) -> dic
                     "UPDATE gear_medal_draws SET kind = ?, drawn_at = ? WHERE id = ?",
                     (kind, drawn_at.isoformat(), medal_ids[0]),
                 )
+                medal_ids = medal_ids[1:]
+            if remaining == [kind] and medal_ids:
+                _refund_unused_medal_draws(cur, user_id, medal_ids, drawn_at)
     return {"kind": kind}
+
+
+def _refund_unused_medal_draws(cur, user_id: str, medal_ids: list[int], now: datetime.datetime) -> None:
+    """全部そろったのに、メダルを使ってまだ引いていない分が残ったら、そのメダルを返す。
+
+    メダルを使ったあと、引く前に宿題などの分が増えると、そちらが先に使われて最後の1つを取る。
+    そのままだと、メダルの分は二度と引けず、メダルも戻らない。
+    """
+    placeholders = ",".join("?" * len(medal_ids))
+    cur.execute(
+        f"DELETE FROM gear_medal_draws WHERE id IN ({placeholders}) AND kind IS NULL",  # nosec B608
+        medal_ids,
+    )
+    cur.execute(
+        "UPDATE quest_users SET medal_count = COALESCE(medal_count, 0) + ?, updated_at = ? WHERE user_id = ?",
+        (len(medal_ids), now.isoformat(), user_id),
+    )
+    logger.info(f"Medal Draws Refunded (collection complete): User={user_id} Count={len(medal_ids)}")
 
 
 def exchange_medal_for_draw(user_id: str, now: datetime.datetime | None = None) -> dict[str, Any]:
