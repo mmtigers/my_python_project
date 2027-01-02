@@ -62,3 +62,7 @@ PRを出す前に、触ったサブシステムのテストと lint を流す。
 - 長時間稼働するホスト用スクリプト（`start_all.sh`、`run_task.sh`）は固定のデプロイ先パス（`/home/masahiro/develop/...`）と `.venv` の存在を前提にしている — これらはRaspberry Pi向けのデプロイスクリプトであり、環境間で可搬ではない。CIやローカル開発でこれらのパスが通用すると仮定しないこと。
 - `config.py` の `BACKUP_FILES` と `.coveragerc` の `omit` リストは、それぞれ「本番データ/設定として扱うファイル」と「テストカバレッジ対象から除外するファイル」を定義している — 新しいトップレベルのステートフルなファイルを追加し、それが単体テスト対象外であるべき、またはバックアップに含めるべきものであれば、両方を更新すること。
 - PRをrevertしたときは、そのPRが解消していたIssue・レビューレポートの対応状況を必ず「未対応」に戻すこと（Issueの再オープン、`docs/reports/` 配下の対応状況表の訂正）。2026-08-28のPR #80 revertで、Cloudflare Access JWT検証の実装は消えたのに「対応完了」の記録だけが残り、棚卸しから漏れ続ける事故が起きた（Issue #321）ことの再発防止。
+
+## dev-hub(開発の管理)
+
+動く場所・起動や反映や再開の手順・使うWebサービス・鍵の名前や置き場所を変えたら、[dev-hub の my_python_project の頁](https://github.com/mmtigers/dev-hub/blob/main/docs/repos/my_python_project.md) の更新案も、別の PR で出す(マージは所有者)。秘密の値は、どちらにも書かない。
