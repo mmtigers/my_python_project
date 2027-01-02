@@ -78,7 +78,6 @@ function renderDashboard(overrides: {
             onApproveAll={vi.fn()}
             onAvatarClick={vi.fn()}
             onOpenGear={vi.fn()}
-            onUseMedal={vi.fn()}
           />
         </QuestActivityProvider>
       </ToastProvider>

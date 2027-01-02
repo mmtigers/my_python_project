@@ -10,7 +10,7 @@
 ## 関連ドキュメント
 
 * [../../../../App.md](../../../../App.md) - 呼び出し元
-* [./GachaBar.md](./GachaBar.md) - 入口の帯
+* [./GearOverlay.md](./GearOverlay.md) - 入口（引き終わった画面の「もう1かい」）
 * [../../../hooks/useGearState.md](../../../hooks/useGearState.md) - `useMedalForGear`
 
 ## 2. ファイルの概要
@@ -87,7 +87,7 @@ graph TD
 
 ## 8. 保守上の注意点
 
-* 1回の枚数を変えるときは、本文と `GachaBar` の文言、サーバーの処理をそろえて変える。
+* 1回の枚数を変えるときは、本文と、遊びの画面（`public/gear/`・`public/nui/`・`public/omiyage/`）の「もう1かい」の文言、サーバーの処理をそろえて変える。
 
 ## 9. 不明事項一覧
 

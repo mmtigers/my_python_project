@@ -58,6 +58,8 @@ const CHRONICLE = { chronicle: USERS.map(u => ({ type: 'quest', timestamp: '2026
 
 const respond = (pathname, scene) => {
     if (pathname === '/api/quest/data') return scene.fail ? null : GAME;
+    // ガチャを引くと、引ける回数が1つ減る(scene は場面ごとの写しなので、ほかの場面には響かない)。
+    if (/^\/api\/quest\/gear\/[^/]+\/draw$/.test(pathname)) { scene.draws -= 1; return { kind: scene.kind }; }
     if (pathname.startsWith('/api/quest/gear/')) return gear(scene.draws ?? 0);
     if (pathname === '/api/quest/approve') return { status: 'success', leveledUp: false, newLevel: 12, earnedGold: 50, earnedExp: 0, earnedMedals: 1 };
     if (pathname === '/api/routine/today' && scene.night) return NIGHT_ROUTINE;
@@ -72,6 +74,16 @@ const press = name => async page => { await page.getByRole('button', { name, exa
 const tap = text => async page => { await page.getByText(text).first().click(); };
 /** 遊びのアプリが window.name で受け取る設定(src/lib/playApp.ts)。 */
 const PLAY = { u: 'e2e', play: true, limit: 600, day: '2027-01-01', sp: { left: 1, owned: [] } };
+const MEDAL_BUTTON = 'メダル 1まいで もう1かい ひけるよ';
+/** ホームからガチャを開き、1回引いて、結果の「もう1かい」が出るまで待つ。panel は4人パネルでの並び順。 */
+const drawGacha = (panel, ...presses) => async page => {
+    const bars = page.getByRole('button', { name: 'ガチャが ひけるよ' });
+    await bars.nth(await bars.count() > 1 ? panel : 0).click();
+    for (const selector of presses) await page.frameLocator('iframe').locator(selector).click();
+    await page.frameLocator('iframe').getByRole('button', { name: MEDAL_BUTTON }).waitFor();
+    await page.waitForTimeout(600);
+};
+
 const SCENES = {
     'クエスト': {},
     'すごろく': { routine: true },
@@ -87,7 +99,13 @@ const SCENES = {
     'アップデート': { dialog: true, act: async page => { await page.getByRole('button', { name: /^アップデートのれきし/ }).click(); } },
     '完了の確認': { dialog: true, act: tap('かたづけ') },
     '承認一覧': { act: tap('承認待ちのアクション') },
-    'メダルの確認': { dialog: true, user: 'daughter', act: async page => { await page.getByRole('button', { name: /^メダル ?1まいで/ }).last().click(); } },
+    'メダルの確認': { dialog: true, user: 'daughter', draws: 1, kind: 'neko', act: async page => {
+        await drawGacha(3, '.big[aria-label="まわす"]', '.big[aria-label="あける"]')(page);
+        await page.frameLocator('iframe').getByRole('button', { name: MEDAL_BUTTON }).click();
+    } },
+    '引き終わり歯車': { user: 'son', draws: 1, kind: 'pizza', act: drawGacha(2, '#spin', '#spin:text-is("あける")') },
+    '引き終わりぬいぐるみ': { user: 'daughter', draws: 1, kind: 'neko', act: drawGacha(3, '.big[aria-label="まわす"]', '.big[aria-label="あける"]') },
+    '引き終わりおみやげ': { draws: 1, kind: '01n', act: drawGacha(0, '#gb', '.go:text-is("あける")') },
     'メダルのお知らせ': { act: async page => { await tap('承認待ちのアクション')(page); await page.getByRole('button', { name: '承認', exact: true }).first().click(); } },
     '却下の確認': { dialog: true, act: async page => { await tap('承認待ちのアクション')(page); await page.getByRole('button', { name: /を却下$/ }).first().click(); } },
     'カメラ録画': { url: '/camera', act: tap('録画再生') },
@@ -129,7 +147,7 @@ const findProblems = isDialog => {
 };
 
 const check = async (browser, sceneName, [width, height]) => {
-    const scene = SCENES[sceneName];
+    const scene = { ...SCENES[sceneName] };
     const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
@@ -154,7 +172,8 @@ const check = async (browser, sceneName, [width, height]) => {
         await page.waitForTimeout(400);
         if (scene.act) await scene.act(page);
         await page.waitForTimeout(500);
-        problems.push(...await page.evaluate(findProblems, !!scene.dialog));
+        // 遊びは iframe の中なので、そこも見る。
+        for (const frame of page.frames()) problems.push(...await frame.evaluate(findProblems, !!scene.dialog));
     } catch (e) {
         problems.push(`確認できなかった: ${e.message.split('\n')[0]}`);
     }

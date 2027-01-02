@@ -14,7 +14,7 @@
 * [src/hooks/useGameData.md](src/hooks/useGameData.md) - ユーザー/クエスト/報酬データの取得・更新関数（`completeQuest`等）を提供するカスタムフック
 * [src/hooks/useRoutineData.md](src/hooks/useRoutineData.md) - **（すごろく機能で新規追加）** 「きょうのすごろく」の当日フロー状態取得・ステップ完了報告を提供するカスタムフック。`currentUser.user_id`で呼び出す
 * [src/features/routine/components/RoutineFlow.md](src/features/routine/components/RoutineFlow.md) - **（すごろく機能で新規追加）** すごろくUI本体。デフォルトエクスポート`RoutineFlow`（誘導中の全ステップ表示）と名前付きエクスポート`RoutineFreeTimeBanner`（自由時間中バナー）の両方を縦画面の`quest`タブ内で使用。**（Issue #718 で追加）** `RoutineFlow`へ`isAdult={isParentUser(currentUser)}`を渡し、大人(`role_adult`)には療育目的の「まだだよ」表示を出さないよう制御する（表示のみの制御で、追いつき完了の可否は変えない）
-  * 根拠: (行番号: 679 / 抜粋: "isAdult={isParentUser(currentUser)}")
+  * 根拠: (行番号: 678 / 抜粋: "isAdult={isParentUser(currentUser)}")
 * [src/lib/routineDataSchema.md](src/lib/routineDataSchema.md) - **（すごろく機能で新規追加、コードレビューでApp.tsx側の重複ロジックをselectRoutineFlowへ集約）** `selectRoutineFlow`（誘導中/自由時間中のフローキーをam優先で判定するヘルパー）と`RoutineFlowState`等の型の実装元
 * [src/hooks/useLayoutMode.md](src/hooks/useLayoutMode.md) - `landscape`/`portrait`のレイアウトモード判定フック
 * [src/hooks/useSound.md](src/hooks/useSound.md) - 効果音再生フック
@@ -58,7 +58,7 @@
 * **（Issue #660 で変更）** ユーザー切替・タブ切替のスワイプ判定に使う移動量(60px)は `src/lib/uiConstants.ts` の `VIEW_SWIPE_THRESHOLD_PX` から取る。以前は本ファイルと `FamilyLog.tsx` に同じ数値が直書きされており、感度の調整が片方だけに入る状態だった。
 
 このファイルはReactアプリケーションのルートコンポーネント`App`を定義している。アプリケーション全体のUI状態（アクティブなタブ`activeTab`、表示モード`viewMode`、選択中ユーザー`currentUserIdx`、確認モーダルの状態、エラーメッセージ、アバターアップロード対象、設定モーダルの開閉、承認・クエスト実行の多重送信防止に使う各種ref/state）を管理し、`useLayoutMode`が返すレイアウトモード（`landscape`/`portrait`）に応じて、横画面用の`FamilyDashboard`（4人常時表示）または縦画面用の単一ユーザー切替UI（`UserStatusCard`＋`ApprovalList`＋`QuestList`/`RewardShop`/`InventoryList`タブ切替）のいずれかを条件分岐で描画する。`useGameData`・`useSound`・`useLayoutMode`・`useOnlineStatus`・`useCurrentUser`・`useConfirmDialog`・`useSettings`・`useToast`の各フックから取得したデータや関数を各子コンポーネントへ渡すルーティング的な責務を持つ。`AvatarUploader`と`SettingsModal`は`React.lazy`による動的importで初回バンドルから分離されている。**（Issue #552）** 以前はApp.tsx内にインラインで定義されていた`ConfirmModal`コンポーネント・`ConfirmTarget`型・`REJECT_REASONS`定数は`components/ui/ConfirmModal.tsx`へ、`isParentUser`/`getRepresentativeParent`は`lib/userRole.ts`へ、`ActionResult`型・`ERROR_REASON_MESSAGES`・`resolveErrorText`は`lib/actionResult.ts`へ、選択中ユーザーの永続化ヘルパー(`loadSavedUserId`/`saveCurrentUserId`)は`lib/currentUserStorage.ts`へそれぞれ切り出され、それらを使う副作用（選択中ユーザーの解決・保存、確認モーダルの状態クラスタ）はそれぞれ`hooks/useCurrentUser.ts`/`hooks/useConfirmDialog.ts`という新規フックへ抽出された。CLAUDE.mdの記述に従い、`viewMode`/`activeTab`/`currentUserIdx`自体の`useState`はApp.tsxのトップレベル状態として残されている。クエスト完了は`ConfirmModal`（`confirmMode === 'complete'`）による確認ダイアログを挟む一方、取消は`QuestList`側の長押し（`useLongPress`）でのみ発火するため引き続き確認なしのワンタップ（`runQuestAction`）のままであり、ゴールドを消費する「購入」と親向けの「却下」も従来通り`ConfirmModal`による確認を経由する。成功系の通知は`useToast`によるトースト表示に統一されており、`messageData`ステートとそれに紐づく`MessageModal`はエラー通知専用となっている。
-* 根拠: `App`関数定義とレイアウト分岐 (行番号: 58, 60, 605, 624 / 抜粋: "function App() {", "const layoutMode = useLayoutMode();", "{viewMode === 'main' && layoutMode === 'landscape' && (", "{viewMode === 'main' && layoutMode === 'portrait' && (")
+* 根拠: `App`関数定義とレイアウト分岐 (行番号: 58, 60, 605, 623 / 抜粋: "function App() {", "const layoutMode = useLayoutMode();", "{viewMode === 'main' && layoutMode === 'landscape' && (", "{viewMode === 'main' && layoutMode === 'portrait' && (")
 * 根拠: 動的importのコメント (行番号: 46〜49 / 抜粋: "// 初期表示には不要なモーダル類は動的importで分離し、初回バンドルを軽くする\n// (実際に開かれるまでチャンクを読み込まない)\nconst AvatarUploader = lazy(() => import('./components/ui/AvatarUploader'));\nconst SettingsModal = lazy(() => import('./components/ui/SettingsModal'));")
 * 根拠: Issue #552抽出後のimport群 (行番号: 21〜22, 32〜33, 43 / 抜粋: "import { useCurrentUser } from './hooks/useCurrentUser';\nimport { useConfirmDialog } from './hooks/useConfirmDialog';", "import { isParentUser, getRepresentativeParent } from './lib/userRole';\nimport { ActionResult, resolveErrorText } from './lib/actionResult';", "import { ConfirmModal } from './components/ui/ConfirmModal';")
 * **（画面タップログで追加）** `useTapLogger({ userId: currentUser?.user_id ?? null, screen, layoutMode })`を呼び、画面タップをバッチ送信する。`screen`は`viewMode === 'familyLog'`なら`'familyLog'`、クエストタブでルーティン表示中なら`'routine'`、それ以外は`activeTab`。カメラ画面は`main.tsx`で`App`とは別にマウントされるため対象外。根拠: `useTapLogger({` (行番号: 184 / 抜粋: "useTapLogger({\n    userId: currentUser?.user_id ?? null,")
@@ -307,18 +307,18 @@
 
 * **役割**: `isLoading`ならローディング表示のみを返す。それ以外は、オフライン時のバナー（`!isOnline`、`WifiOff`アイコン付き）、`/api/quest/data`の取得失敗バナー（Issue #390。`gameDataError`が非`null`のとき、`role="alert"`の琥珀色バーに「データの取得に失敗しました: {gameDataError}」と`refetchGameData`を呼ぶ「再試行」ボタンを表示）、`Header`（`showUserSwitcher={layoutMode !== 'landscape'}`, `showLogSwitcher={layoutMode !== 'portrait'}`, `showBackToMain={layoutMode === 'landscape'}`）を描画したのち、`viewMode === 'main' && layoutMode === 'landscape'`なら`FamilyDashboard`（**Issue #659で変更**: `completedSignal`/`processingQuestKeys`/`busyHistoryIds`の3つはpropsでは渡さなくなり、後述の`QuestActivityProvider`経由で届く。propsで渡すのは`isApprovingAll`まで）、`viewMode === 'main' && layoutMode === 'portrait'`なら`UserStatusCard`＋（保護者なら）`ApprovalList`＋スワイプ対応の`motion.div`内で`activeTab`（`quest`/`shop`/`inventory`）に応じた表示、`viewMode === 'familyLog'`なら`FamilyLog`（**改善で追加**: スマホ幅で最初に選択するユーザーをメイン画面と揃えるため`initialUserId={currentUser.user_id}`を渡す）を描画する。**（すごろく機能で変更）** `activeTab === 'quest'`の中身は単純な`QuestList`直接描画ではなくなり、`activeRoutineKey`（前述の状態/フック節を参照）が真であれば`QuestList`の代わりに`RoutineFlow`（`flowKey={activeRoutineKey}`, `flow={routineFlows[activeRoutineKey]}`, `onCompleteStep`は`completeRoutineStep(activeRoutineKey, stepKey)`を呼ぶコールバック（**さらに別のコードレビューで発覚した重複を追加修正**: 以前はここで`handleRoutineStepComplete(activeRoutineKey, stepKey)`という、失敗時に`showToast`を出す自前のラッパー関数を呼んでいたが、そのロジックが`useRoutineData`自体の`onError`引数へ集約されたため、本ファイルは`completeRoutineStep`を直接呼ぶだけでよくなった）, `isCompleting={isCompletingRoutine}`）を描画し、`activeRoutineKey`が無ければ、`freeTimeRoutineKey`が真の場合のみ`QuestList`の直前に`RoutineFreeTimeBanner`（`flowKey={freeTimeRoutineKey}`, `flow={routineFlows[freeTimeRoutineKey]}`）を挟んだうえで、従来通りの`QuestList`（`completedSignal`/`processingQuestKeys`を渡す）を描画する。`shop`/`inventory`タブの中身（`RewardShop`/`InventoryList`）はすごろく機能による変更を受けていない。縦画面のときのみ`BottomNav`を表示する。コンテナの最大幅は`densityWrapperClass`（`density === 'compact'`で余白を縮小）と`layoutMode === 'landscape'`のとき`max-w-[min(92vw,1800px)]`、それ以外は`max-w-md md:max-w-5xl`に切り替わる。末尾で`ConfirmModal`（`mode={confirmMode}`, `target={confirmTarget}`, `rejectReason`, `onSelectRejectReason={setRejectReason}`, `onConfirm={executeConfirm}`, `onCancel={() => { closeConfirm(); play('cancel'); }}`, `isConfirming`）と、`messageData`があれば`MessageModal`を描画する。
 * 根拠: (行番号: 494, 507, 509, 529, 616 / 抜粋: "${layoutMode === 'landscape' ? 'max-w-[min(92vw,1800px)]' : 'max-w-md md:max-w-5xl'}", "{viewMode === 'main' && layoutMode === 'landscape' && (\n          <FamilyDashboard", "{viewMode === 'main' && layoutMode === 'portrait' && (", "{viewMode === 'familyLog' && (")
-* 根拠: `FamilyLog`への`initialUserId`の受け渡し (行番号: 751 / 抜粋: "<FamilyLog chronicle={chronicle} users={users} initialUserId={currentUser.user_id} />")
+* 根拠: `FamilyLog`への`initialUserId`の受け渡し (行番号: 750 / 抜粋: "<FamilyLog chronicle={chronicle} users={users} initialUserId={currentUser.user_id} />")
 * 根拠: データ取得失敗バナー (行番号: 551〜553 / 抜粋: "{gameDataError && (\n        <div\n          role=\"alert\"")
 * **（Issue #659）** 返り値全体が`QuestActivityProvider`で包まれており、`completedSignal`/`processingQuestKeys`/`busyHistoryIds={approvingHistoryIds}`はここで一度だけ渡される。コメントによれば、以前は`App → FamilyDashboard → FamilyPanel → QuestList`と素通しのpropsで運んでいたが「中継する2つは値を使わないので Context へ移した」。App直下で描画する`QuestList`/`ApprovalList`は1段なのでpropsのまま渡しており、その理由は「表示専用コンポーネントの単体テストを Provider 無しで書ける状態を保つため」と説明されている。
-* 根拠: `QuestActivityProvider`による包み込み (行番号: 535, 812 / 抜粋: "    <QuestActivityProvider", "    </QuestActivityProvider>")
+* 根拠: `QuestActivityProvider`による包み込み (行番号: 535, 820 / 抜粋: "    <QuestActivityProvider", "    </QuestActivityProvider>")
 * 根拠: `FamilyDashboard`への受け渡し (行番号: 606 / 抜粋: "<FamilyDashboard")
 * 根拠: `ConfirmModal`への呼び出し (行番号: 755〜763 / 抜粋: "<ConfirmModal\n        mode={confirmMode}\n        target={confirmTarget}\n        rejectReason={rejectReason}\n        onSelectRejectReason={setRejectReason}\n        onConfirm={executeConfirm}\n        onCancel={() => { closeConfirm(); play('cancel'); }}\n        isConfirming={isConfirming}\n      />")
 * 根拠: スワイプ操作 (参照: App / 抜粋: "function App()")
 * **（すごろく機能で追加）** 根拠: `quest`タブの`RoutineFlow`/`RoutineFreeTimeBanner`分岐 (行番号: 577〜593 / 抜粋: "{activeTab === 'quest' && activeRoutineKey && routineFlows && (\n                <RoutineFlow\n                  flowKey={activeRoutineKey}\n                  flow={routineFlows[activeRoutineKey]}\n                  onCompleteStep={(stepKey) => completeRoutineStep(activeRoutineKey, stepKey)}\n                  isCompleting={isCompletingRoutine}\n                />\n              )}", "{activeTab === 'quest' && !activeRoutineKey && (\n                <>\n                  {freeTimeRoutineKey && routineFlows && (\n                    <div className=\"mb-3\">\n                      <RoutineFreeTimeBanner flowKey={freeTimeRoutineKey} flow={routineFlows[freeTimeRoutineKey]} />\n                    </div>\n                  )}\n                  <QuestList")
 
 * **副作用**: `avatarUser`が設定されている場合、`Suspense`配下で遅延ロードされた`AvatarUploader`の`onUploadComplete`から`refreshData()`と`showToast`による成功通知が行われる。`settingsOpen`が真の場合、同じく`Suspense`配下で遅延ロードされた`SettingsModal`が表示される。`changelogOpen`が真の場合も同様に、`Suspense`配下で遅延ロードされた`ChangelogModal`が表示される（ヘッダー右上のボタン`onChangelogClick`で開き、`onClose`で閉じる）。この`Suspense`は`ChunkErrorBoundary`で包まれており（Issue #362）、SW更新後に旧チャンクが404になって`lazy()`がthrowしても、Appツリー全体がアンマウントされて白画面になることはなく、バウンダリが自動で再読み込みする。**（すごろく機能で追加）** `useRoutineData(currentUser.user_id, onLevelUp, onError)`によるポーリング通信（15秒間隔、詳細は`useRoutineData.md`参照）も本コンポーネントの副作用に加わる。完了報告の成否は`onError`（**追加修正**、`useRoutineData`側に集約。以前は本ファイル自前の`handleRoutineStepComplete`が`showToast`/`play('cancel')`で通知していた）が`showToast`/`play('cancel')`で通知し、チェックポイント通過ボーナスでのレベルアップは`onLevelUp`経由で既存の`handleLevelUp`(`play('levelUp')`＋LEVEL UPトースト)を呼ぶ。**（大人用フロー分離で追加）** 大人用フローのステップ個別報酬は`onStepReward`経由で`play('clear')`＋「クリア！」トーストを出す。
-* 根拠: `ChunkErrorBoundary`によるラップ (行番号: 788〜789 / 抜粋: "<ChunkErrorBoundary>\n      <Suspense fallback={null}>")
-* 根拠: (行番号: 781〜791 / 抜粋: "<Suspense fallback={null}>\n        {avatarUser && (\n          <AvatarUploader\n            user={avatarUser}\n            onClose={() => setAvatarUser(null)}\n            onUploadComplete={() => {\n              refreshData();\n              showToast({ title: \"変更完了\", text: \"アバターを変更しました！\", icon: '🖼️' });\n            }}\n          />\n        )}")
+* 根拠: `ChunkErrorBoundary`によるラップ (行番号: 796〜797 / 抜粋: "<ChunkErrorBoundary>\n      <Suspense fallback={null}>")
+* 根拠: (行番号: 797〜807 / 抜粋: "<Suspense fallback={null}>\n        {avatarUser && (\n          <AvatarUploader\n            user={avatarUser}\n            onClose={() => setAvatarUser(null)}\n            onUploadComplete={() => {\n              refreshData();\n              showToast({ title: \"変更完了\", text: \"アバターを変更しました！\", icon: '🖼️' });\n            }}\n          />\n        )}")
 
 ### 追加・変更（2026-10-10: 記録への券使用表示・テレビおやすみ/アップデートの画面上部表示）
 
@@ -342,7 +342,7 @@
 * 根拠: `<PlayLauncher user={currentUser}` (行番号: 668 / 抜粋: "<PlayLauncher user={currentUser}")
 
 * 縦画面では、ガチャが引けるかの帯 `GachaBar` を、タブに関係なくステータスカードのすぐ下に出す（2027-01-01）。
-* 根拠: `<GachaBar user={currentUser} onOpen={openGear} onUseMedal={confirmMedalDraw} />` (行番号: 641 / 抜粋: "<GachaBar user={currentUser} onOpen={openGear} onUseMedal={confirmMedalDraw} />")
+* 根拠: `<GachaBar user={currentUser} onOpen={openGear} />` (行番号: 640 / 抜粋: "<GachaBar user={currentUser} onOpen={openGear} />")
 
 * `gearUser` があるとき `GearOverlay` を全画面で出す。
 * 根拠: `{gearUser && <GearOverlay user={gearUser} onClose={closeGear} onTimeUp={handleGearTimeUp} />}` (行番号: 732 / 抜粋: "{gearUser && <GearOverlay user={gearUser} onClose={closeGear} onTimeUp={handleGearTimeUp} />}")
@@ -356,18 +356,20 @@
 * 根拠: `activeRoutineKey && routineFlows && (isPictureUser(currentUser) ? (` (行番号: 635 / 抜粋: "activeRoutineKey && routineFlows && (isPictureUser(currentUser) ? (")
 
 * 涼花の夕方の自由時間中は、バナーの代わりに `PictureRoutine` の道のりを出す。
-* 根拠: `{isPictureUser(currentUser) && freeTimeRoutineKey === 'pm' ? (` (行番号: 695 / 抜粋: "{isPictureUser(currentUser) && freeTimeRoutineKey === 'pm' ? (")
+* 根拠: `{isPictureUser(currentUser) && freeTimeRoutineKey === 'pm' ? (` (行番号: 694 / 抜粋: "{isPictureUser(currentUser) && freeTimeRoutineKey === 'pm' ? (")
 
 ### 追加・変更（2026-12-30: 昼の道のりの画面）
 
 * `RoutineFlow` と `RoutineFreeTimeBanner` に `road` を渡し、智矢とパパ・ママの昼を道のり、夜を大きなタイルの表示にする。
 * 根拠: `road={isRoadUser(currentUser)}` (行番号: 650 / 抜粋: "road={isRoadUser(currentUser)}")
 * `RoutineFlow` に `artOwner` を渡し、夜のタイルでその人の絵を使えるようにする（絵のファイルが無ければマーク）。
-* 根拠: `artOwner={currentUser.user_id}` (行番号: 681 / 抜粋: "artOwner={currentUser.user_id}")
+* 根拠: `artOwner={currentUser.user_id}` (行番号: 680 / 抜粋: "artOwner={currentUser.user_id}")
 
 ### 追加・変更（2027-01-02: ちいさなメダルでガチャ）
 
-* `GachaBar` からメダルで引くときは `MedalDrawDialog` で確認し、使えたらそのままガチャを開く。
+* メダルで引く入口は、`GearOverlay` の中の、ガチャを引き終わった画面の「もう1かい」だけ。押すと遊びを閉じて確認を出す（`GachaBar` からは引けない）。
+* 根拠: `const confirmMedalDraw = (user: User) => { setGearUser(null); setMedalUser(user); play('tap'); };` (行番号: 132 / 抜粋: "const confirmMedalDraw = (user: User) => { setGearUser(null); setMedalUser(user); play('tap'); };")
+* メダルで引くときは `MedalDrawDialog` で確認し、使えたらそのままガチャを開く。
 * 根拠: `const openGearWithMedal = (user: User) => { setMedalUser(null); setGearUser(user); };` (行番号: 133 / 抜粋: "const openGearWithMedal = (user: User) => { setMedalUser(null); setGearUser(user); };")
 * `celebrateMedals`: メダル獲得のお知らせを、もらった人ごとに名前を付けて出す。完了・承認・一括承認のどれもこれを使う（以前は合計の枚数だけだった）。
 * 根拠: `const celebrateMedals = (earned: [string | undefined, number | undefined][]) => {` (行番号: 225 / 抜粋: "const celebrateMedals = (earned: [string | undefined, number | undefined][]) => {")
@@ -516,7 +518,7 @@ graph TD
 * **（コードレビューで発覚した欠落を修正、さらに別のコードレビューで発覚した重複によりonErrorへ移設）** `useRoutineData`に渡す`onError`コールバックは既存の`runQuestActionInner`（通常クエスト完了）と同じ「失敗時はエラーをトーストで示す」パターンに揃えたもの。以前は本ファイルが自前で`handleRoutineStepComplete`という同じ内容の関数を持っていたが（`FamilyDashboard.tsx`にも一字一句同じ関数が重複していたため）、`useRoutineData.ts`の`onError`引数へ集約され、本ファイルからは削除された。**（大人用フロー分離で追加）** 第4引数`onStepReward`も同じ「呼び出し元のコールバックを受け取る」形に揃えたもので、本ファイルは`play('clear')`＋トーストという、通常クエスト完了時(`runQuestActionInner`の`play('clear')`)に近い演出を行う。`onLevelUp`は既存の`handleLevelUp`をそのまま再利用しており、ルーティンのチェックポイント通過によるレベルアップも通常クエストのレベルアップと見た目上区別が付かない同じ演出になる（`RoutineLevelUpInfo`が`newLevel`のみを持つため、`user`/`job`は`currentUser`から呼び出し側で補っている点に注意。詳細は`useRoutineData.md`参照）。
 
 * 自由時間中の帯とすごろくに `onUndoStep` を渡し、押し間違いを戻せるようにする。
-* 根拠: `onUndoStep={(stepKey) => undoRoutineStep(freeTimeRoutineKey, stepKey)}` (行番号: 706 / 抜粋: "onUndoStep={(stepKey) => undoRoutineStep(freeTimeRoutineKey, stepKey)}")
+* 根拠: `onUndoStep={(stepKey) => undoRoutineStep(freeTimeRoutineKey, stepKey)}` (行番号: 705 / 抜粋: "onUndoStep={(stepKey) => undoRoutineStep(freeTimeRoutineKey, stepKey)}")
 * 遊びの画面が開けなかったときは、閉じてトーストで知らせる。
 * 根拠: `const handleGearLoadError = useCallback(() => {` (行番号: 125 / 抜粋: "const handleGearLoadError = useCallback(() => {")
 

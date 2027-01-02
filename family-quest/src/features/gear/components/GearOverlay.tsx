@@ -8,7 +8,11 @@ import { holdReload } from '@/lib/updateReload';
 
 interface GearOverlayProps {
     user: User;
+    // 今のメダルの枚数。user は開いた時点のもので、引いている間に変わるため別に受け取る。
+    medalCount: number;
     onClose: () => void;
+    // 引き終わった画面で「もう1かい」を押したとき。確認は呼び出し側が出す。
+    onUseMedal: (user: User) => void;
     // 中身が開けなかったとき。
     onLoadError: () => void;
     // 遊んでいる途中で遊べなくなったとき(すごろくのチェックを外した・日付が変わった)。
@@ -33,7 +37,7 @@ const isGearMessage = (data: unknown, type: string): boolean =>
  * 設定は iframe の name で渡す。URLのクエリにすると Service Worker のプリキャッシュに
  * 一致せず、代わりにファミクエ本体の index.html が返ってしまうため使わない。
  */
-const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, onTimeUp }) => {
+const GearOverlay: React.FC<GearOverlayProps> = ({ user, medalCount, onClose, onUseMedal, onLoadError, onTimeUp }) => {
     const frameRef = useRef<HTMLIFrameElement>(null);
     const gear = useGearState(user.user_id);
     const app = getPlayApp(user);
@@ -70,10 +74,11 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, o
             if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;
             if (isGearMessage(e.data, 'close')) onClose();
             if (isGearMessage(e.data, 'draw')) void drawSpecial();
+            if (isGearMessage(e.data, 'medal')) onUseMedal(user);
         };
         window.addEventListener('message', handleMessage);
         return () => window.removeEventListener('message', handleMessage);
-    }, [onClose, drawSpecial]);
+    }, [onClose, onUseMedal, user, drawSpecial]);
 
     // 更新前の Service Worker が残っていると、遊びの代わりにファミクエ本体が返る。入れ替わるまで何度押しても
     // 開かないので、一度だけ Service Worker を通さずサーバーから直接開き直す(どの遊びも、もどるボタンの id は bk)。
@@ -93,6 +98,14 @@ const GearOverlay: React.FC<GearOverlayProps> = ({ user, onClose, onLoadError, o
         if (frameRef.current?.contentDocument?.getElementById('bk')) setIsLoaded(true);
         else handleOpenFailed();
     };
+
+    // 引ける分を全部引き終わって、メダルでもう1回引けるか。遊びの中の「もう1かい」は、これに合わせて出し消しする。
+    // medal_draws_left_today は、全部そろった人は null、古いサーバーでは undefined で、どちらも使えない。
+    const canUseMedal = gear?.special_draws_left === 0 && !!gear.medal_draws_left_today && medalCount > 0;
+    useEffect(() => {
+        if (!isLoaded) return;
+        frameRef.current?.contentWindow?.postMessage({ gear: 1, t: 'medal', on: canUseMedal }, window.location.origin);
+    }, [isLoaded, canUseMedal]);
 
     useEffect(() => {
         if (isLoaded) return;

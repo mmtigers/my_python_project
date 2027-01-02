@@ -21,7 +21,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('GearOverlay', () => {
     it('設定を name で渡し、日付が変わっても遊びの途中では作り直さない', () => {
-        const props = { user: SON, onClose: vi.fn(), onLoadError: vi.fn(), onTimeUp: vi.fn() };
+        const props = { user: SON, medalCount: 0, onUseMedal: vi.fn(), onClose: vi.fn(), onLoadError: vi.fn(), onTimeUp: vi.fn() };
         const { rerender } = render(<GearOverlay {...props} />);
         expect(JSON.parse(frame().name)).toEqual({
             u: 'son', day: '2026-11-10', limit: 300, play: true, end: null, sp: { left: 0, owned: [] },
@@ -39,13 +39,13 @@ describe('GearOverlay', () => {
     it('遊べる終わりの時刻を、開いた時刻に関係なくそのまま渡す', () => {
         vi.useFakeTimers({ now: 1_015_000 });
         mocks.gear = { ...OPEN, seconds_until_play_end: 120, playEndsAt: 1_120_000 };
-        render(<GearOverlay user={SON} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
+        render(<GearOverlay user={SON} medalCount={0} onUseMedal={vi.fn()} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
         expect(JSON.parse(frame().name).end).toBe(1_120_000);
     });
 
     it('読み込み中は「もどる」で閉じられ、中身が開いたら消える (#1293)', () => {
         const onClose = vi.fn();
-        render(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
+        render(<GearOverlay user={SON} medalCount={0} onUseMedal={vi.fn()} onClose={onClose} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
         fireEvent.click(screen.getByRole('button', { name: /もどる/ }));
         expect(onClose).toHaveBeenCalledTimes(1);
 
@@ -59,7 +59,7 @@ describe('GearOverlay', () => {
 
     it('歯車アプリからの「とじて」だけで閉じる', () => {
         const onClose = vi.fn();
-        render(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
+        render(<GearOverlay user={SON} medalCount={0} onUseMedal={vi.fn()} onClose={onClose} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
         const data = { gear: 1, t: 'close' };
         const source = frame().contentWindow;
         post({ data, origin: 'https://example.com', source });
@@ -70,15 +70,52 @@ describe('GearOverlay', () => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    it('引ける分が無くなり、メダルを使えるときだけ、中身に「もう1かい」を出させる', () => {
+        const props = { user: SON, medalCount: 1, onUseMedal: vi.fn(), onClose: vi.fn(), onLoadError: vi.fn(), onTimeUp: vi.fn() };
+        mocks.gear = { ...OPEN, special_draws_left: 1, medal_draws_left_today: 3 };
+        const { rerender } = render(<GearOverlay {...props} />);
+        const content = document.implementation.createHTMLDocument();
+        content.body.innerHTML = '<button id="bk"></button>';
+        const spy = vi.spyOn(HTMLIFrameElement.prototype, 'contentDocument', 'get').mockImplementation(() => content);
+        const send = vi.spyOn(frame().contentWindow!, 'postMessage').mockImplementation(() => {});
+        fireEvent.load(frame());
+        spy.mockRestore();
+        const expectLast = (on: boolean) => expect(send).toHaveBeenLastCalledWith({ gear: 1, t: 'medal', on }, window.location.origin);
+        expectLast(false);
+        const update = (gear: Partial<GearState>, medalCount = 1) => {
+            mocks.gear = { ...OPEN, ...gear };
+            rerender(<GearOverlay {...props} medalCount={medalCount} />);
+        };
+        update({ medal_draws_left_today: 3 });
+        expectLast(true);
+        update({ medal_draws_left_today: 3 }, 0); // メダルが無い
+        expectLast(false);
+        update({ medal_draws_left_today: 1 });
+        expectLast(true);
+        update({ medal_draws_left_today: 0 }); // 今日の分を使いきった
+        expectLast(false);
+        update({ medal_draws_left_today: 1 });
+        expectLast(true);
+        update({ medal_draws_left_today: null }); // 全部そろった
+        expectLast(false);
+    });
+
+    it('中身の「もう1かい」が押されたら、メダルの確認を頼む', () => {
+        const onUseMedal = vi.fn();
+        render(<GearOverlay user={SON} medalCount={1} onUseMedal={onUseMedal} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
+        post({ data: { gear: 1, t: 'medal' }, origin: window.location.origin, source: frame().contentWindow });
+        expect(onUseMedal).toHaveBeenCalledWith(SON);
+    });
+
     it('遊べる時間帯が終わったら、保存を頼んでから閉じる', () => {
         vi.useFakeTimers();
         const onClose = vi.fn();
         const onTimeUp = vi.fn();
-        const { rerender } = render(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={onTimeUp} />);
+        const { rerender } = render(<GearOverlay user={SON} medalCount={0} onUseMedal={vi.fn()} onClose={onClose} onLoadError={vi.fn()} onTimeUp={onTimeUp} />);
         const send = vi.spyOn(frame().contentWindow!, 'postMessage').mockImplementation(() => {});
 
         mocks.gear = { ...OPEN, can_play: false };
-        rerender(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={onTimeUp} />);
+        rerender(<GearOverlay user={SON} medalCount={0} onUseMedal={vi.fn()} onClose={onClose} onLoadError={vi.fn()} onTimeUp={onTimeUp} />);
         expect(onTimeUp).toHaveBeenCalledTimes(1);
         expect(send).toHaveBeenCalledWith({ gear: 1, t: 'save' }, window.location.origin);
         expect(onClose).not.toHaveBeenCalled();
@@ -89,7 +126,7 @@ describe('GearOverlay', () => {
     it('中身が開けなかったら Service Worker を通さず開き直し、それでもだめなら閉じる', () => {
         const onClose = vi.fn();
         const onLoadError = vi.fn();
-        render(<GearOverlay user={SON} onClose={onClose} onLoadError={onLoadError} onTimeUp={vi.fn()} />);
+        render(<GearOverlay user={SON} medalCount={0} onUseMedal={vi.fn()} onClose={onClose} onLoadError={onLoadError} onTimeUp={vi.fn()} />);
         const content = document.implementation.createHTMLDocument();
         content.body.innerHTML = '<button id="bk"></button>';
         const spy = vi.spyOn(HTMLIFrameElement.prototype, 'contentDocument', 'get').mockImplementation(() => content);
@@ -114,7 +151,7 @@ describe('GearOverlay', () => {
         vi.useFakeTimers();
         const onClose = vi.fn();
         const onLoadError = vi.fn();
-        render(<GearOverlay user={SON} onClose={onClose} onLoadError={onLoadError} onTimeUp={vi.fn()} />);
+        render(<GearOverlay user={SON} medalCount={0} onUseMedal={vi.fn()} onClose={onClose} onLoadError={onLoadError} onTimeUp={vi.fn()} />);
         act(() => { vi.advanceTimersByTime(15000); });
         expect(frame().getAttribute('src')).toContain('/quest_static/');
         expect(onClose).not.toHaveBeenCalled();
@@ -127,7 +164,7 @@ describe('GearOverlay', () => {
         vi.useFakeTimers();
         const onClose = vi.fn();
         const reload = vi.fn();
-        const { unmount } = render(<GearOverlay user={SON} onClose={onClose} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
+        const { unmount } = render(<GearOverlay user={SON} medalCount={0} onUseMedal={vi.fn()} onClose={onClose} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
         const content = document.implementation.createHTMLDocument();
         content.body.innerHTML = '<button id="bk"></button>';
         vi.spyOn(frame(), 'contentDocument', 'get').mockImplementation(() => content);
@@ -141,7 +178,7 @@ describe('GearOverlay', () => {
     });
 
     it('とくべつガチャを引き、結果(だめなら null)を歯車アプリへ返す', async () => {
-        render(<GearOverlay user={SON} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
+        render(<GearOverlay user={SON} medalCount={0} onUseMedal={vi.fn()} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={vi.fn()} />);
         const source = frame().contentWindow!;
         const send = vi.spyOn(source, 'postMessage').mockImplementation(() => {});
         const draw = () => act(async () => {
@@ -162,7 +199,7 @@ describe('GearOverlay', () => {
     it('遊べない時間にガチャだけ引きに来たときは、時間切れで閉じない', () => {
         mocks.gear = { ...OPEN, can_play: false, special_draws_left: 1 };
         const onTimeUp = vi.fn();
-        render(<GearOverlay user={SON} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={onTimeUp} />);
+        render(<GearOverlay user={SON} medalCount={0} onUseMedal={vi.fn()} onClose={vi.fn()} onLoadError={vi.fn()} onTimeUp={onTimeUp} />);
         expect(JSON.parse(frame().name).play).toBe(false);
         expect(onTimeUp).not.toHaveBeenCalled();
     });
