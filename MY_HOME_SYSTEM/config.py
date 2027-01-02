@@ -587,22 +587,6 @@ DB_BACKUPS_DIR: str = os.path.join(NAS_PROJECT_ROOT, "db_backups")
 HOST_CONFIG_BACKUPS_DIR: str = os.path.join(NAS_PROJECT_ROOT, "host_config_backups")
 HOST_CONFIG_BACKUP_RETENTION_DAYS: int = _get_int_env("HOST_CONFIG_BACKUP_RETENTION_DAYS", 90)
 
-# --- ノートシリーズ(Supabase)の控え (AsaNote#700) ---
-# tools/backup_note_supabase.py が毎晩、DB と写真を暗号化して NAS に置く。3つとも空なら対象外。
-# 設定のしかたと戻し方は docs/runbooks/note_backup.md。
-# NOTE_* は共有プロジェクト(10アプリ)、OYA_* はおやノート専用のプロジェクト。
-NOTE_BACKUP_DB_URL: str = os.getenv("NOTE_BACKUP_DB_URL", "").strip()
-NOTE_BACKUP_API_URL: str = os.getenv("NOTE_BACKUP_API_URL", "").strip()
-NOTE_BACKUP_SERVICE_KEY: str = os.getenv("NOTE_BACKUP_SERVICE_KEY", "").strip()
-OYA_BACKUP_DB_URL: str = os.getenv("OYA_BACKUP_DB_URL", "").strip()
-OYA_BACKUP_API_URL: str = os.getenv("OYA_BACKUP_API_URL", "").strip()
-OYA_BACKUP_SERVICE_KEY: str = os.getenv("OYA_BACKUP_SERVICE_KEY", "").strip()
-# age の公開鍵(age1...)。復号用の秘密鍵は、ラズパイにも NAS にも置かない
-NOTE_BACKUP_AGE_RECIPIENT: str = os.getenv("NOTE_BACKUP_AGE_RECIPIENT", "").strip()
-NOTE_BACKUP_RETENTION_DAYS: int = _get_int_env("NOTE_BACKUP_RETENTION_DAYS", 60)
-NOTE_BACKUP_KEEP_LATEST: int = max(1, _get_int_env("NOTE_BACKUP_KEEP_LATEST", 7))
-NOTE_BACKUPS_DIR: str = os.path.join(NAS_PROJECT_ROOT, "note_backups")
-
 # --- SQLite の「行」の保持期間 (Issue #733 / AUDIT-003) ---
 # 上の設定はすべて「ファイル」の保持期間で、SQLite の行を削除する設定・コードは
 # これまでリポジトリ内に1つも存在しなかった。「無限蓄積」はファイルについては
@@ -1187,8 +1171,28 @@ GITHUB_DISPATCH_TIMEOUT_SEC: int = _get_int_env("GITHUB_DISPATCH_TIMEOUT_SEC", 2
 # 22. 家族の脱出ゲーム設定
 # ==========================================
 # 家族で遊ぶ脱出ゲーム「ギアロボの研究所から脱出せよ」(routers/escape_game_router.py)を
-# 開けるか。遊ぶ日だけ true にして再起動し、遊び終わったら false に戻す。false の間は
+# 常に開いておくか。ふだんはダッシュボードの「管理者向け」→「脱出ゲーム」のスイッチで
+# 入れ切りする(再起動不要。入れてから escape_game_service.SWITCH_HOURS 時間で自動で閉じる)ので、
+# ここは false のままでよい。true にするとスイッチでは切れなくなる。閉じている間は
 # 管理たんまつ(`/dashboard/escape`)も答え合わせAPIも404になり、ファミクエの
 # 「ギアロボの いろさがし」(/quest/nazo/index.html)は「おやすみ」を出す。
-# 答え合わせはDB・通知に触れないので、true のままでも家族の記録は変わらない。
+# 答え合わせはDB・通知に触れないので、開いたままでも家族の記録は変わらない。
 ESCAPE_GAME_ENABLED: bool = os.getenv("ESCAPE_GAME_ENABLED", "false").strip().lower() == "true"
+
+# ==========================================
+# ノートシリーズ(Supabase)の控えの設定 (AsaNote#700)
+# ==========================================
+# tools/backup_note_supabase.py が毎晩、DB と写真を暗号化して NAS に置く。3つとも空なら対象外。
+# 設定のしかたと戻し方は docs/runbooks/note_backup.md。
+# NOTE_* は共有プロジェクト(10アプリ)、OYA_* はおやノート専用のプロジェクト。
+NOTE_BACKUP_DB_URL: str = os.getenv("NOTE_BACKUP_DB_URL", "").strip()
+NOTE_BACKUP_API_URL: str = os.getenv("NOTE_BACKUP_API_URL", "").strip()
+NOTE_BACKUP_SERVICE_KEY: str = os.getenv("NOTE_BACKUP_SERVICE_KEY", "").strip()
+OYA_BACKUP_DB_URL: str = os.getenv("OYA_BACKUP_DB_URL", "").strip()
+OYA_BACKUP_API_URL: str = os.getenv("OYA_BACKUP_API_URL", "").strip()
+OYA_BACKUP_SERVICE_KEY: str = os.getenv("OYA_BACKUP_SERVICE_KEY", "").strip()
+# age の公開鍵(age1...)。復号用の秘密鍵は、ラズパイにも NAS にも置かない
+NOTE_BACKUP_AGE_RECIPIENT: str = os.getenv("NOTE_BACKUP_AGE_RECIPIENT", "").strip()
+NOTE_BACKUP_RETENTION_DAYS: int = _get_int_env("NOTE_BACKUP_RETENTION_DAYS", 60)
+NOTE_BACKUP_KEEP_LATEST: int = max(1, _get_int_env("NOTE_BACKUP_KEEP_LATEST", 7))
+NOTE_BACKUPS_DIR: str = os.path.join(NAS_PROJECT_ROOT, "note_backups")

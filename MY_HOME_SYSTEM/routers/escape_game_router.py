@@ -5,9 +5,13 @@
 - `GET /api/escape/status`: ゲーム中か(`{"enabled": bool}`)。ファミクエの
   「ギアロボの いろさがし」(`family-quest/public/nazo/index.html`)が最初に確かめる。
 - `POST /api/escape/check`: ロックまたはさいごの合言葉の答え合わせ。
+- `GET {DASHBOARD_BASE_PATH}/escape/switch`: スマホで入れ切りするスイッチの画面
+  (ダッシュボードの「管理者向け」から開く。ゲーム外でも開ける)。
+- `GET`・`POST /api/escape/switch`: スイッチの状態と入れ切り(再起動は要らない)。
 
-`config.ESCAPE_GAME_ENABLED` が false(既定)のあいだは、status 以外は404を返す。
-状態は持たず、DB・ファイル・通知には触れない(`services/escape_game_service.py`)。
+ゲームを開いていない間は、status・スイッチ以外は404を返す(開く条件は
+`escape_game_service.is_enabled`)。DB・通知には触れない(`services/escape_game_service.py`)。
+外からの到達はダッシュボードと同じくエッジの Cloudflare Access が守る(バイパスに入れない)。
 """
 import os
 
@@ -20,7 +24,9 @@ from services import escape_game_service
 
 router = APIRouter()
 
-_PAGE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "escape", "index.html")
+_STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "escape")
+_PAGE_PATH = os.path.join(_STATIC_DIR, "index.html")
+_SWITCH_PAGE_PATH = os.path.join(_STATIC_DIR, "switch.html")
 
 # さいごの合言葉を照合するときの lock の値。
 FINAL_LOCK_ID = "final"
@@ -32,8 +38,21 @@ class EscapeCheckRequest(BaseModel):
     answer: str = Field(..., max_length=200)
 
 
+class EscapeSwitchRequest(BaseModel):
+    on: bool
+
+
+def _switch_body(state: escape_game_service.SwitchState) -> dict:
+    return {
+        "enabled": state.enabled,
+        "by_env": state.by_env,
+        "until": state.until,
+        "hours": escape_game_service.SWITCH_HOURS,
+    }
+
+
 def _require_enabled() -> None:
-    if not config.ESCAPE_GAME_ENABLED:
+    if not escape_game_service.is_enabled():
         raise HTTPException(status_code=404, detail="脱出ゲームは今はお休み中です")
 
 
@@ -47,7 +66,27 @@ def escape_page() -> FileResponse:
 @router.get("/api/escape/status", tags=["escape"])
 def escape_status() -> dict:
     """ゲーム中かどうか。ゲーム外でも404にせず false を返す(ファミクエ側で「おやすみ」を出すため)。"""
-    return {"enabled": bool(config.ESCAPE_GAME_ENABLED), "locks": escape_game_service.lock_ids()}
+    return {"enabled": escape_game_service.is_enabled(), "locks": escape_game_service.lock_ids()}
+
+
+@router.get(f"{config.DASHBOARD_BASE_PATH}/escape/switch", include_in_schema=False)
+def escape_switch_page() -> FileResponse:
+    """スマホで脱出ゲームを入れ切りする画面。"""
+    return FileResponse(_SWITCH_PAGE_PATH, media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/api/escape/switch", tags=["escape"])
+def escape_switch_state() -> dict:
+    return _switch_body(escape_game_service.get_switch_state())
+
+
+@router.post("/api/escape/switch", tags=["escape"])
+def escape_switch_set(body: EscapeSwitchRequest) -> dict:
+    """スイッチを入れる(SWITCH_HOURS 時間で自動で閉じる)/切る。書けなければ500。"""
+    saved, state = escape_game_service.set_switch(body.on)
+    if not saved:
+        raise HTTPException(status_code=500, detail="スイッチの状態を保存できませんでした")
+    return _switch_body(state)
 
 
 @router.post("/api/escape/check", tags=["escape"])

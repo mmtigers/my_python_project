@@ -11,6 +11,14 @@ from routers import escape_game_router
 from services import escape_game_service as svc
 
 
+@pytest.fixture(autouse=True)
+def isolated_switch_file(tmp_path, monkeypatch):
+    """スイッチの期限のファイルを、テストごとの一時フォルダへ(実機の BASE_DIR に書かない)。"""
+    path = tmp_path / "escape_game_state.json"
+    monkeypatch.setattr(svc, "STATE_FILE", str(path))
+    return path
+
+
 # --- service ---
 
 @pytest.mark.parametrize(
@@ -109,8 +117,9 @@ def test_page_is_served_when_on(api_client, game_on):
     assert "ギアロボ" in res.text
 
 
-def test_page_file_exists():
+def test_page_files_exist():
     assert os.path.isfile(escape_game_router._PAGE_PATH)
+    assert os.path.isfile(escape_game_router._SWITCH_PAGE_PATH)
 
 
 def test_check_correct_and_wrong(api_client, game_on):
@@ -150,3 +159,81 @@ def test_check_writes_nothing_to_db(api_client, game_on, isolated_db):
     for lock, answer in [("color", "ぴかぴか"), ("logic", "0000"), ("final", "まわれまわれぎんのはぐるま")]:
         api_client.post("/api/escape/check", json={"lock": lock, "answer": answer})
     assert counts() == before
+
+
+# --- スマホのスイッチ ---
+
+def test_switch_is_off_without_file(game_off):
+    assert svc.get_switch_state(now=1000.0) == svc.SwitchState(enabled=False, by_env=False, until=None)
+
+
+def test_switch_on_opens_for_hours_then_closes(game_off, isolated_switch_file):
+    saved, state = svc.set_switch(True, now=1000.0)
+    until = 1000.0 + svc.SWITCH_HOURS * 3600
+    assert saved is True
+    assert state == svc.SwitchState(enabled=True, by_env=False, until=until)
+    assert isolated_switch_file.exists()
+    assert svc.is_enabled(now=until - 1)
+    assert not svc.is_enabled(now=until)
+
+
+def test_switch_off_closes(game_off):
+    svc.set_switch(True, now=1000.0)
+    saved, state = svc.set_switch(False, now=1001.0)
+    assert saved is True
+    assert state.enabled is False
+    assert not svc.is_enabled(now=1002.0)
+
+
+def test_env_flag_keeps_it_open_even_when_switch_is_off(game_on):
+    svc.set_switch(False, now=1000.0)
+    state = svc.get_switch_state(now=1000.0)
+    assert state.enabled is True and state.by_env is True and state.until is None
+
+
+@pytest.mark.parametrize("content", ["{not json", '{"enabled_until": "abc"}', "[1, 2]"])
+def test_broken_switch_file_means_closed(game_off, isolated_switch_file, content):
+    isolated_switch_file.write_text(content, encoding="utf-8")
+    assert svc.is_enabled(now=1000.0) is False
+
+
+def test_switch_write_failure_is_reported(game_off, monkeypatch):
+    monkeypatch.setattr(svc.state_file, "write_json_atomic", lambda path, data: False)
+    saved, state = svc.set_switch(True, now=1000.0)
+    assert saved is False
+    assert state.enabled is False
+
+
+def test_switch_page_is_served_even_when_closed(api_client, game_off):
+    res = api_client.get(f"{config.DASHBOARD_BASE_PATH}/escape/switch")
+    assert res.status_code == 200
+    assert "脱出ゲームのスイッチ" in res.text
+
+
+def test_switch_api_opens_the_game_without_restart(api_client, game_off):
+    assert api_client.get("/api/escape/switch").json() == {
+        "enabled": False, "by_env": False, "until": None, "hours": svc.SWITCH_HOURS,
+    }
+    assert api_client.get(f"{config.DASHBOARD_BASE_PATH}/escape").status_code == 404
+
+    res = api_client.post("/api/escape/switch", json={"on": True})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["enabled"] is True and body["by_env"] is False and body["until"] > 0
+    assert api_client.get("/api/escape/status").json()["enabled"] is True
+    assert api_client.get(f"{config.DASHBOARD_BASE_PATH}/escape").status_code == 200
+    ok = api_client.post("/api/escape/check", json={"lock": "gear", "answer": "くるま"})
+    assert ok.json()["ok"] is True
+
+    res = api_client.post("/api/escape/switch", json={"on": False})
+    assert res.json()["enabled"] is False
+    assert api_client.get(f"{config.DASHBOARD_BASE_PATH}/escape").status_code == 404
+
+
+def test_switch_api_reports_save_failure(api_client, game_off, monkeypatch):
+    monkeypatch.setattr(svc.state_file, "write_json_atomic", lambda path, data: False)
+    assert api_client.post("/api/escape/switch", json={"on": True}).status_code == 500
+
+
+def test_switch_api_rejects_bad_body(api_client, game_off):
+    assert api_client.post("/api/escape/switch", json={"on": "maybe"}).status_code == 422
