@@ -14,8 +14,8 @@
 
 ## 2. ファイルの概要
 
-家族で遊ぶ脱出ゲーム「ギアロボの研究所から脱出せよ」の答え合わせだけを行うモジュール。DB・ファイル・通知には一切触れず、状態も持たない(家族のクエストやゴールドの記録は変わらない)。進み具合は遊ぶ端末のブラウザ(`localStorage`)だけに残る。答えは印刷物(問題のカード)と組で決めてあり、問題を差し替えるときは印刷物と`LOCKS`・`FINAL_ANSWER`を一緒に直す。
-* 根拠: `def check_lock(lock_id: str, answer: str) -> CheckResult | None:` (行番号: 73)
+家族で遊ぶ脱出ゲーム「ギアロボの研究所から脱出せよ」の答え合わせと、ゲームを開くスイッチを担うモジュール。答え合わせはDB・通知に一切触れない(家族のクエストやゴールドの記録は変わらない)。書くのはスイッチの期限のファイル(`STATE_FILE`)だけ。進み具合は遊ぶ端末のブラウザ(`localStorage`)だけに残る。答えは印刷物(問題のカード)と組で決めてあり、問題を差し替えるときは印刷物と`LOCKS`・`FINAL_ANSWER`を一緒に直す。
+* 根拠: `def check_lock(lock_id: str, answer: str) -> CheckResult | None:` (行番号: 88)
 
 ## 3. 外部依存関係
 
@@ -23,6 +23,8 @@
 | --- | --- | --- |
 | `unicodedata` | 標準ライブラリ | 入力のNFKC正規化(全角/半角のゆれ) |
 | `re` | 標準ライブラリ | 空白・句読点・記号の除去 |
+| `config.BASE_DIR`・`config.ESCAPE_GAME_ENABLED` | 内部 | スイッチのファイルの置き場所と、`.env` で常に開くフラグ |
+| `core.state_file` | 内部 | スイッチの期限の読み書き(flock + 原子的な書き込み。失敗しても例外を出さない) |
 
 ## 4. 主要要素の定義
 
@@ -35,6 +37,11 @@
 * `check_lock(lock_id, answer)`: 無いロックは`None`。文字列でない・長すぎる入力は不正解。正規化して`answers`に含まれれば、かけらを付けて正解を返す。
 * `check_final(answer)`: 正規化して`FINAL_ANSWER`と一致するか。
 * `lock_ids()`: `LOCKS`のキーを遊ぶ流れの順で返す。
+* `STATE_FILE`(`BASE_DIR/escape_game_state.json`、gitignore済み)・`SWITCH_HOURS`(6): スマホのスイッチを入れると、今から6時間後の期限を`{"enabled_until": UNIX時刻}`として書く。切ると0を書く。
+* `SwitchState`(frozen dataclass): `enabled`・`by_env`(`.env`の`ESCAPE_GAME_ENABLED=true`で開いている。スイッチでは切れない)・`until`(スイッチで開いているときの期限。閉じていれば`None`)。
+* `get_switch_state(now=None)`: `.env`のフラグか、期限が`now`より後なら開いている。ファイルが無い・壊れている・数値でない・辞書でないときは閉じているとみなす。
+* `is_enabled(now=None)`: `get_switch_state(now).enabled`。ルーターが画面と答え合わせの可否に使う。
+* `set_switch(on, now=None)`: 期限を書き、`(書けたか, 書いたあとの状態)`を返す。再起動は要らない(読むたびにファイルを見る)。
 
 ## 5. 保守上の注意点
 

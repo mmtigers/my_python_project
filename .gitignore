@@ -141,6 +141,8 @@ MY_HOME_SYSTEM/switchbot_hub_monitor_state.json
 MY_HOME_SYSTEM/dashboard_vapid_private.pem*
 MY_HOME_SYSTEM/dashboard_push_state.json
 MY_HOME_SYSTEM/nature_remo_monitor_state.json
+# MY_HOME_SYSTEM: 家族の脱出ゲームのスイッチの期限(services/escape_game_service.py)
+MY_HOME_SYSTEM/escape_game_state.json
 
 # Claude Code 引き継ぎメモ/検証結果(セッション間の作業メモ。共有が必要なら git add -f)
 .claude/handoff/
