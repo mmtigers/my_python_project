@@ -56,6 +56,7 @@
 ## 毎月
 
 - [ ] ダッシュボードの「システム」→ バックアップの日付と、NAS の空き
+- [ ] ノートシリーズの控えが動いているか(`logs/backup_note_supabase.log` の最後が ✅。[note_backup](runbooks/note_backup.md))
 - [ ] オフサイトの控えが動いているか(`rclone lsl` で、`home_system_latest.db` の日付と週次の世代を見る)
 - [ ] pip-audit の Issue、Dependabot の PR(メジャー更新は自動で入らない)
 - [ ] 「実機確認待ち」の Issue が溜まっていないか
@@ -63,6 +64,7 @@
 ## 3か月ごと
 
 - [ ] **復元の練習**: 最新のバックアップを別の場所へコピーし、`PRAGMA integrity_check` と主な表の件数を見る([db_restore](runbooks/db_restore.md) の1まで。実機のファイルは替えない)
+- [ ] ノートシリーズの控えを1つ復号し、手元の DB に読み込む([note_backup](runbooks/note_backup.md))
 - [ ] `.env` とカメラのパスワードの控えが、パスワードマネージャにあるか(バックアップには入っていない)
 - [ ] [改善ロードマップ](IMPROVEMENT_ROADMAP.md)の見直し
 

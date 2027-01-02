@@ -76,7 +76,7 @@ from core import state_file
 from core.database import get_ro_connection
 from core.logger import setup_logging
 from core.utils import get_now_jst
-from services import db_retention_service, recording_status_service
+from services import db_retention_service, note_backup_service, recording_status_service
 from services.notification_service import send_push
 from services.system_maintenance_service import (
     DEPLOY_BRANCH, DEPLOY_STATE_FILE, PHASE_RESTARTING, PHASE_RUNNING,
@@ -111,11 +111,12 @@ INVESTIGATE_COOLDOWN_SEC: int = 24 * 3600
 #   - python_version : 実機の Python が .python-version とずれる → 環境の作り直しで解消する
 #   - tv_lock        : テレビのリモコン設定・プラグの電力取得の問題 → 記録された理由で解消する
 #   - backup         : バックアップが止まっている → cron と logs/backup.log を見て解消する
+#   - note_backup    : ノートシリーズの控えが止まっている → cron と logs/backup_note_supabase.log を見る
 #   - investigate    : 層2そのものの停止 → 層2に調べさせても同じ理由で失敗する(Issue #1338)
 # それ以外(service・api・journal・app_logs・disk・memory・nas・recording・quest_master・
 # orphaned_rows)は原因が自明でないため、従来どおり層2の対象にする。
 INVESTIGATE_NOTIFY_ONLY_KEYS: frozenset = frozenset(
-    {"repo_behind", "stale_code", "deploy_config", "python_version", "tv_lock", "backup", "investigate"}
+    {"repo_behind", "stale_code", "deploy_config", "python_version", "tv_lock", "backup", "note_backup", "investigate"}
 )
 # 層2の停止検知(チェック17。Issue #1338)。過去にトークンの失効(401)と PATH の問題(127)で、
 # 層2が失敗し続けているのに気づかない期間があった。起動時刻は本スクリプトが、結果は
@@ -278,6 +279,26 @@ def check_backup_stale() -> str | None:
     return (
         f"DBバックアップが作られていない可能性があります: {detail}\n"
         "  → `logs/backup.log` と crontab を確認し、ダッシュボードの「今すぐバックアップ」で取り直してください"
+    )
+
+
+# === ノートシリーズの控えの停止検知 (チェック18。AsaNote#700) ===
+def check_note_backup_stale() -> str | None:
+    """ノートシリーズ(Supabase)の控えが、毎晩取れているかを確認する(.env が未設定なら対象外)。"""
+    if not os.path.ismount(config.NAS_MOUNT_POINT):
+        return None
+    try:
+        stale = note_backup_service.stale_projects(BACKUP_STALE_HOURS)
+    except note_backup_service.NoteBackupError as e:
+        return f"ノートシリーズの控えの設定に誤りがあります: {e}"
+    except OSError as e:
+        logger.warning(f"ノートシリーズの控えの保存先を読めません: {e}")
+        return None
+    if not stale:
+        return None
+    return (
+        f"ノートシリーズの控えが {BACKUP_STALE_HOURS} 時間以上取れていません: {', '.join(stale)}\n"
+        "  → `logs/backup_note_supabase.log` と crontab を確認してください(docs/runbooks/note_backup.md)"
     )
 
 
@@ -1389,6 +1410,7 @@ def run_checks() -> int:
         ("python_version", check_python_version_drift),
         ("tv_lock", check_tv_ungraceful_cut),
         ("backup", check_backup_stale),
+        ("note_backup", check_note_backup_stale),
         ("investigate", lambda: check_investigate_failing(now)),
     ]
 

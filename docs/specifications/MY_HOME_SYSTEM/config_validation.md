@@ -35,7 +35,7 @@
 ### `check_config`
 
 * **役割**: おかしな設定を列挙する
-* 根拠: `def check_config(env: Mapping[str, str] | None = None, cfg: Any = None) -> list[ConfigFinding]:` (行番号: 118)
+* 根拠: `def check_config(env: Mapping[str, str] | None = None, cfg: Any = None) -> list[ConfigFinding]:` (行番号: 120)
 * **引数**: `env`（既定は `os.environ`）、`cfg`（既定は `config`）
 * **見るもの**:
 
