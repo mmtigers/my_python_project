@@ -121,6 +121,8 @@ IoT機器の制御、環境データの収集・分析、各種API・Webhookの�
 | [ui_log_router.md](./ui_log_router.md) | 画面タップログ(UX改善用の操作ログ)を受け付ける`POST /api/ui-log/events`のルーター。薄いルーターで実処理は`ui_event_service`に委譲する。 |
 | [escape_game_router.md](./escape_game_router.md) | 家族の脱出ゲームの管理たんまつ(`/dashboard/escape`)と答え合わせAPI(`/api/escape/*`)のルーター。`ESCAPE_GAME_ENABLED`が false の間は状態確認以外を404にする。 |
 | [escape_game_service.md](./escape_game_service.md) | 家族の脱出ゲームの答え合わせ(入力のゆれを正規化して照合するだけ。DB・通知には触れない)。 |
+| [mission_control_router.md](./mission_control_router.md) | 家族ミッションコントロール(おでかけ前の Go/No-Go)の画面(`/dashboard/mission`)と材料のAPI(`/api/mission/*`)のルーター。読むだけ。 |
+| [mission_control_service.md](./mission_control_service.md) | 家族ミッションコントロールの係の定義・行き先の地名検索・出発日の天気の目安(Open-Meteo)。DB・通知には触れない。 |
 | [ui_log.md](./ui_log.md) | 画面タップログのリクエスト/レスポンスのPydanticモデル(`UiTapEvent`/`UiTapBatch`/`UiTapBatchResponse`)。 |
 | [ui_event_service.md](./ui_event_service.md) | 画面タップのバッチを`ui_tap_events`へ`INSERT OR IGNORE`で追記するサービス(冪等・時刻範囲チェック)。 |
 | [host_config_backup_service.md](./host_config_backup_service.md) | ホスト側(`/etc` 等)の運用設定のバックアップ(2026-09-20 新設、Issue #774)。`backup_service` の対象がリポジトリ配下のファイルだけで、常時録画・外部公開・NASマウントの設定が丸ごと対象外だった。**秘密を含むファイルは中身をコピーせず台帳(パス・所有者・パーミッション・sha256)だけを残す**(#649/#773 と同じ判断)。コピーするファイルも `password=`/`token=` の値を redact する。 |

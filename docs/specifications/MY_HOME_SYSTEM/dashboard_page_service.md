@@ -1006,3 +1006,8 @@ graph TD
 * `render_app_page`: ホーム画面への追加と、この端末の通知のオン/オフのページ。端末の状態は`static/dashboard/push.js`が切り替える。自動再読み込みはしない。
 * 根拠: [関数定義] (参照: render_app_page / 抜粋: "def render_app_page(")
 * システム一覧の下に「📲 アプリと通知」への入口(`_render_app_link`)を足した。`STATIC_ASSET_FILES`に`push.js`を追加した。
+
+## 追補: くらしページの「🚀 おでかけ」(家族ミッションコントロール)
+
+* **`render_outing_links(dashboard_path)`**: くらしページのいちばん下に「🚀 おでかけ」の見出しと、家族ミッションコントロール(`{dashboard_path}/mission`。[mission_control_router.md](./mission_control_router.md))へのナビカードを出す。 根拠: [関数定義] (行番号: 1934 / 抜粋: "def render_outing_links(dashboard_path: str) -> str:")
+* **`render_life_page`** は車の利用の傾向の後ろにこの節を置く。

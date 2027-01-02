@@ -1931,6 +1931,16 @@ def render_car_usage_trends(trends: Any) -> str:
     )
 
 
+def render_outing_links(dashboard_path: str) -> str:
+    """くらしページの下の「🚀 おでかけ」: 家族ミッションコントロール(`routers/mission_control_router.py`)への入口。"""
+    href = html.escape(f"{dashboard_path.rstrip('/')}/mission")
+    return (
+        "<h2>🚀 おでかけ</h2>"
+        f'<div class="link-grid"><a class="nav-card" href="{href}">🚀 ミッションコントロール'
+        '<span class="nav-card-sub">出発の前に、係ごとに家族みんなで Go/No-Go を決める</span></a></div>'
+    )
+
+
 def render_life_page(
     cards,
     *,
@@ -1943,7 +1953,7 @@ def render_life_page(
     スマホで開いてすぐ全体が分かるよう、カードを先頭にまとめて小さめにし、日別の電気代(30日)は
     「⚡ 電気」ページの「今月のまとめ」へ移した(以前はここで約1画面を占め、室温・ヒートマップを
     押し下げていた)。`climate_html`(`render_home_climate_heatmap`の出力)の見出しのid
-    `climate-heatmap` が室温カードのリンク先。
+    `climate-heatmap` が室温カードのリンク先。いちばん下に「🚀 おでかけ」(`render_outing_links`)を置く。
     """
     life_cards = [card for card in cards if card.group == "life"]
     climate_cards = [card for card in cards if card.group == "climate"]
@@ -1960,6 +1970,7 @@ def render_life_page(
         '<p class="meta">電気代はスマートメーターの記録からの概算です。カードをタップすると内訳を見られます。</p>'
         f"{climate_block}"
         f"{render_car_usage_trends(car_usage)}"
+        f"{render_outing_links(dashboard_path)}"
     )
     return _page_shell(
         "くらし - おうちの様子", body, extra_head=_script_tag("heatmap.js"), dashboard_path=dashboard_path, current="life",
