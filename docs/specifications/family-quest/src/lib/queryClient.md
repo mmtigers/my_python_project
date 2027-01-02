@@ -104,6 +104,7 @@ graph TD
 
 
 * **（Issue #803で変更）** `refetchOnWindowFocus: true`（React Queryの既定値）により、ユーザーが別のタブやウィンドウから戻ってきた際に自動でデータが再取得される。以前は `false` で無効化されていたが、無効化した理由はコミット（React Query移行時の `8ec87bf2`）にもコメントにも記録が無かった。モバイルのバックグラウンドタブは各クエリの `refetchInterval` のタイマーごと凍結されるため、`false` のままでは「タブを離れる→タイマー停止→タブに戻っても再取得しない」という経路が残り、復帰直後に古いデータが表示され続ける（実機で1時間半前の残高が表示された）。再取得は `staleTime` を過ぎたクエリに限られるため、タブの往復が多くてもリクエストは増えすぎない。回帰テストは `src/lib/queryClient.test.ts`。
+* **（2027-01-02 総点検で追加）** 送信（mutation）の既定に `networkMode: 'always'` を足した。React Query v5 の既定 `'online'` では、端末がオフラインになると送信が「保留」になって失敗もせず、購入の確認ダイアログ（`ConfirmModal`。送信中はキャンセル・閉じるが効かない）が閉じられないまま固まり、つながった時点で確認なしに購入が通っていた。クエスト完了・アイテムの使用・承認も、あとの時刻で送られていた。`'always'` ではすぐに `fetch` が失敗し、`apiClient` の「通信エラーが発生しました」の案内が出る。回帰テストは同じ `src/lib/queryClient.test.ts`。
 * 根拠: [refetchOnWindowFocus設定] (行番号: 8〜16 / 抜粋: "refetchOnWindowFocus: true,")
 
 

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ギアロボの管理たんまつ</title>
+<!--
+  家族の脱出ゲーム「ギアロボの研究所から脱出せよ」の管理たんまつ。
+  routers/escape_game_router.py が config.ESCAPE_GAME_ENABLED=true のときだけ配信する。
+  答え合わせは POST /api/escape/check(何も記録しない)。進み具合はこの端末の localStorage だけに残す。
+  外部のスクリプト・フォントは読まない(LAN内だけで動く)。
+-->
+<style>
+:root{color-scheme:dark;--bg:#0c4a4e;--deep:#07343a;--panel:#11585d;--ink:#f4fbfb;--sub:#bfe0e0;--gold:#f2b705;--red:#e4572e;--redbg:#5a1f14;--green:#2fbf71;--greenbg:#0f4d2f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "Hiragino Maru Gothic ProN","BIZ UDPGothic","Yu Gothic",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+header{background:var(--deep);padding:16px max(16px,4vw);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header svg{width:84px;height:84px;flex:none}
+header h1{margin:0;font-size:clamp(24px,4vw,36px);line-height:1.1}
+header p{margin:4px 0 0;color:var(--sub);font-size:15px}
+.hd{flex:1 1 240px}
+.timer{font-size:clamp(32px,6vw,52px);font-weight:800;font-variant-numeric:tabular-nums;color:var(--gold);text-align:right;line-height:1}
+.timer small{display:block;font-size:13px;color:var(--sub);font-weight:500}
+main{padding:16px max(16px,4vw) 48px;max-width:1240px;margin:0 auto}
+.msg{background:var(--panel);border-left:6px solid var(--gold);border-radius:10px;padding:14px 16px;margin:0 0 16px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.card{border-radius:14px;padding:16px;background:var(--redbg);border:3px solid var(--red);display:flex;flex-direction:column;gap:10px}
+.card.open{background:var(--greenbg);border-color:var(--green)}
+.top{display:flex;align-items:center;gap:10px}
+.dot{width:40px;height:40px;flex:none}
+.card h2{margin:0;font-size:21px;line-height:1.2;flex:1}
+.state{font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--red);color:#fff;white-space:nowrap}
+.open .state{background:var(--green);color:#04210f}
+.who{margin:0;color:var(--sub);font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row input{flex:1 1 140px;min-height:48px;padding:8px 12px;border-radius:10px;border:2px solid #9cc;background:#fff;color:#102;font-size:20px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button{min-height:48px;padding:8px 16px;border-radius:10px;border:0;background:var(--gold);color:#1d1a00;font-weight:800;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:2px solid #8cc;font-weight:700}
+.fb{margin:0;min-height:1.6em;font-weight:700}
+.fb.ng{color:#ffd1c4}
+.piece{font-size:24px;font-weight:800;color:var(--gold);margin:0}
+.hints{margin:0;padding-left:1.2em;font-size:15px;color:var(--sub)}
+.hints li{margin-bottom:4px}
+.final{margin-top:18px;background:var(--deep);border:3px solid var(--gold);border-radius:16px;padding:18px}
+.final h2{margin:0 0 8px;font-size:24px}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+.slot{background:var(--panel);border-radius:10px;padding:10px 6px;text-align:center;font-size:clamp(18px,3vw,26px);font-weight:800}
+.slot b{display:block;font-size:14px;color:var(--sub)}
+.slot.empty{color:#6aa}
+.win{display:none;text-align:center;padding:24px 16px;background:var(--greenbg);border:4px solid var(--green);border-radius:18px;margin-top:18px}
+.win.show{display:block}
+.win h2{font-size:clamp(28px,5vw,44px);margin:8px 0;line-height:1.1}
+.win p{font-size:20px;margin:6px 0}
+.win .prize{font-size:26px;font-weight:800;color:var(--gold)}
+details{margin-top:28px;background:var(--deep);border-radius:12px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.setup label{display:flex;flex-direction:column;gap:4px;font-size:15px;margin:8px 0}
+.setup input{min-height:48px;padding:8px 12px;border-radius:10px;border:2px solid #9cc;font-size:18px;background:#fff;color:#102}
+.start{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.start p{margin:0;color:var(--sub);font-size:15px;flex:1 1 220px}
+.off{display:none}
+@keyframes wob{0%,100%{transform:rotate(0)}50%{transform:rotate(25deg)}}
+.spin{transform-origin:50% 50%;animation:wob 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 100 100" role="img" aria-label="ギアロボ">
+    <g class="spin" style="transform-origin:78px 22px"><circle cx="78" cy="22" r="13" fill="#f2b705"/><circle cx="78" cy="22" r="5" fill="#07343a"/></g>
+    <rect x="18" y="30" width="56" height="48" rx="12" fill="#cfe9e9"/>
+    <rect x="26" y="40" width="40" height="22" rx="8" fill="#07343a"/>
+    <circle id="eyeL" cx="38" cy="51" r="5" fill="#e4572e"/><circle id="eyeR" cx="54" cy="51" r="5" fill="#e4572e"/>
+    <rect x="42" y="20" width="8" height="10" fill="#cfe9e9"/><circle cx="46" cy="18" r="5" fill="#e4572e"/>
+    <rect x="28" y="80" width="12" height="10" rx="3" fill="#cfe9e9"/><rect x="52" y="80" width="12" height="10" rx="3" fill="#cfe9e9"/>
+  </svg>
+  <div class="hd">
+    <h1>ギアロボの管理たんまつ</h1>
+    <p>ぐるぐるはかせの研究所 ・ ロックモード</p>
+  </div>
+  <div class="timer" aria-live="off"><span id="clock">45:00</span><small id="clockNote">のこり時間</small></div>
+</header>
+<main>
+  <p class="msg" id="robotMsg">ピピッ… ぎんの はぐるまを いれたら、まちがえて ロックモードに なっちゃった。4つの ロックを はずして、さいごの あいことばで ぼくを おこしてね。</p>
+
+  <div class="start" id="startRow">
+    <button id="startBtn" type="button">ゲームを はじめる</button>
+    <p>押すと45分のタイマーが動きます。時間をこえても、そのまま続けられます。</p>
+  </div>
+
+  <div class="grid" id="locks"></div>
+
+  <section class="final" id="final" aria-labelledby="finalH">
+    <h2 id="finalH">さいごの あいことば</h2>
+    <p class="who">4つのかけらを、番号の順に みんなで声に出してから入れてね。</p>
+    <div class="slots" id="slots"></div>
+    <div class="row">
+      <input id="finalInput" autocomplete="off" aria-label="さいごの あいことば" placeholder="ここに入れる">
+      <button id="finalBtn" type="button">ロボを おこす</button>
+    </div>
+    <p class="fb" id="finalFb" aria-live="polite"></p>
+  </section>
+
+  <section class="win" id="win" aria-live="polite">
+    <svg viewBox="0 0 100 100" width="120" height="120" aria-hidden="true" style="margin:0 auto;display:block">
+      <rect x="18" y="30" width="56" height="48" rx="12" fill="#cfe9e9"/>
+      <rect x="26" y="40" width="40" height="22" rx="8" fill="#07343a"/>
+      <path d="M33 52 q5 -6 10 0 M49 52 q5 -6 10 0" stroke="#2fbf71" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <rect x="42" y="20" width="8" height="10" fill="#cfe9e9"/><circle cx="46" cy="18" r="5" fill="#2fbf71"/>
+    </svg>
+    <h2>ギアロボ さいきどう！</h2>
+    <p>研究所の とびらが ひらいた。だっしゅつ せいこう！</p>
+    <p>かかった時間 <b id="winTime">--:--</b> ・ ヒント <b id="winHints">0</b>回</p>
+    <p class="prize" id="winPrize"></p>
+  </section>
+
+  <details class="setup">
+    <summary>大人用: じゅんびと やりなおし</summary>
+    <label for="prizeInput">ごほうびの場所(さいごの画面に出ます)
+      <input id="prizeInput" maxlength="30" placeholder="例: テレビの うらの ふくろ">
+    </label>
+    <label for="minutesInput">タイマーの分数
+      <input id="minutesInput" type="number" min="10" max="90" step="5" value="45" inputmode="numeric">
+    </label>
+    <div class="row">
+      <button id="saveSetup" type="button">この内容で 決める</button>
+      <button id="resetBtn" class="ghost" type="button">最初から やりなおす</button>
+    </div>
+    <p class="fb" id="setupFb" aria-live="polite"></p>
+  </details>
+</main>
+
+<script>
+{
+  const KEY = "gearrobo-escape-v1";
+  const LOCKS = [
+    {id: "color", title: "いろのロック", who: "すずかちゃんの出番。ファミクエの「ギアロボの いろさがし」で4色を見つけよう。", color: "#e4572e",
+     hints: ["ファミクエを「/quest/nazo/index.html」で開いて、すずかちゃんに わたしてね。", "4まいの いろカードを ぜんぶ見つけると、ロボが あいことばを 言うよ。", "答えは「ぴかぴか」。"]},
+    {id: "cipher", title: "あんごうのロック", who: "ともやくんの出番。あんごうメモを、あんごうばんで読もう。", color: "#3d7be0",
+     hints: ["あんごうばんの かぎは、いろさがしの さいごに出るよ。", "内がわの「あ」を、外がわの「え」に合わせる。外がわの文字の すぐ内がわが、本当の文字。", "ほ→ひ、め→ま、あ→わ、ろ→り。答えは「ひまわり」。"]},
+    {id: "logic", title: "ぶひんだなのロック", who: "大人の出番。いろカードの うらの数字を、手がかりの順に並べよう。", color: "#f2b705",
+     hints: ["いろカードは4まい。うらの数字だけでは 順番が分からない。手がかり4つで順番を決める。", "赤は はしに いない。赤と青は となりどうしではない。すると青は、赤と反対がわの はし。", "順番は 緑・赤・黄・青。答えは「3815」。"]},
+    {id: "gear", title: "はぐるまのロック", who: "大人とともやくん。歯車の回る向きと回数で、矢印がさす文字を3つ集めよう。", color: "#2fbf71",
+     hints: ["となりの歯車は、かならず反対に回る(ともやくんに矢印を書いてもらおう)。", "回る回数は歯の数で決まる。Aが1回まわると、Dは 12÷16=4分の3回。文字盤は8文字なので、Aが1回で6文字ぶん動く。", "1つめ「く」、2つめ「る」、3つめ「ま」。答えは「くるま」。"]},
+  ];
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+  const blank = () => ({startedAt: null, endedAt: null, minutes: 45, prize: "", open: {}, hints: {}, won: false});
+  let st = blank();
+  try { st = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { st = blank(); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 保存できなくても遊べる */ } };
+
+  const hintCount = () => Object.values(st.hints).reduce((a, b) => a + b, 0);
+
+  function renderLocks() {
+    $("locks").innerHTML = LOCKS.map((l) => {
+      const open = st.open[l.id];
+      const shown = st.hints[l.id] || 0;
+      return `<article class="card ${open ? "open" : ""}" id="card-${l.id}">
+        <div class="top"><svg class="dot" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="${l.color}"/><circle cx="20" cy="20" r="6" fill="#07343a"/></svg>
+          <h2>${esc(l.title)}</h2><span class="state">${open ? "かいじょ" : "ロック中"}</span></div>
+        <p class="who">${esc(l.who)}</p>
+        ${open
+          ? `<p class="piece">かけら ${"①②③④"[open.no - 1]} 「${esc(open.piece)}」</p>`
+          : `<div class="row"><input id="in-${l.id}" autocomplete="off" aria-label="${esc(l.title)}の答え" placeholder="答え">
+             <button type="button" data-check="${l.id}">たしかめる</button></div>
+             <p class="fb" id="fb-${l.id}" aria-live="polite"></p>
+             <div class="row"><button type="button" class="ghost" data-hint="${l.id}" ${shown >= 3 ? "disabled" : ""}>ヒント(${shown}/3)</button></div>`}
+        ${shown ? `<ol class="hints">${l.hints.slice(0, shown).map((h) => `<li>${esc(h)}</li>`).join("")}</ol>` : ""}
+      </article>`;
+    }).join("");
+    const slots = [1, 2, 3, 4].map((no) => {
+      const hit = Object.values(st.open).find((o) => o.no === no);
+      return `<div class="slot ${hit ? "" : "empty"}"><b>${"①②③④"[no - 1]}</b>${hit ? esc(hit.piece) : "？"}</div>`;
+    }).join("");
+    $("slots").innerHTML = slots;
+    const all = LOCKS.every((l) => st.open[l.id]);
+    $("final").classList.toggle("off", !all || st.won);
+    $("startRow").classList.toggle("off", !!st.startedAt);
+    $("win").classList.toggle("show", !!st.won);
+    if (st.won) {
+      $("winTime").textContent = fmt((st.endedAt - st.startedAt) / 1000);
+      $("winHints").textContent = String(hintCount());
+      $("winPrize").textContent = st.prize ? `ごほうびは「${st.prize}」にあるよ！` : "ごほうびを さがしに行こう！";
+      $("robotMsg").textContent = "ピピピッ！ みんな ありがとう。ぼく、また うごけるよ！";
+      ["eyeL", "eyeR"].forEach((id) => $(id).setAttribute("fill", "#2fbf71"));
+    } else if (all) {
+      $("robotMsg").textContent = "ロックが ぜんぶ はずれた！ さいごは、みんなで あいことばを となえて。";
+    }
+    $("prizeInput").value = st.prize || "";
+    $("minutesInput").value = String(st.minutes || 45);
+  }
+
+  const fmt = (sec) => { const s = Math.max(0, Math.floor(sec)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+  function tick() {
+    const total = (st.minutes || 45) * 60;
+    if (!st.startedAt) { $("clock").textContent = fmt(total); return; }
+    const end = st.endedAt || Date.now();
+    const used = (end - st.startedAt) / 1000;
+    if (used <= total) { $("clock").textContent = fmt(total - used); $("clockNote").textContent = st.won ? "のこっていた時間" : "のこり時間"; }
+    else { $("clock").textContent = "+" + fmt(used - total); $("clockNote").textContent = "時間をこえたけど、そのまま続けてOK"; }
+  }
+
+  async function ask(lock, answer) {
+    const res = await fetch("/api/escape/check", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({lock, answer})});
+    if (res.status === 404) throw new Error("off");
+    if (!res.ok) throw new Error("bad");
+    return res.json();
+  }
+  const trouble = (e) => e.message === "off"
+    ? "いまは ゲームが お休みです。大人の人に、設定を たしかめてもらってね。"
+    : "つながりませんでした。少し待って もう一度 押してね。";
+
+  async function check(id) {
+    const input = $("in-" + id), fb = $("fb-" + id);
+    const answer = (input.value || "").trim();
+    if (!answer) { fb.textContent = "答えを入れてね。"; fb.className = "fb ng"; return; }
+    if (!st.startedAt) { st.startedAt = Date.now(); }
+    try {
+      const r = await ask(id, answer);
+      if (r.ok) { st.open[id] = {no: r.piece_no, piece: r.piece}; save(); renderLocks(); const next = document.querySelector(".card:not(.open) input") || $("finalInput"); next && next.focus(); }
+      else { fb.textContent = "ちがうみたい。もう一度 考えてみよう。"; fb.className = "fb ng"; input.select(); }
+    } catch (e) { fb.textContent = trouble(e); fb.className = "fb ng"; }
+  }
+
+  $("locks").addEventListener("click", (ev) => {
+    const c = ev.target.closest("[data-check]"), h = ev.target.closest("[data-hint]");
+    if (c) check(c.dataset.check);
+    if (h) { const id = h.dataset.hint; st.hints[id] = Math.min(3, (st.hints[id] || 0) + 1); save(); renderLocks(); const b = document.querySelector(`[data-hint="${id}"]`); b && b.focus(); }
+  });
+  $("locks").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.id && ev.target.id.startsWith("in-")) check(ev.target.id.slice(3));
+  });
+
+  async function finalCheck() {
+    const answer = ($("finalInput").value || "").trim(), fb = $("finalFb");
+    if (!answer) { fb.textContent = "あいことばを入れてね。"; return; }
+    try {
+      const r = await ask("final", answer);
+      if (r.ok) { st.won = true; st.endedAt = Date.now(); save(); renderLocks(); tick(); $("win").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
+      else { fb.textContent = "ロボは まだ ねている…。かけらの番号の順に 並べてみて。"; }
+    } catch (e) { fb.textContent = trouble(e); }
+  }
+  $("finalBtn").addEventListener("click", finalCheck);
+  $("finalInput").addEventListener("keydown", (ev) => { if (ev.key === "Enter") finalCheck(); });
+
+  $("startBtn").addEventListener("click", () => { st.startedAt = Date.now(); save(); renderLocks(); tick(); const f = document.querySelector(".card input"); f && f.focus(); });
+  $("saveSetup").addEventListener("click", () => {
+    st.prize = $("prizeInput").value.trim().slice(0, 30);
+    const m = parseInt($("minutesInput").value, 10);
+    st.minutes = Number.isFinite(m) ? Math.min(90, Math.max(10, m)) : 45;
+    save(); renderLocks(); tick(); $("setupFb").textContent = "決めました。";
+  });
+  $("resetBtn").addEventListener("click", () => {
+    const b = $("resetBtn");
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "もう一度押すと 消えます"; $("setupFb").textContent = "進み具合とヒントの回数を消します。ごほうびの場所と分数は残します。"; return; }
+    const keep = {prize: st.prize, minutes: st.minutes};
+    st = Object.assign(blank(), keep); save(); b.dataset.armed = ""; b.textContent = "最初から やりなおす";
+    $("setupFb").textContent = "最初に戻しました。"; $("finalInput").value = ""; $("finalFb").textContent = "";
+    ["eyeL", "eyeR"].forEach((id) => $(id).setAttribute("fill", "#e4572e"));
+    $("robotMsg").textContent = "ピピッ… ぎんの はぐるまを いれたら、まちがえて ロックモードに なっちゃった。4つの ロックを はずして、さいごの あいことばで ぼくを おこしてね。";
+    renderLocks(); tick();
+  });
+
+  renderLocks(); tick();
+  setInterval(tick, 1000);
+}
+</script>
+</body>
+</html>

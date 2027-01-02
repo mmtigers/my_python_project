@@ -15,8 +15,8 @@
 ## 2. ファイルの概要
 
 完了済み/申請中クエストの「取り消し」操作を、うっかりタップで誤発火させないための長押しジェスチャーを提供するカスタムフックである。ポインターダウンから`thresholdMs`（デフォルト600ms）経過するまで押され続けた場合は`onLongPress`を、それより前に指が離された場合は`onShortTap`（渡されていれば）を呼び出す。押している間の経過割合(`pressProgress`、0〜1)も返却し、長押し中のプログレス表示に利用できる。**（Issue #389）** さらに、直近の長押し発火から`clickSuppressMs`（既定400ms）以内か、または現在のプレスで既に長押しが発火済みかを返す`wasFiredRecently()`を返却する。長押し（取消）が発火→取消API→再取得で同じDOMノードに`onClick`（完了確認）が付け替わった直後に、指を離した瞬間の`click`が完了確認モーダルを開いてしまう競合を、呼び出し側の`onClick`ハンドラでガードするためのものである。**（Issue #568で修正）** 以前は`clickSuppressMs`の経過時間のみで判定しており、`thresholdMs`到達（長押し発火）後、さらに`clickSuppressMs`を超えて指を押し続けてから離すと、同一プレスの発火であるにもかかわらず`false`を誤って返していた。現在は`firedRef.current`が`true`である間（＝現在のプレスが開始してから次の`onPointerDown`が来るまでの全期間）は経過時間に関係なく`true`を返すよう修正されている。あわせて、呼び出し側が`wasFiredRecently()`で一度clickを抑止した後にこのフラグを明示的にリセットするための`clearFiredFlag()`が新設された（`canCancel`が`false`に変わり`onPointerDown`が二度と付け替えられなくなるケースでフラグが永久にリセットされない問題への対処。詳細は4節`clearFiredFlag`の項および8節を参照）。
-* 根拠: `wasFiredRecently` (行番号: 18〜22, 103〜115 / 抜粋: "// #389: 直近 clickSuppressMs 以内に onLongPress が発火したかどうか。", "const wasFiredRecently = useCallback((): boolean => {\n        // #568: 経過時間だけで判定すると、長押し発火(thresholdMs時点)後も\n        // clickSuppressMsを超えて指を押し続けてから離した場合に、直前の長押しで\n        // 発火したのと同一プレスであるにもかかわらずfalseを返してしまい、\n        // 離した瞬間のclickが抑止されなかった(#389の修正が不完全だった箇所)。\n        // firedRef.currentは次のpointerdownまでtrueであり続けるため、\n        // 「今まさに終わろうとしているこのプレスで長押しが発火したか」を\n        // 経過時間に関係なく正しく示す。時間窓の判定も、pointerdown前(＝別プレス)の\n        // 発火直後に残っているかもしれない古いclickを抑止するために引き続き併用する。\n        if (firedRef.current) return true;\n        const firedAt = lastFiredAtRef.current;\n        return firedAt !== null && Date.now() - firedAt < clickSuppressMs;\n    }, [clickSuppressMs]);")
-* 根拠: `clearFiredFlag` (行番号: 23〜29, 117〜120 / 抜粋: "// #568: wasFiredRecently()がtrueを理由にclickを抑止した呼び出し側は、抑止し終えたら\n    // このフラグを消費(リセット)するために呼ぶこと。", "const clearFiredFlag = useCallback(() => {\n        firedRef.current = false;\n        lastFiredAtRef.current = null;\n    }, []);")
+* 根拠: `wasFiredRecently` (行番号: 18〜22, 107〜119 / 抜粋: "// #389: 直近 clickSuppressMs 以内に onLongPress が発火したかどうか。", "const wasFiredRecently = useCallback((): boolean => {\n        // #568: 経過時間だけで判定すると、長押し発火(thresholdMs時点)後も\n        // clickSuppressMsを超えて指を押し続けてから離した場合に、直前の長押しで\n        // 発火したのと同一プレスであるにもかかわらずfalseを返してしまい、\n        // 離した瞬間のclickが抑止されなかった(#389の修正が不完全だった箇所)。\n        // firedRef.currentは次のpointerdownまでtrueであり続けるため、\n        // 「今まさに終わろうとしているこのプレスで長押しが発火したか」を\n        // 経過時間に関係なく正しく示す。時間窓の判定も、pointerdown前(＝別プレス)の\n        // 発火直後に残っているかもしれない古いclickを抑止するために引き続き併用する。\n        if (firedRef.current) return true;\n        const firedAt = lastFiredAtRef.current;\n        return firedAt !== null && Date.now() - firedAt < clickSuppressMs;\n    }, [clickSuppressMs]);")
+* 根拠: `clearFiredFlag` (行番号: 23〜29, 121〜124 / 抜粋: "// #568: wasFiredRecently()がtrueを理由にclickを抑止した呼び出し側は、抑止し終えたら\n    // このフラグを消費(リセット)するために呼ぶこと。", "const clearFiredFlag = useCallback(() => {\n        firedRef.current = false;\n        lastFiredAtRef.current = null;\n    }, []);")
 
 * 根拠: `// 完了済み/申請中クエストの「取り消し」を、うっかりタップで発火させないための\n// 長押しジェスチャー用フック。閾値に達したら onLongPress、\n// 達する前に指を離したら onShortTap を呼ぶ。` (行番号: 41〜43)
 * 根拠: `thresholdMs?: number;` (行番号: 7), `thresholdMs = 600,` (行番号: 47)
@@ -76,7 +76,9 @@
 
 * **副作用**:
   - `onPointerDown`実行時、`isPressing`を`true`・`pressProgress`を`0`にリセットし、`PROGRESS_TICK_MS`（30ms）間隔で`pressProgress`を更新する`setInterval`と、`thresholdMs`後に`onLongPress`を発火する`setTimeout`をそれぞれ開始する
-  - 根拠: `const onPointerDown = useCallback((e: React.PointerEvent) => {\n        if (disabled) return;\n        e.stopPropagation();\n        firedRef.current = false;\n        setIsPressing(true);\n        setPressProgress(0);` (行番号: 70〜75)
+  - 根拠: `const onPointerDown = useCallback((e: React.PointerEvent) => {` (行番号: 70)
+  - **(2027-01-02 総点検)** 押している最中(`timeoutRef.current`が残っている間)に届いた2本目以降の`pointerdown`は、新しい長押しを始めずに無視する。以前は1本目のタイマーを上書きして見失い、両方の指を閾値より前に離しても1本目のタイマーが発火して`onLongPress`(クエストの取り消し)が走り、1本目の`setInterval`も止まらなかった
+  - 根拠: `if (timeoutRef.current !== null) return;` (行番号: 76)
 
 
   - `endPress`実行時（`onPointerUp`/`onPointerLeave`/`onPointerCancel`から呼ばれる）、`clearTimers`でタイマーを停止し、`isPressing`を`false`・`pressProgress`を`0`にリセットする。`triggerShortTap`が`true`かつ長押しが未発火（`firedRef.current`が`false`）かつ`onShortTap`が渡されている場合のみ`onShortTap`を呼び出す
@@ -100,7 +102,7 @@
 * 根拠: `if (disabled) return;` (行番号: 71)
 
 * **バグ修正の記録**: 以前は`useEffect`によるアンマウント時クリーンアップが存在せず、押下状態のままコンポーネントがアンマウントされた場合、`onPointerDown`で開始した`setTimeout`/`setInterval`がクリアされずに残存し、アンマウント後に`onLongPress`が発火したり存在しないコンポーネントに対して`setState`（`setPressProgress`/`setIsPressing`）が呼ばれたりする可能性があった。`useEffect(() => clearTimers, [clearTimers])`を追加し、アンマウント時に`clearTimers`を確実に呼び出すよう修正した。
-* 根拠: (行番号: 1, 101 / 抜粋: "import { useCallback, useEffect, useRef, useState } from 'react';", "useEffect(() => clearTimers, [clearTimers]);")
+* 根拠: (行番号: 1, 105 / 抜粋: "import { useCallback, useEffect, useRef, useState } from 'react';", "useEffect(() => clearTimers, [clearTimers]);")
 
 
 
@@ -257,7 +259,7 @@ graph TD
 * `onPointerLeave`/`onPointerCancel`にはハンドラの引数として渡される`PointerEvent`に対して`stopPropagation()`が呼ばれていない（`onPointerDown`/`onPointerUp`のみ呼ばれている）。要素外へポインターが離脱した際にイベントが親要素へ伝播する可能性がある。
 * 根拠: `const onPointerLeave = useCallback(() => {\n        endPress(false);\n    }, [endPress]);` (行番号: 127〜129)
 * **バグ修正: アンマウント時のタイマークリーンアップ漏れ**: 以前は`clearTimers`の呼び出しが`onPointerUp`/`onPointerLeave`/`onPointerCancel`または`thresholdMs`到達時にのみ発生し、フック自体のアンマウント時に呼び出す`useEffect`のクリーンアップ関数が定義されていなかった。押下状態のままコンポーネント（クエストカード等）がアンマウントされた場合、`setTimeout`/`setInterval`が残存し、アンマウント後に`onLongPress`が発火したり破棄済みコンポーネントに対する`setState`が呼ばれたりする可能性があった。`useEffect(() => clearTimers, [clearTimers])`を追加し、アンマウント時に`clearTimers`を確実に呼び出すよう修正した。
-* 根拠: (行番号: 1, 101 / 抜粋: "import { useCallback, useEffect, useRef, useState } from 'react';", "useEffect(() => clearTimers, [clearTimers]);")
+* 根拠: (行番号: 1, 105 / 抜粋: "import { useCallback, useEffect, useRef, useState } from 'react';", "useEffect(() => clearTimers, [clearTimers]);")
 
 ## 9. 不明事項一覧
 

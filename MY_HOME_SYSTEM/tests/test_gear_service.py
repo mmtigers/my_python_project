@@ -560,6 +560,26 @@ def test_medal_is_not_used_after_the_collection_is_complete(son):
     assert _medals() == 1
 
 
+def test_unused_medal_is_returned_when_a_routine_draw_takes_the_last_one(son):
+    """メダルを使ったあと宿題の分が増え、そちらが最後の1つを取っても、メダルは戻る。"""
+    last = SPECIAL_GEAR_KINDS[-1]
+    with get_db_cursor(commit=True) as cur:
+        cur.executemany(
+            "INSERT INTO gear_medal_draws (user_id, exchanged_date, exchanged_at, kind, drawn_at) "
+            "VALUES ('son', '2026-01-01', 'x', ?, 'x')", [(kind,) for kind in SPECIAL_GEAR_KINDS if kind != last],
+        )
+    _set_medals(1)
+    exchange_medal_for_draw("son", AFTERNOON)
+    assert _medals() == 0
+    _do_homework(AFTERNOON)
+    assert draw_special_gear("son", AFTERNOON)["kind"] == last
+    assert _medals() == 1
+    assert _left(AFTERNOON) == 0
+    with get_db_cursor() as cur:
+        left = cur.execute("SELECT COUNT(*) AS c FROM gear_medal_draws WHERE user_id = 'son' AND kind IS NULL").fetchone()
+    assert left["c"] == 0
+
+
 def test_adults_and_daughter_can_use_medals_too(adults):
     with get_db_cursor(commit=True) as cur:
         cur.execute("INSERT INTO quest_users (user_id, name, role) VALUES ('daughter', 'd', 'role_child')")

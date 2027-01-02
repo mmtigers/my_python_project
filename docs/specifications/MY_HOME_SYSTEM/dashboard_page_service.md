@@ -850,7 +850,7 @@
 
 * **(2026-11-24)** 読み込み時の状態確認を、その画面にあるボタンの分だけ行うようにした(`deployBtn`があれば更新の実行状態、`backupBtn`があればバックアップの状態)。バックアップ(`/sys/backup`)と更新・再起動(`/sys/admin`)が別の画面になったため。
 
-* **(2026-11-12 UX改善)** 「システム再起動」は送信して終わりにせず、`/api/system/deploy/status`を4秒おきに確認して「応答が止まった → 戻ってきた」を見届けてから「✅ 再起動が完了しました」を出す(`restartPoll`)。一度も止まらないまま約5分過ぎたときは完了とは表示しない。汎用の`dashboardPost`は使う箇所が無くなり削除した。
+* **(2026-11-12 UX改善)** 「システム再起動」は送信して終わりにせず、`/api/system/deploy/status`を4秒おきに確認して「応答が止まった → 戻ってきた」を見届けてから「✅ 再起動が完了しました」を出す(`restartPoll`)。一度も止まらないまま約5分過ぎたときは完了とは表示しない。**(2027-01-02 総点検)** サーバーが応答して断ったとき(再起動コマンドの失敗で500など。`routers/system_router.py`の`restart_system`)は、戻りを待たずに「❌ 再起動できませんでした: 理由」を出し、ボタンを押せる状態に戻す。以前は通信エラーと同じ扱いで戻りを待ち、止まっていないサーバーの応答を「戻ってきた」と取り違えて「✅ 再起動が完了しました」と出していた(`tests/test_dashboard_maintenance_js.py`)。汎用の`dashboardPost`は使う箇所が無くなり削除した。
 
 * **役割**: **(#949)** 外部ファイルへ切り出した。システムページのメンテナンス操作(再起動・バックアップ)ボタンから`POST /api/system/restart`・`POST /api/system/backup`を`fetch`するJS。共通ヘルパー`dashboardPost(url, resultId, busyText)`(再起動で使用)が実行中メッセージを表示し、レスポンスのJSON(`message`または`detail`)を結果欄に表示する。**(UI改善)** バックアップは`dashboardBackup`が`POST /api/system/backup`で起動し、返された`run_id`が`GET /api/system/backup/status`の`last_result.run_id`と一致するまで2秒間隔でポーリングして、完了/失敗をトースト表示する(ページを開いた時点で実行中なら復帰してポーリングを再開する)。
 * **(「最新に更新して再起動」の追加)** システムページのメンテナンス欄に、確認チェックボックス(`deployConfirm`)付きの「⬇️ 最新に更新して再起動」ボタン(`deployBtn`、確認するまで`disabled`)が加わった。`maintenance.js`の`dashboardDeploy`が`POST /api/system/deploy`を呼び、`deployPoll`が`GET /api/system/deploy/status`を3秒間隔でポーリングする。再起動中はサーバーが応答しないため、通信エラーでも諦めず4秒間隔で待つ(上限約200回)。ページを開き直した時点で実行中ならポーリングを再開する。

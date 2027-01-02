@@ -35,7 +35,7 @@
 ### `check_config`
 
 * **役割**: おかしな設定を列挙する
-* 根拠: `def check_config(env: Mapping[str, str] | None = None, cfg: Any = None) -> list[ConfigFinding]:` (行番号: 120)
+* 根拠: `def check_config(env: Mapping[str, str] | None = None, cfg: Any = None) -> list[ConfigFinding]:` (行番号: 121)
 * **引数**: `env`（既定は `os.environ`）、`cfg`（既定は `config`）
 * **見るもの**:
 
@@ -55,3 +55,4 @@
 ## 5. 保守上の注意点
 
 * `config.py` に数値・真偽の設定を足したら、ここの表にも足す。`tests/test_config_validation.py` が両者の一致を確かめる。
+* `BOOL_KEYS` には、家族の脱出ゲームのフラグ `ESCAPE_GAME_ENABLED`(既定 false)も含む。

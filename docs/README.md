@@ -39,6 +39,7 @@
 | 実機のログを調べる | [runbooks/raspi_claude_log_monitoring.md](runbooks/raspi_claude_log_monitoring.md) |
 | 夜間の自動更新が失敗した・止めたい | [runbooks/nightly_update.md](runbooks/nightly_update.md) |
 | 実機へ反映する前の確認 | [runbooks/ラズパイデプロイ前動作検証手順.md](runbooks/ラズパイデプロイ前動作検証手順.md) |
+| `master` を守る設定・緊急時に一時的に外す | [runbooks/master_protection.md](runbooks/master_protection.md) |
 | カバレッジで CI が落ちた | [runbooks/ci_coverage_ratchet.md](runbooks/ci_coverage_ratchet.md) |
 | 自動化(Claude Code・Routine)を変える | [runbooks/claude_automation.md](runbooks/claude_automation.md)・[runbooks/claude_routines.md](runbooks/claude_routines.md) |
 
