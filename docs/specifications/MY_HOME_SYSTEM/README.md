@@ -1,6 +1,6 @@
 # MY_HOME_SYSTEM 仕様書一覧
 
-IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全133件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
+IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全137件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
 
 ## A. コアサーバー・ルーティング機構
 
@@ -120,6 +120,10 @@ IoT機器の制御、環境データの収集・分析、各種API・Webhookの�
 | [parking_occupancy_monitor.md](./parking_occupancy_monitor.md) | 駐車場カメラの録画を10分ごとに解析して、在否の特徴量を DB に保存する監視スクリプト(#1116)。`--import-csv` で Phase 0〜1 の CSV を取り込める。 |
 | [ui_log_router.md](./ui_log_router.md) | 画面タップログ(UX改善用の操作ログ)を受け付ける`POST /api/ui-log/events`のルーター。薄いルーターで実処理は`ui_event_service`に委譲する。 |
 | [escape_game_router.md](./escape_game_router.md) | 家族の脱出ゲームの管理たんまつ(`/dashboard/escape`)と答え合わせAPI(`/api/escape/*`)のルーター。`ESCAPE_GAME_ENABLED`が false の間は状態確認以外を404にする。 |
+| [lab_service.md](./lab_service.md) | わが家の研究所の記録(問い・実験・速報・計測)と、家の記録(室温・電気・天気)を読むだけの週の集計・速報の下書き。 |
+| [lab_page_service.md](./lab_page_service.md) | わが家の研究所の画面(`/dashboard/lab`)の中身のHTML。 |
+| [lab_router.md](./lab_router.md) | わが家の研究所の画面と記録のAPI(`/api/lab/*`)のルーター。 |
+| [lab_weekly_report_job.md](./lab_weekly_report_job.md) | 先週の研究速報の下書きが無ければ作る定期実行(1時間ごと)。 |
 | [escape_game_service.md](./escape_game_service.md) | 家族の脱出ゲームの答え合わせ(入力のゆれを正規化して照合するだけ。DB・通知には触れない)。 |
 | [ui_log.md](./ui_log.md) | 画面タップログのリクエスト/レスポンスのPydanticモデル(`UiTapEvent`/`UiTapBatch`/`UiTapBatchResponse`)。 |
 | [ui_event_service.md](./ui_event_service.md) | 画面タップのバッチを`ui_tap_events`へ`INSERT OR IGNORE`で追記するサービス(冪等・時刻範囲チェック)。 |

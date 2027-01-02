@@ -30,10 +30,12 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 import config
+from core.logger import setup_logging
 from services import (
     dashboard_page_service,
     dashboard_pwa_service,
     home_status_service,
+    lab_service,
     log_download_service,
     power_analysis_service,
     power_page_service,
@@ -44,6 +46,7 @@ from services import (
 )
 
 router = APIRouter()
+logger = setup_logging("dashboard")
 
 _BASE_PATH = config.DASHBOARD_BASE_PATH
 _STATUS_PATH = f"{_BASE_PATH}/status"
@@ -320,8 +323,19 @@ def dashboard_life(
             cards, dashboard_path=f"{_BASE_PATH}/",
             climate_html=_climate_heatmap_html(hm_loc, hm_metric, hm_src, hm_view, hm_date, hm_dev),
             car_usage=home_status_service.get_car_usage_trends(),
+            lab_question=_lab_question_text(),
         )
     )
+
+
+def _lab_question_text() -> str | None:
+    """くらしの研究所の入口に添える今週の問い。読めなくても、くらしページは出す。"""
+    try:
+        question = lab_service.current_question()
+    except Exception as exc:  # noqa: BLE001 — 入口の一文のために、くらしページ全体を落とさない
+        logger.warning("🔬 研究所の問いを読めませんでした: %s", exc)
+        return None
+    return question["question"] if question else None
 
 
 def _sys_materials():

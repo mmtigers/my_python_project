@@ -512,3 +512,44 @@ CREATE TABLE gear_medal_draws (
     drawn_at TEXT,
     UNIQUE (user_id, kind)
 );
+CREATE TABLE lab_measurements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    measured_at TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    value REAL NOT NULL,
+    unit TEXT,
+    note TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX idx_lab_measurements_kind_time ON lab_measurements (kind, measured_at);
+CREATE TABLE lab_questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question TEXT NOT NULL,
+    asked_by TEXT NOT NULL,
+    asked_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT NOT NULL
+);
+CREATE TABLE lab_experiments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question_id INTEGER NOT NULL REFERENCES lab_questions(id),
+    hypothesis TEXT NOT NULL,
+    method TEXT NOT NULL,
+    analysis TEXT,
+    result TEXT,
+    outcome TEXT,
+    started_on TEXT NOT NULL,
+    ended_on TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX idx_lab_experiments_question ON lab_experiments (question_id);
+CREATE TABLE lab_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    week_start TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    summary_json TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'auto',
+    created_at TEXT NOT NULL,
+    UNIQUE (week_start, source)
+);
