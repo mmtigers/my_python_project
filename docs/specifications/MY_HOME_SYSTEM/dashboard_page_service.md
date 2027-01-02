@@ -1006,3 +1006,4 @@ graph TD
 * `render_app_page`: ホーム画面への追加と、この端末の通知のオン/オフのページ。端末の状態は`static/dashboard/push.js`が切り替える。自動再読み込みはしない。
 * 根拠: [関数定義] (参照: render_app_page / 抜粋: "def render_app_page(")
 * システム一覧の下に「📲 アプリと通知」への入口(`_render_app_link`)を足した。`STATIC_ASSET_FILES`に`push.js`を追加した。
+* **(2027-01-02 家族の脱出ゲーム)** `_render_admin_section` の「📜 アップデート」の隣に「🗝️ 脱出ゲーム」(`{dashboard_path}/escape/switch`)のリンクを足した。スイッチの画面は`routers/escape_game_router.py`が配信する([escape_game_router.md](./escape_game_router.md))。
