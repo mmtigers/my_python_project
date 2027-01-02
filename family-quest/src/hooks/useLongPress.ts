@@ -70,6 +70,10 @@ export function useLongPress({
     const onPointerDown = useCallback((e: React.PointerEvent) => {
         if (disabled) return;
         e.stopPropagation();
+        // 押している最中に2本目の指(手のひら・両手でつかむ)が触れても、新しい長押しを始めない。
+        // 以前は1本目のタイマーを上書きして見失い、両方の指を離しても1本目の分が
+        // 閾値で発火して、長押ししていないクエストが取り消された(2027-01-02 総点検)。
+        if (timeoutRef.current !== null) return;
         firedRef.current = false;
         setIsPressing(true);
         setPressProgress(0);

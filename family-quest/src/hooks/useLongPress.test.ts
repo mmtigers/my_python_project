@@ -110,4 +110,30 @@ describe('useLongPress', () => {
         expect(onLongPress).not.toHaveBeenCalled();
         expect(result.current.wasFiredRecently()).toBe(false);
     });
+
+    it('ignores a second finger during a press, so lifting both fingers early never fires onLongPress', () => {
+        const onLongPress = vi.fn();
+        const { result } = renderHook(() => useLongPress({ onLongPress, thresholdMs: 550 }));
+
+        act(() => {
+            result.current.handlers.onPointerDown(pointerEvent());
+        });
+        act(() => {
+            vi.advanceTimersByTime(100);
+            // 2本目の指(手のひら・両手でつかむ)
+            result.current.handlers.onPointerDown(pointerEvent());
+        });
+        act(() => {
+            vi.advanceTimersByTime(100);
+            result.current.handlers.onPointerUp(pointerEvent());
+            result.current.handlers.onPointerUp(pointerEvent());
+        });
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+        expect(onLongPress).not.toHaveBeenCalled();
+        expect(result.current.isPressing).toBe(false);
+        expect(result.current.pressProgress).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
+    });
 });
