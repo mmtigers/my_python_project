@@ -19,7 +19,7 @@ UPSERT の列リストが食い違う事故が #100(`reset_period` 欠落)・#16
 
 Issue #700: デプロイ経路(`deploy/git-hooks/post-merge` と
 `start_all.sh` の前処理フェーズ)から無人で呼ぶための `--if-stale` を追加した。
-マスタ定義ソース(`quest_data.py`/`routine_data.py`)のダイジェストを
+マスタ定義ソース(`quest_data.py`/`routine_data.py`/`event_data.py`)のダイジェストを
 `services/quest/master_sync_marker.py` のマーカーと突き合わせ、**差分がある
 ときだけ**同期する(family-quest の `deploy.sh --if-stale` と同じ冪等モード)。
 このモードだけは `strict=False` で同期する — 無人実行では確認プロンプトを
@@ -64,7 +64,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--if-stale", action="store_true", dest="if_stale",
         help=(
-            "quest_data.py / routine_data.py が前回同期時から変化している場合だけ同期する"
+            "quest_data.py / routine_data.py / event_data.py が前回同期時から変化している場合だけ同期する"
             "(冪等モード。デプロイ経路からの無人実行向けで、確認プロンプトは出さず "
             "strict=False で同期する)。"
         )

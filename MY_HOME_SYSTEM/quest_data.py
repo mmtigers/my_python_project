@@ -2,6 +2,8 @@ import json
 import logging
 import os
 
+import event_data
+
 """
 Family Quest Master Data - Phase 4.1 (Complete Descriptions)
 [2026-01-14 更新]
@@ -230,6 +232,13 @@ QUESTS = [
     # id=1041「きょうだいでお手伝い」は、id=1040と同様にquest_historyで完了報告が一度も無い
     # ため廃止した(要件確認済み)。
 ]
+
+# ------------------------------------------
+# C. 季節イベント (期間限定クエスト、自動運営)
+# ------------------------------------------
+# 毎月ひとつ季節のイベントが自動で始まり、期間が過ぎると消える。中身と報酬の上限は
+# event_data.py にある(id=8011〜8123。'MM-DD' の期間を毎年くり返す)。
+QUESTS.extend(event_data.build_event_quests())
 
 # ==========================================
 # 3. 報酬定義 (Rewards)

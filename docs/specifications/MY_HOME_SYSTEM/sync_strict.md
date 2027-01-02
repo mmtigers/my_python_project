@@ -119,7 +119,7 @@
 
 ### `run_sync_if_stale` (**Issue #700で追加**)
 
-* **役割**: `--if-stale`の実体。`master_sync_marker.is_stale()`で`quest_data.py`/`routine_data.py`の差分を判定し、差分が無ければ**DBに接続すらせず**0を返す。差分があれば`init_unified_db.init_db()`(マイグレーション適用と検証)を通してから`run_sync(assume_yes=True, allow_empty_master=False, strict=False)`を実行し、成功した場合だけマーカーへ現在のダイジェストを記録する。docstringには、無人実行のため`strict=False`を使う理由（`strict=True`はマスタが空のとき`quest_master`を全削除するが、確認プロンプトで止められない）、それでも空マスタガードは通す理由（`reward_master`側はstrictでなくても「マスタが空なら参照の無い報酬を全削除」する経路が残る）、`init_db()`を先に呼ぶ理由（このモードは`unified_server.py`の`lifespan`より前に走るため、新しいマイグレーションとマスタ定義の変更を同じpullで受け取るとスキーマ未適用のままUPSERTして失敗しうる）が明記されている。
+* **役割**: `--if-stale`の実体。`master_sync_marker.is_stale()`で`quest_data.py`/`routine_data.py`/`event_data.py`(2027-01-02に追加)の差分を判定し、差分が無ければ**DBに接続すらせず**0を返す。差分があれば`init_unified_db.init_db()`(マイグレーション適用と検証)を通してから`run_sync(assume_yes=True, allow_empty_master=False, strict=False)`を実行し、成功した場合だけマーカーへ現在のダイジェストを記録する。docstringには、無人実行のため`strict=False`を使う理由（`strict=True`はマスタが空のとき`quest_master`を全削除するが、確認プロンプトで止められない）、それでも空マスタガードは通す理由（`reward_master`側はstrictでなくても「マスタが空なら参照の無い報酬を全削除」する経路が残る）、`init_db()`を先に呼ぶ理由（このモードは`unified_server.py`の`lifespan`より前に走るため、新しいマイグレーションとマスタ定義の変更を同じpullで受け取るとスキーマ未適用のままUPSERTして失敗しうる）が明記されている。
 * 根拠: `def run_sync_if_stale(dry_run: bool = False, base_dir=None, marker_path=None) -> int:` (行番号: 138〜206)
 
 
@@ -160,7 +160,7 @@
 flowchart TD
     Start([Start]) --> MainStart["main(argv)開始: build_arg_parser().parse_args(argv)"]
     MainStart --> IfStale{"--if-stale か<br/>(Issue #700)"}
-    IfStale -- Yes --> Marker["master_sync_marker.is_stale()<br/>quest_data.py + routine_data.py の SHA-256 と<br/>logs/.quest_master_sync_marker を比較"]
+    IfStale -- Yes --> Marker["master_sync_marker.is_stale()<br/>quest_data.py + routine_data.py + event_data.py の SHA-256 と<br/>logs/.quest_master_sync_marker を比較"]
     Marker --> StaleQ{"差分あり?"}
     StaleQ -- No --> SkipSync["同期をスキップ (DBに接続しない)<br/>sys.exit(0)"]
     SkipSync --> End

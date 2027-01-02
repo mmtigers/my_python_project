@@ -255,7 +255,7 @@ fi
 #  二重取得になっていた障害。Issue #700)。post-merge フックからも同じコマンドを
 # 呼ぶが、git pull 以外の経路(git reset --hard 等)で更新された場合の回収として
 # サーバー起動前にも必ず通す(family-quest の dist 鮮度チェックと同じ思想)。
-# --if-stale は quest_data.py / routine_data.py に差分があるときだけ同期するため、
+# --if-stale は quest_data.py / routine_data.py / event_data.py に差分があるときだけ同期するため、
 # DELETE を含む破壊的操作が毎起動で走ることはない。失敗してもサーバー起動は続行する
 # (旧マスタで動かす方が停止よりマシ。Phase 1.5/2 と同じ判断)。
 echo "--- Ensure quest master data is in sync ---"
