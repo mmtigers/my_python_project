@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>かぞく ミッションコントロール</title>
+<!--
+  家族ミッションコントロール: おでかけの前に、係ごとに Go/No-Go を決める画面。
+  routers/mission_control_router.py が {DASHBOARD_BASE_PATH}/mission で配信する。
+  材料(係・家族の名前・天気・地名)は /api/mission/* から読むだけ。サーバーには何も書かない。
+  チェック・担当・ミッションの記録は、この端末の localStorage("mission-control-v1")だけに残る。
+  外部のスクリプト・フォントは読まない。
+-->
+<style>
+:root{color-scheme:dark;--bg:#0b1630;--deep:#060d1f;--panel:#13234a;--line:#2b3f73;--ink:#f3f6ff;--sub:#b6c3e6;--gold:#ffc53d;--go:#2fd47a;--gobg:#0d3d27;--nogo:#ff5a4e;--nogobg:#4a1612;--wait:#7f93c6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(circle at 20% 0,#1b2f63 0,var(--bg) 45%) fixed;color:var(--ink);font:17px/1.6 "Hiragino Maru Gothic ProN","BIZ UDPGothic","Yu Gothic",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit}
+a{color:var(--gold)}
+header{background:var(--deep);padding:14px max(16px,4vw);display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:2px solid var(--line)}
+header .logo{font-size:44px;line-height:1}
+.hd{flex:1 1 220px}
+header h1{margin:0;font-size:clamp(22px,4vw,32px);line-height:1.15}
+header p{margin:2px 0 0;color:var(--sub);font-size:15px}
+.tminus{text-align:right;font-variant-numeric:tabular-nums}
+.tminus b{display:block;font-size:clamp(26px,5vw,44px);color:var(--gold);line-height:1}
+.tminus small{color:var(--sub);font-size:13px}
+main{padding:16px max(16px,4vw) 56px;max-width:1240px;margin:0 auto}
+h2{font-size:22px;margin:22px 0 10px}
+.msg{background:var(--panel);border-left:6px solid var(--gold);border-radius:10px;padding:12px 16px;margin:0 0 14px}
+.msg.hold{border-color:var(--nogo);background:var(--nogobg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px}
+.card{border-radius:14px;padding:14px 16px;background:var(--panel);border:3px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.card.go{border-color:var(--go);background:var(--gobg)}
+.card.nogo{border-color:var(--nogo);background:var(--nogobg)}
+.top{display:flex;align-items:center;gap:10px}
+.top .em{font-size:34px;line-height:1}
+.top h3{margin:0;font-size:21px;line-height:1.2;flex:1}
+.badge{font-size:14px;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--wait);color:#0b1630;white-space:nowrap}
+.go .badge{background:var(--go)}
+.nogo .badge{background:var(--nogo);color:#fff}
+.who{margin:0;color:var(--sub);font-size:15px}
+ul.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.checks li{display:flex;align-items:center;gap:6px}
+ul.checks label{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;border-radius:10px;background:rgba(255,255,255,.06);cursor:pointer;font-size:18px}
+ul.checks input{width:26px;height:26px;accent-color:var(--go);flex:none}
+ul.checks .done{text-decoration:line-through;color:var(--sub)}
+.x{min-height:44px;min-width:44px;padding:0;background:transparent;border:0;color:var(--sub);font-size:20px;cursor:pointer}
+.add{display:flex;gap:6px}
+.add input{flex:1;min-height:44px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:#fff;color:#102;font-size:17px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button{min-height:48px;padding:8px 16px;border-radius:10px;border:0;background:var(--gold);color:#1d1600;font-weight:800;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.gobtn{background:var(--go);color:#032012;flex:1}
+button.nogobtn{background:var(--nogo);color:#fff;flex:1}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);font-weight:700}
+input:focus-visible,button:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+.reason{margin:0;color:#ffd1cc;font-weight:700}
+.wx{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+.wxbox{background:var(--deep);border-radius:10px;padding:8px 10px}
+.wxbox .big{font-size:36px;line-height:1.1}
+.wxbox p{margin:2px 0;font-size:15px}
+.wxbox.hold{outline:3px solid var(--nogo)}
+.wxbox.go_with{outline:3px solid var(--gold)}
+.muted{color:var(--sub);font-size:14px;margin:0}
+.poll{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--deep);border:3px solid var(--gold);border-radius:16px;padding:16px;margin-top:18px}
+.poll p{margin:0;flex:1 1 240px}
+.poll button{font-size:20px;padding:12px 22px}
+details{margin-top:14px;background:var(--deep);border-radius:12px;padding:10px 16px;border:2px solid var(--line)}
+summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+.setup label{display:flex;flex-direction:column;gap:4px;font-size:15px;margin:10px 0}
+.setup input,.setup select{min-height:48px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);font-size:18px;background:#fff;color:#102}
+.cands{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.cands button{min-height:44px;background:var(--panel);color:var(--ink);border:2px solid var(--line);font-weight:700}
+.owners{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:6px 14px}
+.hist{margin:0;padding-left:1.2em;color:var(--sub);font-size:15px}
+.overlay{position:fixed;inset:0;background:rgba(3,7,18,.94);display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+.overlay.show{display:flex}
+.ov{max-width:720px;width:100%;text-align:center}
+.ov .em{font-size:clamp(64px,14vw,120px);line-height:1.1}
+.ov h2{font-size:clamp(26px,5vw,40px);margin:8px 0}
+.ov p{font-size:20px;margin:6px 0;color:var(--sub)}
+.ov .row{justify-content:center;margin-top:18px}
+.ov .row button{font-size:clamp(24px,5vw,34px);padding:18px 28px;min-width:40%}
+.warn{color:var(--gold)!important;font-weight:700}
+.count{font-size:clamp(120px,30vw,260px);font-weight:900;color:var(--gold);line-height:1;font-variant-numeric:tabular-nums}
+.launch .em{display:inline-block;animation:up 1.6s ease-in forwards}
+@keyframes up{from{transform:translateY(0)}to{transform:translateY(-60vh)}}
+@media (prefers-reduced-motion:reduce){.launch .em{animation:none}}
+.off{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true">🚀</div>
+  <div class="hd">
+    <h1 id="mname">かぞく ミッションコントロール</h1>
+    <p id="msub">しゅっぱつ の まえ に、かかり ごと に GO か NO-GO を きめよう</p>
+  </div>
+  <div class="tminus" aria-live="off"><b id="tminus">--:--</b><small id="tminusLabel">しゅっぱつ まで</small></div>
+</header>
+<main>
+  <p class="msg" id="msg" role="status">じゅんび が できたら、かかり の カード で チェック して、GO を おそう。</p>
+
+  <details class="setup" id="setup">
+    <summary>🛠️ ミッション の せってい(おとな)</summary>
+    <label>ミッション の なまえ<input id="fName" maxlength="40" placeholder="れい: きょうりゅう ミッション"></label>
+    <div class="row">
+      <label style="flex:1 1 160px">しゅっぱつ の ひ<input id="fDate" type="date"></label>
+      <label style="flex:1 1 120px">じかん<input id="fTime" type="time" value="09:00"></label>
+    </div>
+    <label>いきさき(ちめい で さがす)
+      <span class="row"><input id="fPlace" maxlength="40" placeholder="れい: かつやま" style="flex:1 1 180px"><button type="button" id="bSearch" class="ghost">さがす</button></span>
+    </label>
+    <p class="muted" id="destNow">いきさき: まだ きめていません(おうち の てんき だけ しらべます)</p>
+    <div class="cands" id="cands"></div>
+    <h3>かかり の たんとう</h3>
+    <div class="owners" id="owners"></div>
+    <div class="row" style="margin-top:12px">
+      <button type="button" id="bSave">このせってい で はじめる</button>
+      <button type="button" id="bReset" class="ghost">チェック を ぜんぶ もどす</button>
+      <label style="flex-direction:row;align-items:center;gap:8px;margin:0"><input type="checkbox" id="fVoice" style="width:24px;height:24px;min-height:0"> カウントダウン を こえ で よむ</label>
+    </div>
+    <p class="muted" id="rules"></p>
+  </details>
+
+  <h2>🛰️ かかり の コンソール</h2>
+  <div class="grid" id="grid"></div>
+
+  <div class="poll">
+    <p id="pollText">みんな の カード が そろったら、さいご の Go/No-Go はんてい を しよう。</p>
+    <button type="button" id="bPoll">📣 Go/No-Go はんてい</button>
+  </div>
+
+  <details id="histBox">
+    <summary>📜 ミッション の きろく(この たんまつ だけ)</summary>
+    <ol class="hist" id="hist"></ol>
+  </details>
+  <p class="muted" style="margin-top:14px"><a id="back" href="/dashboard/life">← くらし へ もどる</a></p>
+</main>
+
+<div class="overlay" id="ov" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+  <div class="ov" id="ovBody"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var KEY = "mission-control-v1";
+  var NUMS = ["ぜろ", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう", "じゅう"];
+  var setup = null;   // /api/mission/setup
+  var weather = null; // /api/mission/weather
+  var st = null;      // 端末に残す状態
+  var weatherSeq = 0; // 天気の取り直しの連番(古い応答で新しい結果を上書きしない)
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, text) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === "class") e.className = attrs[k]; else e.setAttribute(k, attrs[k]);
+    });
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 保存できなくても画面は動かす */ } }
+  function load() {
+    try { var v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && v.v === 1) return v; } catch (e) { /* 壊れていたら作り直す */ }
+    return null;
+  }
+  function freshState() {
+    var s = { v: 1, mission: { name: "", date: todayStr(), time: "09:00", dest: null }, owners: {}, items: {}, status: {}, reason: {}, holds: 0, history: [], voice: false };
+    setup.consoles.forEach(function (c) {
+      s.items[c.console_id] = c.items.map(function (t) { return { text: t, checked: false }; });
+      s.status[c.console_id] = "wait";
+    });
+    return s;
+  }
+  function ensureConsoles() {
+    // 係が増えたときに、前の状態を消さずに足す。
+    setup.consoles.forEach(function (c) {
+      if (!st.items[c.console_id]) st.items[c.console_id] = c.items.map(function (t) { return { text: t, checked: false }; });
+      if (!st.status[c.console_id]) st.status[c.console_id] = "wait";
+    });
+  }
+  function consoleById(id) { return setup.consoles.filter(function (c) { return c.console_id === id; })[0]; }
+  function allChecked(id) { return st.items[id].length > 0 && st.items[id].every(function (i) { return i.checked; }); }
+  function say(text) {
+    if (!st.voice || !window.speechSynthesis) return;
+    try { var u = new SpeechSynthesisUtterance(text); u.lang = "ja-JP"; window.speechSynthesis.speak(u); } catch (e) { /* 読み上げが無くても続ける */ }
+  }
+  function setMsg(text, hold) { var m = $("msg"); m.textContent = text; m.className = hold ? "msg hold" : "msg"; }
+
+  // --- 天気 ---
+  function loadWeather() {
+    var m = st.mission;
+    if (!m.date) return;
+    var q = "date=" + encodeURIComponent(m.date);
+    if (m.dest) q += "&lat=" + m.dest.lat + "&lon=" + m.dest.lon + "&name=" + encodeURIComponent(m.dest.name);
+    var seq = ++weatherSeq;
+    weather = { loading: true };
+    renderGrid();
+    fetch("/api/mission/weather?" + q, { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (w) { if (seq !== weatherSeq) return; weather = w; renderGrid(); })
+      .catch(function () { if (seq !== weatherSeq) return; weather = { failed: true }; renderGrid(); });
+  }
+  function wxBox(label, w) {
+    var box = el("div", { class: "wxbox" });
+    box.appendChild(el("p", null, label + ": " + (w && w.name ? w.name : "")));
+    if (!w || w.status !== "ok") {
+      var t = !w ? "" : w.status === "too_far" ? "まだ よほう が でていません(16にち まえ から)" : w.status === "past" ? "その ひ は すぎています" : "てんき が とれませんでした";
+      box.appendChild(el("p", { class: "muted" }, t));
+      return box;
+    }
+    box.classList.add(w.level);
+    box.appendChild(el("div", { class: "big", "aria-hidden": "true" }, w.emoji));
+    box.appendChild(el("p", null, (w.label || "") + (w.max_c != null ? "  " + Math.round(w.max_c) + "ど / " + Math.round(w.min_c) + "ど" : "")));
+    if (w.pop != null) box.appendChild(el("p", null, "あめ " + Math.round(w.pop) + "%"));
+    w.advice.forEach(function (a) { box.appendChild(el("p", { class: w.level === "hold" ? "reason" : "" }, a)); });
+    return box;
+  }
+  function weatherPanel() {
+    var wrap = el("div");
+    if (!weather || weather.loading) { wrap.appendChild(el("p", { class: "muted" }, "てんき を しらべています…")); return wrap; }
+    if (weather.failed) { wrap.appendChild(el("p", { class: "muted" }, "てんき が とれませんでした。")); }
+    else {
+      var g = el("div", { class: "wx" });
+      g.appendChild(wxBox("🏡 おうち", weather.home));
+      if (weather.dest) g.appendChild(wxBox("📍 いきさき", weather.dest));
+      wrap.appendChild(g);
+      var extra = [];
+      [weather.home, weather.dest].forEach(function (w) { if (w && w.extra_items) extra = extra.concat(w.extra_items); });
+      var have = st.items.bags.map(function (i) { return i.text; });
+      extra = extra.filter(function (t, i) { return extra.indexOf(t) === i && have.indexOf(t) < 0; });
+      if (extra.length) {
+        var b = el("button", { type: "button", class: "ghost" }, "🎒 もちもの係 に「" + extra.join("・") + "」を たのむ");
+        b.addEventListener("click", function () {
+          extra.forEach(function (t) { st.items.bags.push({ text: t, checked: false }); });
+          if (st.status.bags === "go") st.status.bags = "wait";
+          save(); renderGrid(); setMsg("もちもの係 に " + extra.join("・") + " を たのんだよ。");
+        });
+        wrap.appendChild(b);
+      }
+    }
+    var again = el("button", { type: "button", class: "ghost" }, "🔄 もういちど しらべる");
+    again.addEventListener("click", loadWeather);
+    wrap.appendChild(again);
+    return wrap;
+  }
+
+  // --- コンソール ---
+  function renderConsole(c) {
+    var id = c.console_id, s = st.status[id];
+    var card = el("section", { class: "card " + (s === "go" ? "go" : s === "nogo" ? "nogo" : ""), "aria-label": c.name });
+    var top = el("div", { class: "top" });
+    top.appendChild(el("span", { class: "em", "aria-hidden": "true" }, c.emoji));
+    top.appendChild(el("h3", null, c.name));
+    top.appendChild(el("span", { class: "badge" }, s === "go" ? "GO" : s === "nogo" ? "NO-GO" : "じゅんび ちゅう"));
+    card.appendChild(top);
+    card.appendChild(el("p", { class: "who" }, (st.owners[id] ? "たんとう: " + st.owners[id] + " ・ " : "") + c.mission));
+    if (id === "weather") card.appendChild(weatherPanel());
+    var ul = el("ul", { class: "checks" });
+    st.items[id].forEach(function (item, idx) {
+      var li = el("li");
+      var lab = el("label");
+      var cb = el("input", { type: "checkbox" });
+      cb.checked = item.checked;
+      cb.addEventListener("change", function () {
+        item.checked = cb.checked;
+        if (!cb.checked && st.status[id] === "go") st.status[id] = "wait";
+        save(); renderGrid();
+      });
+      lab.appendChild(cb);
+      lab.appendChild(el("span", { class: item.checked ? "done" : "" }, item.text));
+      li.appendChild(lab);
+      var x = el("button", { type: "button", class: "x", "aria-label": item.text + " を けす" }, "×");
+      x.addEventListener("click", function () { st.items[id].splice(idx, 1); save(); renderGrid(); });
+      li.appendChild(x);
+      ul.appendChild(li);
+    });
+    card.appendChild(ul);
+    var add = el("form", { class: "add" });
+    var inp = el("input", { maxlength: "30", placeholder: "チェック を たす", "aria-label": c.name + " に チェック を たす" });
+    add.appendChild(inp);
+    add.appendChild(el("button", { type: "submit", class: "ghost" }, "たす"));
+    add.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var t = inp.value.trim().slice(0, 30);
+      if (!t) return;
+      st.items[id].push({ text: t, checked: false });
+      if (st.status[id] === "go") st.status[id] = "wait";
+      save(); renderGrid();
+    });
+    card.appendChild(add);
+    if (s === "nogo" && st.reason[id]) card.appendChild(el("p", { class: "reason" }, "NO-GO の わけ: " + st.reason[id]));
+    var row = el("div", { class: "row" });
+    var go = el("button", { type: "button", class: "gobtn" }, "GO!");
+    go.disabled = !allChecked(id);
+    go.title = go.disabled ? "ぜんぶ チェック すると おせる" : "";
+    go.addEventListener("click", function () { st.status[id] = "go"; st.reason[id] = ""; save(); renderGrid(); setMsg(c.name + " は GO!"); });
+    var ng = el("button", { type: "button", class: "nogobtn" }, "NO-GO");
+    ng.addEventListener("click", function () {
+      var r = window.prompt(c.name + " が NO-GO の わけ(なくても いいよ)", "");
+      if (r === null) return;
+      st.status[id] = "nogo"; st.reason[id] = r.trim().slice(0, 60); save(); renderGrid();
+      setMsg(c.name + " が NO-GO。なおったら チェック して GO を おそう。", true);
+    });
+    row.appendChild(go); row.appendChild(ng);
+    card.appendChild(row);
+    if (!allChecked(id) && s !== "go") card.appendChild(el("p", { class: "muted" }, "のこり " + st.items[id].filter(function (i) { return !i.checked; }).length + "こ"));
+    return card;
+  }
+  function renderGrid() {
+    var g = $("grid");
+    g.textContent = "";
+    setup.consoles.forEach(function (c) { g.appendChild(renderConsole(c)); });
+    var goN = setup.consoles.filter(function (c) { return st.status[c.console_id] === "go"; }).length;
+    $("pollText").textContent = "GO は " + goN + " / " + setup.consoles.length + " かかり。そろったら、さいご の Go/No-Go はんてい を しよう。";
+  }
+
+  // --- ヘッダーの T-minus ---
+  function tick() {
+    var m = st.mission;
+    $("mname").textContent = (m.name || "かぞく") + " ミッションコントロール";
+    $("msub").textContent = (m.date ? m.date.replace(/-/g, "/") + " " + (m.time || "") + " しゅっぱつ" : "") + (m.dest ? " ・ いきさき " + m.dest.name : "");
+    if (!m.date) { $("tminus").textContent = "--:--"; return; }
+    var t = new Date(m.date + "T" + (m.time || "00:00") + ":00");
+    var diff = Math.round((t.getTime() - Date.now()) / 1000);
+    var sign = diff >= 0 ? "T-" : "T+";
+    var a = Math.abs(diff), d = Math.floor(a / 86400), h = Math.floor(a % 86400 / 3600), mi = Math.floor(a % 3600 / 60), s = a % 60;
+    $("tminus").textContent = sign + (d ? d + "にち " : "") + String(h).padStart(2, "0") + ":" + String(mi).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    $("tminusLabel").textContent = diff >= 0 ? "しゅっぱつ まで" : "しゅっぱつ の じかん を すぎたよ";
+  }
+
+  // --- せってい ---
+  function renderSetup() {
+    $("fName").value = st.mission.name || "";
+    $("fDate").value = st.mission.date || todayStr();
+    $("fTime").value = st.mission.time || "09:00";
+    $("fVoice").checked = !!st.voice;
+    $("destNow").textContent = st.mission.dest ? "いきさき: " + st.mission.dest.name + (st.mission.dest.area ? "(" + st.mission.dest.area + ")" : "") : "いきさき: まだ きめていません(おうち の てんき だけ しらべます)";
+    var o = $("owners"); o.textContent = "";
+    setup.consoles.forEach(function (c) {
+      var lab = el("label", null, c.emoji + " " + c.name + (c.for_kids ? "(こども に おすすめ)" : ""));
+      var sel = el("select", { "data-id": c.console_id });
+      sel.appendChild(el("option", { value: "" }, "きめない"));
+      setup.members.forEach(function (name) {
+        var op = el("option", { value: name }, name);
+        if (st.owners[c.console_id] === name) op.selected = true;
+        sel.appendChild(op);
+      });
+      lab.appendChild(sel);
+      o.appendChild(lab);
+    });
+    var r = setup.weather_rules;
+    $("rules").textContent = "てんき の めやす: あめ " + r.umbrella_pop + "% いじょう は かさ、かぜ " + r.hold_wind_ms + "m いじょう・かみなり・おおゆき は ホールド(おとな と そうだん)、" + r.hot_max_c + "ど いじょう は のみもの と ぼうし、" + r.cold_min_c + "ど いか は うわぎ。きめる のは かかり と おとな。";
+  }
+  function searchPlace() {
+    var q = $("fPlace").value.trim();
+    var box = $("cands"); box.textContent = "";
+    if (!q) return;
+    box.appendChild(el("span", { class: "muted" }, "さがしています…"));
+    fetch("/api/mission/places?q=" + encodeURIComponent(q), { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        box.textContent = "";
+        if (!d.places.length) { box.appendChild(el("span", { class: "muted" }, "みつかりませんでした。べつ の なまえ で さがしてね。")); return; }
+        d.places.forEach(function (p) {
+          var b = el("button", { type: "button" }, p.name + (p.area ? "(" + p.area + ")" : ""));
+          b.addEventListener("click", function () {
+            st.mission.dest = p; save(); renderSetup(); box.textContent = ""; loadWeather(); tick();
+          });
+          box.appendChild(b);
+        });
+        var none = el("button", { type: "button" }, "いきさき なし");
+        none.addEventListener("click", function () { st.mission.dest = null; save(); renderSetup(); box.textContent = ""; loadWeather(); tick(); });
+        box.appendChild(none);
+      })
+      .catch(function () { box.textContent = ""; box.appendChild(el("span", { class: "muted" }, "さがせませんでした。すこし あと で もういちど。")); });
+  }
+  function saveSetup() {
+    st.mission.name = $("fName").value.trim().slice(0, 40);
+    st.mission.date = $("fDate").value || todayStr();
+    st.mission.time = $("fTime").value || "09:00";
+    st.voice = $("fVoice").checked;
+    Array.prototype.forEach.call($("owners").querySelectorAll("select"), function (sel) { st.owners[sel.getAttribute("data-id")] = sel.value; });
+    save(); $("setup").open = false; tick(); loadWeather();
+    setMsg("ミッション かいし! かかり の カード で チェック して GO を おそう。");
+  }
+  function resetChecks() {
+    if (!window.confirm("チェック と GO/NO-GO を ぜんぶ もどしますか?(チェック の こうもく は のこります)")) return;
+    setup.consoles.forEach(function (c) {
+      st.items[c.console_id].forEach(function (i) { i.checked = false; });
+      st.status[c.console_id] = "wait"; st.reason[c.console_id] = "";
+    });
+    st.holds = 0; save(); renderGrid(); setMsg("あたらしい ミッション の じゅんび を はじめよう。");
+  }
+
+  // --- Go/No-Go はんてい ---
+  var ov = $("ov"), ovBody = $("ovBody"), timer = null;
+  function closeOv() { ov.classList.remove("show"); if (timer) { clearInterval(timer); timer = null; } $("bPoll").focus(); }
+  function showOv(build) { ovBody.textContent = ""; build(ovBody); ov.classList.add("show"); var f = ovBody.querySelector("button"); if (f) f.focus(); }
+  function poll(idx) {
+    if (idx >= setup.consoles.length) { countdown(10); return; }
+    var c = setup.consoles[idx], id = c.console_id;
+    var owner = st.owners[id];
+    say(c.name + (owner ? "、" + owner : "") + "。ごう か、のーごう か");
+    showOv(function (b) {
+      b.appendChild(el("div", { class: "em", "aria-hidden": "true" }, c.emoji));
+      b.appendChild(el("h2", { id: "ovTitle" }, c.name + (owner ? "(" + owner + ")" : "") + "、GO か NO-GO か?"));
+      b.appendChild(el("p", null, (idx + 1) + " / " + setup.consoles.length + " かかり"));
+      if (!allChecked(id)) b.appendChild(el("p", { class: "warn" }, "まだ チェック が のこっています"));
+      if (st.status[id] === "nogo") b.appendChild(el("p", { class: "warn" }, "この かかり は NO-GO に なっています"));
+      if (id === "weather" && weather && [weather.home, weather.dest].some(function (w) { return w && w.level === "hold"; })) b.appendChild(el("p", { class: "warn" }, "てんき は ホールド の めやす です"));
+      var row = el("div", { class: "row" });
+      var go = el("button", { type: "button", class: "gobtn" }, "GO!");
+      go.addEventListener("click", function () { st.status[id] = "go"; st.reason[id] = ""; save(); renderGrid(); poll(idx + 1); });
+      var ng = el("button", { type: "button", class: "nogobtn" }, "NO-GO");
+      ng.addEventListener("click", function () {
+        st.status[id] = "nogo"; st.holds = (st.holds || 0) + 1; save(); renderGrid(); closeOv();
+        say("ほーるど。" + c.name + " を まちます");
+        setMsg("⏸️ ホールド: " + c.name + " が NO-GO。なおったら もういちど Go/No-Go はんてい を しよう。", true);
+      });
+      row.appendChild(go); row.appendChild(ng);
+      b.appendChild(row);
+      var stop = el("button", { type: "button", class: "ghost", style: "margin-top:16px" }, "はんてい を やめる");
+      stop.addEventListener("click", closeOv);
+      b.appendChild(stop);
+    });
+  }
+  function countdown(n) {
+    say("ぜんいん ごう。はっしゃ まで " + NUMS[n]);
+    showOv(function (b) {
+      b.appendChild(el("h2", { id: "ovTitle" }, "ぜんいん GO! はっしゃ まで"));
+      var num = el("div", { class: "count", "aria-live": "assertive" }, String(n));
+      b.appendChild(num);
+      var stop = el("button", { type: "button", class: "ghost" }, "とめる(ホールド)");
+      stop.addEventListener("click", function () { closeOv(); setMsg("⏸️ カウントダウン を とめたよ。じゅんび が できたら もういちど。", true); });
+      b.appendChild(stop);
+      var left = n;
+      timer = setInterval(function () {
+        left -= 1;
+        if (left > 0) { num.textContent = String(left); say(NUMS[left]); return; }
+        clearInterval(timer); timer = null; launch();
+      }, 1000);
+    });
+  }
+  function launch() {
+    say("はっしゃ。いってらっしゃい");
+    var now = new Date();
+    st.history.unshift({ name: st.mission.name || "ミッション", dest: st.mission.dest ? st.mission.dest.name : "", at: now.toISOString(), holds: st.holds || 0 });
+    st.history = st.history.slice(0, 20);
+    save(); renderHist();
+    showOv(function (b) {
+      b.classList.add("launch");
+      b.appendChild(el("div", { class: "em", "aria-hidden": "true" }, "🚀"));
+      b.appendChild(el("h2", { id: "ovTitle" }, "はっしゃ! いってらっしゃい!"));
+      b.appendChild(el("p", null, (st.mission.name || "ミッション") + " が はじまった よ。" + (st.holds ? "ホールド " + st.holds + "かい を のりこえた!" : "ホールド なし で しゅっぱつ!")));
+      var ok = el("button", { type: "button" }, "とじる");
+      ok.addEventListener("click", function () { closeOv(); setMsg("🚀 はっしゃ しました。よい たび を!"); });
+      b.appendChild(ok);
+    });
+  }
+  function renderHist() {
+    var h = $("hist"); h.textContent = "";
+    if (!st.history.length) { h.appendChild(el("li", null, "まだ ありません")); return; }
+    st.history.forEach(function (r) {
+      var d = new Date(r.at);
+      h.appendChild(el("li", null, d.toLocaleString("ja-JP") + " ・ " + r.name + (r.dest ? "(" + r.dest + ")" : "") + " ・ ホールド " + r.holds + "かい"));
+    });
+  }
+
+  // --- はじめ ---
+  function start() {
+    st = load() || freshState();
+    ensureConsoles();
+    if (setup.dashboard_path) $("back").href = setup.dashboard_path.replace(/\/$/, "") + "/life";
+    renderSetup(); renderGrid(); renderHist(); tick(); loadWeather();
+    if (!st.mission.name) $("setup").open = true;
+    setInterval(tick, 1000);
+    $("bSearch").addEventListener("click", searchPlace);
+    $("fPlace").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); searchPlace(); } });
+    $("bSave").addEventListener("click", saveSetup);
+    $("bReset").addEventListener("click", resetChecks);
+    $("bPoll").addEventListener("click", function () { poll(0); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ov.classList.contains("show")) closeOv(); });
+  }
+  fetch("/api/mission/setup", { credentials: "same-origin" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) { setup = d; start(); })
+    .catch(function () { setMsg("じゅんび の じょうほう が よめませんでした。すこし あと で ひらきなおしてね。", true); });
+})();
+</script>
+</body>
+</html>
