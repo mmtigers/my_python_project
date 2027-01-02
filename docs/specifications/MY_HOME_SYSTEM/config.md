@@ -529,7 +529,7 @@ flowchart TD
   根拠: [定数定義] (行番号: 1167 / 抜粋: "GITHUB_DISPATCH_REF: str = os.getenv(\"GITHUB_DISPATCH_REF\", \"main\").strip() or \"main\"")
   根拠: [定数定義] (行番号: 1168 / 抜粋: "GITHUB_DISPATCH_TIMEOUT_SEC: int = _get_int_env(\"GITHUB_DISPATCH_TIMEOUT_SEC\", 20)")
 * **（家族の脱出ゲームで追加）** 「22. 家族の脱出ゲーム設定」を追加した。`ESCAPE_GAME_ENABLED`（`bool`、環境変数`ESCAPE_GAME_ENABLED`が`"true"`(大文字小文字・前後の空白は問わない)のときだけ真、既定false）。`services/escape_game_service.py`（[escape_game_service.md](./escape_game_service.md)）が参照する。ふだんは false のまま、ダッシュボードのスイッチ(再起動不要・6時間で自動で閉じる)で開く。true にすると常に開き、スイッチでは切れない。`.env.example`にも同じ項目を追記。
-  根拠: [定数定義] (行番号: 1178 / 抜粋: "ESCAPE_GAME_ENABLED: bool = os.getenv(\"ESCAPE_GAME_ENABLED\", \"false\").strip().lower() == \"true\"")
+  根拠: [定数定義] (行番号: 1180 / 抜粋: "ESCAPE_GAME_ENABLED: bool = os.getenv(\"ESCAPE_GAME_ENABLED\", \"false\").strip().lower() == \"true\"")
 
 ## 追補: アプリ化と通知(Web Push)
 

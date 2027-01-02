@@ -15,7 +15,7 @@
 ## 2. ファイルの概要
 
 家族で遊ぶ脱出ゲーム「ギアロボの研究所から脱出せよ」の答え合わせと、ゲームを開くスイッチを担うモジュール。答え合わせはDB・通知に一切触れない(家族のクエストやゴールドの記録は変わらない)。書くのはスイッチの期限のファイル(`STATE_FILE`)だけ。進み具合は遊ぶ端末のブラウザ(`localStorage`)だけに残る。答えは印刷物(問題のカード)と組で決めてあり、問題を差し替えるときは印刷物と`LOCKS`・`FINAL_ANSWER`を一緒に直す。
-* 根拠: `def check_lock(lock_id: str, answer: str) -> CheckResult | None:` (行番号: 73)
+* 根拠: `def check_lock(lock_id: str, answer: str) -> CheckResult | None:` (行番号: 88)
 
 ## 3. 外部依存関係
 
