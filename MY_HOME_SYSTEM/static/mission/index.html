@@ -153,6 +153,7 @@ summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:
   var setup = null;   // /api/mission/setup
   var weather = null; // /api/mission/weather
   var st = null;      // 端末に残す状態
+  var weatherSeq = 0; // 天気の取り直しの連番(古い応答で新しい結果を上書きしない)
 
   function $(id) { return document.getElementById(id); }
   function el(tag, attrs, text) {
@@ -201,12 +202,13 @@ summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:
     if (!m.date) return;
     var q = "date=" + encodeURIComponent(m.date);
     if (m.dest) q += "&lat=" + m.dest.lat + "&lon=" + m.dest.lon + "&name=" + encodeURIComponent(m.dest.name);
+    var seq = ++weatherSeq;
     weather = { loading: true };
     renderGrid();
     fetch("/api/mission/weather?" + q, { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (w) { weather = w; renderGrid(); })
-      .catch(function () { weather = { failed: true }; renderGrid(); });
+      .then(function (w) { if (seq !== weatherSeq) return; weather = w; renderGrid(); })
+      .catch(function () { if (seq !== weatherSeq) return; weather = { failed: true }; renderGrid(); });
   }
   function wxBox(label, w) {
     var box = el("div", { class: "wxbox" });
@@ -415,7 +417,7 @@ summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:
       b.appendChild(el("p", null, (idx + 1) + " / " + setup.consoles.length + " かかり"));
       if (!allChecked(id)) b.appendChild(el("p", { class: "warn" }, "まだ チェック が のこっています"));
       if (st.status[id] === "nogo") b.appendChild(el("p", { class: "warn" }, "この かかり は NO-GO に なっています"));
-      if (id === "weather" && weather && weather.dest && weather.dest.level === "hold") b.appendChild(el("p", { class: "warn" }, "てんき は ホールド の めやす です"));
+      if (id === "weather" && weather && [weather.home, weather.dest].some(function (w) { return w && w.level === "hold"; })) b.appendChild(el("p", { class: "warn" }, "てんき は ホールド の めやす です"));
       var row = el("div", { class: "row" });
       var go = el("button", { type: "button", class: "gobtn" }, "GO!");
       go.addEventListener("click", function () { st.status[id] = "go"; st.reason[id] = ""; save(); renderGrid(); poll(idx + 1); });
