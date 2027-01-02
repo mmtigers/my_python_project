@@ -20,11 +20,16 @@
 - git が使えない状況(tarball 配置等)でも判定できる。
 
 対象は `quest_data.py`(`quest_master`/`reward_master` の同期元)と
-`routine_data.py`(退役クエストの報酬の移設先)の2ファイル。`routine_data.py`
+`routine_data.py`(退役クエストの報酬の移設先)と、下の `event_data.py` の3ファイル。`routine_data.py`
 自体はDBテーブルを持たない定数だが、クエストの退役は「`quest_data.py` から消して
 `routine_data.py` のステップ報酬へ移す」という**2ファイルにまたがる1つの操作**で
 行われるため、どちらが変わっても同期を促す側に倒す(同期は冪等で、差分が無ければ
 UPSERT が同じ値を書くだけ)。
+
+季節イベントの年間カレンダー `event_data.py` も対象に含める。`quest_data.py` が
+import して `QUESTS` の末尾に足すため、ここを変えたのに同期が走らないと、
+新しいイベントのクエストが `quest_master` に入らない。イベントの期間は 'MM-DD'
+(毎年くり返す)なので、年や月が変わっても同期は要らない。
 """
 from __future__ import annotations
 
@@ -38,7 +43,7 @@ from core.logger import get_logger
 logger = get_logger("master_sync_marker")
 
 # ダイジェストの対象(config.BASE_DIR からの相対パス)。
-MASTER_SOURCE_FILENAMES: tuple[str, ...] = ("quest_data.py", "routine_data.py")
+MASTER_SOURCE_FILENAMES: tuple[str, ...] = ("quest_data.py", "routine_data.py", "event_data.py")
 
 # マーカーのファイル名。health_watch の各マーカー(.claude_watch_marker 等)と同じく
 # config.LOG_DIR 配下へ置く。logs/ は gitignore 済みで、logrotate の対象は *.log の

@@ -17,10 +17,16 @@ import config
 from services.quest import master_sync_marker
 
 
-def _write_sources(base_dir, quest_body: str = "QUESTS = []", routine_body: str = "FLOWS = []"):
-    """ダイジェスト対象の2ファイルを tmp_path 配下に用意する。"""
+def _write_sources(
+    base_dir,
+    quest_body: str = "QUESTS = []",
+    routine_body: str = "FLOWS = []",
+    event_body: str = "SEASONAL_EVENTS = []",
+):
+    """ダイジェスト対象の3ファイルを tmp_path 配下に用意する。"""
     (base_dir / "quest_data.py").write_text(quest_body, encoding="utf-8")
     (base_dir / "routine_data.py").write_text(routine_body, encoding="utf-8")
+    (base_dir / "event_data.py").write_text(event_body, encoding="utf-8")
 
 
 class TestComputeMasterDigest:
@@ -34,6 +40,13 @@ class TestComputeMasterDigest:
         _write_sources(tmp_path)
         before = master_sync_marker.compute_master_digest(str(tmp_path))
         _write_sources(tmp_path, quest_body="QUESTS = [{'id': 1}]")
+        assert master_sync_marker.compute_master_digest(str(tmp_path)) != before
+
+    def test_digest_changes_when_event_data_changes(self, tmp_path):
+        """季節イベントのカレンダー(event_data.py)の変更も同期のトリガーになること。"""
+        _write_sources(tmp_path)
+        before = master_sync_marker.compute_master_digest(str(tmp_path))
+        _write_sources(tmp_path, event_body="SEASONAL_EVENTS = [{'no': 1}]")
         assert master_sync_marker.compute_master_digest(str(tmp_path)) != before
 
     def test_digest_changes_when_routine_data_changes(self, tmp_path):

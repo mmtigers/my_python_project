@@ -28,6 +28,18 @@ from services.quest.user_service import UserService
 WEEKDAY_ONLY_DAYS = frozenset({0, 1, 2, 3, 4})
 
 
+def _is_yearly_mmdd(value: Any) -> bool:
+    """quest_master.start_date/end_date が、毎年くり返す 'MM-DD' の形かを返す。
+
+    季節イベント(event_data.py)が使う。'YYYY-MM-DD' はこれまでどおり1回きりの期間。
+    文字列の比較で期間を判定するため、ゼロ埋めの5文字だけを受け付ける。
+    """
+    return (
+        isinstance(value, str) and len(value) == 5 and value[2] == '-'
+        and value[:2].isdigit() and value[3:].isdigit()
+    )
+
+
 def matches_day_of_week(
     today_date: datetime.date, days_list: list[int], user_id: str | None = None
 ) -> bool:
@@ -432,7 +444,22 @@ class QuestService:
         # (quest は sqlite3.Row / dict のどちらも来るため keys() で列の有無を確認する)
         start_date = quest['start_date'] if 'start_date' in quest.keys() else None
         end_date = quest['end_date'] if 'end_date' in quest.keys() else None
-        if start_date or end_date:
+        if (start_date and _is_yearly_mmdd(start_date)) or (end_date and _is_yearly_mmdd(end_date)):
+            # 季節イベント(event_data.py): 'MM-DD' は「毎年のその期間」。両端を含む。
+            # start > end なら年をまたぐ期間(例: 12-25〜01-07)として扱う。
+            if not (start_date and end_date and _is_yearly_mmdd(start_date) and _is_yearly_mmdd(end_date)):
+                logger.warning(
+                    f"Yearly date range for quest {quest['quest_id']} needs both 'MM-DD' ends: "
+                    f"{start_date!r}〜{end_date!r}"
+                )
+                return False
+            today_md = today_date.strftime('%m-%d')
+            if start_date <= end_date:
+                if not (start_date <= today_md <= end_date):
+                    return False
+            elif not (today_md >= start_date or today_md <= end_date):
+                return False
+        elif start_date or end_date:
             try:
                 if start_date:
                     y, m, d = map(int, start_date.split('-'))

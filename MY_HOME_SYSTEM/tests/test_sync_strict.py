@@ -684,6 +684,7 @@ class TestRunSyncIfStale:
     def _write_sources(base_dir, quest_body="QUESTS = []", routine_body="FLOWS = []"):
         (base_dir / "quest_data.py").write_text(quest_body, encoding="utf-8")
         (base_dir / "routine_data.py").write_text(routine_body, encoding="utf-8")
+        (base_dir / "event_data.py").write_text("SEASONAL_EVENTS = []", encoding="utf-8")
         return str(base_dir)
 
     def test_skips_sync_entirely_when_marker_matches(self, tmp_path, monkeypatch):
