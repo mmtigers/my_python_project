@@ -52,11 +52,22 @@ function dashboardRestart(force) {
                 restartShowRejected(box, btn, r.data.detail);
                 return;
             }
-            if (!r.ok) { throw new Error(r.data.detail || "開始できませんでした"); }
+            if (!r.ok) {
+                // サーバーが応答して断った(再起動コマンドの失敗など)。落ちてはいないので戻りを待たない。
+                var err = new Error(r.data.detail || "開始できませんでした");
+                err.fromServer = true;
+                throw err;
+            }
             box.textContent = r.data.message || "再起動を開始しました";
             setTimeout(function () { restartPoll(box, false, 0); }, RESTART_POLL_MS);
         })
         .catch(function (e) {
+            if (e && e.fromServer) {
+                box.textContent = "❌ 再起動できませんでした: " + e.message;
+                dashboardToast("❌ 再起動できませんでした", false);
+                btn.disabled = !document.getElementById("restartConfirm").checked;
+                return;
+            }
             // 送信直後にサーバーが落ちて応答を受け取れないこともある(その場合も戻りを待つ)。
             box.textContent = "サーバーを再起動しています。しばらくお待ちください...";
             setTimeout(function () { restartPoll(box, true, 0); }, RESTART_POLL_MS);
