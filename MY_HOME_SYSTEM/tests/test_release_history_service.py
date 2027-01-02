@@ -102,10 +102,17 @@ class TestGetReleaseHistory:
         assert dates == sorted(dates, reverse=True)
         assert {e["app"] for e in history["entries"]} == {"dashboard", "quest", "asa", "yoru"}
 
-    def test_same_date_orders_by_app_then_keeps_file_order(self, monkeypatch):
+    def test_same_date_orders_by_app_then_keeps_file_order(self, monkeypatch, tmp_path):
+        # 本物の履歴は項目が増えると古い日付が上限(MAX_ENTRIES_PER_SOURCE)で落ちるので、固定のデータで確かめる。
+        quest = tmp_path / "changelog.json"
+        quest.write_text(
+            json.dumps([{"version": v, "date": "2026-10-09", "changes": ["x"]} for v in ("2", "1")]), encoding="utf-8"
+        )
+        monkeypatch.setattr(svc, "quest_changelog_path", lambda: str(quest))
         _remote(monkeypatch)
-        entries = [e for e in svc.get_release_history()["entries"] if e["date"] == "2026-10-09"]
-        assert [e["app"] for e in entries][:3] == ["quest", "asa", "yoru"]
+        entries = [e for e in svc.get_release_history()["entries"] if e["date"] == "2026-10-09" and e["app"] != "dashboard"]
+        assert [e["app"] for e in entries][:4] == ["quest", "quest", "asa", "yoru"]
+        assert [e["version"] for e in entries][:2] == ["2", "1"]
 
     def test_remote_failure_keeps_local_apps_and_flags_the_failed_ones(self, monkeypatch):
         _remote(monkeypatch, asa=requests.exceptions.ConnectionError("down"), yoru=YORU_RAW)
