@@ -2786,7 +2786,9 @@ def _render_admin_section(dashboard_path: str, log_groups: list[Any]) -> str:
     sys_path = dashboard_path.rstrip("/") + "/sys"
     return (
         f'<div class="link-grid"><a class="nav-card" href="{base}/updates">'
-        '📜 アップデート<span class="nav-card-sub">各アプリの更新履歴</span></a></div>'
+        '📜 アップデート<span class="nav-card-sub">各アプリの更新履歴</span></a>'
+        f'<a class="nav-card" href="{base}/escape/switch">'
+        '🗝️ 脱出ゲーム<span class="nav-card-sub">遊ぶ日だけスイッチを入れる</span></a></div>'
         '<div class="box-grid">'
         f"{_render_git_status_box()}"
         f"{_render_log_download_box(log_groups, sys_path=sys_path)}"

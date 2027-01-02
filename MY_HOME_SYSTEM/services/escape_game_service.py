@@ -1,20 +1,35 @@
 # MY_HOME_SYSTEM/services/escape_game_service.py
 """家族で遊ぶ脱出ゲーム「ギアロボの研究所から脱出せよ」の答え合わせ(読み取りも書き込みもしない)。
 
-ゲーム中だけ `config.ESCAPE_GAME_ENABLED` を true にして使う。既定は false で、そのときは
-`routers/escape_game_router.py` が画面・API ともに404を返す。
+ゲームを開けるのは、次のどちらかのときだけ(`is_enabled`)。どちらでもなければ
+`routers/escape_game_router.py` が画面・答え合わせAPIともに404を返す。
 
-ここは答えと照らし合わせるだけで、DB・ファイル・通知には一切触れない(家族のクエストや
-ゴールドの記録は変わらない)。進み具合は遊ぶ端末のブラウザ(localStorage)だけに残る。
+- スマホのスイッチ(ダッシュボードの「管理者向け」→「脱出ゲーム」)で入れてから
+  `SWITCH_HOURS` 時間以内。入れた時刻の期限を `STATE_FILE` に書くだけで、再起動は要らない。
+  消し忘れても期限で自動的に閉じる。
+- `config.ESCAPE_GAME_ENABLED` が true(`.env`。スイッチでは切れない)。
+
+答え合わせはDB・通知には一切触れない(家族のクエストやゴールドの記録は変わらない)。
+書くのはスイッチの期限のファイルだけ。進み具合は遊ぶ端末のブラウザ(localStorage)だけに残る。
 
 答えは、印刷物(問題のカード)と組で決めてある。問題を差し替えるときは、印刷物と
 `LOCKS`・`FINAL_ANSWER` を一緒に直すこと。
 """
 from __future__ import annotations
 
+import os
 import re
+import time
 import unicodedata
 from dataclasses import dataclass
+
+import config
+from core import state_file
+
+# スマホのスイッチの期限を書くファイル(gitignore 済み。バックアップの対象にはしない一時的な状態)。
+STATE_FILE: str = os.path.join(config.BASE_DIR, "escape_game_state.json")
+# スイッチを入れてから自動で閉じるまでの時間。
+SWITCH_HOURS = 6
 
 # 答えとして受け付ける長さの上限(これより長い入力は照合せずに不正解にする)。
 MAX_ANSWER_LEN = 40
@@ -92,3 +107,41 @@ def check_final(answer: str) -> bool:
 def lock_ids() -> list[str]:
     """画面に並べる順(かけらの番号ではなく、遊ぶ流れの順)。"""
     return list(LOCKS.keys())
+
+
+@dataclass(frozen=True)
+class SwitchState:
+    enabled: bool
+    # .env の ESCAPE_GAME_ENABLED=true で開いている(スイッチでは切れない)。
+    by_env: bool
+    # スイッチで開いているときの期限(UNIX時刻)。開いていなければ None。
+    until: float | None
+
+
+def _switch_until() -> float:
+    data = state_file.read_json(STATE_FILE, default={})
+    try:
+        return float(data.get("enabled_until", 0)) if isinstance(data, dict) else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def get_switch_state(now: float | None = None) -> SwitchState:
+    """いまゲームを開いているか。壊れた・無いファイルは「閉じている」とみなす。"""
+    now = time.time() if now is None else now
+    by_env = bool(config.ESCAPE_GAME_ENABLED)
+    until = _switch_until()
+    by_switch = until > now
+    return SwitchState(enabled=by_env or by_switch, by_env=by_env, until=until if by_switch else None)
+
+
+def is_enabled(now: float | None = None) -> bool:
+    return get_switch_state(now).enabled
+
+
+def set_switch(on: bool, now: float | None = None) -> tuple[bool, SwitchState]:
+    """スイッチを入れる(今から `SWITCH_HOURS` 時間)/切る。書けたかと、書いたあとの状態を返す。"""
+    now = time.time() if now is None else now
+    until = now + SWITCH_HOURS * 3600 if on else 0
+    saved = state_file.write_json_atomic(STATE_FILE, {"enabled_until": until})
+    return saved, get_switch_state(now)
