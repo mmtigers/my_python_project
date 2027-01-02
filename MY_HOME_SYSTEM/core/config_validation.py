@@ -82,6 +82,7 @@ BOOL_KEYS: tuple[str, ...] = (
     "ALEXA_ALLOW_ANY_SKILL",
     "DASHBOARD_ENABLED",
     "MFUJIN_BLOG_ENABLED",
+    "ESCAPE_GAME_ENABLED",
 )
 URL_KEYS: tuple[str, ...] = (
     "WEBHOOK_BASE_URL",
