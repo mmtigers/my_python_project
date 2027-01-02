@@ -74,7 +74,8 @@ class TestStartAllShCleanupTargets:
             (
                 "python.*monitors/(switchbot_power_monitor|nature_remo_monitor|switchbot_hub_monitor"
                 "|server_watchdog|tv_lock_monitor|memory_monitor|nas_monitor|routine_deadline_job"
-                "|weather_monitor|parking_occupancy_monitor|dashboard_push_monitor)\\.py"
+                # わが家の研究所: 先週の研究速報を作る lab_weekly_report_job.py を TASKS に追加したため停止対象にも追加
+                "|weather_monitor|parking_occupancy_monitor|dashboard_push_monitor|lab_weekly_report_job)\\.py"
             ),
             "ffmpeg.*hls_streams",
         }
