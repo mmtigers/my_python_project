@@ -1,6 +1,6 @@
 # MY_HOME_SYSTEM 仕様書一覧
 
-IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全131件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
+IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全133件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
 
 ## A. コアサーバー・ルーティング機構
 
@@ -119,6 +119,8 @@ IoT機器の制御、環境データの収集・分析、各種API・Webhookの�
 | [parking_record_service.md](./parking_record_service.md) | 駐車場の在否判定の結果(1フレームごとの特徴量)を DB に保存・読み出すサービス(#1116)。在否は保存せず、読み出すたびに今のしきい値で判定し直す。 |
 | [parking_occupancy_monitor.md](./parking_occupancy_monitor.md) | 駐車場カメラの録画を10分ごとに解析して、在否の特徴量を DB に保存する監視スクリプト(#1116)。`--import-csv` で Phase 0〜1 の CSV を取り込める。 |
 | [ui_log_router.md](./ui_log_router.md) | 画面タップログ(UX改善用の操作ログ)を受け付ける`POST /api/ui-log/events`のルーター。薄いルーターで実処理は`ui_event_service`に委譲する。 |
+| [escape_game_router.md](./escape_game_router.md) | 家族の脱出ゲームの管理たんまつ(`/dashboard/escape`)と答え合わせAPI(`/api/escape/*`)のルーター。`ESCAPE_GAME_ENABLED`が false の間は状態確認以外を404にする。 |
+| [escape_game_service.md](./escape_game_service.md) | 家族の脱出ゲームの答え合わせ(入力のゆれを正規化して照合するだけ。DB・通知には触れない)。 |
 | [ui_log.md](./ui_log.md) | 画面タップログのリクエスト/レスポンスのPydanticモデル(`UiTapEvent`/`UiTapBatch`/`UiTapBatchResponse`)。 |
 | [ui_event_service.md](./ui_event_service.md) | 画面タップのバッチを`ui_tap_events`へ`INSERT OR IGNORE`で追記するサービス(冪等・時刻範囲チェック)。 |
 | [host_config_backup_service.md](./host_config_backup_service.md) | ホスト側(`/etc` 等)の運用設定のバックアップ(2026-09-20 新設、Issue #774)。`backup_service` の対象がリポジトリ配下のファイルだけで、常時録画・外部公開・NASマウントの設定が丸ごと対象外だった。**秘密を含むファイルは中身をコピーせず台帳(パス・所有者・パーミッション・sha256)だけを残す**(#649/#773 と同じ判断)。コピーするファイルも `password=`/`token=` の値を redact する。 |

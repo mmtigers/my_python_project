@@ -29,7 +29,7 @@
 
 * BTスピーカー運用の有効/無効を切り替えるフラグ`ENABLE_BLUETOOTH`（既定`False`）を定義する。`False`の間は`post_boot_health_check.py`のSpeakerチェックがBluetooth確認をスキップしサウンドカード確認へフォールバックする。あわせて、Anker SoundCore 2（`tools/connect_speaker.sh`, `tools/keep_alive_anker.sh`と同一デバイス）のMACアドレス`SPEAKER_BLUETOOTH_MAC`（環境変数`SPEAKER_BLUETOOTH_MAC`から読み、未設定時は空文字。Issue #663で実機のMACアドレスがデフォルト値としてコミットされていたのを除去し、個人環境値は`.env`に置く方針にした。空文字の場合`post_boot_health_check.py`の`resolve_target_bluetooth_mac`は`None`を返しBTチェックをスキップする）も同じ「1. 環境・機能フラグ設定」セクションで定義されている。同セクションには Issue #665 で`LOG_LEVEL`（環境変数`LOG_LEVEL`、既定`"INFO"`、大文字化・前後空白除去済み。`core/logger.setup_logging`がロガーのレベルに使い、不正値はlogger側で`INFO`にフォールバックする）も追加された。Issue #665では、`unified_server.security_headers_middleware`が参照する`SECURITY_HEADERS_ENABLED`（環境変数`SECURITY_HEADERS_ENABLED`、既定`true`。`"false"`のときだけ偽になる）と`SECURITY_HEADER_X_FRAME_OPTIONS`（環境変数`SECURITY_HEADER_X_FRAME_OPTIONS`、既定`"SAMEORIGIN"`。空文字にすると`X-Frame-Options`だけ付与しない）も同セクションに追加された。2026-12-03の品質監査で、`unified_server.cross_site_request_guard_middleware`(CSRF対策)の逃げ道として`CROSS_SITE_GUARD_ENABLED`（環境変数`CROSS_SITE_GUARD_ENABLED`、既定`true`。`"false"`のときだけ偽になる）も追加された。Issue #488で、このセクションにあった未参照の`ENV`定数は削除された（現在このセクションは`ENABLE_BLUETOOTH`/`LOG_LEVEL`/`SPEAKER_BLUETOOTH_MAC`/`SECURITY_HEADERS_ENABLED`/`SECURITY_HEADER_X_FRAME_OPTIONS`/`CROSS_SITE_GUARD_ENABLED`の6定数）。
 * 根拠: `CROSS_SITE_GUARD_ENABLED: bool = os.getenv("CROSS_SITE_GUARD_ENABLED", "true").strip().lower() != "false"` (行番号: 265)
-* 根拠: [「1. 環境・機能フラグ設定」の5定数] (行番号: 239, 245, 248, 252, 258, 262 / 抜粋: "# 1. 環境・機能フラグ設定", "ENABLE_BLUETOOTH: bool = False", "LOG_LEVEL: str = os.getenv(\"LOG_LEVEL\", \"INFO\").strip().upper() or \"INFO\"", "SPEAKER_BLUETOOTH_MAC: str = os.getenv(\"SPEAKER_BLUETOOTH_MAC\", \"\")", "SECURITY_HEADERS_ENABLED: bool = os.getenv(\"SECURITY_HEADERS_ENABLED\", \"true\").strip().lower() != \"false\"", "SECURITY_HEADER_X_FRAME_OPTIONS: str = os.getenv(\"SECURITY_HEADER_X_FRAME_OPTIONS\", \"SAMEORIGIN\").strip()")
+* 根拠: [「1. 環境・機能フラグ設定」の5定数] (行番号: 240, 246, 249, 253, 259, 263 / 抜粋: "# 1. 環境・機能フラグ設定", "ENABLE_BLUETOOTH: bool = False", "LOG_LEVEL: str = os.getenv(\"LOG_LEVEL\", \"INFO\").strip().upper() or \"INFO\"", "SPEAKER_BLUETOOTH_MAC: str = os.getenv(\"SPEAKER_BLUETOOTH_MAC\", \"\")", "SECURITY_HEADERS_ENABLED: bool = os.getenv(\"SECURITY_HEADERS_ENABLED\", \"true\").strip().lower() != \"false\"", "SECURITY_HEADER_X_FRAME_OPTIONS: str = os.getenv(\"SECURITY_HEADER_X_FRAME_OPTIONS\", \"SAMEORIGIN\").strip()")
 
 
 * SwitchBot Webhookの共有シークレット検証用トークン(`SWITCHBOT_WEBHOOK_TOKEN`)を環境変数から読み込む(`routers/webhook_router.py`が参照)。**（Issue #648）** 未設定時は同ルーターが HTTP 503 で拒否する(フェイルクローズ)。移行用のオプトイン `ALLOW_UNAUTHENTICATED_SWITCHBOT_WEBHOOK`(環境変数、既定 `false`)を `true` にした場合のみ従来どおり無検証で受け付ける。
@@ -78,10 +78,10 @@
 
 
 * `reset_game.py`が管理者向けリセットAPI(`POST /api/quest/admin/reset_user`)を呼び出す際のサーバーのベースURL(`RESET_GAME_API_BASE_URL`、既定値`"http://127.0.0.1:8000"`)を定義する(Issue #547)。`reset_game.py`は`unified_server`と同じホストで実行される対話スクリプトという前提のため既定値はループバックアドレスとしており、LAN内の他端末からのアクセスを想定したホストIP指定である`FRONTEND_URL`とは用途が異なるためこの用途には流用しない、という趣旨のコメントが付されている。
-* 根拠: [RESET_GAME_API_BASE_URL定義とコメント] (行番号: 498〜502 / 抜粋: "# Issue #547: reset_game.py が管理者向けリセットAPI(POST /api/quest/admin/reset_user)を\n# 呼び出す際のサーバーのベースURL。reset_game.pyはunified_serverと同じホストで実行される\n# 前提の対話スクリプトのため、既定値はループバックアドレスとする(FRONTEND_URLはLAN内の\n# 他端末からのアクセスを想定したホストのIP指定のため、この用途には流用しない)。\nRESET_GAME_API_BASE_URL: str = os.getenv(\"RESET_GAME_API_BASE_URL\", \"http://127.0.0.1:8000\")")
+* 根拠: [RESET_GAME_API_BASE_URL定義とコメント] (行番号: 499〜503 / 抜粋: "# Issue #547: reset_game.py が管理者向けリセットAPI(POST /api/quest/admin/reset_user)を\n# 呼び出す際のサーバーのベースURL。reset_game.pyはunified_serverと同じホストで実行される\n# 前提の対話スクリプトのため、既定値はループバックアドレスとする(FRONTEND_URLはLAN内の\n# 他端末からのアクセスを想定したホストのIP指定のため、この用途には流用しない)。\nRESET_GAME_API_BASE_URL: str = os.getenv(\"RESET_GAME_API_BASE_URL\", \"http://127.0.0.1:8000\")")
 
 * **（Issue #738 / AUDIT-008 で追加）** 同じ箇所に、`monitors/routine_deadline_job.py`(スケジューラの定期タスク)がルーティンの締切処理API(`POST /api/routine/deadlines/process`)を呼ぶ際の`ROUTINE_DEADLINE_API_BASE_URL`(既定`"http://127.0.0.1:8000"`)と`ROUTINE_DEADLINE_API_TIMEOUT_SEC`(既定30秒)が加わった。既定がループバックなのは`RESET_GAME_API_BASE_URL`・`HEALTH_WATCH_PROBE_BASE_URL`と同じ理由(スケジューラはunified_serverと同じホストで動く)で、コメントにもその旨が明記されている。
-* 根拠: [ROUTINE_DEADLINE_API_BASE_URL定義とコメント] (行番号: 504 / 抜粋: "# Issue #738 (AUDIT-008): monitors/routine_deadline_job.py(スケジューラの定期タスク)が\nROUTINE_DEADLINE_API_BASE_URL: str = os.getenv(\"ROUTINE_DEADLINE_API_BASE_URL\", \"http://127.0.0.1:8000\")\nROUTINE_DEADLINE_API_TIMEOUT_SEC: int = _get_int_env(\"ROUTINE_DEADLINE_API_TIMEOUT_SEC\", 30)")
+* 根拠: [ROUTINE_DEADLINE_API_BASE_URL定義とコメント] (行番号: 505 / 抜粋: "# Issue #738 (AUDIT-008): monitors/routine_deadline_job.py(スケジューラの定期タスク)が\nROUTINE_DEADLINE_API_BASE_URL: str = os.getenv(\"ROUTINE_DEADLINE_API_BASE_URL\", \"http://127.0.0.1:8000\")\nROUTINE_DEADLINE_API_TIMEOUT_SEC: int = _get_int_env(\"ROUTINE_DEADLINE_API_TIMEOUT_SEC\", 30)")
 
 
 * クエスト機能のファイルアップロード(`/api/quest/upload`)におけるアップロード可能な最大ファイルサイズ(MB単位、環境変数で上書き可、既定5MB)を定義する。M15/Issue #325対応で、フロントエンド(`family-quest/src/components/ui/AvatarUploader.tsx`の`MAX_AVATAR_SIZE_BYTES`)の5MBと揃えられた(以前は既定10MBでフロントと不一致だった)。
@@ -97,7 +97,7 @@
 * **（Issue #735 / AUDIT-005 で追加）** 同セクションに、`monitors/health_watch.py`のチェック2（HTTPプローブ）が叩く先とタイムアウトを定義する3定数が加わった。`HEALTH_WATCH_PROBE_BASE_URL`（既定 `http://127.0.0.1:8000`）、`HEALTH_WATCH_PROBE_TIMEOUT_SEC`（既定10秒。DBを触らない`/health`用）、`HEALTH_WATCH_PROBE_DB_TIMEOUT_SEC`（既定20秒。DBまで到達する`/api/quest/data`用）。既定がループバックなのは`RESET_GAME_API_BASE_URL`と同じ理由で、`health_watch`はサーバーと同じホストのcronで動くためであり、`.env`でLAN内のホスト指定へ上書きされうる`FRONTEND_URL`は流用しない旨がコメントに明記されている。
 * 根拠: [HEALTH_WATCH_PROBE_*定義とコメント] (行番号: 559〜567 / 抜粋: "HEALTH_WATCH_PROBE_BASE_URL: str = os.getenv(\"HEALTH_WATCH_PROBE_BASE_URL\", \"http://127.0.0.1:8000\")", "HEALTH_WATCH_PROBE_TIMEOUT_SEC: int = _get_int_env(\"HEALTH_WATCH_PROBE_TIMEOUT_SEC\", 10)")
 * **（Issue #775 で追加）** 同セクションに、層3(外部デッドマンスイッチ)向けの`HEALTH_WATCH_DEADMAN_PING_URL`（既定は空文字＝未設定。設定するとhealthchecks.io等の外部サービスのping URLとして扱われる）と`HEALTH_WATCH_DEADMAN_PING_TIMEOUT_SEC`（既定10秒）が加わった。`monitors/health_watch.py`の`run_checks`が完走するたびに`_ping_deadman_switch`がこのURLへハートビートを送り、未設定なら送信しない旨がコメントに明記されている。
-* 根拠: [HEALTH_WATCH_DEADMAN_PING_*定義] (行番号: 772〜773 / 抜粋: "HEALTH_WATCH_DEADMAN_PING_URL: str = os.getenv(\"HEALTH_WATCH_DEADMAN_PING_URL\", \"\")\nHEALTH_WATCH_DEADMAN_PING_TIMEOUT_SEC: int = _get_int_env(\"HEALTH_WATCH_DEADMAN_PING_TIMEOUT_SEC\", 10)")
+* 根拠: [HEALTH_WATCH_DEADMAN_PING_*定義] (行番号: 773〜774 / 抜粋: "HEALTH_WATCH_DEADMAN_PING_URL: str = os.getenv(\"HEALTH_WATCH_DEADMAN_PING_URL\", \"\")\nHEALTH_WATCH_DEADMAN_PING_TIMEOUT_SEC: int = _get_int_env(\"HEALTH_WATCH_DEADMAN_PING_TIMEOUT_SEC\", 10)")
 
 
 * 「13. NASパスの遅延解決 (Issue #330 PR-B)」セクション(Issue #488でモジュールdocstring目次の番号が旧20番から13番へ振り直された)で、NAS上のパス定数(`ASSETS_DIR`とその派生`SOUND_DIR`のみ)をPEP 562のモジュール`__getattr__`により**初回アクセス時に解決してモジュール属性へキャッシュ**する。以前はimport時に`ensure_safe_path_with_backoff`(書き込みテスト+Exponential Backoff、最悪 約31秒/パス)を実行しており、NAS障害・マウント遅延時にconfigをimportするだけのテスト・CLIツール・cronスクリプトまでブロックしていた。Issue #488で、未実装の給与PDF機能・小児科予約監視機能が削除されたことに伴い、`__getattr__`が扱っていた`TMP_VIDEO_DIR`分岐(旧・タイムラプス機能の残置設定)、および派生パス辞書`_ASSETS_DERIVED_PATHS`が保持していた`SALARY_IMAGE_DIR`/`CLINIC_HTML_DIR`/`CLINIC_STATS_CSV`/`CLINIC_GRAPH_PATH`は削除され、`_ASSETS_DERIVED_PATHS`は`{"SOUND_DIR": "sounds"}`の1エントリのみとなった。同様に、`ASSETS_DIR`配下で自動作成するサブディレクトリのリスト`_ASSETS_SUBDIRS_TO_CREATE`も(旧`["salary_images", "clinic_html"]`から)空リスト`[]`になった。`prewarm_nas_paths()`が解決する名前のタプルからも`TMP_VIDEO_DIR`が外れ、現在は`("ASSETS_DIR", *_ASSETS_DERIVED_PATHS)`のみとなっている。サーバー起動時は`unified_server.py`のlifespanが`prewarm_nas_paths()`を呼び、遅延化前と同じく起動時点で検証を済ませる。利用側の書き方(`config.ASSETS_DIR`等)は不変で、未知の属性名は従来どおり`AttributeError`を送出する。 **（Issue #664 で追加）** `LOG_DIR`(`BASE_DIR/logs`)も同じ仕組みへ移した。NAS依存ではないローカルパスだが、同じ`ensure_safe_path_with_backoff`をimport時に呼んでいたため、ディスクフル・権限異常時にはconfigをimportするだけで最大約31秒ブロックしうる取り残しだった(Issue #330 PR-B で`ASSETS_DIR`を遅延化した際に見落とされていた)。解決先のパスは`_PREFERRED_LOG_DIR`定数として残り、`prewarm_nas_paths()`が解決する名前のタプルも`("ASSETS_DIR", "LOG_DIR", *_ASSETS_DERIVED_PATHS)`になっている。`core/logger.py`は`getattr(config, "LOG_DIR", None)`で参照しており、遅延解決でも実パスが返る。
@@ -107,7 +107,7 @@
 * 「14. Family Quest: YouTubeごほうび券の視聴制限設定」セクション(Issue #488でモジュールdocstring目次の番号が旧21番から14番へ振り直された。見出しは当初「YouTubeごほうび券クールダウン設定」だったが、日次上限の追加に伴い「視聴制限設定」へ改称された)で、Family Questの子ども向けYouTube系ごほうび券について、連続視聴による目の負担を防ぐための制限対象reward_idを`YOUTUBE_REWARD_IDS`(環境変数`YOUTUBE_REWARD_IDS`、カンマ区切りの整数、未設定時は既定値`"10,11,12"`)として定義する。パース方式は「10. TVロック機能設定」の`TV_UNLOCK_QUEST_IDS`と同じ(`isdigit()`を満たす要素のみ`int`化してリスト化、パース例外は`logger.warning`のみで握りつぶす)。`services/quest_service.py`の`InventoryService.use_item`/`get_user_inventory`が参照する。
 * 根拠: [Family Quest: YouTubeごほうび券の視聴制限設定セクション] (行番号: 726〜740 / 抜粋: "# 14. Family Quest: YouTubeごほうび券の視聴制限設定", "_youtube_reward_ids_str: str = os.getenv(\"YOUTUBE_REWARD_IDS\", \"10,11,12\")", "YOUTUBE_REWARD_IDS: List[int] = []")
 * 同セクションに、クールダウンを実際に強制し始める日を表す`YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM`(環境変数`YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM`、`YYYY-MM-DD`形式、既定値`"2026-09-12"`、`datetime.date`型)を追加した。いきなり制限がかかると子どもが困惑するため、この日を迎えるまでは`InventoryService.use_item`が実際には使用を拒否せず、family-quest側に予告バナーのみを表示する猶予期間を設ける目的。パース失敗時は`logger.warning`を出したうえで`date(2000, 1, 1)`(=常に施行済み扱い、安全側の即時強制)にフォールバックする。
-* 根拠: [YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM定義] (行番号: 874 / 抜粋: "from datetime import date as _date\n_youtube_cooldown_enforce_from_str: str = os.getenv(\"YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM\", \"2026-09-12\")\ntry:\n    YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM: _date = _date.fromisoformat(_youtube_cooldown_enforce_from_str)\nexcept Exception as e:\n    logger.warning(...)\n    YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM = _date(2000, 1, 1)")
+* 根拠: [YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM定義] (行番号: 875 / 抜粋: "from datetime import date as _date\n_youtube_cooldown_enforce_from_str: str = os.getenv(\"YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM\", \"2026-09-12\")\ntry:\n    YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM: _date = _date.fromisoformat(_youtube_cooldown_enforce_from_str)\nexcept Exception as e:\n    logger.warning(...)\n    YOUTUBE_REWARD_COOLDOWN_ENFORCE_FROM = _date(2000, 1, 1)")
 * 同セクションに、券1枚あたりの視聴分数の対応表`YOUTUBE_REWARD_DURATION_MINUTES`(環境変数`YOUTUBE_REWARD_DURATION_MINUTES`、`"reward_id:分数"`のカンマ区切り、既定値`"10:10,11:30,12:60"`、`dict[int, int]`型)を追加した。コメントによれば用途は2つあり、(1)クールダウンの起点補正(クールダウンは券を使った瞬間`used_at`からの経過で計算されるため、視聴時間より短いクールダウンだと長い券ほど休憩が実質ゼロになる。券の長さ + 休憩時間を待ち時間にすることで「見終わってから休憩」が成立する)、(2)1日の合計視聴分数の集計、である。`"reward_id:分数"`の両側が`isdigit()`を満たす要素のみ辞書へ登録し、満たさない要素は`logger.warning`を出して無視する。ここに無い`reward_id`は長さ0分として扱われる。
 * 根拠: [YOUTUBE_REWARD_DURATION_MINUTES定義] (行番号: 757〜786 / 抜粋: "_youtube_reward_durations_str: str = os.getenv(\"YOUTUBE_REWARD_DURATION_MINUTES\", \"10:10,11:30,12:60\")", "YOUTUBE_REWARD_DURATION_MINUTES: dict[int, int] = {}")
 * 同セクションに、1日に使えるYouTube系ごほうび券の合計分数の上限`YOUTUBE_DAILY_LIMIT_MINUTES_WEEKDAY`(既定60)・`YOUTUBE_DAILY_LIMIT_MINUTES_HOLIDAY`(既定90)を`_get_int_env`経由で追加した。コメントによれば「クールダウン(間隔)だけでは『合計何分見たか』は縛れず、ゴールドが続く限り15分おきに何枚でも使えてしまうため、総量はこちらで制限する」もので、JSTの日付が変わるとリセットされる。`0`以下を設定すると「上限なし」になる。**（祝日対応で変更）** どちらを使うかを決める判定は`services/quest/locks.py`側にあり、`HOLIDAY`側は土日だけでなく国民の祝日と下記`EXTRA_HOLIDAY_DATES`にも適用される(判定の実体は[jp_holidays.md](./jp_holidays.md)の`is_offday`)。
@@ -132,14 +132,14 @@
     * `WEATHER_LOCATION_NAME`（既定 `"伊丹"`）・`WEATHER_LATITUDE`（既定 `34.78`）・`WEATHER_LONGITUDE`（既定 `135.40`）— **(新機能)** 電気代と気温の分析用に、`monitors/weather_monitor.py`が Open-Meteo から日次の気温を取得する地点と、`weather_history`へ書き込む地点名。
 * `YORU_NOTE_URL`（環境変数 `YORU_NOTE_URL`、既定 `"https://yorunote-mm.vercel.app/"`）— **(新機能)** 同じくリンクカードから開くよるノートのURL。ダッシュボード内に機能・表示は持たず、リンクのみを置く方針で追加された。
   セクション冒頭のコメントには、外部からのアクセス制御は他のパスと同じくエッジのCloudflare Accessに委譲すること(Issue #321・2026-09-03決定)、そして**このパスを Cloudflare Access のバイパス対象に設定してはならない**（`allowed_webhook_paths` とは逆で、バイパスすると無認証で外部公開される）ことが明記されている。
-* 根拠: [ダッシュボード公開設定セクション] (行番号: 1015 / 抜粋: "# 16. ダッシュボード公開設定")、`DASHBOARD_ENABLED`/`DASHBOARD_BASE_PATH`/`ASA_NOTE_URL`定義 (行番号: 1028, 1030, 1041 / 抜粋: "DASHBOARD_ENABLED: bool = os.getenv(\"DASHBOARD_ENABLED\", \"true\").strip().lower() != \"false\"", "DASHBOARD_BASE_PATH: str = \"/\" + os.getenv(\"DASHBOARD_BASE_PATH\", \"dashboard\").strip().strip(\"/\")", "ASA_NOTE_URL: str = os.getenv(\"ASA_NOTE_URL\", \"https://asa-note.vercel.app/\")")、バイパス禁止の注意書き (行番号: 1024 / 抜粋: "# 重要: このパスは `unified_server.py` の `allowed_webhook_paths` とは逆で、")
+* 根拠: [ダッシュボード公開設定セクション] (行番号: 1016 / 抜粋: "# 16. ダッシュボード公開設定")、`DASHBOARD_ENABLED`/`DASHBOARD_BASE_PATH`/`ASA_NOTE_URL`定義 (行番号: 1029, 1031, 1042 / 抜粋: "DASHBOARD_ENABLED: bool = os.getenv(\"DASHBOARD_ENABLED\", \"true\").strip().lower() != \"false\"", "DASHBOARD_BASE_PATH: str = \"/\" + os.getenv(\"DASHBOARD_BASE_PATH\", \"dashboard\").strip().strip(\"/\")", "ASA_NOTE_URL: str = os.getenv(\"ASA_NOTE_URL\", \"https://asa-note.vercel.app/\")")、バイパス禁止の注意書き (行番号: 1025 / 抜粋: "# 重要: このパスは `unified_server.py` の `allowed_webhook_paths` とは逆で、")
 
 
 * **（祝日対応で追加）** 「17. 祝日・休日判定設定」セクションを新設し、`EXTRA_HOLIDAY_DATES`(環境変数`EXTRA_HOLIDAY_DATES`、`YYYY-MM-DD`のカンマ区切り、既定は空、`frozenset`型)を定義する。セクション冒頭のコメントによれば、「国民の祝日」そのものは`core/jp_holidays.py`がローカル計算で判定する(外部の暦ライブラリは入れない)ため設定不要で、ここで設定するのは祝日ではないが家庭の運用上は休日として扱いたい日(年末年始・お盆・学校の振替休業日・家族旅行など)である。ここに入れた日は、すごろく(ルーティン)・デイリークエストの曜日判定・YouTubeごほうび券の日次上限のすべてで土日や祝日と同じ扱いになる。`_date.fromisoformat`で解釈できない要素は`logger.warning`を出して無視する(設定ミスでconfig全体のロードを落とさないため)。モジュールdocstringの目次にも「17. 祝日・休日判定設定」が追加された。
 * **（冬休み対応で追加）** `SCHOOL_BREAK_PERIODS`(`(初日, 最終日)`のタプル)に書いた学校の長期休みも、環境変数の日付と合わせて`EXTRA_HOLIDAY_DATES`に入る。実機の`.env`を編集できないときでもデプロイだけで反映できるようにするためのもの。
-* 根拠: [長期休みの定義] (行番号: 1071 / 抜粋: "SCHOOL_BREAK_PERIODS: tuple[tuple[_date, _date], ...] = (")
+* 根拠: [長期休みの定義] (行番号: 1072 / 抜粋: "SCHOOL_BREAK_PERIODS: tuple[tuple[_date, _date], ...] = (")
 * **（2026-12-30で追加）** `SCHOOL_BREAK_WORKING_USER_IDS`は、学校の長期休みでも仕事がある人（パパ）。`core.jp_holidays.is_offday(d, user_id)`が参照し、長期休みを休日に数えない。
-* 根拠: [定義] (行番号: 1076 / 抜粋: "SCHOOL_BREAK_WORKING_USER_IDS: frozenset[str] = frozenset({"dad"})")
+* 根拠: [定義] (行番号: 1077 / 抜粋: "SCHOOL_BREAK_WORKING_USER_IDS: frozenset[str] = frozenset({"dad"})")
 * 根拠: [祝日・休日判定設定セクション] (行番号: 874〜899 / 抜粋: "# 17. 祝日・休日判定設定", "_extra_holiday_dates_str: str = os.getenv(\"EXTRA_HOLIDAY_DATES\", \"\")", "EXTRA_HOLIDAY_DATES: frozenset = frozenset(_extra_holiday_dates)")、[目次] (行番号: 22 / 抜粋: "    17. 祝日・休日判定設定")
 
 
@@ -176,7 +176,7 @@ Issue #488で、未実装のタイムラプススケジュール機能(`TIMELAPS
 | `.env`ファイル | 外部ファイルであり、実行時の環境変数の実際の内容がコードから読み取れないため。 | 根拠: `load_dotenv()` (行番号: 161 / 抜粋: `load_dotenv()`) |
 | `devices.json` | システムに接続されるカメラやモニター等のデバイス設定情報を持つ外部ファイルであり、具体的な内容が不明なため。 | 根拠: `with open(DEVICES_JSON_PATH, ` (行番号: 295 / 抜粋: `with open(DEVICES_JSON_PATH, `) |
 | `family_members.local.json` | Git管理対象外(gitignore)の外部ファイルであり、`FAMILY_SETTINGS["styles"]` の年齢等の実データがどのような値・構造で上書きされるか不明なため。 | 根拠: `# family_members.local.json (gitignore対象) から読み込み、` (行番号: 416 / 抜粋: `family_members.local.json`) |
-| `Pydantic`の内部実装 | 外部ライブラリであり、バリデーションの厳密な挙動（例：エイリアスやデフォルトファクトリの処理詳細）は提供コードから読み取れないため。 | 根拠: `class CameraConfig(BaseModel):` (行番号: 189 / 抜粋: `class CameraConfig(BaseModel):`) |
+| `Pydantic`の内部実装 | 外部ライブラリであり、バリデーションの厳密な挙動（例：エイリアスやデフォルトファクトリの処理詳細）は提供コードから読み取れないため。 | 根拠: `class CameraConfig(BaseModel):` (行番号: 190 / 抜粋: `class CameraConfig(BaseModel):`) |
 
 Issue #488で、`family_events.json`（家族の記念日・イベント設定`IMPORTANT_DATES`用）の読み込み処理は本ファイルから完全に削除されたため、外部依存としては存在しなくなった。
 
@@ -208,7 +208,7 @@ Issue #488で、`family_events.json`（家族の記念日・イベント設定`I
 * **役割**: 検証I/Oを伴うパス定数の遅延解決(PEP 562)。`_resolve_assets_dir()` が `ensure_safe_path_with_backoff` で `ASSETS_DIR` を検証・解決し、`_ASSETS_SUBDIRS_TO_CREATE` の各サブディレクトリを作る。モジュールの `__getattr__(name)` は `ASSETS_DIR` と `_ASSETS_DERIVED_PATHS` の派生パス(`UPLOAD_DIR`・`SOUND_DIR` 等)を初回アクセス時にだけ解決し、結果を `globals()` に書き込むため以降は通常の属性解決になる(=キャッシュ。テストは `monkeypatch.setattr`/`delattr` で上書き・再解決できる)。**（Issue #664）** `__getattr__` は `LOG_DIR` も扱い、`ensure_safe_path_with_backoff(_PREFERRED_LOG_DIR, "logs")` で解決する。`prewarm_nas_paths()` は `unified_server.py` の `lifespan` から呼ばれ、遅延化前と同じく起動時点で `ASSETS_DIR`・`LOG_DIR`・派生パスの検証・フォールバック判定を済ませる。
 * **戻り値/レスポンス**: `_resolve_assets_dir` / `__getattr__` は `str`、`prewarm_nas_paths` は `None`。未知の属性名では `__getattr__` が `AttributeError` を送出する。
 * **副作用**: NAS 上のディレクトリ作成、`globals()` への書き込み、失敗時の warning ログ(例外は送出せずローカルへフォールバック)。
-* 根拠: `def _resolve_assets_dir() -> str:` (行番号: 797)、`def __getattr__(name: str) -> str:` (行番号: 811)、`def prewarm_nas_paths() -> None:` (行番号: 838)
+* 根拠: `def _resolve_assets_dir() -> str:` (行番号: 798)、`def __getattr__(name: str) -> str:` (行番号: 812)、`def prewarm_nas_paths() -> None:` (行番号: 839)
 
 ### `verify_and_initialize_storage`
 
@@ -248,15 +248,15 @@ Issue #488で、`family_events.json`（家族の記念日・イベント設定`I
 ### `_get_int_env`
 
 * **役割**: 環境変数を整数として読み込む共通ヘルパー（**#411 S-L6で追加**）。以前は `MOTION_COOLDOWN_SEC`・`UPLOAD_MAX_FILE_SIZE_MB`・`RECORDING_RETENTION_DAYS`・`HLS_VOD_RETENTION_DAYS`・`DB_BACKUP_RETENTION_DAYS`に加え、小児科予約監視の`CLINIC_MONITOR_START_HOUR`・`CLINIC_MONITOR_END_HOUR`・`CLINIC_REQUEST_TIMEOUT`の計8変数それぞれで `int(os.getenv(name, "default"))` を直書きしており、`.env` に空文字や非数値（例: コメント混じりの値）が誤って設定されると `int()` が `ValueError` を送出し、`config` モジュール全体のimportが失敗してサーバーが起動不能になっていた。未設定/空文字はデフォルト値、非数値は警告ログを出してデフォルト値にフォールバックするようにした。なお小児科予約監視機能自体は未実装のままIssue #488で`config.py`から削除されたため、現在この関数を呼び出しているのは前者5箇所のみである。
-* 根拠: `def _get_int_env(name: str, default: int) -> int:` (行番号: 103〜118)、呼出し例: `MOTION_COOLDOWN_SEC: int = _get_int_env("MOTION_COOLDOWN_SEC", 60)` (行番号: 310)
+* 根拠: `def _get_int_env(name: str, default: int) -> int:` (行番号: 104〜119)、呼出し例: `MOTION_COOLDOWN_SEC: int = _get_int_env("MOTION_COOLDOWN_SEC", 60)` (行番号: 310)
 
 
 * **引数/リクエスト**: `name: str` (環境変数名), `default: int` (未設定/パース失敗時のデフォルト値)
-* 根拠: `def _get_int_env(name: str, default: int) -> int:` (行番号: 103)
+* 根拠: `def _get_int_env(name: str, default: int) -> int:` (行番号: 104)
 
 
 * **戻り値/レスポンス**: `int`
-* 根拠: `def _get_int_env(name: str, default: int) -> int:` (行番号: 103)
+* 根拠: `def _get_int_env(name: str, default: int) -> int:` (行番号: 104)
 
 
 * **副作用**: パース失敗時に `logger.warning` を出力
@@ -364,13 +364,13 @@ Issue #488で、`family_events.json`（家族の記念日・イベント設定`I
 ### 追加・変更（2026-12-30: はぐるまで あそぶ）
 
 * 14章に、歯車で1日に遊べる秒数 `GEAR_DAILY_LIMIT_SECONDS_WEEKDAY`（300）を追加。環境変数での上書きは無い。
-* 根拠: `GEAR_DAILY_LIMIT_SECONDS_WEEKDAY: int = 5 * 60` (行番号: 999 / 抜粋: "GEAR_DAILY_LIMIT_SECONDS_WEEKDAY: int = 5 * 60")
+* 根拠: `GEAR_DAILY_LIMIT_SECONDS_WEEKDAY: int = 5 * 60` (行番号: 1000 / 抜粋: "GEAR_DAILY_LIMIT_SECONDS_WEEKDAY: int = 5 * 60")
 
 * 休日（土日・祝日・家の休み）用の `GEAR_DAILY_LIMIT_SECONDS_OFFDAY`（600）。2027-01-01 に 900 から変更。
-* 根拠: `GEAR_DAILY_LIMIT_SECONDS_OFFDAY: int = 10 * 60` (行番号: 1000 / 抜粋: "GEAR_DAILY_LIMIT_SECONDS_OFFDAY: int = 10 * 60")
+* 根拠: `GEAR_DAILY_LIMIT_SECONDS_OFFDAY: int = 10 * 60` (行番号: 1001 / 抜粋: "GEAR_DAILY_LIMIT_SECONDS_OFFDAY: int = 10 * 60")
 
 * 歯車とぬいぐるみで遊べる終わりの時刻 `GEAR_PLAY_END`（21:00、平日・休日とも）を追加。環境変数での上書きは無い。
-* 根拠: `GEAR_PLAY_END: _time_of_day = _time_of_day(21, 0)` (行番号: 1002 / 抜粋: "GEAR_PLAY_END: _time_of_day = _time_of_day(21, 0)")
+* 根拠: `GEAR_PLAY_END: _time_of_day = _time_of_day(21, 0)` (行番号: 1003 / 抜粋: "GEAR_PLAY_END: _time_of_day = _time_of_day(21, 0)")
 
 ## 5. 処理フロー図
 
@@ -476,7 +476,7 @@ flowchart TD
 * **Issue #488での大規模クリーンアップ**: リポジトリ全体をgrepし`config.py`以外から一切参照されていないことを確認できた53個のモジュールレベル定数を削除した。内訳は、未実装の給与PDF機能(`GMAIL_USER`・`SALARY_PDF_PASSWORDS`等)、SUUMO/土地価格監視(`SUUMO_SEARCH_URL`等)、小児科予約監視(`CLINIC_MONITOR_URL`等)、Google Photos連携(`GOOGLE_PHOTOS_TOKEN`等。当時のドキュメントが参照していた`tools/google_photos_service.py`は本リポジトリに実体がなく、参照する箇所も存在しなかった)、ショッピング・美容院予約監視(`SHOPPING_TARGETS`等)、子供健康チェック機能(`CHILDREN_NAMES`等)といった未実装機能の設定値、Issue #485で削除済みのタイムラプス関連スクリプト(`monitors/timelapse_runner.py`/`monitors/timelapse_generator.py`)の残置設定(`TIMELAPSE_CAMERAS`・`TIMELAPSE_SCHEDULES`・`TMP_VIDEO_DIR`等)、およびカメラ設定の旧方式(`CAMERA_IP`等、`CAMERAS`リストに統合済み)などである。これに伴いモジュールdocstringの目次を21セクションから14セクションへ振り直した(削除されたのは旧5.給与、6.ショッピング・美容院予約監視、7.土地価格監視、8.Google Photos連携、9.不動産情報REINFOLIB、14.外部サイト監視SUUMO、15.小児科予約監視の各セクション)。一方で`ALLOW_ALL_ORIGINS`(345行目)は`config.py`以外からの直接参照がなく一見未使用に見えるが、346〜347行目で`CORS_ORIGINS`を`["*"]`に上書きするimport時の副作用を通じて間接的にCORS設定全体を制御しているため、今回のレビューで意図的に削除対象から除外された。今後の同種クリーンアップでもこの点(環境変数経由の間接的な副作用)には注意すること。
 * 根拠: [ALLOW_ALL_ORIGINSによるCORS_ORIGINS上書き] (行番号: 345〜347 / 抜粋: `ALLOW_ALL_ORIGINS: bool = os.getenv("ALLOW_ALL_ORIGINS", "False").lower() == "true"\nif ALLOW_ALL_ORIGINS:\n    CORS_ORIGINS = ["*"]`), [モジュール目次(14セクション)] (行番号: 5〜19)
 * **（Issue #701・2026-09-19で削除）`SQLITE_TABLE_AI_REPORT`**: 以前は`SQLITE_TABLE_AI_REPORT = "ai_report_records"`と、Issue #584で付けた「このテーブルへの書込はリポジトリ管理外の外部プロセスが行う前提で、本リポジトリ側に書込コードは不要」というコメントがあった。しかし実機DBの最新行は`2026-07-16T19:01`で止まっており、その外部プロセスも動いていないことが確認された（Issue #584の前提が実機で成立していなかった）。ダッシュボードのAIレポート（「セバスチャンからの報告」、`dashboard.py`の`_render_ai_report`・`analysis_service.load_ai_report`）ごとオーナー判断で退役し、この定数とコメントも削除した。Issue #584の結論はこれにより置き換えられた。現在は同じ位置に退役の経緯を示す短いコメントのみが残る。`ai_report_records`テーブル自体は履歴として残しており（`migrations/0000_baseline_schema.sql`の定義も変更なし）、削除マイグレーションは追加していない。
-* 根拠: 退役コメント (行番号: 381 / 抜粋: "# Issue #701 (2026-09-19): 旧 SQLITE_TABLE_AI_REPORT")
+* 根拠: 退役コメント (行番号: 382 / 抜粋: "# Issue #701 (2026-09-19): 旧 SQLITE_TABLE_AI_REPORT")
 
 ## 9. 不明事項一覧
 
@@ -516,18 +516,20 @@ flowchart TD
 * **（待機電力に合わせた既定値の見直し）** `TV_POWER_ON_THRESHOLD_WATTS`の既定を10Wから60Wに変更し、`.env.example`・コメントも合わせた。KJ-55X9500Gは画面を消した待機状態でも20〜30W台（実測20.3〜30.8W）を使い、点灯中は100W超（実測106.7〜184W）のため、10Wだと待機を「ついている」と誤判定し、`turn_off_tv_gracefully`のリモコン信号（トグル）が待機のテレビをつけてしまっていた（2026-10-25 12:00に29.3Wを「オン」と判定）。この値は電気の分析画面の「点灯」判定（`tv_analysis`の`threshold_watts`）にも使われるため、待機が点灯時間に数えられなくなる。待機が1W未満のテレビでは環境変数で下げてよい。
 
 * **（ブログ通知の再送上限で追加。Issue #1087）** 「18. えむふじんブログ監視・LINE通知設定」に`MFUJIN_BLOG_MAX_SEND_ATTEMPTS`（`int`、環境変数`MFUJIN_BLOG_MAX_SEND_ATTEMPTS`、既定3）を追加した。`monitors/mfujin_blog_monitor.py`が、LINE送信に失敗した記事を再送する回数の上限として参照し、達しても送れなければ`status='failed_permanent'`にして再送をやめる。`.env.example`にも同じ項目を追記。
-  根拠: [定数定義] (行番号: 1140 / 抜粋: "MFUJIN_BLOG_MAX_SEND_ATTEMPTS: int = _get_int_env(\"MFUJIN_BLOG_MAX_SEND_ATTEMPTS\", 3)")
+  根拠: [定数定義] (行番号: 1141 / 抜粋: "MFUJIN_BLOG_MAX_SEND_ATTEMPTS: int = _get_int_env(\"MFUJIN_BLOG_MAX_SEND_ATTEMPTS\", 3)")
 
 * **（ログのダウンロードで追加）** 「20. ログのダウンロード設定」に`LOG_DOWNLOAD_MAX_MB`（`int`、環境変数`LOG_DOWNLOAD_MAX_MB`、既定10）を追加した。`services/log_download_service.py`が1ファイルあたりの返却サイズ上限（超過時は末尾側のみ返す）として参照する。
-  根拠: [定数定義] (行番号: 1148 / 抜粋: "LOG_DOWNLOAD_MAX_MB: int = _get_int_env(\"LOG_DOWNLOAD_MAX_MB\", 10)")
+  根拠: [定数定義] (行番号: 1149 / 抜粋: "LOG_DOWNLOAD_MAX_MB: int = _get_int_env(\"LOG_DOWNLOAD_MAX_MB\", 10)")
 
 * **（ログのまとめてダウンロードで追加）** 「20. ログのダウンロード設定」に`LOG_DOWNLOAD_MAX_TOTAL_MB`（`int`、環境変数`LOG_DOWNLOAD_MAX_TOTAL_MB`、既定30）を追加した。複数選択でまとめてダウンロードするときの合計サイズ上限で、見積もりが超える選択は`GET /dashboard/sys/logs`が413で拒否する。
-  根拠: [定数定義] (行番号: 1151 / 抜粋: "LOG_DOWNLOAD_MAX_TOTAL_MB: int = _get_int_env(\"LOG_DOWNLOAD_MAX_TOTAL_MB\", 30)")
+  根拠: [定数定義] (行番号: 1152 / 抜粋: "LOG_DOWNLOAD_MAX_TOTAL_MB: int = _get_int_env(\"LOG_DOWNLOAD_MAX_TOTAL_MB\", 30)")
 
 * **（GitHub Actions ワークフローの時刻起動で追加）** 「21. GitHub Actions ワークフローの時刻起動設定」を追加した。`tools/github_workflow_dispatch.py`（[github_workflow_dispatch.md](./github_workflow_dispatch.md)）が参照する。`GITHUB_DISPATCH_TOKEN`（`Optional[str]`、環境変数`GITHUB_DISPATCH_TOKEN`）・`GITHUB_DISPATCH_REPO`（`str`、`owner/repo`形式、既定空文字）・`GITHUB_DISPATCH_WORKFLOW`（`str`、ワークフローのファイル名、既定空文字）・`GITHUB_DISPATCH_REF`（`str`、既定`"main"`。空文字も`"main"`に戻す）・`GITHUB_DISPATCH_TIMEOUT_SEC`（`int`、既定20）。起動先のリポジトリ・ワークフローは個人環境値として`.env`にのみ置き、リポジトリには書かない方針。`.env.example`にも同じ項目を追記。
-  根拠: [定数定義] (行番号: 1161 / 抜粋: "GITHUB_DISPATCH_TOKEN: Optional[str] = os.getenv(\"GITHUB_DISPATCH_TOKEN\")")
-  根拠: [定数定義] (行番号: 1166 / 抜粋: "GITHUB_DISPATCH_REF: str = os.getenv(\"GITHUB_DISPATCH_REF\", \"main\").strip() or \"main\"")
-  根拠: [定数定義] (行番号: 1167 / 抜粋: "GITHUB_DISPATCH_TIMEOUT_SEC: int = _get_int_env(\"GITHUB_DISPATCH_TIMEOUT_SEC\", 20)")
+  根拠: [定数定義] (行番号: 1162 / 抜粋: "GITHUB_DISPATCH_TOKEN: Optional[str] = os.getenv(\"GITHUB_DISPATCH_TOKEN\")")
+  根拠: [定数定義] (行番号: 1167 / 抜粋: "GITHUB_DISPATCH_REF: str = os.getenv(\"GITHUB_DISPATCH_REF\", \"main\").strip() or \"main\"")
+  根拠: [定数定義] (行番号: 1168 / 抜粋: "GITHUB_DISPATCH_TIMEOUT_SEC: int = _get_int_env(\"GITHUB_DISPATCH_TIMEOUT_SEC\", 20)")
+* **（家族の脱出ゲームで追加）** 「22. 家族の脱出ゲーム設定」を追加した。`ESCAPE_GAME_ENABLED`（`bool`、環境変数`ESCAPE_GAME_ENABLED`が`"true"`(大文字小文字・前後の空白は問わない)のときだけ真、既定false）。`routers/escape_game_router.py`（[escape_game_router.md](./escape_game_router.md)）が参照し、false の間は管理たんまつと答え合わせAPIを404にする。`.env.example`にも同じ項目を追記。
+  根拠: [定数定義] (行番号: 1178 / 抜粋: "ESCAPE_GAME_ENABLED: bool = os.getenv(\"ESCAPE_GAME_ENABLED\", \"false\").strip().lower() == \"true\"")
 
 ## 追補: アプリ化と通知(Web Push)
 

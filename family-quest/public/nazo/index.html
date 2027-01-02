@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ギアロボの いろさがし</title>
+<!--
+  家族の脱出ゲーム「ギアロボの研究所から脱出せよ」で、涼花が遊ぶ画面(いろのロック)。
+  ファミクエの画面からは開かない(入口を置かない)。大人がこのURLを開いて渡す。
+  MY_HOME_SYSTEM の GET /api/escape/status が enabled:false のあいだは「おやすみ」だけを出す。
+  何も保存しない・送らない(家族の記録やゴールドは変わらない)。
+  ビルドも lint も通らないので、変えたらブラウザで動かして確かめる(.claude/rules/family-quest-ui.md 8章)。
+-->
+<style>
+:root{color-scheme:light;--bg:#e8f3f3;--teal:#0f5e63;--ink:#1d2a2b;--gold:#f2b705;--card:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:20px/1.5 "Hiragino Maru Gothic ProN","BIZ UDPGothic","Yu Gothic",system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+header{background:var(--teal);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px}
+header h1{margin:0;font-size:22px;flex:1}
+header a{color:#fff;font-size:16px;min-height:44px;display:flex;align-items:center;padding:0 8px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;text-align:center}
+.say{font-size:24px;font-weight:700;margin:0;max-width:30em}
+.shape{width:min(62vw,300px);height:min(62vw,300px)}
+.dots{display:flex;gap:10px}
+.dots span{width:28px;height:28px;border-radius:50%;border:3px solid var(--teal);background:#fff}
+.dots span.on{background:var(--teal)}
+button{font:inherit;font-weight:800;border:0;border-radius:20px;cursor:pointer;min-height:64px;padding:12px 28px;display:inline-flex;align-items:center;gap:12px;justify-content:center}
+.big{background:var(--teal);color:#fff;font-size:28px;min-width:240px}
+.sub{background:#fff;color:var(--teal);border:3px solid var(--teal);font-size:20px;min-height:56px}
+button:focus-visible,a:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+button svg{width:40px;height:40px;flex:none}
+.note{background:var(--card);border:4px solid var(--gold);border-radius:18px;padding:16px 20px;max-width:560px;text-align:left}
+.note h2{margin:0 0 6px;font-size:20px;color:var(--teal)}
+.note p{margin:4px 0;font-size:19px}
+.word{font-size:44px;font-weight:900;color:#c0392b;letter-spacing:.1em;margin:0}
+.robot{width:150px;height:150px}
+.hide{display:none!important}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+.hop{animation:hop .9s ease-in-out 3}
+@media (prefers-reduced-motion:reduce){.hop{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ギアロボの いろさがし</h1>
+  <a href="/quest/">ファミクエに もどる</a>
+</header>
+<main id="main">
+  <svg id="robot" class="robot" viewBox="0 0 100 100" role="img" aria-label="ギアロボ">
+    <rect x="18" y="30" width="64" height="50" rx="14" fill="#cfe9e9" stroke="#0f5e63" stroke-width="3"/>
+    <rect x="28" y="42" width="44" height="24" rx="9" fill="#0f5e63"/>
+    <circle id="eL" cx="41" cy="54" r="5" fill="#e4572e"/><circle id="eR" cx="59" cy="54" r="5" fill="#e4572e"/>
+    <rect x="46" y="18" width="8" height="12" fill="#cfe9e9" stroke="#0f5e63" stroke-width="3"/><circle cx="50" cy="15" r="6" fill="#f2b705"/>
+    <rect x="28" y="82" width="14" height="10" rx="4" fill="#0f5e63"/><rect x="58" y="82" width="14" height="10" rx="4" fill="#0f5e63"/>
+  </svg>
+  <p class="say" id="say">ちょっと まってね…</p>
+  <svg id="shape" class="shape hide" viewBox="0 0 100 100" aria-hidden="true"></svg>
+  <div class="dots hide" id="dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+  <button id="go" class="big hide" type="button"></button>
+  <button id="again" class="sub hide" type="button" aria-label="もういちど きく">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 15h8l9-8v26l-9-8H6z" fill="#0f5e63"/><path d="M28 13a9 9 0 0 1 0 14" stroke="#0f5e63" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+    もういちど きく
+  </button>
+  <div id="notes" class="hide">
+    <p class="word" id="word">ぴかぴか</p>
+    <div class="note">
+      <h2>おとなの ひとへ</h2>
+      <p>「いろのロック」の あいことばは <b>ぴかぴか</b> です。</p>
+      <p>いろカード4まいの うらの すうじは、「ぶひんだなのロック」で つかいます。</p>
+    </div>
+    <div class="note" style="margin-top:12px">
+      <h2>ともやくんへ</h2>
+      <p>あんごうばんの かぎ: 内がわの「あ」を、外がわの「え」に 合わせよう。</p>
+    </div>
+  </div>
+</main>
+<script>
+{
+  // 4つの いろ。色だけで伝えないよう、形と言葉も変える(family-quest-ui.md 1章)。
+  const ROUNDS = [
+    {name: "あかい ほし", fill: "#e4572e", svg: '<polygon points="50,6 61,38 95,38 67,58 78,91 50,71 22,91 33,58 5,38 39,38"/>'},
+    {name: "あおい まる", fill: "#2f6fd6", svg: '<circle cx="50" cy="50" r="42"/>'},
+    {name: "きいろい さんかく", fill: "#f2b705", svg: '<polygon points="50,8 94,90 6,90"/>'},
+    {name: "みどりの しかく", fill: "#2e9e5b", svg: '<rect x="10" y="10" width="80" height="80" rx="8"/>'},
+  ];
+  const $ = (id) => document.getElementById(id);
+  const HAND = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 20V9a3 3 0 0 1 6 0v9V6a3 3 0 0 1 6 0v12V8a3 3 0 0 1 6 0v16c0 8-5 13-12 13-5 0-8-3-10-7l-4-8a3 3 0 0 1 5-3l3 5z" fill="#fff"/></svg>';
+  const PLAY = '<svg viewBox="0 0 40 40" aria-hidden="true"><polygon points="12,6 34,20 12,34" fill="#fff"/></svg>';
+  let round = -1;
+  let spoken = "";
+
+  function speak(text) {
+    spoken = text;
+    try {
+      if (!("speechSynthesis" in window)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ja-JP"; u.rate = 0.9;
+      speechSynthesis.speak(u);
+    } catch (e) { /* 声が出せない端末でも、絵と文字で進める */ }
+  }
+  const show = (id, on) => $(id).classList.toggle("hide", !on);
+
+  function hop() {
+    const r = $("robot");
+    r.classList.remove("hop"); void r.getBoundingClientRect(); r.classList.add("hop");
+  }
+
+  function startScreen() {
+    $("say").textContent = "ぼくの いろを さがして！ いろカードを 4まい みつけてね。";
+    $("go").innerHTML = PLAY + "はじめる";
+    $("go").setAttribute("aria-label", "はじめる");
+    show("go", true); show("again", true);
+    speak("ぼくの いろを さがして。いろカードを よんまい みつけてね。");
+    $("go").onclick = () => nextRound();
+  }
+
+  function nextRound() {
+    round += 1;
+    const dots = $("dots").children;
+    for (let i = 0; i < dots.length; i++) dots[i].classList.toggle("on", i < round);
+    if (round >= ROUNDS.length) return finish();
+    const r = ROUNDS[round];
+    $("shape").innerHTML = `<g fill="${r.fill}" stroke="#1d2a2b" stroke-width="3">${r.svg}</g>`;
+    $("shape").setAttribute("aria-hidden", "false");
+    $("shape").setAttribute("role", "img");
+    $("shape").setAttribute("aria-label", r.name);
+    show("shape", true); show("dots", true);
+    $("say").textContent = `${r.name}を さがしてね`;
+    $("go").innerHTML = HAND + "みつけた！";
+    $("go").setAttribute("aria-label", `${r.name}を みつけた`);
+    $("go").onclick = () => { hop(); speak("すごい！"); setTimeout(nextRound, 700); };
+    speak(`${r.name}を さがしてね`);
+    $("go").focus();
+  }
+
+  function finish() {
+    show("shape", false); show("go", false);
+    ["eL", "eR"].forEach((id) => $(id).setAttribute("fill", "#2e9e5b"));
+    hop();
+    $("say").textContent = "ぜんぶ みつけたね！ あいことばは…";
+    show("notes", true);
+    speak("ぜんぶ みつけたね。ありがとう。あいことばは、ぴかぴか。");
+  }
+
+  $("again").addEventListener("click", () => speak(spoken || $("say").textContent));
+
+  fetch("/api/escape/status", {cache: "no-store"})
+    .then((r) => (r.ok ? r.json() : {enabled: false}))
+    .then((d) => {
+      if (d && d.enabled) { startScreen(); return; }
+      $("say").textContent = "いまは おやすみ だよ。また こんど あそぼうね。";
+    })
+    .catch(() => { $("say").textContent = "いまは つながらないみたい。おうちの ひとに みてもらってね。"; });
+}
+</script>
+</body>
+</html>
