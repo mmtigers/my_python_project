@@ -220,15 +220,13 @@ def record_result(experiment_id: int, result: str, outcome: str) -> bool:
 
 def list_experiments(question_id: int | None = None, limit: int = 30) -> list[dict[str, Any]]:
     """新しい順の実験。問いの文もいっしょに返す。"""
-    where = "WHERE e.question_id = ?" if question_id is not None else ""
-    params: tuple = (question_id, limit) if question_id is not None else (limit,)
     with get_db_cursor() as cur:
         cur.execute(
             "SELECT e.id, e.question_id, q.question, e.hypothesis, e.method, e.analysis, e.result,"
             " e.outcome, e.started_on, e.ended_on"
             " FROM lab_experiments e JOIN lab_questions q ON q.id = e.question_id"
-            f" {where} ORDER BY e.id DESC LIMIT ?",
-            params,
+            " WHERE (? IS NULL OR e.question_id = ?) ORDER BY e.id DESC LIMIT ?",
+            (question_id, question_id, limit),
         )
         return [dict(row) for row in cur.fetchall()]
 

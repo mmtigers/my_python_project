@@ -377,3 +377,12 @@ def test_life_route_survives_lab_errors(api_client, monkeypatch):
 
 def test_lab_js_is_served():
     assert dashboard_page_service.resolve_static_asset("lab.js") is not None
+
+
+@freeze_time(NOW)
+def test_list_experiments_all_questions(isolated_db):
+    q1, q2 = svc.add_question("雨は?", "kodomo"), svc.add_question("風は?", "otona")
+    svc.add_experiment(q1, "仮説1", "方法1")
+    svc.add_experiment(q2, "仮説2", "方法2")
+    assert [e["hypothesis"] for e in svc.list_experiments()] == ["仮説2", "仮説1"]
+    assert [e["hypothesis"] for e in svc.list_experiments(q1)] == ["仮説1"]
