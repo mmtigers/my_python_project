@@ -32,6 +32,7 @@
 | 状況 | 手順 |
 | --- | --- |
 | DB・設定ファイルを戻したい | [runbooks/db_restore.md](runbooks/db_restore.md) |
+| ノートシリーズ(Supabase)の控えを設定する・戻す | [runbooks/note_backup.md](runbooks/note_backup.md) |
 | 実機を作り直す(cron・systemd・NAS) | [runbooks/host_config_restore.md](runbooks/host_config_restore.md) |
 | `.venv` を作り直す | [runbooks/venv_rebuild_python311.md](runbooks/venv_rebuild_python311.md) |
 | 外から届かない・Webhook が来ない | [runbooks/cloudflare_access_connectivity_check.md](runbooks/cloudflare_access_connectivity_check.md) |

@@ -588,7 +588,8 @@
 * **役割**: **(2026-11-12 新設)** `monitors/health_watch.py`(毎時)が`{config.LOG_DIR}/.health_watch_last_result`へ書いた検知結果を読む。戻り値は`{"checked_at": datetime, "stale": bool, "anomalies": [{"key", "label", "text"}], "history": [{"at": datetime, "labels": [str]}]}`。`label`はチェック名を`HEALTH_CHECK_LABELS`で画面用の短い名前にしたもの(表に無いチェック名はそのまま)。`stale`は最後のチェックから`HEALTH_RESULT_STALE_MIN`(150分)以上経っていること。時刻は`_as_jst`でJSTのawareに揃える(naiveはJSTとみなす)。
 * **（チェック15の追加で更新）** `HEALTH_CHECK_LABELS`に`tv_lock`(表示名「テレビのロック」)を追加した。`monitors/health_watch.py`の`check_tv_ungraceful_cut`が「TVプラグを切るときにテレビを消せたか確認できなかった」ことを検知するチェックで、`HEALTH_HOME_KEYS`には**含めない**ため、家族が見るホームのサマリーには出ずシステムページ(`/sys`・`/sys/health`)にだけ出る。`run_checks`が実行する全チェックのキーがこの表に載っていることは`tests/test_health_watch.py`の`TestEveryCheckHasADashboardLabel`が固定する(表に無いキーは`tv_lock`のような内部名のまま画面に出てしまうため)。
 * **（チェック16の追加で更新）** `HEALTH_CHECK_LABELS`に`backup`(表示名「DBのバックアップ」)を追加した。`tv_lock`と同じく`HEALTH_HOME_KEYS`には含めないので、システムページにだけ出る。**（チェック17の追加で更新。Issue #1338）** `investigate`(表示名「異常の自動調査」)も同じ扱いで追加した。
-* 根拠: [関数定義] (行番号: 1787 / 抜粋: "def read_health_result(now: datetime | None = None) -> dict[str, Any] | None:")、[関数定義] (行番号: 1783 / 抜粋: "def health_result_path() -> str:")、[関数定義] (行番号: 1778 / 抜粋: "def _as_jst(value: datetime) -> datetime:")
+* **（チェック18の追加で更新）** `HEALTH_CHECK_LABELS`に`note_backup`(表示名「ノートシリーズの控え」)を追加した。`backup`と同じくシステムページだけに出る。
+* 根拠: [関数定義] (行番号: 1788 / 抜粋: "def read_health_result(now: datetime | None = None) -> dict[str, Any] | None:")、[関数定義] (行番号: 1784 / 抜粋: "def health_result_path() -> str:")、[関数定義] (行番号: 1779 / 抜粋: "def _as_jst(value: datetime) -> datetime:")
 
 
 * **引数/リクエスト**: `now: datetime | None = None`
@@ -615,7 +616,7 @@
 * **(2026-11-12 UX改善)** `build_status_cards`に`recording=get_camera_recording_states()`を渡す。
 
 * **役割**: `get_cached_materials`で材料を集め、`build_status_cards`に渡して`(カード一覧, 取得時刻)`を返す。ホームページ用。
-* 根拠: `def collect_status_cards(now: datetime | None = None) -> tuple[list[StatusCard], datetime]:` (行番号: 1828〜1844)
+* 根拠: `def collect_status_cards(now: datetime | None = None) -> tuple[list[StatusCard], datetime]:` (行番号: 1829〜1845)
 
 
 * **引数/リクエスト**: `now` (`datetime | None`。省略時は `core.utils.get_now_jst()`)

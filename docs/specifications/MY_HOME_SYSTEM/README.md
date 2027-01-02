@@ -1,6 +1,6 @@
 # MY_HOME_SYSTEM 仕様書一覧
 
-IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全133件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
+IoT機器の制御、環境データの収集・分析、各種API・Webhookの統合ルーティングを担うFastAPIバックエンドの仕様書索引（全135件）。全体像は[全体設計書.md](../全体設計書.md)を参照。カテゴリA〜Fは全体設計書「2.1 コンポーネント一覧と役割」の分類に、G「その他」は各仕様書の記述をもとに追加で割り振ったもの。
 
 ## A. コアサーバー・ルーティング機構
 
@@ -125,6 +125,8 @@ IoT機器の制御、環境データの収集・分析、各種API・Webhookの�
 | [ui_event_service.md](./ui_event_service.md) | 画面タップのバッチを`ui_tap_events`へ`INSERT OR IGNORE`で追記するサービス(冪等・時刻範囲チェック)。 |
 | [host_config_backup_service.md](./host_config_backup_service.md) | ホスト側(`/etc` 等)の運用設定のバックアップ(2026-09-20 新設、Issue #774)。`backup_service` の対象がリポジトリ配下のファイルだけで、常時録画・外部公開・NASマウントの設定が丸ごと対象外だった。**秘密を含むファイルは中身をコピーせず台帳(パス・所有者・パーミッション・sha256)だけを残す**(#649/#773 と同じ判断)。コピーするファイルも `password=`/`token=` の値を redact する。 |
 | [backup_host_config.md](./backup_host_config.md) | 上記を実機で実行するための CLI(2026-09-20 新設、Issue #774)。`--dry-run` で何を拾うかの確認、引数なしで1世代を書き出す。読めなかったファイルがあれば exit 1。 |
+| [note_backup_service.md](./note_backup_service.md) | ノートシリーズ(Supabase)のDBと写真の控えを、暗号化してNASに置く(2027-01-02 新設、AsaNote#700)。平文はディスクに書かず、復号の鍵は実機に置かない。 |
+| [backup_note_supabase.md](./backup_note_supabase.md) | 上記を cron から動かす CLI(2027-01-02 新設、AsaNote#700)。1つでも取れなければ exit 1。 |
 | [mfujin_blog_monitor.md](./mfujin_blog_monitor.md) | 個人ブログ「コミックエッセイ えむふじんがあらわれた」をcron駆動で巡回し、漫画記事と判定できた場合のみLINE通知するバッチのオーケストレーション(2026-09新設)。`mfujin_blog_notifications`テーブルで重複送信を防止する。 |
 
 ## G. その他

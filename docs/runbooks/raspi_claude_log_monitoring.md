@@ -128,6 +128,7 @@ health_watch.py自体が動かなくなった場合に、外部サービス側�
 - ルートディスク使用率 ≥ 90% / メモリ使用率 ≥ 90%（`services/analysis_service.py` と同じ取得方法）
 - `NAS_MOUNT_POINT` がマウントされていない
 - 最新のDBバックアップが30時間より古い、または無い(チェック16)。`logs/backup.log` と crontab を確認する
+- ノートシリーズ(Supabase)の控えが30時間より古い、または無い(チェック18。`.env` が未設定なら対象外)。[note_backup.md](note_backup.md)
 - 実機構成がリポジトリと乖離している(チェック8・構成ドリフト検知): `crontab -l` と `deploy/cron/crontab`、`/etc/systemd/system/*.service` と `MY_HOME_SYSTEM/deploy/systemd/*.service`、`/etc/logrotate.d/home_system` と `MY_HOME_SYSTEM/deploy/logrotate/home_system` を、コメント・空行を除いた内容で比較し、差分・未導入・crontab未登録を報告する。各READMEの「実機を変更したらこのファイルにも反映してコミット」の反映漏れを機械的に拾う位置づけで、自動で書き戻しはしない(実機側が正なら `crontab -l > deploy/cron/crontab` 等でリポジトリへ反映、リポジトリ側が正なら各READMEの導入手順で再導入)
 
 誤検知（flakyな一時的エラー等）が続く場合は、`LogAnalyzer.IGNORE_PATTERNS` や閾値側を見直す。
@@ -139,7 +140,7 @@ health_watch.py自体が動かなくなった場合に、外部サービス側�
 - `monitors/health_watch.py` の `_fire_investigate_hook()`: 異常検知かつ通知抑制(`_should_notify`)を通過したときのみ、`config.HEALTH_WATCH_INVESTIGATE_HOOK` のスクリプトを異常サマリ(標準入力)つきでfire-and-forget起動する。未設定なら完全no-op。フックの出力は `logs/claude_investigate.log` に追記される（`check_app_logs` はこのファイル名を明示的に除外する。2026-09-06 品質監査: 以前は除外が未実装だった）。
 - `scripts/claude_investigate.sh`: 調査専用スクリプト。flockによる多重起動防止、`timeout`(既定900秒)+`--max-budget-usd`(既定2.00ドル)、`--allowedTools` の機械的制限、`CLAUDE_INVESTIGATE_DRY_RUN=1` でのドライラン(gh起票なし)に対応。環境変数は `.env.example` の「ラズパイ監視 層2」セクション参照。
 
-- **層2の対象外の異常（Issue #1074）**: `INVESTIGATE_NOTIFY_ONLY_KEYS`（`repo_behind`・`stale_code`・`deploy_config`・`python_version`・`tv_lock`・`backup`・`investigate`）は、原因が自明で `git pull`・再起動・設定の反映・環境の作り直しで解消する「遅れ・ドリフト」の類なので、**通知だけ**で層2を起動しない（コストの無駄と、結論の出ない調査を避けるため）。ほかの異常と同時に出た場合は、調査側へ渡すのは対象の異常だけ。通知本文は全部の異常を載せる。対象を変えるときは `health_watch.py` のこの定数だけを直す。
+- **層2の対象外の異常（Issue #1074）**: `INVESTIGATE_NOTIFY_ONLY_KEYS`（`repo_behind`・`stale_code`・`deploy_config`・`python_version`・`tv_lock`・`backup`・`note_backup`・`investigate`）は、原因が自明で `git pull`・再起動・設定の反映・環境の作り直しで解消する「遅れ・ドリフト」の類なので、**通知だけ**で層2を起動しない（コストの無駄と、結論の出ない調査を避けるため）。ほかの異常と同時に出た場合は、調査側へ渡すのは対象の異常だけ。通知本文は全部の異常を載せる。対象を変えるときは `health_watch.py` のこの定数だけを直す。
 
 有効化手順（ラズパイ側。下の「準備」完了後）:
 

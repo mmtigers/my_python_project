@@ -22,6 +22,10 @@
 # Note: 元コメントは日曜03:00でしたが、コードは毎日04:00でした。コードを優先しています。
 0 4 * * * /home/masahiro/develop/MY_HOME_SYSTEM/run_task.sh /home/masahiro/develop/MY_HOME_SYSTEM/services/backup_service.py
 
+# ノートシリーズ(Supabase)のDBと写真の控え (毎日 04:30。AsaNote#700)
+# 暗号化して NAS の note_backups/ に置く。.env が未設定なら何もしない。手順は docs/runbooks/note_backup.md。
+30 4 * * * /home/masahiro/develop/MY_HOME_SYSTEM/run_task.sh tools/backup_note_supabase.py
+
 # 録画(nvr_recordings)・HLS VOD キャッシュの保持期間削除は monitors/nas_monitor.py の
 # run_retention_cleanup(scheduler_boot 経由・1日1回)が .env の RECORDING_RETENTION_DAYS /
 # HLS_VOD_RETENTION_DAYS を参照して行う。以前ここにあった find -mtime +30 -delete は

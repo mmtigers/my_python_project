@@ -198,6 +198,11 @@ Issue #488で、`family_events.json`（家族の記念日・イベント設定`I
 | `DB_BACKUPS_DIR` | `{NAS_PROJECT_ROOT}/db_backups` | DBバックアップの出力先 |
 | `HOST_CONFIG_BACKUPS_DIR` | `{NAS_PROJECT_ROOT}/host_config_backups` | ホスト側(`/etc`)運用設定バックアップの出力先（Issue #774） |
 | `HOST_CONFIG_BACKUP_RETENTION_DAYS` | `90` | 同バックアップの世代保持日数（Issue #774） |
+| `NOTE_BACKUP_DB_URL` / `NOTE_BACKUP_API_URL` / `NOTE_BACKUP_SERVICE_KEY` | `""` | ノートシリーズ共有プロジェクトの控えの接続先（AsaNote#700）。3つとも空なら対象外 |
+| `OYA_BACKUP_DB_URL` / `OYA_BACKUP_API_URL` / `OYA_BACKUP_SERVICE_KEY` | `""` | 同、おやノートのプロジェクト |
+| `NOTE_BACKUP_AGE_RECIPIENT` | `""` | 控えを暗号化する`age`の公開鍵。秘密鍵は実機に置かない |
+| `NOTE_BACKUP_RETENTION_DAYS` / `NOTE_BACKUP_KEEP_LATEST` | `60` / `7`（下限1） | 控えの保持日数と、日数に関係なく残すDBの世代数 |
+| `NOTE_BACKUPS_DIR` | `{NAS_PROJECT_ROOT}/note_backups` | 控えの出力先 |
 | `SOUND_PLAYER_ARGS` | `["-o", "pulse"]` | `core/sound_manager.py` が再生コマンドへ渡す追加引数 |
 | `MEMORY_ALERT_LAST_NOTIFY_FILE` | `{FALLBACK_ROOT}/last_memory_alert.txt` | `memory_monitor` の通知クールダウン用状態ファイル |
 

@@ -1178,3 +1178,21 @@ GITHUB_DISPATCH_TIMEOUT_SEC: int = _get_int_env("GITHUB_DISPATCH_TIMEOUT_SEC", 2
 # 「ギアロボの いろさがし」(/quest/nazo/index.html)は「おやすみ」を出す。
 # 答え合わせはDB・通知に触れないので、開いたままでも家族の記録は変わらない。
 ESCAPE_GAME_ENABLED: bool = os.getenv("ESCAPE_GAME_ENABLED", "false").strip().lower() == "true"
+
+# ==========================================
+# ノートシリーズ(Supabase)の控えの設定 (AsaNote#700)
+# ==========================================
+# tools/backup_note_supabase.py が毎晩、DB と写真を暗号化して NAS に置く。3つとも空なら対象外。
+# 設定のしかたと戻し方は docs/runbooks/note_backup.md。
+# NOTE_* は共有プロジェクト(10アプリ)、OYA_* はおやノート専用のプロジェクト。
+NOTE_BACKUP_DB_URL: str = os.getenv("NOTE_BACKUP_DB_URL", "").strip()
+NOTE_BACKUP_API_URL: str = os.getenv("NOTE_BACKUP_API_URL", "").strip()
+NOTE_BACKUP_SERVICE_KEY: str = os.getenv("NOTE_BACKUP_SERVICE_KEY", "").strip()
+OYA_BACKUP_DB_URL: str = os.getenv("OYA_BACKUP_DB_URL", "").strip()
+OYA_BACKUP_API_URL: str = os.getenv("OYA_BACKUP_API_URL", "").strip()
+OYA_BACKUP_SERVICE_KEY: str = os.getenv("OYA_BACKUP_SERVICE_KEY", "").strip()
+# age の公開鍵(age1...)。復号用の秘密鍵は、ラズパイにも NAS にも置かない
+NOTE_BACKUP_AGE_RECIPIENT: str = os.getenv("NOTE_BACKUP_AGE_RECIPIENT", "").strip()
+NOTE_BACKUP_RETENTION_DAYS: int = _get_int_env("NOTE_BACKUP_RETENTION_DAYS", 60)
+NOTE_BACKUP_KEEP_LATEST: int = max(1, _get_int_env("NOTE_BACKUP_KEEP_LATEST", 7))
+NOTE_BACKUPS_DIR: str = os.path.join(NAS_PROJECT_ROOT, "note_backups")
