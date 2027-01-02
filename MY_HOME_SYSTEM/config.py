@@ -1171,8 +1171,10 @@ GITHUB_DISPATCH_TIMEOUT_SEC: int = _get_int_env("GITHUB_DISPATCH_TIMEOUT_SEC", 2
 # 22. 家族の脱出ゲーム設定
 # ==========================================
 # 家族で遊ぶ脱出ゲーム「ギアロボの研究所から脱出せよ」(routers/escape_game_router.py)を
-# 開けるか。遊ぶ日だけ true にして再起動し、遊び終わったら false に戻す。false の間は
+# 常に開いておくか。ふだんはダッシュボードの「管理者向け」→「脱出ゲーム」のスイッチで
+# 入れ切りする(再起動不要。入れてから escape_game_service.SWITCH_HOURS 時間で自動で閉じる)ので、
+# ここは false のままでよい。true にするとスイッチでは切れなくなる。閉じている間は
 # 管理たんまつ(`/dashboard/escape`)も答え合わせAPIも404になり、ファミクエの
 # 「ギアロボの いろさがし」(/quest/nazo/index.html)は「おやすみ」を出す。
-# 答え合わせはDB・通知に触れないので、true のままでも家族の記録は変わらない。
+# 答え合わせはDB・通知に触れないので、開いたままでも家族の記録は変わらない。
 ESCAPE_GAME_ENABLED: bool = os.getenv("ESCAPE_GAME_ENABLED", "false").strip().lower() == "true"
