@@ -9,6 +9,7 @@
   記録: localStorage の 'famiq-nui-v1-<人のID>' に、着せた服と遊んだ時間(d=日付 ps=遊んだ秒 ex=延ばした秒)。
         持っているものは DB が正なので保存しない。残り時間は src/lib/gearStorage.ts も同じ記録から計算する。
 -->
+<link rel="stylesheet" href="../gacha/gacha.css">
 <style>
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}body{font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#6b4a3a;background:#fbe3dc;margin:0;display:flex;flex-direction:column;overflow:hidden;position:relative;-webkit-user-select:none;user-select:none}
@@ -27,14 +28,6 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .st{position:relative;width:min(88%,46vh);height:46vh}.st svg{position:absolute;inset:0;width:100%;height:100%}#ov p{position:relative;font-weight:800;font-size:24px;color:#fff;text-shadow:0 2px 0 #c9665f,0 0 5px #c9665f,0 0 10px #c9665f}
 .big{position:relative;width:128px;height:88px;border-radius:44px;background:#fff;font-size:46px;box-shadow:0 6px 0 #d9857d}.big:active{transform:translateY(4px);box-shadow:0 2px 0 #d9857d}
 .pop svg{animation:pop .6s}@keyframes pop{0%{transform:scale(.1)}60%{transform:scale(1.14)}80%{transform:scale(.96)}}
-.kn,.bl,.rl{transform-box:fill-box;transform-origin:center}
-.spin svg{animation:shk .3s infinite}@keyframes shk{25%{transform:rotate(-1.6deg)}75%{transform:rotate(1.6deg)}}
-.spin .kn{animation:kn 1.2s infinite}@keyframes kn{45%,55%{transform:rotate(180deg)}to{transform:rotate(360deg)}}
-.spin .bl{animation:bl .45s infinite}@keyframes bl{30%{transform:translate(3px,-11px) rotate(24deg)}65%{transform:translate(-3px,-2px) rotate(-18deg)}}
-.out .dr{animation:dr .75s both}@keyframes dr{0%{transform:translateY(-22px);opacity:0}25%{transform:none;opacity:1}45%{transform:translateY(-5px)}60%{transform:translateY(22px)}to{transform:translate(-34px,34px)}}.out .rl{animation:rl .75s both}@keyframes rl{45%{transform:none}to{transform:rotate(-360deg)}}
-.in svg{animation:in .6s,wb 1.5s .9s infinite}@keyframes in{0%{transform:translate(12%,18%) scale(.2) rotate(-300deg)}60%{transform:translateY(-6%) scale(1.06)}80%{transform:scale(1.04,.94)}}@keyframes wb{0%,55%,to{transform:none}65%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}85%{transform:rotate(-4deg)}}
-.shake svg{animation:sk .15s infinite}@keyframes sk{25%{transform:translateX(-3%) rotate(-6deg)}75%{transform:translateX(3%) rotate(6deg)}}
-.open .up{animation:up .45s both}@keyframes up{to{transform:translate(34px,-120px) rotate(50deg);opacity:0}}.open .lo{animation:lo .45s both}@keyframes lo{to{transform:translateY(46px) scale(.9);opacity:0}}
 .ray{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax;border-radius:50%;background:repeating-conic-gradient(#fff6c4 0 12deg,transparent 12deg 24deg);-webkit-mask:radial-gradient(#000,transparent 62%);mask:radial-gradient(#000,transparent 62%);opacity:.75;animation:ray 24s linear infinite}@keyframes ray{to{transform:rotate(360deg)}}
 .cf{position:absolute;top:-24px;width:11px;height:16px;pointer-events:none;animation:cf 2s ease-in both}@keyframes cf{to{transform:translate(var(--x),106vh) rotate(var(--r))}}
 #bk{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));width:72px;height:60px;border-radius:30px;background:#fff;font-size:34px;box-shadow:0 4px 0 #a9cdc7;z-index:6}/* ガチャの画面の上にも出す。ひけなかったときに もどれなくなるため */
@@ -49,6 +42,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 <div class="shelf"><div class="row" id="pl"></div><div class="row" id="cl"></div></div>
 <div id="ov" role="dialog" aria-label="ガチャ"><div id="ob" style="display:contents"></div></div>
 <div id="sl"><span class="moon" aria-hidden="true">🌙</span><div id="sd" style="display:contents"></div><p>きょうは ここまで。また あした</p><button class="big" id="sbk" aria-label="ファミクエに もどる">🏠</button><button id="pl2">おうちの人：3秒 長押しで 5分のばす</button></div>
+<script src="../gacha/gacha.js"></script>
 <script>
 let CFG={u:'guest',day:'',limit:300,play:true,sp:null};try{Object.assign(CFG,JSON.parse(window.name||'{}'))}catch(e){}
 const send=t=>{try{parent.postMessage({gear:1,t},location.origin)}catch(e){}};
@@ -212,16 +206,19 @@ ${nose(k)}${g('neck')[3]}${k==='kaeru'?`<g transform="translate(0 -12)">${g('hea
 const vb={head:'44 -28 212 118',body:'40 188 220 148',neck:'78 180 146 114',back:'0 166 300 166'};
 const cloth=k=>C[k][5]?`<svg viewBox="0 0 200 196" aria-hidden="true">${C[k][5]}</svg>`:`<svg viewBox="${vb[C[k][1]]}" aria-hidden="true">${C[k][2]}${C[k][3]}${C[k][4]||''}</svg>`;
 /* ---------- ガチャの きかいと カプセル ---------- */
+/* 絵は ../gacha/。読めないときだけ、ここの絵(mach0・ball0)を使う */
+const ART=()=>window.Gacha&&Gacha.ready,CAPN=['yellow','pink','sky','lavender','peach','mint'];// CAPS と同じ順
 const CAPS=['#ffd34d','#f58fae','#6fbfdb','#a98be0','#ff9f5f','#7fcb73'];
 const cap=(x,y,r,c,t,o='')=>`<g transform="translate(${x} ${y}) rotate(${t}) scale(${r/80})"><g ${o}><circle r="80" fill="${G('#fff6ec')}" ${L} stroke-width="${240/r}"/><path d="M-80 0A80 80 0 0 1 80 0Z" fill="${G(c)}" ${L} stroke-width="${240/r}"/><path d="M-54-24Q-44-52-14-58" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".8"/></g></g>`;
-const mach=c=>`<svg viewBox="0 -15 200 263" aria-hidden="true">${el(100,238,86,8,'#6b4a3a','opacity=".18"')}<rect x="36" y="220" width="26" height="17" rx="6" fill="#b84d53" ${L}/><rect x="138" y="220" width="26" height="17" rx="6" fill="#b84d53" ${L}/>
+const mach0=c=>`<svg viewBox="0 -15 200 263" aria-hidden="true">${el(100,238,86,8,'#6b4a3a','opacity=".18"')}<rect x="36" y="220" width="26" height="17" rx="6" fill="#b84d53" ${L}/><rect x="138" y="220" width="26" height="17" rx="6" fill="#b84d53" ${L}/>
 <circle cx="100" cy="78" r="66" fill="${G('#d5eef3')}" ${L}/>${[[66,104],[100,112],[134,102],[82,75],[118,73],[100,45]].map(([x,y],i)=>`<g class="bl" style="animation-delay:${-i*.13}s">${cap(x,y,17,CAPS[i],i*47-60)}</g>`).join('')}
 <path d="M48 66Q54 34 84 24" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".85"/><circle cx="47" cy="82" r="4.5" fill="#fff" opacity=".85"/>
 ${pa('M74 20Q100 4 126 20L122 8Q100-8 78 8Z',G('#ffcf3f'),L)}${pa('M100 14Q82 0 89-6 97-11 100-3 103-11 111-6 118 0 100 14Z',G('#ef5b72'),'stroke="#6b4a3a" stroke-width="3" stroke-linejoin="round"')}
 <rect x="26" y="130" width="148" height="96" rx="22" fill="${G('#ef7d7d')}" ${L}/><path d="M44 145H158" stroke="#fff" stroke-width="7" stroke-dasharray=".1 14.2" stroke-linecap="round"/>
 <circle cx="72" cy="187" r="27" fill="${G('#fff0c4')}" ${L}/><g class="kn"><rect x="48" y="179" width="48" height="16" rx="8" fill="${G('#ffcf3f')}" ${L} stroke-width="3"/><circle cx="72" cy="187" r="5" fill="#fff3bf"/></g>
 <rect x="110" y="162" width="50" height="50" rx="15" fill="#7a3236" ${L}/><path d="M118 171H152" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".3"/>${c?`<g class="dr">${cap(135,190,18,c,0,'class="rl"')}</g>`:''}</svg>`;
-const ball=c=>`<svg viewBox="-110 -110 220 220" aria-hidden="true" style="overflow:visible">${el(0,92,62,8,'#6b4a3a','opacity=".18"')}<g class="lo"><path d="M-80 0A80 80 0 0 0 80 0Z" fill="${G('#fff6ec')}" ${L}/>${pa('M0 58Q-28 34-19 20-9 10 0 24 9 10 19 20 28 34 0 58Z',G('#ef5b72'))}</g><g class="up"><path d="M-80 0A80 80 0 0 1 80 0Z" fill="${G(c)}" ${L}/><path d="M-56-22Q-46-52-14-60" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".8"/></g><path class="up" d="M-80 0H80" ${L}/></svg>`;
+const ball0=c=>`<svg viewBox="-110 -110 220 220" aria-hidden="true" style="overflow:visible">${el(0,92,62,8,'#6b4a3a','opacity=".18"')}<g class="lo"><path d="M-80 0A80 80 0 0 0 80 0Z" fill="${G('#fff6ec')}" ${L}/>${pa('M0 58Q-28 34-19 20-9 10 0 24 9 10 19 20 28 34 0 58Z',G('#ef5b72'))}</g><g class="up"><path d="M-80 0A80 80 0 0 1 80 0Z" fill="${G(c)}" ${L}/><path d="M-56-22Q-46-52-14-60" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".8"/></g><path class="up" d="M-80 0H80" ${L}/></svg>`;
+const mach=c=>ART()?Gacha.machine('pink',c&&CAPN[CAPS.indexOf(c)]):mach0(c),ball=c=>ART()?Gacha.ball(CAPN[CAPS.indexOf(c)]):ball0(c);
 const START=['kuma','usagi','ribbon','dress'];
 const GACHA=['neko','inu','panda','hiyoko','zou','crown','ichigo','hana','hoshi','muffler','hane',
 'risu','hitsuji','penguin','koala','kitsune','hamster','buta','lion','unicorn','mizuiro','kimono','pajama','overall','raincoat','mugiwara','beret','pearl','bowtie','randoseru','cape',
@@ -262,7 +259,7 @@ const SE={crank:()=>{for(let i=0;i<8;i++){noise(i*.15,.05,i%2?1100:1700,.9);tone
 /* ---------- ガチャ ---------- */
 let step='',waitT=0,spinT=0,sayT=0,got,col=CAPS[0];const big=(e,l)=>`<button class="big" aria-label="${l}">${e}</button>`;
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches,after=(ms,f)=>setTimeout(f,RM?0:ms);
-const show=(h,p,b,c='')=>{$('ob').innerHTML=`<div class="st ${c}">${h}</div><p>${p}</p>${b}`},stage=()=>$('ob').firstElementChild;
+const show=(h,p,b,c='')=>{$('ob').innerHTML=`<div class="st gm ${c}">${h}</div><p>${p}</p>${b}`},stage=()=>$('ob').firstElementChild;
 const once=!CFG.play;// 遊べない時間は ガチャだけ ひいて もどる
 function openG(){step='m';show(mach(),'ガチャを まわそう',big('👆','まわす'));$('ov').classList.add('on')}
 $('gb').onclick=()=>{openG();say('ガチャを まわそう')};
@@ -278,7 +275,7 @@ function reveal(){step='r';const n=P[got]?P[got][0]:C[got][0];
 $('ov').onclick=e=>{
  if(step==='m'){step='w';spinT=performance.now();stage().classList.add('spin');SE.crank();say('');waitT=setTimeout(()=>drawn(null),12000);send('draw')}
  else if(step==='c'){step='x';left--;own.add(got);if(P[got])S.cur=got;else S.wear[S.cur][C[got][1]]=got;save();draw();
-  say('');stage().className='st shake';SE.shake();after(450,()=>{stage().className='st open';SE.open();after(450,reveal)})}// say(''): iOSは おした しゅんかんに 1ど 話さないと、あとから 声を 出せない
+  say('');stage().className='st gm shake';SE.shake();after(450,()=>{stage().className='st gm open';SE.open();after(450,reveal)})}// say(''): iOSは おした しゅんかんに 1ど 話さないと、あとから 声を 出せない
  else if(step==='r'&&e.target.closest('.big')){step='';clearTimeout(sayT);if(once&&left<=0)return leave();if(once)return openG();$('ov').classList.remove('on');for(const b of document.querySelectorAll('.row .on'))b.scrollIntoView({block:'nearest'});hop();if(leftSec()<=0)sleep()}};
 /* ---------- 1日に遊べる時間 ---------- */
 const leftSec=()=>Math.max(0,Math.min(CFG.limit+S.ex-S.ps,CFG.end?(CFG.end-Date.now())/1000:Infinity)),/* 21時（CFG.end）までの 時間より ながくしない */bar=()=>{$('tb').firstElementChild.style.width=leftSec()/(CFG.limit+S.ex)*100+'%'};
@@ -291,5 +288,7 @@ let pt=0;const pb=$('pl2'),stop=()=>clearTimeout(pt);pb.onpointerdown=()=>{stop(
 function leave(){clearTimeout(sayT);save();try{speechSynthesis.cancel()}catch(e){}send('close')}
 $('bk').onclick=$('sbk').onclick=leave;
 addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin||!e.data||e.data.gear!==1)return;if(e.data.t==='save')leave();if(e.data.t==='drawn')drawn(e.data.k)});
+// 絵が読めなかったら、いま出ている機械かカプセルも前の絵にする
+if(window.Gacha){Gacha.onfail=()=>{draw();if(step==='m'||step==='w')stage().innerHTML=mach();else if(step==='c')stage().innerHTML=ball(col)};Gacha.load('pink')}
 save();draw();bar();if(left>0)openG();else if(leftSec()<=0)sleep();
 </script></body></html>

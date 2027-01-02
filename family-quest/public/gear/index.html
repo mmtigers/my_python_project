@@ -13,6 +13,7 @@
             とくべつガチャ: 子→親 {gear:1,t:'draw'} / 親→子 {gear:1,t:'drawn',k:種類}(だめなら k:null)。何が出るかはサーバーが決める
   記録: localStorage の 'famiq-gear-v1-<人のID>'。とくべつガチャのギアだけは DB にもあり、開くたびに sp.owned から足す。残り時間は src/lib/gearStorage.ts も同じ記録から計算する。
 -->
+<link rel="stylesheet" href="../gacha/gacha.css">
 <style>
 @font-face{font-family:"M PLUS Rounded 1c";font-weight:500;font-display:block;src:url(fonts/mplusrounded1c-500.woff2) format("woff2")}
 @font-face{font-family:"M PLUS Rounded 1c";font-weight:800;font-display:block;src:url(fonts/mplusrounded1c-800.woff2) format("woff2")}
@@ -68,6 +69,9 @@ nav button svg{width:28px;height:28px}
 nav button[aria-selected=true]{background:var(--chrome);color:var(--sun)}
 #v-gacha{background:var(--sunbg);align-items:center;justify-content:center;gap:12px;padding:16px;overflow-y:auto}
 #machine{height:min(52vh,400px);width:auto;max-width:92%;flex:none;overflow:visible}
+#gm{position:relative;height:min(52vh,400px);width:min(92%,52vh);flex:none;--k:.95s}#gm svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#gm .kn,#gm.in svg{cursor:pointer}#gm[hidden]{display:none}body.art #machine{display:none}
+/* よこ向きの スマホ: たてに積むと 上とボタンが 切れるので、きかいを 左に おく */
+@media(max-height:480px) and (orientation:landscape){body.art #v-gacha{padding:8px 16px 8px 46%}body.art #gm{position:absolute;left:3%;top:10px;bottom:6px;width:42%;height:auto}}
 #gmsg{word-break:keep-all;margin:0;font-weight:800;font-size:18px;line-height:1.4;text-align:center;max-width:22em}
 .big{min-height:64px;min-width:220px;border-radius:999px;border:0;background:var(--red);color:#fff;font-weight:800;font-size:24px;box-shadow:0 6px 0 #a3150e;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 24px;flex:none}
 .big:active{transform:translateY(4px);box-shadow:0 2px 0 #a3150e}
@@ -249,6 +253,8 @@ header h1{font-size:clamp(17px,5vw,28px)}@media(max-width:430px){header h1{font-
   <div id="tray"><div id="trayIn"></div></div>
  </section>
  <section id="v-gacha" class="view" aria-label="ガチャ">
+  <!-- 絵は ../gacha/。下の #machine は、その絵が読めないときだけ使う -->
+  <div id="gm" class="gm" role="img" aria-label="ガチャの きかい" hidden></div>
   <svg id="machine" viewBox="0 0 240 330" role="img" aria-label="ガチャの きかい">
    <defs>
     <radialGradient id="gl" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="#d8f1ff" stop-opacity=".35"/><stop offset="1" stop-color="#8fcdf0" stop-opacity=".6"/></radialGradient>
@@ -342,6 +348,7 @@ header h1{font-size:clamp(17px,5vw,28px)}@media(max-width:430px){header h1{font-
   <button id="pclose" class="pbtn">とじる</button>
  </div>
 </div>
+<script src="../gacha/gacha.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -552,6 +559,7 @@ const SFX={
  jam:()=>tone(95,0,.28,'sawtooth',.09,55),
  crank:()=>{for(let i=0;i<7;i++)noise(i*.12,.06,1400,1.4)},
  drop:()=>{tone(160,0,.18,'triangle',.4,70);tone(1319,.12,.35,'sine',.2)},
+ shake:()=>{for(let i=0;i<4;i++)noise(i*.1,.04,900+i*250,.35)},
  pop:()=>{noise(0,.09,900,.6);tone(380,0,.22,'sine',.3,950)},
  fan:r=>{const ns=r===3?[523,659,784,1047,1319,1568,2093]:r===2?[523,659,784,1047]:[587,880];ns.forEach((f,i)=>tone(f,i*.09,.3,'triangle',.25))},
  click:()=>tone(700,0,.05,'square',.03),
@@ -966,30 +974,39 @@ addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange
 const spinB=$('#spin'),gmsg=$('#gmsg'),hdl=$('#hdl'),capG=$('#cap'),capTop=$('#capTop');
 $('#balls').innerHTML=[[70,146,'#ff5a4f'],[104,156,'#2f8cff'],[140,156,'#ffd23f'],[172,142,'#38d16a'],[86,118,'#a24bff'],[120,126,'#ff7ac0'],[154,116,'#29b6e8'],[184,110,'#ff9f1a'],[58,112,'#38d16a'],[104,92,'#ffd23f'],[140,88,'#ff5a4f'],[170,80,'#2f8cff'],[72,82,'#ff7ac0']].map(([x,y,c])=>`<circle cx="${x}" cy="${y}" r="17" fill="${c}"/><path d="M${x-17} ${y}a17 17 0 0 0 34 0z" fill="#fff" opacity=".9"/>`).join('');
 let gs='idle';
+/* ../gacha/ の絵。a=動き(idle / spin / out / in / shake / open)。絵を入れかえるのは idle・out・in のとき */
+const gmE=$('#gm'),ART=()=>window.Gacha&&Gacha.ready,GRM=matchMedia('(prefers-reduced-motion:reduce)').matches,gAfter=(ms,f)=>setTimeout(f,GRM||!ART()?0:ms);
+const capName=()=>{const r=KINDS[spIt?spIt.k:S.pending].st.r;return r>=3?'rainbow':r===2?'gold':'blue'};
+function gmArt(a){const on=!!ART();document.body.classList.toggle('art',on);gmE.hidden=!on;if(!on)return;
+ if(a==='idle'||a==='out')gmE.innerHTML=Gacha.machine(spOn()?'purple':'red',a==='out'&&capName());else if(a==='in')gmE.innerHTML=Gacha.ball(capName());gmE.className='gm '+a}
+/* まわしおわったら、カプセルが ころがり出て、大きく うつる */
+function capOut(){gmArt('out');SFX.drop();gAfter(750,()=>{capReady();gmArt('in')})}
 /* とくべつガチャ: SPL=あと何回ひけるか / ONLY=遊べない時間に ガチャだけ ひきに来た / spIt=出たけど まだ あけていないギア */
 let SPL=CFG.sp?Math.max(0,CFG.sp.left|0):0,ONLY=false,spIt=null,spWait=0;
 const spOn=()=>SPL>0||!!spIt;
 function spUI(){document.body.classList.toggle('sp',spOn());document.body.classList.toggle('only',ONLY)}
 function spAdd(id){const k=SPK[id];if(!k)return null;const h=S.items.find(i=>i.k===k);if(h)return h;const it={id:S.next++,k};S.items.push(it);S.seen[k]=1;return it}
 function spFail(){spWait=0;gIdle();gmsg.textContent='いまは ひけなかったよ。すこし まってから もういちど やってみてね';Voice.say(gmsg.textContent,2,true)}
-function spSpin(){gs='spin';spinB.disabled=true;gmsg.textContent='ガラガラ…';SFX.crank();hdl.classList.remove('spin');void hdl.getBoundingClientRect();hdl.classList.add('spin');
+function spSpin(){gs='spin';spinB.disabled=true;gmsg.textContent='ガラガラ…';SFX.crank();gmArt('spin');hdl.classList.remove('spin');void hdl.getBoundingClientRect();hdl.classList.add('spin');
  clearTimeout(spWait);spWait=setTimeout(spFail,12000);spT0=performance.now();try{parent.postMessage({gear:1,t:'draw'},location.origin)}catch(e){spFail()}}
 let spT0=0;
 function spDrawn(id){const w=spWait;clearTimeout(w);spWait=0;const it=id?spAdd(id):null;if(!it){if(w)spFail();return}
  SPL=Math.max(0,SPL-1);saveNow();if(!w){renderTray();spUI();if(gs==='idle')gIdle();return}// まちきれずに あきらめた あとで とどいたら、だまって ふやす
- spIt=it;setTimeout(()=>{hdl.classList.remove('spin');capReady();SFX.drop()},Math.max(0,950-(performance.now()-spT0)))}
+ spIt=it;setTimeout(()=>{hdl.classList.remove('spin');capOut()},Math.max(0,950-(performance.now()-spT0)))}
 function roll(){const x=Math.random(),r=x<.05?3:x<.27?2:1,pool=STYLES.filter(s=>s.r===r),st=pool[Math.random()*pool.length|0],sz=SIZES[Math.random()*SIZES.length|0];return st.id+'-'+sz.n}
 function capReady(){const r=KINDS[spIt?spIt.k:S.pending].st.r;capTop.setAttribute('fill',r>=3?'url(#rb)':r===2?'#ffc21a':'#4aa8ff');capG.classList.add('drop');gs='ready';gmsg.textContent=r>=3?'あっ！ ひかってる カプセルだ！ タップしてね':'カプセルを タップしてね！';Voice.say(gmsg.textContent,2);spinB.innerHTML='あける';spinB.disabled=false}
-function gIdle(){gs='idle';capG.classList.remove('drop');spUI();if(SPL>0){spinB.textContent='まわす';spinB.disabled=false;gmsg.textContent='よく がんばったね！ とくべつガチャを '+SPL+'かい ひけるよ';return}
+function gIdle(){gs='idle';capG.classList.remove('drop');spUI();gmArt('idle');if(SPL>0){spinB.textContent='まわす';spinB.disabled=false;gmsg.textContent='よく がんばったね！ とくべつガチャを '+SPL+'かい ひけるよ';return}
  spinB.innerHTML='まわす <small><svg aria-hidden="true"><use href="#coin"/></svg>'+COST+'</small>';spinB.disabled=S.gp>=GMAX;gmsg.textContent=S.gp>=GMAX?'きょうの ガチャは おしまい。また あした ひけるよ':S.coins>=COST?'コイン '+COST+'まいで まわせるよ。きょうは あと '+(GMAX-S.gp)+'かい':'コインが あと '+(COST-S.coins)+'まい たりないよ。かべで ギアを まわすと たまるよ'}
 function doSpin(){au();if(gs==='ready'){openCap();return}if(gs!=='idle')return;if(SPL>0){spSpin();return}if(S.gp>=GMAX){gIdle();return}
  if(S.coins<COST){gmsg.textContent='コインが あと '+(COST-S.coins)+'まい たりないよ。かべで ギアを まわすと たまるよ';Voice.say(gmsg.textContent,2,true);SFX.jam();spinB.classList.remove('no-coin');void spinB.offsetWidth;spinB.classList.add('no-coin');return}
- S.gp++;S.coins-=COST;updCoins(true);S.pulls++;S.pending=roll();saveNow();gs='spin';spinB.disabled=true;gmsg.textContent='ガラガラ…';SFX.crank();
- hdl.classList.remove('spin');void hdl.getBoundingClientRect();hdl.classList.add('spin');setTimeout(()=>{hdl.classList.remove('spin');capReady();SFX.drop()},950)}
+ S.gp++;S.coins-=COST;updCoins(true);S.pulls++;S.pending=roll();saveNow();gs='spin';spinB.disabled=true;gmsg.textContent='ガラガラ…';SFX.crank();gmArt('spin');
+ hdl.classList.remove('spin');void hdl.getBoundingClientRect();hdl.classList.add('spin');setTimeout(()=>{hdl.classList.remove('spin');capOut()},950)}
 spinB.onclick=doSpin;hdl.addEventListener('click',doSpin);hdl.style.cursor='pointer';
+gmE.addEventListener('click',e=>{if(gs==='ready'||e.target.closest('.kn'))doSpin()});
 capG.addEventListener('click',()=>{if(gs==='ready')openCap()});
-function openCap(){const sp=spIt,k=sp?sp.k:S.pending;if(!k)return;const it=sp||{id:S.next++,k};if(!sp)S.items.push(it);const isNew=!!sp||!S.seen[k];S.seen[k]=1;if(sp)spIt=null;else S.pending=null;capG.classList.remove('drop');SFX.pop();buzz(25);
- saveNow();renderTray();gIdle();showReveal(k,{isNew,item:it.id,gacha:true,sp:!!sp});setTimeout(()=>SFX.fan(Math.min(3,KINDS[k].st.r)),250)}
+function openCap(){const sp=spIt,k=sp?sp.k:S.pending;if(!k)return;const it=sp||{id:S.next++,k};if(!sp)S.items.push(it);const isNew=!!sp||!S.seen[k];S.seen[k]=1;if(sp)spIt=null;else S.pending=null;capG.classList.remove('drop');buzz(25);
+ saveNow();renderTray();gs='open';spinB.disabled=true;gmArt('shake');if(ART())SFX.shake();
+ gAfter(450,()=>{gmArt('open');SFX.pop();gAfter(450,()=>{gIdle();showReveal(k,{isNew,item:it.id,gacha:true,sp:!!sp});setTimeout(()=>SFX.fan(Math.min(3,KINDS[k].st.r)),250)})})}
 
 /* ---------- reveal ---------- */
 const rv=$('#rv'),rcv=$('#rcv'),rctx=rcv.getContext('2d');let revK=null,revItem=null,revA=0,revOn=false,revLast=0;
@@ -1270,7 +1287,7 @@ let last=performance.now(),hT=0;
 function frame(now){const real=Math.min(1,Math.max(0,(now-last)/1000)),dt=Math.min(.05,real);// 動きは 50ms で きる。遊んだ時間は 遅い端末でも 実時間で 数える
  last=now;T+=dt;if(ready){update(dt);if(view==='wall'){draw();mUI(false)}hT+=dt;if(hT>.4){hT=0;hint(false)}qT+=dt;if(qT>.2){qT=0;qTick()}}if(view==='nakami'&&nk.m){nkUpdate(dt);nkDraw()}Bed.tick(real);whir();requestAnimationFrame(frame)}
 
-function start(){S=load();if(CFG.sp&&Array.isArray(CFG.sp.owned))CFG.sp.owned.forEach(spAdd);ONLY=SPL>0&&(!CFG.play||Bed.left()<=0);Voice.init();updCoins();ctlUI();chUI();sndUI();renderTray();gIdle();if(S.pending)capReady();resize();qRender();mUI(true);Bed.bar();if(!ONLY)Bed.check();if(SPL>0)show('gacha');requestAnimationFrame(frame)}
+function start(){S=load();if(CFG.sp&&Array.isArray(CFG.sp.owned))CFG.sp.owned.forEach(spAdd);ONLY=SPL>0&&(!CFG.play||Bed.left()<=0);Voice.init();updCoins();ctlUI();chUI();sndUI();renderTray();if(window.Gacha){Gacha.onfail=()=>gmArt('idle');Gacha.load('red','purple')}gIdle();if(S.pending){capReady();gmArt('in')}resize();qRender();mUI(true);Bed.bar();if(!ONLY)Bed.check();if(SPL>0)show('gacha');requestAnimationFrame(frame)}
 start();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(view==='zukan')renderZukan()});
 }

@@ -1,0 +1,15 @@
+/* ガチャの機械とカプセルの動き。はぐるま・ぬいぐるみ・おみやげで共通。
+   .gm の中に絵(gacha.js)を置き、.gm に状態を足して動かす: spin=まわす / out=転がり出る / in=大きく出る / shake=ゆれる / open=開く
+   --k はつまみが1回まわる時間。回すときの音の長さに合わせて、ページごとに決める */
+.gm .kn,.gm .bl,.gm .rl{transform-box:fill-box;transform-origin:center}
+.gm.spin svg{animation:gm-shk .3s infinite}@keyframes gm-shk{25%{transform:rotate(-1.6deg)}75%{transform:rotate(1.6deg)}}
+.gm.spin .kn{animation:gm-kn var(--k,1.2s) infinite}@keyframes gm-kn{45%,55%{transform:rotate(180deg)}to{transform:rotate(360deg)}}
+.gm.spin .bl{animation:gm-bl .45s infinite}
+.gm .dr{animation:gm-dr .75s both}@keyframes gm-dr{0%{transform:translateY(-22px);opacity:0}25%{transform:none;opacity:1}45%{transform:translateY(-5px)}60%{transform:translateY(22px)}to{transform:translate(-34px,34px)}}
+.gm .rl{animation:gm-rl .75s both}@keyframes gm-rl{45%{transform:none}to{transform:rotate(-360deg)}}
+.gm.in svg{animation:gm-in .6s,gm-wb 1.5s .9s infinite}@keyframes gm-in{0%{transform:translate(12%,18%) scale(.2) rotate(-300deg)}60%{transform:translateY(-6%) scale(1.06)}80%{transform:scale(1.04,.94)}}@keyframes gm-wb{0%,55%,to{transform:none}65%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}85%{transform:rotate(-4deg)}}
+.gm.shake svg{animation:gm-sk .15s infinite}@keyframes gm-sk{25%{transform:translateX(-3%) rotate(-6deg)}75%{transform:translateX(3%) rotate(6deg)}}
+.gm.open .up{animation:gm-up .45s both}@keyframes gm-up{to{transform:translate(34px,-120px) rotate(50deg);opacity:0}}
+.gm.open .lo{animation:gm-lo .45s both}@keyframes gm-lo{to{transform:translateY(46px) scale(.9);opacity:0}}
+@keyframes gm-bl{30%{transform:translate(12%,-42%) rotate(24deg)}65%{transform:translate(-12%,-8%) rotate(-18deg)}}
+@media(prefers-reduced-motion:reduce){.gm *{animation:none!important}}

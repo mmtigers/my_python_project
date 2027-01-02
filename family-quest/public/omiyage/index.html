@@ -13,6 +13,7 @@
   種類の id は「都道府県番号2けた + n/r/s」(例 01n)。サーバー(gear_service.py の SOUVENIR_KINDS)は id しか知らないので、
   名前・絵・説明はこのファイルの ITEMS だけを直せばよい。集めたものは DB が正で、端末には何も保存しない。
 -->
+<link rel="stylesheet" href="../gacha/gacha.css">
 <style>
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}body{font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#3b2f2a;background:#f3ead9;display:flex;flex-direction:column;overflow:hidden}
@@ -41,19 +42,21 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 10
 #ov .go{min-height:52px;padding:0 30px;border-radius:26px;background:#fff;color:#3b2f2a;font-weight:700;font-size:17px}
 #ov .go.sub{background:none;color:#fff;border:2px solid #fff}
 .pl{border-radius:28px;background:#fffdf8;padding:8px;line-height:0}.pl.r{box-shadow:0 0 0 6px #5b8def}.pl.s{box-shadow:0 0 0 6px #f5c02b,0 0 50px 14px rgba(245,192,43,.7)}
-.pop{animation:pop .45s cubic-bezier(.3,1.6,.6,1)}.spin{animation:sh .22s linear infinite}
-@keyframes pop{from{transform:scale(.3);opacity:0}}@keyframes sh{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+.pop{animation:pop .45s cubic-bezier(.3,1.6,.6,1)}
+#ov .gm{position:relative;width:min(88%,46vh);height:min(46vh,420px);--k:.9s}#ov .gm svg{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
 @media(orientation:landscape){main{flex-direction:row;align-items:center;gap:16px}#map{height:100%;max-height:640px;min-height:0;grid-template-rows:repeat(11,minmax(0,1fr))}#ov svg,#ov img{width:36vh}}
 @media(max-height:480px){#ov{gap:6px;padding:8px}#ov svg,#ov img{width:22vh}#ov h2{font-size:20px}#ov p{font-size:13px;line-height:1.4;max-width:none}#ov .go{min-height:44px}}
 @media(max-width:380px){header{gap:6px}#gb{padding:0 12px;font-size:14px;white-space:nowrap}header h1{font-size:14px}header p,#cnt{font-size:11px;white-space:nowrap}}
 @media(max-width:359px){header #gb{white-space:normal;line-height:1.2;padding:0 10px}}
-@media(prefers-reduced-motion:reduce){.pop,.spin{animation:none}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
 </style>
 </head>
 <body>
 <header><button id="bk" aria-label="ファミクエに もどる"><span aria-hidden="true">🏠</span>もどる</button><div><h1>おみやげガチャ</h1><div id="cnt"></div></div><button id="gb"></button></header>
 <main><div id="map"></div><section id="pn" aria-live="polite"><div id="ph"><button id="pv" aria-label="前の県">◀</button><h2></h2><button id="nx" aria-label="次の県">▶</button></div><div id="it"></div></section></main>
 <div id="ov" role="dialog" aria-modal="true" aria-label="ガチャ"></div>
+<script src="../gacha/gacha.js"></script>
 <script>
 const $=i=>document.getElementById(i);
 let CFG={u:'guest',sp:null};try{Object.assign(CFG,JSON.parse(window.name||'{}'))}catch(e){}
@@ -174,8 +177,12 @@ const svg=it=>`<svg viewBox="0 0 120 120" aria-hidden="true">${g(D[it[2]](...it.
 /* 絵本風の絵は art/<ID>.webp(01n〜)。ITEMS の順に ART 枚目まである。まだ引いていない札の影と、読めなかったときは上の図形で描く */
 const ART=141,src=k=>`art/${k}.webp`,pic=k=>{const f=find(k);return f.i*3+R3.indexOf(f.r)<ART?`<img src="${src(k)}" data-p="${k}" alt="" draggable="false">`:svg(f.it)};
 addEventListener('error',ev=>{const k=ev.target.dataset&&ev.target.dataset.p;if(k)ev.target.outerHTML=svg(find(k).it)},true);
-const mach=`<svg viewBox="0 0 120 120" aria-hidden="true">${g(b(26,58,68,54,8,'#c2410c')+c(60,38,34,'#eaf4fa')+c(46,46,11,'#7c8794')+c(68,50,11,'#5b8def')+c(60,30,11,'#f5c02b')+c(60,80,11,'#fff')+p('M54 80h12','none','stroke-width="5"')+b(44,98,32,14,4,'#5b2310'))}</svg>`;
-const cap=`<svg viewBox="0 0 120 120" aria-hidden="true">${g(c(60,60,40,'#fff')+p('M20 60a40 40 0 0 1 80 0z','#c2410c')+p('M20 60h80'))}</svg>`;
+/* ガチャの機械とカプセルの絵は ../gacha/。読めないときだけ、ここの簡単な絵(mach0・cap0)を使う */
+const art=()=>window.Gacha&&Gacha.ready,CAPN={n:'silver',r:'navy',s:'gilt'};
+const mach0=`<svg viewBox="0 0 120 120" aria-hidden="true">${g(b(26,58,68,54,8,'#c2410c')+c(60,38,34,'#eaf4fa')+c(46,46,11,'#7c8794')+c(68,50,11,'#5b8def')+c(60,30,11,'#f5c02b')+c(60,80,11,'#fff')+p('M54 80h12','none','stroke-width="5"')+b(44,98,32,14,4,'#5b2310'))}</svg>`;
+const cap0=`<svg viewBox="0 0 120 120" aria-hidden="true">${g(c(60,60,40,'#fff')+p('M20 60a40 40 0 0 1 80 0z','#c2410c')+p('M20 60h80'))}</svg>`;
+/* c=レア度。渡すと、取り出し口からその色のカプセルが出る */
+const mach=c=>art()?Gacha.machine('japan',c&&CAPN[c]):mach0,cap=c=>art()?Gacha.ball(CAPN[c]):cap0;
 /* ---------- 図鑑 ---------- */
 const list=(CFG.sp&&CFG.sp.owned||[]).filter(find),own=new Set(list);let left=CFG.sp&&CFG.sp.left|0;
 let cur=list.length?find(list[list.length-1]).i:12;
@@ -197,27 +204,32 @@ function env(src,t,dur,g){const v=AC.createGain();v.gain.setValueAtTime(0,t);v.g
 function tone(f,at,dur,type,g,f2){if(!au())return;const t=AC.currentTime+at,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);env(o,t,dur,g);o.start(t);o.stop(t+dur+.03)}
 function noise(at,dur,freq,g){if(!au())return;if(!nb){nb=AC.createBuffer(1,Math.round(AC.sampleRate*.25),AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
  const t=AC.currentTime+at,s=AC.createBufferSource(),q=AC.createBiquadFilter();s.buffer=nb;q.type='bandpass';q.frequency.value=freq;q.Q.value=3;s.connect(q);env(q,t,dur,g);s.start(t);s.stop(t+dur+.03)}
-const SFX={crank:()=>{for(let i=0;i<7;i++)noise(i*.12,.06,1400,.8)},drop:()=>{tone(160,0,.18,'triangle',.2,70);tone(1319,.12,.35,'sine',.1)},open:()=>{noise(0,.09,900,.35);tone(380,0,.22,'sine',.16,950)},
+const SFX={crank:()=>{for(let i=0;i<7;i++)noise(i*.12,.06,1400,.8)},drop:()=>{tone(160,0,.18,'triangle',.2,70);tone(1319,.12,.35,'sine',.1)},shake:()=>{for(let i=0;i<4;i++)noise(i*.1,.04,900+i*250,.35)},open:()=>{noise(0,.09,900,.35);tone(380,0,.22,'sine',.16,950)},
  fan:r=>{const n=[[523,659,784],[523,659,784,1047],[523,659,784,1047,1319,1568,2093]][r];n.forEach((f,i)=>tone(f,.25+i*.09,.35,'triangle',.13));if(r===2)[1047,1319,1568].forEach(f=>tone(f,.95,1.2,'triangle',.07))}};
 const pre=document.createElement('div');/* あける前に絵を読んでおく */
 let step='',waitT=0,spinT=0,got;
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches,after=(ms,f)=>setTimeout(f,RM?0:ms),stage=()=>$('ov').querySelector('.gm');
 const open=h=>{$('ov').innerHTML=h;$('ov').classList.add('on');const x=$('ov').querySelector('.go');if(x)x.focus({preventScroll:true})};
 const btn=l=>`<button class="go">${l}</button>`;
 /* l はボタンの名前。無ければ引いた直後で、そのまま帰れるボタンも出す */
 function show(k,l){const f=find(k);step='r';open(`<div class="pl pop ${f.r}">${pic(k)}</div><span class="rar ${f.r}">${RAR[f.r]}</span><h2>${f.it[0]}</h2><p>${ITEMS[f.i][2]}<br>${f.it[1]}</p>${l?btn(l):'<button class="go hm">ファミクエに もどる</button><button class="go sub">図鑑を見る</button>'}`)}
 /* 待ちきれずにあきらめた後で届いたら、画面が空いていれば見せ、ふさがっていれば黙って図鑑に足す */
 function drawn(k){const ok=!!find(k);if(step!=='w'&&!(ok&&step==='m')){if(ok&&!own.has(k)&&k!==got){left--;own.add(k);draw()}return}clearTimeout(waitT);
- if(!ok){step='m';open(mach+'<p>いまは 引けませんでした。もう一度ためしてください</p>'+btn('もう一度')+'<button class="x">やめる</button>');return}
- got=k;step='o';pre.innerHTML=pic(k);setTimeout(()=>{step='c';SFX.drop();open(`<div class="pop">${cap}</div>`+btn('あける'))},Math.max(0,900-(performance.now()-spinT)))}
-const spin=()=>{step='w';SFX.crank();spinT=performance.now();open(`<div class="spin">${mach}</div>`);waitT=setTimeout(()=>drawn(null),12000);send('draw')};
+ if(!ok){step='m';open(`<div class="gm">${mach()}</div>`+'<p>いまは 引けませんでした。もう一度ためしてください</p>'+btn('もう一度')+'<button class="x">やめる</button>');return}
+ got=k;step='o';pre.innerHTML=pic(k);const r=find(k).r;
+ after(Math.max(0,900-(performance.now()-spinT)),()=>{open(`<div class="gm out">${mach(r)}</div>`);SFX.drop();
+  after(750,()=>{step='c';open(`<div class="gm in">${cap(r)}</div>`+btn('あける'))})})}
+const spin=()=>{step='w';SFX.crank();spinT=performance.now();open(`<div class="gm spin">${mach()}</div>`);waitT=setTimeout(()=>drawn(null),12000);send('draw')};
 const close=()=>{step='';$('ov').classList.remove('on');draw()};
 $('gb').onclick=()=>{if(left>0&&!step)spin()};
 $('ov').onclick=ev=>{if(ev.target.closest('.x'))return close();if(ev.target.closest('.hm'))return leave();
- if(step==='c'){left--;own.add(got);cur=find(got).i;draw();SFX.open();SFX.fan(R3.indexOf(find(got).r));show(got)}
+ if(step==='c'){step='x';left--;own.add(got);cur=find(got).i;draw();SFX.shake();stage().className='gm shake';
+  after(450,()=>{stage().className='gm open';SFX.open();after(450,()=>{SFX.fan(R3.indexOf(find(got).r));show(got)})})}
  else if(step==='m'){if(ev.target.closest('.go'))spin()}
  else if(step==='r')close()};
 /* ---------- ファミクエに もどる ---------- */
 const leave=()=>send('close');$('bk').onclick=leave;
 addEventListener('message',ev=>{if(ev.source!==parent||ev.origin!==location.origin||!ev.data||ev.data.gear!==1)return;if(ev.data.t==='save')leave();if(ev.data.t==='drawn')drawn(ev.data.k)});
+if(window.Gacha){Gacha.onfail=()=>{const x=stage();if(x)x.innerHTML=step==='c'?cap(find(got).r):mach()};if(left>0)Gacha.load('japan')}
 draw();
 </script></body></html>

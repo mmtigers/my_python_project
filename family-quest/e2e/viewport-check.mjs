@@ -70,6 +70,8 @@ const respond = (pathname, scene) => {
 
 const press = name => async page => { await page.getByRole('button', { name, exact: true }).last().click(); };
 const tap = text => async page => { await page.getByText(text).first().click(); };
+/** 遊びのアプリが window.name で受け取る設定(src/lib/playApp.ts)。 */
+const PLAY = { u: 'e2e', play: true, limit: 600, day: '2027-01-01', sp: { left: 1, owned: [] } };
 const SCENES = {
     'クエスト': {},
     'すごろく': { routine: true },
@@ -89,6 +91,10 @@ const SCENES = {
     'メダルのお知らせ': { act: async page => { await tap('承認待ちのアクション')(page); await page.getByRole('button', { name: '承認', exact: true }).first().click(); } },
     '却下の確認': { dialog: true, act: async page => { await tap('承認待ちのアクション')(page); await page.getByRole('button', { name: /を却下$/ }).first().click(); } },
     'カメラ録画': { url: '/camera', act: tap('録画再生') },
+    // 「とくべつガチャ」が1回残っている状態で開くと、ガチャの画面になる。絵は public/gacha/
+    '歯車ガチャ': { url: '/quest/gear/index.html', play: PLAY },
+    'ぬいぐるみガチャ': { url: '/quest/nui/index.html', play: PLAY },
+    'おみやげガチャ': { url: '/quest/omiyage/index.html', play: PLAY, act: async page => { await page.locator('#gb').click(); } },
     '歯車': { url: '/quest/gear/index.html' },
     'ぬいぐるみ': { url: '/quest/nui/index.html' },
     'おみやげ': { url: '/quest/omiyage/index.html' },
@@ -130,6 +136,7 @@ const check = async (browser, sceneName, [width, height]) => {
     const problems = [];
     page.on('pageerror', e => problems.push(`JSエラー: ${e.message}`));
     await page.addInitScript(id => localStorage.setItem('familyQuest.currentUserId.v1', id), scene.user ?? 'dad');
+    if (scene.play) await page.addInitScript(config => { window.name = config; }, JSON.stringify(scene.play));
     await page.route('**/*', route => {
         const { pathname } = new URL(route.request().url());
         if (pathname.startsWith('/api/')) {

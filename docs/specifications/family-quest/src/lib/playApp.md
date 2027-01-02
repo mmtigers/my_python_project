@@ -90,6 +90,7 @@ graph TD
 | 高 | `family-quest/public/nui/index.html` | ぬいぐるみのアプリ本体 |
 | 高 | `family-quest/public/omiyage/index.html` | おみやげガチャのアプリ本体 |
 | 高 | `family-quest/public/gear/index.html` | 歯車のアプリ本体 |
+| 中 | `family-quest/public/gacha/gacha.js` | 3つのアプリが共通で使う、ガチャの機械とカプセルの絵 |
 
 ## 8. 保守上の注意点
 
