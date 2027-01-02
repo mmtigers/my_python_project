@@ -15,5 +15,12 @@ export const queryClient = new QueryClient({
             // 増えすぎない(gameData は 30 秒、年代記は 5 分、ルーティンは 10 秒)。
             refetchOnWindowFocus: true,
         },
+        mutations: {
+            // 既定の 'online' では、端末がオフラインになると送信が「保留」になり、失敗もしない。
+            // 購入の確認ダイアログは閉じられないまま固まり、つながったときに確認なしで買えてしまい、
+            // クエスト完了やチケットの使用も、あとの時刻で送られていた(2027-01-02 総点検)。
+            // 'always' にして、すぐ失敗させ、いつもの「通信エラー」の案内を出す。
+            networkMode: 'always',
+        },
     },
 });

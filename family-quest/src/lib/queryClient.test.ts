@@ -22,3 +22,9 @@ describe('queryClient の既定オプション (#803)', () => {
         expect(defaults?.retry).toBe(1);
     });
 });
+
+describe('queryClient の送信(mutation)の既定オプション', () => {
+    it('オフラインでも保留にせず、すぐ送って失敗させる (確認ダイアログが固まらない)', () => {
+        expect(queryClient.getDefaultOptions().mutations?.networkMode).toBe('always');
+    });
+});
